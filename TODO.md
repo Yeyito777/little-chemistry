@@ -1,19 +1,13 @@
-# Current iteration
+# Current iteration (V5)
 
-- [x] 1. Supply coherent text-only native entity reference bundles: texture pixels together with cuboids, pivots, and per-face UV mappings translated into the generated entity-model coordinate contract. Keep manual indexed-texture and exact-source search available for additional inspiration.
-- [x] 2. Make vanilla bow/crossbow mechanics a good default rather than a restriction: expose composable generated control over use, charge/release, ammunition, projectile creation, consumption, durability, and impact while retaining the native route when selected.
-- [x] 3. Add general generated multiblock assemblies with atomic placement/removal and synchronized state-dependent render and collision geometry, so authored openable structures can actually span blocks and become pass-through without concept-specific rules.
-- [x] 4. Make ordinary workstation input/fuel slots player-extractable by default while preserving intentional per-slot customization and the existing temporary invention lock.
-- [x] 5. Add focused mechanical regression tests for all four source-level fixes without adding capability details to the universal system prompt or initial selection query.
-- [x] 6. Run the full test/build suite, install the exact artifact into the LittleChemistry Prism instance, and leave the iteration ready for in-game testing.
+- [x] 1. Port to Minecraft 26.3 / Fabric Loader 0.20.1 / Fabric API 0.168.0+26.3.
+- [x] 2. Live hooks: attach a bundled agent from inside the mod and retransform hooked method bodies live (before/after/replace), restoring originals when unhooked.
+- [x] 3. `LiveFeature` capability with the `Live` API: hooks, server/client ticks, scheduling, commands, persistent data, keys, HUD, client/server messages; owner-scoped teardown and failure auto-disable.
+- [x] 4. Activation everywhere: dedicated server, single-player/LAN host, and remote multiplayer clients (which compile received behavior source); dedicated servers compile against a fetched compile-only client JAR.
+- [x] 5. Generation through the Exocortex app API on Opus 5.5 (high): Claude Code's built-in tools in the job workspace plus game-answered `contract`, `class_source`, `read_texture`, `read_entity_reference`, `verify`; `verify` dry-runs live features.
+- [x] 6. Tests: hook engine on JDK 26 and Mojang's Java 25, live Exocortex round trip, suite 2 crafted in-game (Springfeather Boots, Necromancer Lantern, Surveyor's Spyglass) and exercised on a dedicated server + remote client, single-player, and a production Fabric server.
 
-# Previous iteration
+# Next
 
-- [x] Diagnose generated entity UV orientation/wrapping with the Phantom Skiff as a regression case, then fix the general entity texture/model authoring or renderer contract.
-- [x] Remove unintended projectile-ammunition restrictions and expose a composable native path for generated bows/crossbows to choose arrows, fireworks, or concept-specific projectiles.
-- [x] Render every generated workstation and player-inventory slot with the exact vanilla slot palette, borders, highlights, and corner pixels.
-- [x] Require generated workstations to define invention-in-progress and result-ready particle effects using vanilla or authored particles, and dispatch them from the engine-owned lifecycle.
-- [x] Make portable-storage nesting a gentle native-style insertion rejection rather than deleting items, while retaining composable generated slot-policy customization.
-- [x] Refactor generation context into a concise universal selection query plus focused post-selection capability contracts.
-- [x] Add persistent Exocortex folder instructions and regression tests preventing shared prompt/API bloat and duplicated capability guidance.
-- [x] Run the full test/build suite, install the exact artifact into the LittleChemistry Prism instance, and leave the iteration ready for in-game testing.
+- [ ] Repair loop: when a live feature is auto-disabled or fails to enable, continue its saved Exocortex conversation with the error and publish the fixed version in place.
+- [ ] Optional full Minecraft source decompile into the shared reference cache so `Grep` reaches classes not yet materialized by `class_source`.

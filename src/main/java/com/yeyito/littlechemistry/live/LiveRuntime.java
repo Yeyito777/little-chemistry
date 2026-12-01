@@ -113,10 +113,12 @@ public final class LiveRuntime {
 
 	private static Active enable(Side side, String name, LiveFeature feature) {
 		LiveFeatureContext context = new LiveFeatureContext(name, false);
+		long started = System.nanoTime();
 		try {
 			feature.enable(context);
 			HookManager.flush();
-			LiveLog.LOGGER.info("Enabled live feature {} ({} hooks)", name, context.hookCount());
+			LiveLog.LOGGER.info("Enabled live feature {} ({} hooks, {} ms)", name, context.hookCount(),
+					(System.nanoTime() - started) / 1_000_000);
 			return new Active(side, feature, context, false);
 		} catch (Throwable failure) {
 			LiveLog.LOGGER.error("Could not enable live feature {}", name, failure);

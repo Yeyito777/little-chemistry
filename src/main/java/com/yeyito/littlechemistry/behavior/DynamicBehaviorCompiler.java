@@ -109,6 +109,9 @@ public final class DynamicBehaviorCompiler {
 		} catch (RuntimeException | LinkageError ignored) {
 			// Fabric Loader is not initialized in ordinary unit-test JVMs; java.class.path is sufficient there.
 		}
+		// Last, so the server's own runtime classes win for every class both JARs contain.
+		Path clientClasses = ClientCompileClassPath.get();
+		if (clientClasses != null) classPath.add(clientClasses);
 		files.setLocationFromPaths(StandardLocation.CLASS_PATH, classPath);
 		files.setLocationFromPaths(StandardLocation.SOURCE_PATH, List.of());
 	}

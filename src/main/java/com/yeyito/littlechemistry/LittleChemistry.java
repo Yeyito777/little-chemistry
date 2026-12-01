@@ -95,6 +95,7 @@ public final class LittleChemistry implements ModInitializer {
 		DynamicParticleRegistry.register();
 		LittleChemistryCommands.register();
 		com.yeyito.littlechemistry.live.LiveRuntime.initialize();
+		com.yeyito.littlechemistry.behavior.ClientCompileClassPath.warmUp();
 		PayloadTypeRegistry.clientboundPlay().registerLarge(
 				DynamicContentPayload.TYPE,
 				DynamicContentPayload.CODEC,

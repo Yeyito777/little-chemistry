@@ -220,11 +220,43 @@ public final class ExocortexConnection implements AutoCloseable {
 			if (property != null && !property.isBlank()) return Path.of(property);
 			Path known = cached;
 			if (known != null && Files.exists(known)) return known;
+			Path remembered = rememberedSocket();
 			Path binary = daemonBinary();
 			if (binary == null) {
+				if (remembered != null) return remembered;
 				throw new IOException("Exocortex is not installed: exocortexd was not found on PATH or in ~/.local/bin");
 			}
-			Process process = new ProcessBuilder(binary.toString(), "socket").redirectErrorStream(true).start();
+			try {
+				cached = askDaemon(binary);
+				remember(cached);
+				return cached;
+			} catch (IOException failure) {
+				if (remembered != null) return remembered;
+				throw failure;
+			}
+		}
+
+		/**
+		 * Runs `exocortexd socket`. A game launched from a desktop launcher (macOS Finder/Dock in particular) has a minimal
+		 * PATH and macOS's bash 3.2, so the wrapper script runs under the newest bash available with the usual user
+		 * tool directories on PATH.
+		 */
+		private static Path askDaemon(Path binary) throws IOException {
+			String home = System.getProperty("user.home");
+			List<String> command = new ArrayList<>();
+			for (String bash : List.of("/opt/homebrew/bin/bash", "/usr/local/bin/bash", "/usr/bin/bash", "/bin/bash")) {
+				if (Files.isExecutable(Path.of(bash))) {
+					command.add(bash);
+					break;
+				}
+			}
+			command.add(binary.toString());
+			command.add("socket");
+			ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
+			String path = builder.environment().getOrDefault("PATH", "/usr/bin:/bin");
+			builder.environment().put("PATH", String.join(java.io.File.pathSeparator, home + "/.local/bin",
+					home + "/.bun/bin", "/opt/homebrew/bin", "/usr/local/bin", path));
+			Process process = builder.start();
 			String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
 			try {
 				if (!process.waitFor(Duration.ofSeconds(15).toMillis(), TimeUnit.MILLISECONDS)) {
@@ -237,11 +269,34 @@ public final class ExocortexConnection implements AutoCloseable {
 			}
 			String last = output.replaceAll("\u001B\\][^\u0007\u001B]*(\u0007|\u001B\\\\)", "")
 					.lines().reduce((first, second) -> second).orElse("").strip();
-			if (process.exitValue() != 0 || last.isEmpty()) {
+			if (process.exitValue() != 0 || last.isEmpty() || !last.startsWith("/")) {
 				throw new IOException("`exocortexd socket` failed: " + output);
 			}
-			cached = Path.of(last);
-			return cached;
+			return Path.of(last);
+		}
+
+		private static Path rememberFile() {
+			return Path.of(System.getProperty("user.home"), ".config", "little-chemistry", "exocortex-socket.txt");
+		}
+
+		private static Path rememberedSocket() {
+			try {
+				Path file = rememberFile();
+				if (!Files.isRegularFile(file)) return null;
+				Path socket = Path.of(Files.readString(file, StandardCharsets.UTF_8).strip());
+				return Files.exists(socket) ? socket : null;
+			} catch (IOException | RuntimeException unreadable) {
+				return null;
+			}
+		}
+
+		private static void remember(Path socket) {
+			try {
+				Files.createDirectories(rememberFile().getParent());
+				Files.writeString(rememberFile(), socket.toString() + "\n", StandardCharsets.UTF_8);
+			} catch (IOException ignored) {
+				// Only a cache for launchers whose environment cannot run the wrapper.
+			}
 		}
 
 		private static Path daemonBinary() {
