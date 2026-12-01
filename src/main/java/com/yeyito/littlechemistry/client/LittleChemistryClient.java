@@ -163,12 +163,14 @@ public final class LittleChemistryClient implements ClientModInitializer {
 
 	private static void refreshCreativeTabs(Minecraft client) {
 		CreativeModeTabsAccessor.littleChemistry$setCachedParameters(null);
-		if (client.level != null && client.player != null) {
-			net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(
-					client.level.enabledFeatures(),
-					client.player.canUseGameMasterBlocks(),
-					client.level.registryAccess()
-			);
+		if (client.level != null && client.player != null && net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(
+				client.level.enabledFeatures(),
+				client.player.canUseGameMasterBlocks(),
+				client.level.registryAccess()) && client.getConnection() != null) {
+			// This rebuild consumes the creative screen's own, so refresh its search index the way that screen does.
+			var searchItems = java.util.List.copyOf(net.minecraft.world.item.CreativeModeTabs.searchTab().getDisplayItems());
+			client.getConnection().searchTrees().updateCreativeTooltips(client.level.registryAccess(), searchItems);
+			client.getConnection().searchTrees().updateCreativeTags(searchItems);
 		}
 	}
 

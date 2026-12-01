@@ -8,8 +8,9 @@
 - [x] 6. Tests: hook engine on JDK 26 and Mojang's Java 25, live Exocortex round trip, suite 2 crafted in-game (Springfeather Boots, Necromancer Lantern, Surveyor's Spyglass) and exercised on a dedicated server + remote client, single-player, and a production Fabric server.
 
 - [x] 7. Self-repair: runtime failures (server, single-player, remote clients) go back to the inventing Exocortex conversation; the verified fix is published in place live. Tested by planting a client-side NPE in Springfeather Boots: fixed and live on server and client 15 s after the first error.
-- [ ] 8. JEI-style recipe viewer (branch recipe-viewer, in progress).
+- [x] 8. JEI-style recipe viewer: item list with search, R/U recipes and uses, AI crafting/smelting/workstation tabs, server recipe sync.
 
 # Next
 
 - [ ] Optional full Minecraft source decompile into the shared reference cache so `Grep` reaches classes not yet materialized by `class_source`.
+- [ ] Recipe viewer: cheat/give mode, brewing and anvil tabs, special recipes without display data (dyeing, fireworks), burn time for non-constant fuels.
