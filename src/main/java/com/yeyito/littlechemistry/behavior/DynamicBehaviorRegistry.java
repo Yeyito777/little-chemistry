@@ -45,6 +45,8 @@ public final class DynamicBehaviorRegistry {
 				replacement.put(definition.name(), load(definition.behaviorSource()));
 			} catch (RuntimeException error) {
 				LittleChemistry.LOGGER.error("Could not load generated behavior for {}", definition.name(), error);
+				com.yeyito.littlechemistry.live.FeatureFailures.report(definition.name(),
+						"compiling GeneratedBehaviorImpl when the world loaded", error);
 			}
 		}
 		LOADED.clear();
@@ -438,6 +440,8 @@ public final class DynamicBehaviorRegistry {
 		}
 		String message = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
 		LittleChemistry.LOGGER.error("Disabled generated behavior for {} after a runtime failure", definition.name(), error);
+		com.yeyito.littlechemistry.live.FeatureFailures.report(definition.name(), "content callback (the callback "
+				+ "behavior was disabled until repaired)", error);
 		if (player != null) {
 			player.sendSystemMessage(Component.literal("[Little Chemistry] Disabled broken behavior for " +
 					definition.displayName() + ": " + message).withStyle(ChatFormatting.RED));

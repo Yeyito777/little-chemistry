@@ -43,6 +43,14 @@ public final class LiveClientRuntime {
 	}
 
 	public static void initialize() {
+		com.yeyito.littlechemistry.live.FeatureFailures.setClientSink((name, report) -> {
+			Minecraft client = Minecraft.getInstance();
+			client.execute(() -> {
+				if (client.getConnection() != null && !client.hasSingleplayerServer()) {
+					ClientPlayNetworking.send(new com.yeyito.littlechemistry.network.LiveFailurePayload(name, report));
+				}
+			});
+		});
 		LiveRuntime.setClientBridge(new LiveRuntime.ClientBridge() {
 			@Override
 			public Object create(LiveFeatureContext context, boolean validationOnly) {
@@ -88,6 +96,8 @@ public final class LiveClientRuntime {
 					behaviors.put(name, COMPILED.computeIfAbsent(source, LiveClientRuntime::instantiate));
 				} catch (RuntimeException error) {
 					LittleChemistry.LOGGER.error("Could not compile live feature {} on this client", name, error);
+					com.yeyito.littlechemistry.live.FeatureFailures.report(name,
+							"compiling the live feature on a remote multiplayer client", error);
 				}
 			});
 			client.execute(() -> {

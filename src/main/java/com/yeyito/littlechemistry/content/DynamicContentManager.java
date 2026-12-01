@@ -377,6 +377,38 @@ public final class DynamicContentManager {
 		return definition;
 	}
 
+	/**
+	 * Publishes a repaired behavior for existing content in place: same identity, stacks, blocks, and entities; the new
+	 * behavior (and any live feature) replaces the old one on the server and every client without a reload.
+	 */
+	public synchronized DynamicContentDefinition replaceBehavior(String name, DynamicBehaviorCompiler.Compiled compiled)
+			throws IOException {
+		int index = -1;
+		for (int candidate = 0; candidate < definitions.size(); candidate++) {
+			if (definitions.get(candidate).name().equals(name)) index = candidate;
+		}
+		if (index < 0) throw new IOException("No generated content named " + name);
+		DynamicContentDefinition updated = definitions.get(index).withBehaviorSource(compiled.source());
+		DynamicBehavior behavior = compiled.instantiate();
+		List<DynamicContentDefinition> updatedDefinitions = new ArrayList<>(definitions);
+		updatedDefinitions.set(index, updated);
+		long updatedRevision = revision + 1;
+		DynamicContentPayload updatedPayload = buildPayload(updatedRevision, updatedDefinitions);
+		save(updatedRevision, updatedDefinitions);
+		definitions.set(index, updated);
+		revision = updatedRevision;
+		cachedPayload = updatedPayload;
+		DynamicContentCatalog.replace(definitions);
+		DynamicBehaviorRegistry.install(name, compiled, behavior);
+		broadcast();
+		try {
+			GenerationWorkspace.exportDefinition(generationWorkspaceRoot(), updated);
+		} catch (IOException sourceFailure) {
+			LittleChemistry.LOGGER.warn("Could not update world generation source for {}", name, sourceFailure);
+		}
+		return updated;
+	}
+
 	public boolean containsName(String requestedName) {
 		String name = normalizeIdentifier(normalizeDisplayName(requestedName));
 		return definitions.stream().anyMatch(definition -> definition.name().equals(name));

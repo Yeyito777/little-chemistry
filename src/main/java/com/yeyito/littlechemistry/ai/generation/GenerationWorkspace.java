@@ -87,6 +87,37 @@ public final class GenerationWorkspace implements AutoCloseable {
 		return new GenerationWorkspace(worldRoot, jobRoot, referenceRoot, jobId);
 	}
 
+	/**
+	 * A repair workspace for one published content: its complete published source under {@code <category>/<name>/}
+	 * (plus its textures/particles/helpers), the world's other content under {@code existing/}, and the reference tree.
+	 * {@code jobRoot} may be the original job's path so the original conversation's working directory exists again.
+	 */
+	static GenerationWorkspace openRepair(Path requestedWorldRoot, Path requestedJobRoot, DynamicContentDefinition definition)
+			throws IOException {
+		Path worldRoot = requestedWorldRoot.toAbsolutePath().normalize();
+		Path jobRoot = requestedJobRoot.toAbsolutePath().normalize();
+		Path referenceRoot = worldRoot.resolve("reference");
+		prepareReference(referenceRoot);
+		if (Files.exists(jobRoot)) deleteTree(jobRoot);
+		Files.createDirectories(jobRoot.resolve(".littlechemistry"));
+		for (String directory : SOURCE_DIRECTORIES) Files.createDirectories(jobRoot.resolve(directory));
+		copyExistingSnapshot(worldRoot, jobRoot.resolve("existing"));
+		buildExistingSourcePath(jobRoot.resolve("existing"), jobRoot.resolve(".existing-sourcepath"));
+		copyReferenceIndexes(referenceRoot, jobRoot.resolve("reference"));
+		String category = category(definition.type());
+		for (String directory : SOURCE_DIRECTORIES) {
+			Path published = worldRoot.resolve(directory).resolve(definition.name());
+			if (Files.isDirectory(published)) {
+				copyTree(published, jobRoot.resolve(directory).resolve(definition.name()), MAX_PUBLISHED_FILES,
+						MAX_PUBLISHED_BYTES);
+			}
+		}
+		// The catalog's behavior source is canonical; the published file may predate a previous repair.
+		writeText(jobRoot.resolve(category).resolve(definition.name()).resolve("GeneratedBehaviorImpl.java"),
+				definition.behaviorSource() + "\n");
+		return new GenerationWorkspace(worldRoot, jobRoot, referenceRoot, "repair-" + UUID.randomUUID());
+	}
+
 	Path root() {
 		return jobRoot;
 	}

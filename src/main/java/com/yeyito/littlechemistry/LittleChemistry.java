@@ -146,6 +146,10 @@ public final class LittleChemistry implements ModInitializer {
 		});
 		ServerLifecycleEvents.SERVER_STARTED.register(DynamicContentManager::start);
 		ServerLifecycleEvents.SERVER_STARTED.register(AiCraftingManager::start);
+		ServerLifecycleEvents.SERVER_STARTING.register(
+				com.yeyito.littlechemistry.ai.generation.LiveRepairService::start);
+		ServerLifecycleEvents.SERVER_STOPPING.register(
+				com.yeyito.littlechemistry.ai.generation.LiveRepairService::stop);
 		ServerLifecycleEvents.SERVER_STOPPING.register(ContentGenerationService::cancelForServer);
 		ServerLifecycleEvents.SERVER_STOPPING.register(AiCraftingManager::stop);
 		ServerLifecycleEvents.SERVER_STOPPED.register(DynamicContentManager::stop);

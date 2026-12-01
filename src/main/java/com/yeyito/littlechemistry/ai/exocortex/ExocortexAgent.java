@@ -74,25 +74,75 @@ public final class ExocortexAgent {
 		try {
 			conversationId = create();
 			LOGGER.info("Exocortex conversation {} ({} {} effort)", conversationId, options.model(), options.effort());
-			String text = prompt;
-			for (int turn = 1; ; turn++) {
-				JsonObject result = turn(text);
-				String stop = ExocortexConnection.string(result, "stopReason");
-				String finalText = ExocortexConnection.string(result, "text");
-				if (finished.getAsBoolean()) return new Result(conversationId, finalText, turn);
-				if ("error".equals(stop)) {
-					throw new IOException("The model turn failed: " + ExocortexConnection.string(result, "error"));
-				}
-				if ("aborted".equals(stop)) throw new IOException("The model turn was aborted");
-				if (turn > maxFollowUps) {
-					throw new IOException(options.model() + " ended " + turn + " turns without finishing the job");
-				}
-				text = followUp;
-			}
+			return turns(prompt, finished, followUp, maxFollowUps);
 		} finally {
-			ExocortexConnection current = connection;
-			if (current != null) current.close();
+			close();
 		}
+	}
+
+	/** The saved conversation no longer exists in Exocortex (deleted), so a caller can start a new one. */
+	public static final class ConversationGoneException extends IOException {
+		public ConversationGoneException(String message) {
+			super(message);
+		}
+	}
+
+	/**
+	 * Continues an existing saved app conversation of this app: becomes its owner, replaces its app tools with
+	 * {@link Options#appTools()}, and runs turns exactly like {@link #run}.
+	 */
+	public Result resume(String existingConversationId, String prompt, BooleanSupplier finished, String followUp,
+			int maxFollowUps) throws IOException, InterruptedException {
+		conversationId = existingConversationId;
+		connection = ExocortexConnection.open(null, this::onEvent, error -> {
+		});
+		try {
+			JsonObject attach = new JsonObject();
+			attach.addProperty("type", "attach_app_conversation");
+			attach.addProperty("convId", existingConversationId);
+			JsonObject tools = new JsonObject();
+			tools.add("app", options.appTools() == null ? new JsonArray() : options.appTools());
+			attach.add("tools", tools);
+			JsonObject answer = await(connection.request(attach), 30);
+			if (!"app_conversation_attached".equals(ExocortexConnection.string(answer, "type"))) {
+				throw new ConversationGoneException("Could not continue conversation " + existingConversationId + ": "
+						+ ExocortexConnection.string(answer, "message"));
+			}
+			if (answer.getAsJsonObject("conversation") instanceof JsonObject info && info.has("streaming")
+					&& info.get("streaming").getAsBoolean()) {
+				throw new IOException("Conversation " + existingConversationId + " is still running a turn");
+			}
+			LOGGER.info("Continuing Exocortex conversation {}", existingConversationId);
+			return turns(prompt, finished, followUp, maxFollowUps);
+		} finally {
+			close();
+		}
+	}
+
+	private Result turns(String prompt, BooleanSupplier finished, String followUp, int maxFollowUps)
+			throws IOException, InterruptedException {
+		String text = prompt;
+		for (int turn = 1; ; turn++) {
+			JsonObject result = turn(text);
+			String stop = ExocortexConnection.string(result, "stopReason");
+			String finalText = ExocortexConnection.string(result, "text");
+			if (finished.getAsBoolean()) return new Result(conversationId, finalText, turn);
+			if ("error".equals(stop)) {
+				throw new IOException("The model turn failed: " + ExocortexConnection.string(result, "error"));
+			}
+			if ("aborted".equals(stop)) throw new IOException("The model turn was aborted");
+			if (turn > maxFollowUps) {
+				throw new IOException(options.model() + " ended " + turn + " turns without finishing the job");
+			}
+			text = followUp;
+		}
+	}
+
+	private void close() {
+		ExocortexConnection current = connection;
+		if (current == null) return;
+		if ("ephemeral".equals(options.lifetime())) current.endSession();
+		else current.close();
 	}
 
 	private String create() throws IOException, InterruptedException {

@@ -1,0 +1,294 @@
+package com.yeyito.littlechemistry.ai.generation;
+
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent;
+import com.yeyito.littlechemistry.behavior.DynamicBehaviorCompiler;
+import com.yeyito.littlechemistry.content.DynamicContentDefinition;
+import com.yeyito.littlechemistry.content.DynamicContentManager;
+import com.yeyito.littlechemistry.live.LiveRuntime;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
+
+/**
+ * Repairs generated content the moment it fails at runtime: the error goes back to the Exocortex conversation that
+ * invented it (or a new one), the model fixes and verifies {@code GeneratedBehaviorImpl}, and the fixed behavior is
+ * published in place for the server and every client.
+ */
+public final class LiveRepairService {
+	private static final Logger LOGGER = LoggerFactory.getLogger("little_chemistry/repair");
+	private static final int MAX_REPAIRS = 3;
+	private static final long REPAIR_WINDOW_MILLIS = 20 * 60_000L;
+	private static final int MAX_FOLLOW_UPS = 3;
+	private static final ExecutorService EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
+	private static final com.google.gson.Gson PRETTY = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+	private static final String SYSTEM_PROMPT = """
+			You are Little Chemistry's repair agent inside a live Minecraft 26.3 game. Generated content that another agent
+			invented failed at runtime. Your working directory is a repair workspace holding that content's complete
+			published source under `<category>/<name>/`, the world's other content under read-only `existing/`, and
+			`reference/` (API.md, contracts/, classes/INDEX.txt; decompile any runtime class with `class_source`).
+			Fix the cause in `<category>/<name>/GeneratedBehaviorImpl.java`, keeping the content's intended behavior. Read
+			exact Minecraft source instead of guessing. Call `verify` until it succeeds; it compiles the behavior, dry-runs
+			any LiveFeature, and publishes the fix live. Then end your turn with one short sentence.
+			""";
+	private static final String FOLLOW_UP = """
+			The repair is not finished: `verify` has not succeeded yet. Continue in this workspace and call `verify` \
+			until it succeeds.""";
+
+	private static volatile LiveRepairService active;
+
+	private final MinecraftServer server;
+	private final Set<String> running = ConcurrentHashMap.newKeySet();
+	private final Map<String, Deque<Long>> attempts = new ConcurrentHashMap<>();
+	private final Map<String, Future<?>> tasks = new ConcurrentHashMap<>();
+
+	private LiveRepairService(MinecraftServer server) {
+		this.server = server;
+	}
+
+	public static void start(MinecraftServer server) {
+		LiveRepairService service = new LiveRepairService(server);
+		active = service;
+		LiveRuntime.setRepairSink(service::failed);
+	}
+
+	public static void stop(MinecraftServer server) {
+		LiveRepairService service = active;
+		if (service == null || service.server != server) return;
+		active = null;
+		LiveRuntime.setRepairSink(null);
+		service.tasks.values().forEach(task -> task.cancel(true));
+	}
+
+	/** True while a repair for this content is running (used by tests and status). */
+	public static boolean repairing(String name) {
+		LiveRepairService service = active;
+		return service != null && service.running.contains(name);
+	}
+
+	private void failed(String name, String report) {
+		if (!server.isRunning()) return;
+		if (!running.add(name)) {
+			LOGGER.info("{} failed again while its repair is running; the running repair continues", name);
+			return;
+		}
+		Deque<Long> history = attempts.computeIfAbsent(name, ignored -> new ArrayDeque<>());
+		long now = System.currentTimeMillis();
+		synchronized (history) {
+			while (!history.isEmpty() && now - history.peekFirst() > REPAIR_WINDOW_MILLIS) history.removeFirst();
+			if (history.size() >= MAX_REPAIRS) {
+				running.remove(name);
+				notifyPlayers(Component.literal("[Little Chemistry] " + name + " keeps failing after " + MAX_REPAIRS
+						+ " repairs; leaving it as is.").withStyle(ChatFormatting.RED));
+				return;
+			}
+			history.addLast(now);
+		}
+		tasks.put(name, EXECUTOR.submit(() -> {
+			try {
+				repair(name, report);
+			} catch (InterruptedException interrupted) {
+				Thread.currentThread().interrupt();
+			} catch (Throwable failure) {
+				LOGGER.error("Repair of {} failed", name, failure);
+				notifyPlayers(Component.literal("[Little Chemistry] Could not repair " + name + ": "
+						+ firstLine(failure.getMessage())).withStyle(ChatFormatting.RED));
+			} finally {
+				running.remove(name);
+				tasks.remove(name);
+			}
+		}));
+	}
+
+	private void repair(String name, String report) throws Exception {
+		DynamicContentManager manager = DynamicContentManager.active();
+		if (manager == null) return;
+		DynamicContentDefinition definition = manager.findDefinition(LittleChemistry.id(name));
+		if (definition == null) return;
+		notifyPlayers(Component.literal("[Little Chemistry] ").withStyle(ChatFormatting.AQUA)
+				.append(Component.literal(definition.displayName() + " failed (" + firstLine(report) + "). "
+						+ ExocortexAgent.MODEL_DISPLAY_NAME + " is repairing it…").withStyle(ChatFormatting.GRAY)));
+		Path worldRoot = manager.generationWorkspaceRoot().toAbsolutePath().normalize();
+		Path jobs = worldRoot.resolve(".jobs");
+		ConversationLedger.Entry entry = ConversationLedger.find(worldRoot, name);
+		Path jobRoot = entry != null && entry.jobRoot().normalize().startsWith(jobs)
+				? entry.jobRoot() : jobs.resolve("repair-" + UUID.randomUUID());
+		String category = GenerationWorkspace.category(definition.type());
+		String behaviorPath = category + "/" + name + "/GeneratedBehaviorImpl.java";
+		AtomicReference<DynamicBehaviorCompiler.Compiled> staged = new AtomicReference<>();
+		try (GenerationWorkspace workspace = GenerationWorkspace.openRepair(worldRoot, jobRoot, definition)) {
+			ExocortexAgent.ToolExecutor tools = (tool, input) -> switch (tool) {
+				case "verify" -> verify(workspace, definition, behaviorPath, staged);
+				case "class_source" -> classSource(workspace, input);
+				case "contract" -> ExocortexAgent.ToolOutput.ok(GenerationContracts.liveContract());
+				default -> ExocortexAgent.ToolOutput.error("Unknown repair tool: " + tool);
+			};
+			String prompt = prompt(definition, behaviorPath, report);
+			ExocortexAgent.Result result = null;
+			if (entry != null && jobRoot.equals(entry.jobRoot())) {
+				try {
+					result = agent(definition, workspace, tools).resume(entry.conversationId(), prompt,
+							() -> staged.get() != null, FOLLOW_UP, MAX_FOLLOW_UPS);
+				} catch (ExocortexAgent.ConversationGoneException gone) {
+					LOGGER.info("Original conversation for {} is gone; repairing in a new one", name);
+				}
+			}
+			if (result == null) {
+				result = agent(definition, workspace, tools).run(prompt, () -> staged.get() != null, FOLLOW_UP,
+						MAX_FOLLOW_UPS);
+				ConversationLedger.record(worldRoot, name, result.conversationId(), jobRoot);
+			}
+			DynamicBehaviorCompiler.Compiled fixed = staged.get();
+			if (fixed == null) throw new IOException("The repair ended without a verified fix");
+			CompletableFuture<DynamicContentDefinition> published = new CompletableFuture<>();
+			server.execute(() -> {
+				try {
+					published.complete(manager.replaceBehavior(name, fixed));
+				} catch (Throwable failure) {
+					published.completeExceptionally(failure);
+				}
+			});
+			published.get();
+			LOGGER.info("Repaired {} through conversation {}", name, result.conversationId());
+			notifyPlayers(Component.literal("[Little Chemistry] ").withStyle(ChatFormatting.AQUA)
+					.append(Component.literal("Repaired " + definition.displayName() + "; the fix is live.")
+							.withStyle(ChatFormatting.GREEN)));
+		}
+	}
+
+	private static ExocortexAgent agent(DynamicContentDefinition definition, GenerationWorkspace workspace,
+			ExocortexAgent.ToolExecutor tools) {
+		return new ExocortexAgent(new ExocortexAgent.Options("Repair " + definition.displayName(), SYSTEM_PROMPT,
+				workspace.root(), ContentGenerationAgent.BUILTIN_TOOLS, toolDefinitions(), ExocortexAgent.MODEL,
+				ExocortexAgent.EFFORT, "saved"), tools);
+	}
+
+	static JsonArray toolDefinitions() {
+		JsonObject empty = new JsonObject();
+		empty.addProperty("type", "object");
+		JsonObject classSchema = new JsonObject();
+		classSchema.addProperty("type", "object");
+		JsonObject properties = new JsonObject();
+		JsonObject className = new JsonObject();
+		className.addProperty("type", "string");
+		properties.add("class", className);
+		classSchema.add("properties", properties);
+		JsonArray required = new JsonArray();
+		required.add("class");
+		classSchema.add("required", required);
+		JsonArray tools = new JsonArray();
+		tools.add(ExocortexAgent.tool("verify", "Compile the repaired GeneratedBehaviorImpl, validate it against the "
+				+ "content, dry-run any LiveFeature (resolving every hook target), and on success publish the fix live "
+				+ "to the server and every client. Repair every diagnostic and call again until it succeeds.",
+				empty, 600_000));
+		tools.add(ExocortexAgent.tool("class_source", "Decompile one runtime class (binary name, e.g. "
+				+ "net.minecraft.world.entity.LivingEntity) into reference/classes/<package path>.java and return that "
+				+ "path; then Read or Grep it.", classSchema, 120_000));
+		tools.add(ExocortexAgent.tool("contract", "Return the live-feature contract (reference/contracts/live.md).",
+				empty.deepCopy(), 30_000));
+		return tools;
+	}
+
+	private static ExocortexAgent.ToolOutput verify(GenerationWorkspace workspace, DynamicContentDefinition definition,
+			String behaviorPath, AtomicReference<DynamicBehaviorCompiler.Compiled> staged) {
+		try {
+			Path file = workspace.root().resolve(behaviorPath);
+			if (!Files.isRegularFile(file)) return ExocortexAgent.ToolOutput.error("Missing " + behaviorPath);
+			DynamicBehaviorCompiler.Compiled compiled = workspace.compileBehavior(
+					Files.readString(file, StandardCharsets.UTF_8));
+			WorkspaceGenerationVerifier.validateCapabilities(definition.type(), compiled.source());
+			definition.withBehaviorSource(compiled.source());
+			WorkspaceGenerationVerifier.validateLiveFeature(definition.name(), compiled);
+			staged.set(compiled);
+			JsonObject output = new JsonObject();
+			output.addProperty("ok", true);
+			output.addProperty("verified", true);
+			output.addProperty("message", "Compiled and validated; the fix is being published live now. "
+					+ "End your turn with one short sentence.");
+			return ExocortexAgent.ToolOutput.ok(PRETTY.toJson(output));
+		} catch (Exception | LinkageError error) {
+			JsonObject output = new JsonObject();
+			output.addProperty("ok", false);
+			output.addProperty("code", "VERIFICATION_FAILED");
+			output.addProperty("message", error.getMessage() == null ? error.toString() : error.getMessage());
+			return ExocortexAgent.ToolOutput.error(PRETTY.toJson(output));
+		}
+	}
+
+	private static ExocortexAgent.ToolOutput classSource(GenerationWorkspace workspace, JsonObject input) {
+		try {
+			String className = input.has("class") ? input.get("class").getAsString().strip() : "";
+			if (!className.matches("[A-Za-z_$][A-Za-z0-9_$.]{0,510}")) {
+				return ExocortexAgent.ToolOutput.error("class must be a binary Java class name");
+			}
+			String outer = className.contains("$") ? className.substring(0, className.indexOf('$')) : className;
+			String relative = "reference/classes/" + outer.replace('.', '/') + ".java";
+			workspace.materializeReference(relative);
+			if (!Files.isRegularFile(workspace.resolve(relative))) {
+				return ExocortexAgent.ToolOutput.error("No runtime class named " + className);
+			}
+			return ExocortexAgent.ToolOutput.ok("{\"ok\":true,\"path\":\"" + relative + "\"}");
+		} catch (IOException | RuntimeException error) {
+			return ExocortexAgent.ToolOutput.error(error.getMessage());
+		}
+	}
+
+	private static String prompt(DynamicContentDefinition definition, String behaviorPath, String report) {
+		return """
+				Your generated content "%s" (`%s`, %s) failed in the running game:
+
+				```
+				%s
+				```
+
+				This working directory is a repair workspace: `%s` is its current published behavior (the catalog's \
+				canonical source), next to its factory and assets; the factory, textures, and definition stay as they \
+				are. Find the cause (read the exact Minecraft source around the failing frames with `class_source`), fix \
+				`GeneratedBehaviorImpl.java` while keeping the intended behavior, and call `verify` until it succeeds. \
+				`verify` publishes the fix live to the server and every client; the content's items, blocks, and \
+				entities keep working without a reload.""".formatted(definition.displayName(), definition.name(),
+				definition.type().serializedName(), report.strip(), behaviorPath);
+	}
+
+	private void notifyPlayers(Component message) {
+		server.execute(() -> {
+			for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+				if (server.isSingleplayer() || server.getPlayerList().isOp(player.nameAndId())) {
+					player.sendSystemMessage(message);
+				}
+			}
+		});
+	}
+
+	private static String firstLine(String text) {
+		if (text == null || text.isBlank()) return "unknown error";
+		for (String line : text.strip().split("\n")) {
+			String trimmed = line.strip();
+			if (trimmed.startsWith("Where:") || trimmed.startsWith("Thread:") || trimmed.startsWith("Reported by")) continue;
+			return trimmed.length() > 140 ? trimmed.substring(0, 139) + "…" : trimmed;
+		}
+		return text.strip();
+	}
+}

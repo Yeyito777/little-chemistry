@@ -185,7 +185,8 @@ public final class LiveFeatureContext implements Live, HookOwner {
 	}
 
 	void reportFailure(String where, Throwable failure) {
-		if (!enabled) return;
+		if (!enabled || validationOnly) return;
+		FeatureFailures.report(name, "live feature " + where, failure);
 		boolean disable;
 		synchronized (recentFailures) {
 			long now = System.nanoTime();

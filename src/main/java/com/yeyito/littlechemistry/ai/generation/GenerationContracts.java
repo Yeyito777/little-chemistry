@@ -271,6 +271,10 @@ final class GenerationContracts {
 	private GenerationContracts() {
 	}
 
+	static String liveContract() {
+		return LIVE.content();
+	}
+
 	static List<Contract> documents() {
 		return List.of(ITEM, BLOCK, ARMOR, ENTITY, WORKSTATION, PROJECTILE, STORAGE, PARTICLES, LIVE, REJECTION);
 	}

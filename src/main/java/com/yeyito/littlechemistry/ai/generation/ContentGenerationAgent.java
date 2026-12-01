@@ -109,6 +109,11 @@ public final class ContentGenerationAgent {
 				ExocortexAgent.Result result = agent.run(request.userPrompt(initialReferences),
 						() -> staged.get() != null || rejected.get() != null, FOLLOW_UP, MAX_FOLLOW_UPS);
 				LOGGER.info("Generation conversation {} finished after {} turn(s)", result.conversationId(), result.turns());
+				WorkspaceGenerationVerifier.VerifiedGeneration verified = staged.get();
+				if (verified != null) {
+					ConversationLedger.record(workspace.worldRoot(), DynamicContentManager.normalizeIdentifier(
+							verified.displayName()), result.conversationId(), workspace.root());
+				}
 			} catch (IOException | InterruptedException | RuntimeException failure) {
 				WorkspaceGenerationVerifier.VerifiedGeneration pending = staged.get();
 				if (pending != null) GenerationWorkspace.discardPending(pending.content());

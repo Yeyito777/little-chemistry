@@ -78,9 +78,22 @@ hook names are the Mojang names generated code reads in decompiled source.
 
 A feature's `enable` runs once per game process: on the server or single-player host when the world loads or the content
 is invented, and on each remote multiplayer client, which compiles the definition's behavior source it already receives.
-`verify` dry-runs `enable` and resolves every hook target before anything is attached. Handler exceptions are caught and
-logged; a feature failing 40 times in 10 seconds is switched off and operators are told. `/littlechemistry live` lists
+`verify` dry-runs `enable` and resolves every hook target before anything is attached. `/littlechemistry live` lists
 live features and whether the hook agent is attached.
+
+### Self-repair
+
+Generated content repairs itself the moment it fails. Any exception in a live hook, tick, key, HUD, or message handler,
+a failing `enable`, a content callback that throws, or behavior source that no longer compiles is caught (the game keeps
+running), batched for 1.5 seconds into one report with its stack trace, and handed to the server; a remote multiplayer
+client sends its report to the server (`little_chemistry:live_failure`). The server reopens the Exocortex conversation
+that invented the content (recorded in `generation-workspace/.conversations.json`, recreating its job directory as a
+repair workspace with the published source) and sends the error. Opus fixes `GeneratedBehaviorImpl.java` and calls
+`verify`, which compiles it, dry-runs any live feature, and publishes the new behavior in place: same content id,
+stacks, blocks, and entities, replaced on the server and every client without a reload. Players with operator rights
+see "is repairing it…" and "the fix is live". If the original conversation is gone, a new one does the repair. One repair
+runs per content at a time, at most three per content in 20 minutes. Until it is fixed, a feature failing 40 times in
+10 seconds is switched off.
 
 ## Custom workstations
 

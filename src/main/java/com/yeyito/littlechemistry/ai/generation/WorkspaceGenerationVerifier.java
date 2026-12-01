@@ -126,7 +126,7 @@ final class WorkspaceGenerationVerifier {
 	 * Dry-runs {@code LiveFeature.enable} against a recording {@code Live}: every hook target must exist and every
 	 * registration must be well formed. Nothing is attached and no callback runs.
 	 */
-	private static void validateLiveFeature(String identifier, DynamicBehaviorCompiler.Compiled compiled) {
+	static void validateLiveFeature(String identifier, DynamicBehaviorCompiler.Compiled compiled) {
 		if (!DynamicBehaviorSource.capabilities(compiled.source()).contains(DynamicBehaviorCapability.LIVE)) return;
 		try {
 			com.yeyito.littlechemistry.live.LiveRuntime.validate(identifier, compiled.constructor().newInstance());
@@ -611,7 +611,7 @@ final class WorkspaceGenerationVerifier {
 		}
 	}
 
-	private static void validateCapabilities(DynamicContentType type, String behaviorSource) {
+	static void validateCapabilities(DynamicContentType type, String behaviorSource) {
 		Set<DynamicBehaviorCapability> capabilities = DynamicBehaviorSource.capabilities(behaviorSource);
 		EnumSet<DynamicBehaviorCapability> invalid = EnumSet.noneOf(DynamicBehaviorCapability.class);
 		for (DynamicBehaviorCapability capability : capabilities) {

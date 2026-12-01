@@ -49,6 +49,17 @@ public final class LiveRuntime {
 				LiveMessagePayload.MAX_BYTES);
 		PayloadTypeRegistry.clientboundPlay().registerLarge(LiveMessagePayload.TYPE, LiveMessagePayload.CODEC,
 				LiveMessagePayload.MAX_BYTES);
+		PayloadTypeRegistry.serverboundPlay().registerLarge(com.yeyito.littlechemistry.network.LiveFailurePayload.TYPE,
+				com.yeyito.littlechemistry.network.LiveFailurePayload.CODEC,
+				com.yeyito.littlechemistry.network.LiveFailurePayload.MAX_REPORT * 4 + 1024);
+		ServerPlayNetworking.registerGlobalReceiver(com.yeyito.littlechemistry.network.LiveFailurePayload.TYPE,
+				(payload, context) -> {
+					FeatureFailures.Sink sink = serverSink;
+					if (sink != null) {
+						sink.failed(payload.name(), "Reported by remote client " + context.player().getPlainTextName()
+								+ "\n" + payload.report());
+					}
+				});
 		ServerPlayNetworking.registerGlobalReceiver(LiveMessagePayload.TYPE, (payload, context) -> {
 			LiveFeatureContext feature = context(payload.feature());
 			if (feature != null) feature.receiveFromClient(context.player(), payload.channel(), payload.message());
@@ -64,6 +75,14 @@ public final class LiveRuntime {
 
 	public static MinecraftServer server() {
 		return server;
+	}
+
+	private static volatile FeatureFailures.Sink serverSink;
+
+	/** The server's repair entry point, also used for failures that remote clients report. */
+	public static void setRepairSink(FeatureFailures.Sink sink) {
+		serverSink = sink;
+		FeatureFailures.setServerSink(sink);
 	}
 
 	public static void setClientBridge(ClientBridge bridge) {
@@ -122,6 +141,7 @@ public final class LiveRuntime {
 			return new Active(side, feature, context, false);
 		} catch (Throwable failure) {
 			LiveLog.LOGGER.error("Could not enable live feature {}", name, failure);
+			FeatureFailures.report(name, "LiveFeature.enable (" + side.name().toLowerCase() + " side)", failure);
 			notifyOperators("Live feature " + name + " could not be enabled: " + failure.getMessage());
 			disableContext(context);
 			return new Active(side, feature, context, true);

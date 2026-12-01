@@ -283,6 +283,13 @@ public record DynamicContentDefinition(
 			DynamicParticleDefinition.validateWorkstationParticles(workstation, customParticles);
 		}
 
+	/** The same content with a new generated behavior (a repair); validates like any definition. */
+	public DynamicContentDefinition withBehaviorSource(String source) {
+		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
+				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, source, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry);
+	}
+
 	public String idPath() {
 		return name;
 	}

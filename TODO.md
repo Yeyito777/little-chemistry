@@ -7,7 +7,9 @@
 - [x] 5. Generation through the Exocortex app API on Opus 5.5 (high): Claude Code's built-in tools in the job workspace plus game-answered `contract`, `class_source`, `read_texture`, `read_entity_reference`, `verify`; `verify` dry-runs live features.
 - [x] 6. Tests: hook engine on JDK 26 and Mojang's Java 25, live Exocortex round trip, suite 2 crafted in-game (Springfeather Boots, Necromancer Lantern, Surveyor's Spyglass) and exercised on a dedicated server + remote client, single-player, and a production Fabric server.
 
+- [x] 7. Self-repair: runtime failures (server, single-player, remote clients) go back to the inventing Exocortex conversation; the verified fix is published in place live. Tested by planting a client-side NPE in Springfeather Boots: fixed and live on server and client 15 s after the first error.
+- [ ] 8. JEI-style recipe viewer (branch recipe-viewer, in progress).
+
 # Next
 
-- [ ] Repair loop: when a live feature is auto-disabled or fails to enable, continue its saved Exocortex conversation with the error and publish the fixed version in place.
 - [ ] Optional full Minecraft source decompile into the shared reference cache so `Grep` reaches classes not yet materialized by `class_source`.
