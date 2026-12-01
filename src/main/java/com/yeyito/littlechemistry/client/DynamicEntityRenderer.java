@@ -79,7 +79,7 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 		if (!ready || state.profile.usesVanillaModel() || (state.isInvisible && !state.appearsGlowing())) return;
 
 		poseStack.pushPose();
-		poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - state.bodyRot));
+		poseStack.rotateDegrees(Axis.YP, 180.0F - state.bodyRot);
 		if (state.flying) {
 			poseStack.translate(0.0F, Mth.sin(state.ageInTicks * 0.15F) * 0.05F, 0.0F);
 		}
@@ -96,7 +96,7 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 									pose, vertices, state.lightCoords));
 				} else if (!state.isInvisibleToPlayer) {
 					nodes.order(order++).submitCustomGeometry(poseStack,
-							RenderTypes.entityTranslucentCullItemTarget(textureLocation),
+							RenderTypes.entityTranslucentCull(textureLocation),
 							(pose, vertices) -> renderGeometry(definition.entityModel().geometry(), textureId,
 									pose, vertices, state.lightCoords));
 				}
@@ -190,6 +190,11 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 
 		@Override public VertexConsumer setUv2(int u, int v) {
 			delegate.setUv2(u, v);
+			return this;
+		}
+
+		@Override public VertexConsumer setUv3(float u, float v) {
+			delegate.setUv3(u, v);
 			return this;
 		}
 

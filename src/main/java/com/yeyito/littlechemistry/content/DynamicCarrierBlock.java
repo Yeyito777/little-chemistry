@@ -384,7 +384,7 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 	}
 
 	@Override
-	public void playerDestroy(Level level, Player player, BlockPos position, BlockState state,
+	public void playerDestroy(ServerLevel level, ServerPlayer player, BlockPos position, BlockState state,
 			BlockEntity blockEntity, ItemStack destroyedWith) {
 		if (blockEntity instanceof DynamicBlockEntity member
 				&& !member.assemblyOffset().equals(BlockPos.ZERO)) return;
@@ -397,9 +397,8 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 			player.awardStat(Stats.BLOCK_MINED.get(this));
 			player.causeFoodExhaustion(0.005F);
 		}
-		if (definition != null && level instanceof ServerLevel serverLevel
-				&& player instanceof ServerPlayer serverPlayer) {
-			DynamicBehaviorRegistry.brokenBlock(definition, serverLevel, serverPlayer, position, state, destroyedWith);
+		if (definition != null) {
+			DynamicBehaviorRegistry.brokenBlock(definition, level, player, position, state, destroyedWith);
 		}
 	}
 

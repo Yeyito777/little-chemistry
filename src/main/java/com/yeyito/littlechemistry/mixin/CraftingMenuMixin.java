@@ -125,8 +125,8 @@ public abstract class CraftingMenuMixin extends AbstractCraftingMenu implements 
 			if (!carried.isEmpty()) {
 				boolean removed = player.isRemoved()
 						&& player.getRemovalReason() != Entity.RemovalReason.CHANGED_DIMENSION;
-				if (removed || serverPlayer.hasDisconnected()) player.drop(carried, false);
-				else player.getInventory().placeItemBackInInventory(carried);
+				if (removed || serverPlayer.hasDisconnected()) player.drop(carried, false, net.minecraft.util.Prediction.SERVER_ONLY);
+				else player.getInventory().placeItemBackInInventory(carried, net.minecraft.util.Prediction.SERVER_ONLY);
 				this.setCarried(ItemStack.EMPTY);
 			}
 		}

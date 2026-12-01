@@ -1580,7 +1580,7 @@ public final class AiCraftingManager {
 			int moved = Math.min(remaining.getCount(), remaining.getMaxStackSize());
 			inventory.setItem(slot, remaining.split(moved));
 		}
-		if (!remaining.isEmpty()) inventory.player.drop(remaining, false);
+		if (!remaining.isEmpty()) inventory.player.drop(remaining, false, net.minecraft.util.Prediction.SERVER_ONLY);
 	}
 
 	private static NonNullList<ItemStack> portableItems(ItemStack carrier) {

@@ -37,29 +37,22 @@ public final class DynamicSpecialItemRenderer implements SpecialModelRenderer<Dy
 			return;
 		}
 		boolean[] opaquePixels = RuntimeTextureStore.opaquePixels(argument.textureHash());
+		// 26.3 fuses the enchantment glint into the item pipelines, so foil selects the glint variant of each pass.
 		if (argument.block() && argument.blockModel() != null) {
 			int order = 0;
 			for (var texture : argument.blockModel().textures()) {
 				String textureId = texture.id();
+				Identifier location = RuntimeTextureStore.texture(texture.hash());
 				nodes.order(order++).submitCustomGeometry(poseStack,
-						RenderTypes.entityCutout(RuntimeTextureStore.texture(texture.hash())),
+						hasFoil ? RenderTypes.itemCutoutGlintSpecial(location) : RenderTypes.entityCutout(location),
 						(pose, vertices) -> renderBlockModel(argument, textureId, pose, vertices, light, overlay));
 			}
 		} else {
 			Identifier texture = RuntimeTextureStore.texture(argument.textureHash());
-			var baseRenderType = argument.block()
-					? RenderTypes.entityCutout(texture)
-					: RenderTypes.entityCutoutCull(texture);
+			var baseRenderType = hasFoil ? RenderTypes.itemCutoutGlintSpecial(texture)
+					: argument.block() ? RenderTypes.entityCutout(texture) : RenderTypes.entityCutoutCull(texture);
 			nodes.order(0).submitCustomGeometry(poseStack, baseRenderType, (pose, vertices) -> {
 				if (argument.block()) renderBlock(argument.blockShape(), pose, vertices, light, overlay);
-				else DynamicGeometry.item(pose, vertices, light, overlay, opaquePixels);
-			});
-		}
-		if (hasFoil) {
-			int glintOrder = argument.blockModel() == null ? 1 : argument.blockModel().textures().size();
-			nodes.order(glintOrder).submitCustomGeometry(poseStack, RenderTypes.entityGlint(), (pose, vertices) -> {
-				if (argument.block() && argument.blockModel() != null) renderBlockModel(argument, null, pose, vertices, light, overlay);
-				else if (argument.block()) renderBlock(argument.blockShape(), pose, vertices, light, overlay);
 				else DynamicGeometry.item(pose, vertices, light, overlay, opaquePixels);
 			});
 		}
