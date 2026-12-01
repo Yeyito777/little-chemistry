@@ -25,8 +25,9 @@ record GenerationRequest(
 			block when opening an inventory is primary. Do not substitute a cosmetic or unrelated passive effect for the natural
 			interaction. Record capability `ordinary` for ordinary items/blocks, `storage` for native containers,
 			`projectile_weapon` for bows/crossbows, and the matching `workstation`, `armor`, or `entity` capability otherwise. Select
-			first; the tool that observes `.littlechemistry/result.json` returns only that focused implementation contract. Follow it
-			before authoring source instead of reading unrelated capability documentation.
+			first, then call the `contract` tool, which returns only that focused implementation contract. Follow it before
+			authoring source instead of reading unrelated capability documentation. Any result may also change the game itself
+			through a live feature (reference/contracts/live.md) when its concept naturally reaches beyond its own callbacks.
 			""";
 	private static final String TEXTURE_DIRECTION = """
 			The separate recipe-item texture section below contains exact textual artwork for every provided ingredient, including
@@ -173,14 +174,14 @@ record GenerationRequest(
 			if (fixedType == DynamicContentType.ITEM) {
 				prompt.append("Before coding, classify the item's native capability by writing ")
 						.append("`{\"kind\":\"item\",\"capability\":\"ordinary|storage|projectile_weapon\"}` to ")
-						.append("`.littlechemistry/result.json`. The observing tool returns only that focused contract; follow it ")
-						.append("before authoring source.\n\n");
+						.append("`.littlechemistry/result.json`. Then call the `contract` tool and follow the focused ")
+						.append("contract it returns before authoring source.\n\n");
 			} else if (fixedType == DynamicContentType.BLOCK) {
 				prompt.append("Before coding, classify the requested block by writing one of ")
 						.append("`{\"kind\":\"block\",\"capability\":\"ordinary|storage\"}` or ")
 						.append("`{\"kind\":\"workstation\",\"capability\":\"workstation\"}` to ")
 						.append("`.littlechemistry/result.json`. Use workstation for a functional machine or crafting/processing ")
-						.append("bench. The observing tool returns only that focused contract; follow it before authoring source.\n\n");
+						.append("bench. Then call the `contract` tool and follow the focused contract it returns before authoring source.\n\n");
 				} else {
 					GenerationContracts.Contract contract = GenerationContracts.fixedContract(this);
 					prompt.append("The already selected focused implementation contract follows; do not read unrelated contracts:\n\n")

@@ -1,7 +1,6 @@
 package com.yeyito.littlechemistry.ai.generation;
 
 import com.google.gson.JsonObject;
-import com.yeyito.littlechemistry.ai.OpenAiClient;
 import com.yeyito.littlechemistry.content.DynamicArmorSlot;
 import com.yeyito.littlechemistry.content.DynamicContentType;
 import com.yeyito.littlechemistry.content.GeneratedContentSpec;
@@ -13,10 +12,7 @@ import java.util.List;
 
 /** Generates recipe choice, process data, content source, visuals, and behavior in one generalist workspace pass. */
 public final class RecipeGenerationAgent {
-	private final OpenAiClient openAi;
-
-	public RecipeGenerationAgent(OpenAiClient openAi) {
-		this.openAi = openAi;
+	public RecipeGenerationAgent() {
 	}
 
 	public GeneratedRecipe generate(JsonObject recipeContext) throws IOException, InterruptedException {
@@ -29,16 +25,16 @@ public final class RecipeGenerationAgent {
 		return generate(recipeContext, workstationPolicy, recipeDataSchema, null);
 	}
 
-	/** Generates a complete recipe and optionally exports its terminal native conversation for a test-suite run. */
+	/** Generates a complete recipe; the Exocortex conversation itself is the log (apps/little-chemistry/). */
 	public GeneratedRecipe generate(JsonObject recipeContext, String workstationPolicy, JsonObject recipeDataSchema,
-			ExocortexConversationExporter conversationExporter) throws IOException, InterruptedException {
+			Object unusedExporter) throws IOException, InterruptedException {
 		if (recipeContext == null) throw new IllegalArgumentException("Recipe context is required");
 		if ((workstationPolicy == null) != (recipeDataSchema == null)) {
 			throw new IllegalArgumentException("Workstation policy and recipe-data schema must be supplied together");
 		}
 		try {
-			WorkspaceGenerationVerifier.VerifiedGeneration generated = new ContentGenerationAgent(openAi)
-					.generateRecipe(recipeContext, workstationPolicy, recipeDataSchema, conversationExporter);
+			WorkspaceGenerationVerifier.VerifiedGeneration generated = new ContentGenerationAgent()
+					.generateRecipe(recipeContext, workstationPolicy, recipeDataSchema);
 			return new GeneratedRecipe(generated.type(), generated.armorSlot(), generated.displayName(),
 					generated.outputCount(), generated.ingredientUses(), generated.recipeData(), generated.content());
 		} catch (RecipeRejectedException rejected) {

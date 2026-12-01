@@ -46,6 +46,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 				(options, level, x, y, z, velocityX, velocityY, velocityZ, random) ->
 						new RuntimeCustomParticle(level, options, x, y, z, velocityX, velocityY, velocityZ));
 		ClientTickEvents.END_CLIENT_TICK.register(RuntimeTextureStore::tick);
+		com.yeyito.littlechemistry.live.client.LiveClientRuntime.initialize();
 		SpecialModelRenderers.ID_MAPPER.put(
 				LittleChemistry.id("dynamic"),
 				DynamicSpecialItemRenderer.Unbaked.MAP_CODEC
@@ -113,6 +114,8 @@ public final class LittleChemistryClient implements ClientModInitializer {
 						try {
 							missing = RuntimeTextureStore.commit(client, payload.serverId(), preparation, () -> {
 								DynamicContentCatalog.replace(decoded.definitions());
+								com.yeyito.littlechemistry.live.client.LiveClientRuntime.catalogApplied(
+										client, decoded.definitions());
 								if (client.level != null) {
 									for (var entity : client.level.entitiesForRendering()) {
 										if (entity instanceof com.yeyito.littlechemistry.content.DynamicCarrierEntity dynamic) {

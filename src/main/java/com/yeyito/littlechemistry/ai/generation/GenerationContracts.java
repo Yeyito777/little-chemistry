@@ -12,19 +12,21 @@ final class GenerationContracts {
 	static final String OPTIONAL_PARTICLES_DIRECTION = "If the selected interaction genuinely warrants distinct particle "
 			+ "artwork, read `reference/contracts/particles.md`; otherwise use an appropriate vanilla particle or none.";
 
+	static final String LIVE_CONTRACT_PATH = "reference/contracts/live.md";
+
 	static final String API_INDEX = """
 			# Generated Java API index
 
-			Choose the result before studying implementation details. When a request uses `.littlechemistry/result.json`,
-			the mutating tool that observes the selection returns the relevant contract directly. Follow that contract and
-			do not read unrelated capability contracts.
+			Choose the result before studying implementation details: write `.littlechemistry/result.json`, then call the
+			`contract` tool once and follow the focused contract it returns. Do not read unrelated capability contracts.
 
 			The factory contract is `com.yeyito.littlechemistry.ai.generation.GeneratedContentFactory`; implement
 			`GeneratedContentSpec create(String behaviorSource) throws Exception`. `GeneratedContentBuilder` is an optional
 			fluent helper, and `GeneratedContentApi` contains texture/model convenience methods rather than a restricted DSL.
 			Generated definitions are ordinary immutable Java values with no hidden property setters. All public Little Chemistry
-			and Minecraft constructors are available. Search `reference/classes/INDEX.txt` and read exact class source instead of
-			guessing signatures.
+			and Minecraft constructors are available. Search `reference/classes/INDEX.txt` for class names and call the
+			`class_source` tool to decompile one into `reference/classes/`, then Read or Grep it instead of guessing signatures.
+			Minecraft 26.3 is unobfuscated: runtime class and method names are the same Mojang names you read in source.
 
 				Common definition classes include `GeneratedContentSpec`, `DynamicTextureSpec`, `DynamicBlockProperties`,
 				`DynamicItemProperties`, `DynamicArmorProperties`, `DynamicEntityProperties`, `DynamicBlockModel`, `DynamicBlockAssembly`,
@@ -33,13 +35,14 @@ final class GenerationContracts {
 
 			Indexed textures use RRGGBBAA palettes plus hexadecimal pixel-index rows. Icons are 16x16 and equipped armor is
 			64x32. Use the hash-producing `GeneratedContentApi` helpers or
-			`DynamicTextureAsset.sha256(texture.renderPng())` so persisted hashes are exact. Model-facing textures are always
-			textual; there is no PNG, raster preview, or vision tool. Supplied recipe-item artwork is already in the user
-			message. Search `reference/vanilla/TEXTURES.txt` and call `read_texture` only for additional relevant inspiration.
+			`DynamicTextureAsset.sha256(texture.renderPng())` so persisted hashes are exact. Supplied recipe-item artwork is
+			already in the user message. Search `reference/vanilla/TEXTURES.txt` and call `read_texture` only for additional
+			relevant inspiration.
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
-			`workstation.md`, `projectile-weapon.md`, and `storage.md`. `particles.md` is an optional cross-cutting contract;
-			read it only when the selected interaction genuinely warrants distinct authored particle artwork.
+			`workstation.md`, `projectile-weapon.md`, and `storage.md`. `particles.md` is an optional cross-cutting contract.
+			`live.md` is the cross-cutting contract for changing the game itself: any result's behavior may also implement
+			`LiveFeature` and hook any Minecraft method live.
 			""";
 
 	private static final Contract ITEM = new Contract("reference/contracts/item.md", """
@@ -196,6 +199,69 @@ final class GenerationContracts {
 			`custom:<id>` from `DynamicWorkstationParticles`.
 			""");
 
+
+	private static final Contract LIVE = new Contract(LIVE_CONTRACT_PATH, """
+			# Live features: change the game itself
+
+			Content callbacks only fire for this content's own stack, block, or entity. When the concept naturally changes how
+			the game works (movement, physics, combat, mobs, world generation, rendering, HUD, controls, other blocks and items,
+			rules, events), make `GeneratedBehaviorImpl` also implement `com.yeyito.littlechemistry.behavior.LiveFeature`:
+
+			```java
+			public final class GeneratedBehaviorImpl implements com.yeyito.littlechemistry.behavior.LiveFeature {
+			    public GeneratedBehaviorImpl() {}
+			    @Override public void enable(com.yeyito.littlechemistry.live.Live live) {
+			        live.hook("net.minecraft.world.entity.LivingEntity", "jumpFromGround").after(call -> {
+			            net.minecraft.world.entity.LivingEntity self = call.self();
+			            if (live.isWearing(self)) self.setDeltaMovement(self.getDeltaMovement().add(0, 0.4, 0));
+			        });
+			    }
+			}
+			```
+
+			`enable` runs once per game process while the content exists in the world: in single-player on the integrated
+			host (client and server share one process, so both `live.isClient()` and `live.isServer()` are true), on a
+			dedicated server, and on every remote multiplayer client (where `live.server()` is null). It runs immediately when
+			the content is invented, with no restart or loading screen, and everything it registers is removed automatically
+			when the content is deleted or replaced. Only register in `enable`; change the world inside callbacks. The behavior
+			object is a shared singleton: keep per-player/per-entity state in maps keyed by UUID, in entities/stacks, or in
+			`live.data()`.
+
+			Hooks (`live.hook(className, methodName[, jvmDescriptor])` or `live.hook(Class, methodName)`) patch the real method
+			body in the running JVM. All overloads with that name are hooked unless a descriptor such as
+			`"(Lnet/minecraft/world/item/ItemStack;)Z"` selects one. The method must be declared (with a body) by that exact
+			class: to change an inherited method, hook the class that declares it and test `call.self()`'s type; overrides in
+			subclasses that do not call super are separate bodies. Handlers receive a `HookCall`:
+			`self()`, `arg(i)`/`setArg(i, v)` (boxed primitives), `cancel(value)`/`cancel()` to skip the original body,
+			`returnValue()`/`setReturnValue(v)` in `after`. `replace(call -> value)` swaps the body. Hooks are process-wide: a
+			shared class such as `Entity` runs on both the client and server threads in single-player, so check
+			`level().isClientSide()` (or `self instanceof ServerPlayer`) to act on the right side. Keep handlers on hot paths
+			(ticks, rendering, movement) cheap and return early when they do not apply. Handler exceptions are caught and
+			logged; a feature that keeps failing is switched off, so write defensive code instead of relying on that.
+
+			Choose real authority: change server state on the server (`ServerPlayer`, `ServerLevel`) and let vanilla sync it;
+			client-predicted things such as the local player's own movement must change on the client (`LocalPlayer`, or the
+			shared `LivingEntity`/`Player` method running client-side) because the server accepts the client's movement. Use
+			`client().sendToServer(channel, tag)` with `live.onClientMessage(channel, (player, tag) -> …)` for client-detected
+			input that needs server authority, and `sendToClient`/`sendToAllClients` with `client().onServerMessage` for the
+			reverse.
+
+			Other registrations: `live.onServerTick(server -> …)`, `live.schedule(ticks, task)`, `live.command(Commands.literal(…))`,
+			`live.onDisable(cleanup)`, `live.data()` + `live.markDirty()` for persistent world state, and on clients
+			`live.client()`: `onTick`, `onKeyPress(key, …)`/`isKeyDown(key)` with SDL scancodes from
+			`com.mojang.blaze3d.platform.InputConstants.KEY_*` (26.3 uses SDL, never GLFW codes), and
+			`hud((GuiGraphicsExtractor graphics, DeltaTracker delta) -> …)`. Guard client registrations with
+			`if (live.isClient())` and keep client-only types (`net.minecraft.client.*`) inside those branches or in separate
+			nested classes so a dedicated server never loads them. Helpers for this content: `is(stack)`, `createStack(n)`,
+			`isWearing(entity)`, `isHolding(entity)`, `isPlacedAt(level, pos)`, `name()`, `contentId()`, `log(message)`.
+
+			Read `com.yeyito.littlechemistry.live.Live`, `Hook`, `HookCall`, and `client.ClientLive` with `class_source` for
+			exact signatures, and read the exact Minecraft method you hook first: decompile its class with `class_source` and
+			Grep for callers to find the right body. `verify` dry-runs `enable` and resolves every hook target, so misspelled
+			classes/methods are reported before anything is attached. The item, block, or entity still has to be a real,
+			coherent result of the recipe; the live feature is how that result changes the world.
+			""");
+
 	private static final Contract REJECTION = new Contract("reference/contracts/rejection.md", """
 			# Workstation recipe rejection
 
@@ -206,7 +272,7 @@ final class GenerationContracts {
 	}
 
 	static List<Contract> documents() {
-		return List.of(ITEM, BLOCK, ARMOR, ENTITY, WORKSTATION, PROJECTILE, STORAGE, PARTICLES, REJECTION);
+		return List.of(ITEM, BLOCK, ARMOR, ENTITY, WORKSTATION, PROJECTILE, STORAGE, PARTICLES, LIVE, REJECTION);
 	}
 
 	static Contract contractForResult(GenerationRequest request, String encoded) {

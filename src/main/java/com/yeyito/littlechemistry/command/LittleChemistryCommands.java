@@ -6,8 +6,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.LittleChemistrySettings;
-import com.yeyito.littlechemistry.ai.AuthConfig;
-import com.yeyito.littlechemistry.ai.OpenAiClient;
+import com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent;
 import com.yeyito.littlechemistry.ai.generation.ContentGenerationService;
 import com.yeyito.littlechemistry.ai.generation.GenerationModel;
 import com.yeyito.littlechemistry.content.DynamicArmorSlot;
@@ -56,9 +55,9 @@ public final class LittleChemistryCommands {
 			PermissionPredicates.require(CREATE_PERMISSION, PermissionLevel.ADMINS);
 	private static final ExecutorService AI_EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
 	private static final Map<UUID, CompletableFuture<String>> ACTIVE_REQUESTS = new ConcurrentHashMap<>();
-	private static final AuthConfig AUTH_CONFIG = new AuthConfig();
-	private static final LittleChemistrySettings SETTINGS = new LittleChemistrySettings();
-	private static final OpenAiClient OPEN_AI = new OpenAiClient(AUTH_CONFIG);
+	private static final String QUESTION_SYSTEM_PROMPT = "You answer a Minecraft player's question inside the game. "
+			+ "Reply in plain text (no Markdown), briefly and accurately; the game is Minecraft Java 26.3 with the Little "
+			+ "Chemistry mod, where crafting unknown recipes invents new content.";
 
 	private LittleChemistryCommands() {
 	}
@@ -69,21 +68,9 @@ public final class LittleChemistryCommands {
 						.then(literal("llm")
 								.then(argument("question", StringArgumentType.greedyString())
 										.executes(LittleChemistryCommands::askLlm)))
-						.then(literal("auth")
-								.requires(PermissionPredicates.require(AUTH_PERMISSION, PermissionLevel.ADMINS))
-								.then(literal("subscription")
-										.executes(LittleChemistryCommands::useSubscription))
-								.then(literal("apikey")
-										.then(argument("api_key", StringArgumentType.word())
-												.executes(LittleChemistryCommands::useApiKey))))
-						.then(literal("settings")
+						.then(literal("live")
 								.requires(PermissionPredicates.require(SETTINGS_PERMISSION, PermissionLevel.ADMINS))
-								.then(literal(LittleChemistrySettings.EXOCORTEX_LOGGING)
-										.executes(LittleChemistryCommands::showExocortexLogging)
-										.then(literal("on")
-												.executes(context -> setExocortexLogging(context, true)))
-										.then(literal("off")
-												.executes(context -> setExocortexLogging(context, false)))))
+								.executes(LittleChemistryCommands::showLiveFeatures))
 							.then(literal("item")
 									.requires(CREATE_PREDICATE)
 								.then(literal("create")
@@ -237,11 +224,11 @@ public final class LittleChemistryCommands {
 
 		MinecraftServer server = context.getSource().getServer();
 		player.sendSystemMessage(Component.literal("[Little Chemistry] ").withStyle(ChatFormatting.AQUA)
-				.append(Component.literal("Thinking with " + OpenAiClient.DEFAULT_MODEL + "…").withStyle(ChatFormatting.GRAY)));
+				.append(Component.literal("Thinking with " + ExocortexAgent.MODEL_DISPLAY_NAME + "…").withStyle(ChatFormatting.GRAY)));
 
 		CompletableFuture<String> request = CompletableFuture.supplyAsync(() -> {
 			try {
-				return OPEN_AI.ask(question);
+				return ExocortexAgent.ask(QUESTION_SYSTEM_PROMPT, question, "medium");
 			} catch (IOException | InterruptedException error) {
 				if (error instanceof InterruptedException) {
 					Thread.currentThread().interrupt();
@@ -268,65 +255,23 @@ public final class LittleChemistryCommands {
 		return 1;
 	}
 
-	private static int useSubscription(CommandContext<CommandSourceStack> context) {
-		try {
-			AUTH_CONFIG.useSubscription();
-			context.getSource().sendSuccess(
-					() -> Component.literal("Little Chemistry now uses subscription auth (Exocortex first, then Codex CLI).")
-							.withStyle(ChatFormatting.GREEN),
-					false
-			);
-			return 1;
-		} catch (IOException error) {
-			context.getSource().sendFailure(error("Could not save auth mode: " + rootMessage(error)));
-			return 0;
-		}
-	}
-
-	private static int useApiKey(CommandContext<CommandSourceStack> context) {
-		String apiKey = StringArgumentType.getString(context, "api_key");
-		try {
-			AUTH_CONFIG.useApiKey(apiKey);
-			context.getSource().sendSuccess(
-					() -> Component.literal("Little Chemistry now uses the configured OpenAI API key. The key was stored privately and will not be displayed.")
-							.withStyle(ChatFormatting.GREEN),
-					false
-			);
-			return 1;
-		} catch (IOException | IllegalArgumentException error) {
-			context.getSource().sendFailure(error("Could not save API key: " + rootMessage(error)));
-			return 0;
-		}
-	}
-
-	private static int showExocortexLogging(CommandContext<CommandSourceStack> context) {
-		boolean enabled = SETTINGS.exocortexLogging();
-		context.getSource().sendSuccess(() -> Component.literal("Exocortex craft logging is "
-				+ (enabled ? "ON." : "OFF.") + (enabled
-				? " New AI recipe conversations will be sent to littlechemistry/logs when that exact live Exocortex folder exists."
-				: " New AI recipe conversations will remain in their per-world logs only."))
-				.withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.YELLOW), false);
-		return 1;
-	}
-
-	private static int setExocortexLogging(CommandContext<CommandSourceStack> context, boolean enabled) {
-		try {
-			SETTINGS.setExocortexLogging(enabled);
-			context.getSource().sendSuccess(() -> Component.literal("Exocortex craft logging is now "
-					+ (enabled ? "ON." : "OFF."))
-					.withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.YELLOW), false);
-			return 1;
-		} catch (IOException error) {
-			context.getSource().sendFailure(error("Could not save exocortex-logging: " + rootMessage(error)));
-			return 0;
-		}
+	private static int showLiveFeatures(CommandContext<CommandSourceStack> context) {
+		java.util.Map<String, String> status = com.yeyito.littlechemistry.live.LiveRuntime.status();
+		boolean attached = com.yeyito.littlechemistry.live.LiveInstrumentation.available();
+		context.getSource().sendSuccess(() -> Component.literal("Live hooks " + (attached ? "attached" : "UNAVAILABLE")
+				+ "; " + status.size() + " live feature(s)").withStyle(attached ? ChatFormatting.GREEN : ChatFormatting.RED),
+				false);
+		status.entrySet().stream().sorted(java.util.Map.Entry.comparingByKey()).forEach(entry ->
+				context.getSource().sendSuccess(() -> Component.literal("  " + entry.getKey() + ": " + entry.getValue())
+						.withStyle(entry.getValue().equals("failed") ? ChatFormatting.RED : ChatFormatting.GRAY), false));
+		return status.size();
 	}
 
 	private static void sendPrivateResponse(ServerPlayer player, String response) {
 		String normalized = response.length() <= MAX_RESPONSE_LENGTH
 				? response
 				: response.substring(0, MAX_RESPONSE_LENGTH) + "\n[Response truncated]";
-		player.sendSystemMessage(Component.literal("[Little Chemistry · " + OpenAiClient.DEFAULT_MODEL + "]")
+		player.sendSystemMessage(Component.literal("[Little Chemistry · " + ExocortexAgent.MODEL_DISPLAY_NAME + "]")
 				.withStyle(ChatFormatting.AQUA));
 
 		for (String paragraph : normalized.split("\\R", -1)) {

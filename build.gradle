@@ -10,13 +10,18 @@ base {
 	archivesName = 'little-chemistry'
 }
 
+sourceSets {
+	agent {
+		java.srcDir 'src/agent/java'
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 	include implementation("org.eclipse.jdt:ecj:3.46.0")
 	include implementation("org.vineflower:vineflower:1.12.0")
-	include implementation("org.java-websocket:Java-WebSocket:1.6.0")
 	testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
 }
@@ -25,8 +30,27 @@ test {
 	useJUnitPlatform()
 }
 
+// The live agent is attached into the running game JVM, so it ships as its own tiny JAR inside the mod.
+def agentJar = tasks.register('liveAgentJar', Jar) {
+	archiveFileName = 'live-agent.jar'
+	destinationDirectory = layout.buildDirectory.dir('live-agent')
+	from sourceSets.agent.output
+	manifest {
+		attributes(
+				'Agent-Class': 'com.yeyito.littlechemistry.agent.LiveAgent',
+				'Premain-Class': 'com.yeyito.littlechemistry.agent.LiveAgent',
+				'Main-Class': 'com.yeyito.littlechemistry.agent.Attacher',
+				'Can-Retransform-Classes': 'true',
+				'Can-Redefine-Classes': 'true'
+		)
+	}
+}
+
 processResources {
 	inputs.property 'version', project.version
+	from(agentJar) {
+		into 'littlechemistry'
+	}
 
 	filesMatching('fabric.mod.json') {
 		expand version: project.version

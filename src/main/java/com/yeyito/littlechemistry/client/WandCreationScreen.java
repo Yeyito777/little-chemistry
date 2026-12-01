@@ -21,11 +21,9 @@ public final class WandCreationScreen extends Screen {
 	private static final Component BLOCK = Component.translatable("screen.little_chemistry.creation.block");
 	private static final Component ARMOR = Component.translatable("screen.little_chemistry.creation.armor");
 	private static final Component ENTITY = Component.translatable("screen.little_chemistry.creation.entity");
-	private static final Component MODEL_LABEL = Component.translatable("screen.little_chemistry.creation.model");
 
 	private EditBox nameEdit;
 	private CycleButton<DynamicContentType> typeButton;
-	private CycleButton<GenerationModel> modelButton;
 	private Button doneButton;
 	private Button cancelButton;
 	private int left;
@@ -68,24 +66,14 @@ public final class WandCreationScreen extends Screen {
 						.create(this.left, this.top + 74, 304, 20, TYPE_LABEL)
 		);
 
-		this.modelButton = this.addRenderableWidget(
-				CycleButton.<GenerationModel>builder(
-						model -> Component.translatable("screen.little_chemistry.creation.model." + model.serializedName()),
-						GenerationModel.SOL
-				)
-						.withValues(GenerationModel.values())
-						.displayOnlyValue()
-						.create(this.left, this.top + 116, 304, 20, MODEL_LABEL)
-		);
-
 		this.doneButton = this.addRenderableWidget(
 				Button.builder(CommonComponents.GUI_DONE, button -> this.onDone())
-						.bounds(this.left, this.top + 158, 148, 20)
+						.bounds(this.left, this.top + 116, 148, 20)
 						.build()
 		);
 		this.cancelButton = this.addRenderableWidget(
 				Button.builder(CommonComponents.GUI_CANCEL, button -> this.onClose())
-						.bounds(this.left + 156, this.top + 158, 148, 20)
+						.bounds(this.left + 156, this.top + 116, 148, 20)
 						.build()
 		);
 		this.updateDoneButton();
@@ -110,7 +98,7 @@ public final class WandCreationScreen extends Screen {
 		DynamicContentType type = this.typeButton.getValue();
 		ClientPlayNetworking.send(new CreateContentRequestPayload(
 				type,
-				this.modelButton.getValue(),
+				GenerationModel.OPUS,
 				name));
 		this.onClose();
 	}
@@ -133,7 +121,6 @@ public final class WandCreationScreen extends Screen {
 		graphics.centeredText(this.font, this.title, this.width / 2, this.top, -1);
 		graphics.text(this.font, NAME_LABEL, this.left, this.top + 20, -6250336);
 		graphics.text(this.font, TYPE_LABEL, this.left, this.top + 62, -6250336);
-		graphics.text(this.font, MODEL_LABEL, this.left, this.top + 104, -6250336);
 	}
 
 	@Override

@@ -1,0 +1,106 @@
+package com.yeyito.littlechemistry.live;
+
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
+import org.jspecify.annotations.Nullable;
+
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+
+/**
+ * Everything a {@link com.yeyito.littlechemistry.behavior.LiveFeature} may change in the running game. Every
+ * registration belongs to this feature and is undone automatically when the feature is disabled.
+ *
+ * <p>Single-player runs the client and the integrated server in one process, so {@code enable} runs once with both
+ * {@link #isClient()} and {@link #isServer()} true; hooks are process-wide and fire on both the client and the server
+ * thread for shared classes such as {@code Entity} (check {@code level().isClientSide()}). A dedicated server has no
+ * client classes; a remote multiplayer client has no server.</p>
+ */
+public interface Live {
+	/** Generated content name, for example {@code "spring_boots"}. */
+	String name();
+
+	/** Namespaced id of the generated content, {@code little_chemistry:<name>}. */
+	Identifier contentId();
+
+	/** True when this process renders the game (single-player or a multiplayer client). */
+	boolean isClient();
+
+	/** True when this process runs a server (single-player, LAN host, or dedicated server). */
+	boolean isServer();
+
+	/** The running server, or null on a remote multiplayer client. */
+	@Nullable MinecraftServer server();
+
+	/** Logs to the game log, prefixed with the feature name. */
+	void log(String message);
+
+	// ---- Hooks: change any Minecraft (or mod) method live ----
+
+	/** Hooks every overload of {@code methodName} declared by the class (binary name, e.g. net.minecraft.world.entity.LivingEntity). */
+	Hook hook(String className, String methodName);
+
+	/** Hooks one overload, chosen by JVM descriptor such as {@code "(Lnet/minecraft/world/item/ItemStack;)Z"}. */
+	Hook hook(String className, String methodName, String descriptor);
+
+	/** Same as {@link #hook(String, String)} with a class literal. */
+	Hook hook(Class<?> owner, String methodName);
+
+	// ---- Server-side lifecycle ----
+
+	/** Runs at the end of every server tick (20 per second) while enabled. */
+	void onServerTick(Consumer<MinecraftServer> handler);
+
+	/** Runs {@code task} on the server thread after {@code ticks} server ticks (0 = next tick). */
+	void schedule(int ticks, Runnable task);
+
+	/** Runs when the feature is disabled (content deleted, world closed, or replaced by a new version). */
+	void onDisable(Runnable cleanup);
+
+	/** Registers a server command; it is removed again when the feature is disabled. */
+	void command(LiteralArgumentBuilder<CommandSourceStack> command);
+
+	// ---- This feature's own content ----
+
+	/** True when the stack is this generated content. */
+	boolean is(ItemStack stack);
+
+	/** A new stack of this generated content. */
+	ItemStack createStack(int count);
+
+	/** True when the entity has this content in any armor or body slot. */
+	boolean isWearing(LivingEntity entity);
+
+	/** True when the entity holds this content in either hand. */
+	boolean isHolding(LivingEntity entity);
+
+	/** True when the block at the position is a placed block of this generated content. */
+	boolean isPlacedAt(BlockGetter level, BlockPos position);
+
+	// ---- Persistent world data (server) ----
+
+	/** This feature's persistent tag, saved with the world. Call {@link #markDirty()} after changing it. */
+	CompoundTag data();
+
+	void markDirty();
+
+	// ---- Networking between this feature's server and client halves ----
+
+	void sendToClient(ServerPlayer player, String channel, CompoundTag message);
+
+	void sendToAllClients(String channel, CompoundTag message);
+
+	/** Server-side receiver for {@code client().sendToServer(channel, …)} messages. */
+	void onClientMessage(String channel, BiConsumer<ServerPlayer, CompoundTag> handler);
+
+	/** Client-only facilities: ticks, keys, HUD drawing, and server messages. Throws on a dedicated server. */
+	com.yeyito.littlechemistry.live.client.ClientLive client();
+}

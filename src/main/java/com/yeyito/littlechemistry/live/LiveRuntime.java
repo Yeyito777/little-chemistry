@@ -1,0 +1,192 @@
+package com.yeyito.littlechemistry.live;
+
+import com.yeyito.littlechemistry.behavior.DynamicBehavior;
+import com.yeyito.littlechemistry.behavior.LiveFeature;
+import com.yeyito.littlechemistry.network.LiveMessagePayload;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Enables and disables generated {@link LiveFeature}s so that exactly the features of the loaded world are active in
+ * this process. The server side (dedicated, LAN host, or single-player) drives activation from its loaded behaviors; a
+ * remote multiplayer client drives it from the definitions it receives.
+ */
+public final class LiveRuntime {
+	public enum Side { SERVER, CLIENT }
+
+	/** Client-only half, installed by the client entrypoint so this class never references client classes. */
+	public interface ClientBridge {
+		Object create(LiveFeatureContext context, boolean validationOnly);
+
+		void disable(Object clientPart);
+	}
+
+	private static final Map<String, Active> ACTIVE = new LinkedHashMap<>();
+	private static final Set<String> DISABLE_REQUESTS = ConcurrentHashMap.newKeySet();
+	private static volatile MinecraftServer server;
+	private static volatile ClientBridge clientBridge;
+
+	private LiveRuntime() {
+	}
+
+	private record Active(Side side, DynamicBehavior behavior, LiveFeatureContext context, boolean failed) {
+	}
+
+	public static void initialize() {
+		PayloadTypeRegistry.serverboundPlay().registerLarge(LiveMessagePayload.TYPE, LiveMessagePayload.CODEC,
+				LiveMessagePayload.MAX_BYTES);
+		PayloadTypeRegistry.clientboundPlay().registerLarge(LiveMessagePayload.TYPE, LiveMessagePayload.CODEC,
+				LiveMessagePayload.MAX_BYTES);
+		ServerPlayNetworking.registerGlobalReceiver(LiveMessagePayload.TYPE, (payload, context) -> {
+			LiveFeatureContext feature = context(payload.feature());
+			if (feature != null) feature.receiveFromClient(context.player(), payload.channel(), payload.message());
+		});
+		ServerLifecycleEvents.SERVER_STARTING.register(started -> server = started);
+		ServerLifecycleEvents.SERVER_STOPPED.register(stopped -> {
+			reconcile(Side.SERVER, Map.of());
+			if (server == stopped) server = null;
+		});
+		ServerTickEvents.END_SERVER_TICK.register(LiveRuntime::tick);
+		HookManager.warmUp();
+	}
+
+	public static MinecraftServer server() {
+		return server;
+	}
+
+	public static void setClientBridge(ClientBridge bridge) {
+		clientBridge = bridge;
+	}
+
+	static ClientBridge clientBridge() {
+		ClientBridge bridge = clientBridge;
+		if (bridge == null) throw new IllegalStateException("The live client runtime is not installed");
+		return bridge;
+	}
+
+	/** Contexts of currently enabled features, for the client runtime's tick, key, HUD, and message dispatch. */
+	public static synchronized List<LiveFeatureContext> enabledContexts() {
+		List<LiveFeatureContext> contexts = new ArrayList<>();
+		for (Active active : ACTIVE.values()) {
+			if (!active.failed && active.context.enabled()) contexts.add(active.context);
+		}
+		return contexts;
+	}
+
+	public static synchronized LiveFeatureContext context(String name) {
+		Active active = ACTIVE.get(name);
+		return active == null || active.failed ? null : active.context;
+	}
+
+	/**
+	 * Makes the enabled features of one side match {@code behaviors} (content name -> loaded singleton). A feature
+	 * keeps running while its singleton is unchanged; a new singleton (a new version) replaces it.
+	 */
+	public static synchronized void reconcile(Side side, Map<String, ? extends DynamicBehavior> behaviors) {
+		for (String name : List.copyOf(ACTIVE.keySet())) {
+			Active active = ACTIVE.get(name);
+			if (active.side != side) continue;
+			DynamicBehavior wanted = behaviors.get(name);
+			if (wanted != active.behavior) {
+				ACTIVE.remove(name);
+				disable(active);
+			}
+		}
+		for (Map.Entry<String, ? extends DynamicBehavior> entry : behaviors.entrySet()) {
+			if (!(entry.getValue() instanceof LiveFeature feature) || ACTIVE.containsKey(entry.getKey())) continue;
+			ACTIVE.put(entry.getKey(), enable(side, entry.getKey(), feature));
+		}
+		HookManager.flushQuietly();
+	}
+
+	private static Active enable(Side side, String name, LiveFeature feature) {
+		LiveFeatureContext context = new LiveFeatureContext(name, false);
+		try {
+			feature.enable(context);
+			HookManager.flush();
+			LiveLog.LOGGER.info("Enabled live feature {} ({} hooks)", name, context.hookCount());
+			return new Active(side, feature, context, false);
+		} catch (Throwable failure) {
+			LiveLog.LOGGER.error("Could not enable live feature {}", name, failure);
+			notifyOperators("Live feature " + name + " could not be enabled: " + failure.getMessage());
+			disableContext(context);
+			return new Active(side, feature, context, true);
+		}
+	}
+
+	private static void disable(Active active) {
+		if (!active.failed) LiveLog.LOGGER.info("Disabled live feature {}", active.context.name());
+		disableContext(active.context);
+	}
+
+	private static void disableContext(LiveFeatureContext context) {
+		context.disable();
+		Object clientPart = context.clientPart();
+		if (clientPart != null && clientBridge != null) clientBridge.disable(clientPart);
+	}
+
+	/**
+	 * Runs {@code enable} against a recording {@link Live} that resolves every hook target but changes nothing.
+	 * Returns the number of hooked method bodies; throws with a readable message when a target does not exist.
+	 */
+	public static int validate(String name, DynamicBehavior behavior) throws Exception {
+		if (!(behavior instanceof LiveFeature feature)) return 0;
+		LiveFeatureContext context = new LiveFeatureContext(name, true);
+		feature.enable(context);
+		return context.hookCount();
+	}
+
+	static void requestDisable(String name) {
+		DISABLE_REQUESTS.add(name);
+	}
+
+	private static void tick(MinecraftServer current) {
+		processDisableRequests();
+		for (LiveFeatureContext context : enabledContexts()) context.serverTick(current);
+	}
+
+	/** Called from the client tick too, so a failing client-only feature is also switched off. */
+	public static synchronized void processDisableRequests() {
+		if (DISABLE_REQUESTS.isEmpty()) return;
+		for (String name : List.copyOf(DISABLE_REQUESTS)) {
+			DISABLE_REQUESTS.remove(name);
+			Active active = ACTIVE.get(name);
+			if (active == null || active.failed) continue;
+			disableContext(active.context);
+			ACTIVE.put(name, new Active(active.side, active.behavior, active.context, true));
+		}
+		HookManager.flushQuietly();
+	}
+
+	static void notifyOperators(String message) {
+		MinecraftServer current = server;
+		if (current == null) return;
+		current.execute(() -> {
+			List<ServerPlayer> operators = new ArrayList<>();
+			for (ServerPlayer player : current.getPlayerList().getPlayers()) {
+				if (current.getPlayerList().isOp(player.nameAndId()) || current.isSingleplayer()) operators.add(player);
+			}
+			LiveFeatureContext.notifyAll(operators, message);
+		});
+	}
+
+	/** Names of enabled and failed features, for the status command. */
+	public static synchronized Map<String, String> status() {
+		Map<String, String> status = new HashMap<>();
+		ACTIVE.forEach((name, active) -> status.put(name, active.failed ? "failed"
+				: active.context.hookCount() + " hooks, " + active.side.name().toLowerCase()));
+		return status;
+	}
+}

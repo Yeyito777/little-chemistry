@@ -1,8 +1,6 @@
 package com.yeyito.littlechemistry.ai.generation;
 
 import com.yeyito.littlechemistry.LittleChemistry;
-import com.yeyito.littlechemistry.ai.AuthConfig;
-import com.yeyito.littlechemistry.ai.OpenAiClient;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentManager;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
@@ -23,7 +21,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 public final class ContentGenerationService {
-	private static final String GENERATION_REASONING_EFFORT = "medium";
 	private static final ExecutorService GENERATION_EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
 	private static final Map<GenerationKey, ActiveJob> ACTIVE = new ConcurrentHashMap<>();
 
@@ -32,7 +29,7 @@ public final class ContentGenerationService {
 
 	public static boolean request(ServerPlayer player, DynamicContentType type, DynamicArmorSlot requestedArmorSlot,
 			String requestedName) {
-		return request(player, type, requestedArmorSlot, requestedName, GenerationModel.SOL);
+		return request(player, type, requestedArmorSlot, requestedName, GenerationModel.OPUS);
 	}
 
 	public static boolean request(ServerPlayer player, DynamicContentType type, DynamicArmorSlot requestedArmorSlot,
@@ -77,8 +74,7 @@ public final class ContentGenerationService {
 			job.task = GENERATION_EXECUTOR.submit(() -> {
 				try {
 					if (!job.promise.isDone()) {
-						ContentGenerationAgent agent = new ContentGenerationAgent(new OpenAiClient(
-								new AuthConfig(), generationModel.modelId(), GENERATION_REASONING_EFFORT));
+						ContentGenerationAgent agent = new ContentGenerationAgent();
 						job.promise.complete(agent.generate(type, requestedArmorSlot, displayName));
 					}
 				} catch (InterruptedException interrupted) {

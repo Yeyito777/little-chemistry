@@ -88,6 +88,99 @@ final class GeneralistGenerationTools {
 		return tools;
 	}
 
+	/** Tools the mod answers itself over the Exocortex app API; file and shell work uses the model's built-in tools. */
+	static JsonArray appToolDefinitions() {
+		JsonArray tools = new JsonArray();
+		tools.add(com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent.tool("verify",
+				"Compile the generated factory and behavior, execute the factory, dry-run any LiveFeature (resolving every "
+						+ "hook target without attaching it), and validate all request and runtime requirements. On success the "
+						+ "result is staged and your job is complete. Fix every diagnostic and call verify again until it succeeds.",
+				objectSchema(new String[0]), 600_000));
+		tools.add(com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent.tool("contract",
+				"After writing .littlechemistry/result.json, returns the focused authoring contract for the selected result "
+						+ "kind (plus native entity references for entities). Call it once before authoring source.",
+				objectSchema(new String[0]), 60_000));
+		tools.add(com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent.tool("class_source",
+				"Decompile one runtime class (Minecraft, Fabric, or Little Chemistry) into reference/classes/<package path>.java "
+						+ "and return that path; then use Read/Grep on it. Binary name, e.g. net.minecraft.world.entity.LivingEntity "
+						+ "or com.yeyito.littlechemistry.live.Live. Search reference/classes/INDEX.txt for names.",
+				objectSchema(new String[] {"class"}, property("class", stringSchema(1, 512))), 120_000));
+		tools.add(com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent.tool("read_texture",
+				"Read one installed texture reference (a reference/vanilla/...json path from reference/vanilla/TEXTURES.txt) "
+						+ "as exact RRGGBBAA palette entries and hexadecimal pixel-index rows, the same format generated textures "
+						+ "author.",
+				objectSchema(new String[] {"path"}, property("path", stringSchema(1, 1_024))), 60_000));
+		tools.add(com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent.tool("read_entity_reference",
+				"Pair one installed entity texture with a native model factory and translate its CubeListBuilder cuboids, "
+						+ "pivots/rotations, and per-face UV rectangles into Little Chemistry's 0-16 generated model/UV conventions.",
+				objectSchema(new String[] {"texture_path", "model_class", "factory_method"},
+						property("texture_path", stringSchema(1, 1_024)),
+						property("model_class", stringSchema(1, 512)),
+						property("factory_method", stringSchema(1, 128))), 120_000));
+		return tools;
+	}
+
+	/** Executes one app tool call from the Exocortex conversation. */
+	ToolResult executeApp(String name, JsonObject arguments) {
+		try {
+			return switch (name) {
+				case "contract" -> contract();
+				case "class_source" -> classSource(arguments);
+				case "verify", "read_texture", "read_entity_reference" -> execute(name, arguments);
+				default -> failure("UNKNOWN_TOOL", "Unknown Little Chemistry tool: " + name);
+			};
+		} catch (Exception error) {
+			return failure("TOOL_FAILED", safeMessage(error));
+		}
+	}
+
+	private ToolResult contract() throws IOException {
+		Path selection = workspace.root().resolve(".littlechemistry/result.json");
+		if (!Files.isRegularFile(selection) || Files.size(selection) == 0) {
+			GenerationContracts.Contract fixed = request.flexible() ? null : GenerationContracts.fixedContract(request);
+			if (fixed == null) {
+				return failure("NO_SELECTION", "Write .littlechemistry/result.json with the selected result first");
+			}
+			JsonObject output = success();
+			output.addProperty("contractPath", fixed.path());
+			output.addProperty("contract", fixed.content());
+			return new ToolResult(output, null);
+		}
+		GenerationContracts.Contract contract = GenerationContracts.contractForResult(
+				request, Files.readString(selection, StandardCharsets.UTF_8));
+		JsonObject output = success();
+		output.addProperty("contractPath", contract.path());
+		output.addProperty("contract", contract.content());
+		if (contract.path().equals("reference/contracts/entity.md") && !entityReferenceSection.isBlank()) {
+			output.addProperty("entityReferences", entityReferenceSection);
+		}
+		if (!contract.path().equals("reference/contracts/rejection.md")) {
+			output.addProperty("liveContractPath", GenerationContracts.LIVE_CONTRACT_PATH);
+			output.addProperty("nextStep", "Follow this contract. When the concept changes the game beyond its own "
+					+ "item/block/entity callbacks, also read " + GenerationContracts.LIVE_CONTRACT_PATH + ". "
+					+ GenerationContracts.OPTIONAL_PARTICLES_DIRECTION);
+		}
+		return new ToolResult(output, null);
+	}
+
+	private ToolResult classSource(JsonObject arguments) throws IOException {
+		requireOnly(arguments, "class");
+		String className = requiredString(arguments, "class").strip();
+		if (!className.matches("[A-Za-z_$][A-Za-z0-9_$.]{0,510}")) {
+			throw new IllegalArgumentException("class must be a binary Java class name such as net.minecraft.world.item.Item");
+		}
+		String outer = className.contains("$") ? className.substring(0, className.indexOf('$')) : className;
+		String relative = "reference/classes/" + outer.replace('.', '/') + ".java";
+		workspace.materializeReference(relative);
+		Path path = workspace.resolve(relative);
+		if (!Files.isRegularFile(path)) throw new IllegalArgumentException("No runtime class named " + className);
+		JsonObject output = success();
+		output.addProperty("path", relative);
+		output.addProperty("lines", Files.readString(path, StandardCharsets.UTF_8).lines().count());
+		output.addProperty("next", "Read or Grep " + relative);
+		return new ToolResult(output, null);
+	}
+
 	ToolResult execute(String name, JsonObject arguments) {
 		if (!NAMES.contains(name)) return failure("UNKNOWN_TOOL", "Unknown generalist tool: " + name);
 		try {

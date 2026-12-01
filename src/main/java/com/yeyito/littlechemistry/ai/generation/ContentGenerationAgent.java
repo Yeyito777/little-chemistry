@@ -1,40 +1,59 @@
 package com.yeyito.littlechemistry.ai.generation;
 
-import com.google.gson.JsonArray;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
-import com.yeyito.littlechemistry.LittleChemistry;
-import com.yeyito.littlechemistry.ai.OpenAiClient;
+import com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent;
 import com.yeyito.littlechemistry.content.DynamicArmorSlot;
 import com.yeyito.littlechemistry.content.DynamicContentManager;
 import com.yeyito.littlechemistry.content.DynamicContentType;
 import com.yeyito.littlechemistry.content.GeneratedContentSpec;
+import com.yeyito.littlechemistry.crafting.WorkstationRecipeRejection;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
-/** Runs the content model as a general coding agent inside one world's real generated-mod source workspace. */
+/**
+ * Runs the content model as a coding agent inside one world's real generated-mod source workspace, through an
+ * Exocortex app conversation: the model uses its own file and shell tools there, and calls back into the game for
+ * contracts, texture references, class sources, and the final {@code verify}.
+ */
 public final class ContentGenerationAgent {
-	private static final int MAX_TOOL_ROUNDS = 256;
+	private static final Logger LOGGER = LoggerFactory.getLogger("little_chemistry/generation");
+	private static final int MAX_FOLLOW_UPS = 4;
+	static final List<String> BUILTIN_TOOLS = List.of("bash", "read", "write", "edit", "glob", "grep");
 	/*
-	 * Keep the high-priority prompt universal and concise. Result- and capability-specific contracts are staged only after
-	 * classification; never duplicate their details here or in the initial query.
+	 * Keep the high-priority prompt universal and concise. Result- and capability-specific contracts are delivered by the
+	 * contract tool after selection; never duplicate their details here or in the initial query.
 	 */
 	static final String SYSTEM_PROMPT = """
-			You are Little Chemistry's autonomous world-mod coding agent. Work like a capable Codex-style software engineer in the
-			supplied filesystem: understand the request, inspect exact source, author ordinary Java, and iteratively build the result.
-			You have general-purpose bash/read/read_texture/grep/glob/write/edit/patch tools and the final verify boundary.
-			Choose the result before implementation. For result-file jobs, the observing tool returns the selected focused contract;
-			follow it and do not read unrelated capability contracts. `reference/API.md` is only a concise common index. Use native
-			Minecraft mechanics and composable engine helpers.
-			Before texturing, study the automatically supplied recipe-item references and any additional relevant indexed textures:
-			their palette, rows, silhouette, shading, animation, and UV layout. Every texture crosses the model boundary only as the same
-			RRGGBBAA palette plus hexadecimal rows you must author, never as an image.
-			Call verify only after completing the request. Repair every diagnostic and finish through tools, not a prose answer.
+			You are Little Chemistry's autonomous world-mod coding agent, running inside a live Minecraft 26.3 game. Players
+			craft unknown recipes and you invent and implement the result as real Java that the game compiles and loads
+			immediately, with no restart. Your working directory is this job's workspace:
+
+			- `request.json`: the request; `existing/`: read-only source of everything already invented in this world;
+			- `reference/`: `reference/API.md` (start here), `contracts/` (focused authoring contracts), `classes/INDEX.txt` (every
+			  runtime class; decompile one with the `class_source` tool), `vanilla/` (texture and GUI-sprite indexes);
+			- the writable category directories (`items/`, `blocks/`, `armors/`, `entities/`, `workstations/`, `textures/`,
+			  `particles/`, `helpers/`) where you author the result.
+
+			Work like a capable engineer: understand the request, choose the result (write `.littlechemistry/result.json`,
+			then call `contract`), read exact source instead of guessing APIs, author ordinary Java, then call `verify` and
+			repair every diagnostic until it succeeds. Edit only inside this workspace. Textures are authored and studied as
+			text (RRGGBBAA palette plus hexadecimal rows); use `read_texture` for installed artwork.
+
+			Nothing about the game is off limits. Beyond the content's own callbacks, its behavior may implement `LiveFeature`
+			to hook any Minecraft method in the running game (reference/contracts/live.md), so implement what the concept
+			truly implies rather than a weaker approximation. When `verify` succeeds the result is staged: end your turn
+			immediately with one short sentence, without further edits.
 			""";
+	static final String FOLLOW_UP = """
+			The job is not finished: `verify` has not succeeded yet (or you stopped before calling it). Continue the same \
+			job in this workspace, repair whatever remains, and call `verify` until it succeeds.""";
 
-	private final OpenAiClient openAi;
-
-	public ContentGenerationAgent(OpenAiClient openAi) {
-		this.openAi = openAi;
+	public ContentGenerationAgent() {
 	}
 
 	public GeneratedContentSpec generate(DynamicContentType type, DynamicArmorSlot requestedArmorSlot,
@@ -49,22 +68,10 @@ public final class ContentGenerationAgent {
 
 	WorkspaceGenerationVerifier.VerifiedGeneration generateRecipe(JsonObject recipeContext, String workstationPolicy,
 			JsonObject recipeDataSchema) throws IOException, InterruptedException {
-		return generateRecipe(recipeContext, workstationPolicy, recipeDataSchema, null);
-	}
-
-	WorkspaceGenerationVerifier.VerifiedGeneration generateRecipe(JsonObject recipeContext, String workstationPolicy,
-			JsonObject recipeDataSchema, ExocortexConversationExporter conversationExporter)
-			throws IOException, InterruptedException {
-		return run(GenerationRequest.recipe(recipeContext, workstationPolicy, recipeDataSchema), conversationExporter);
+		return run(GenerationRequest.recipe(recipeContext, workstationPolicy, recipeDataSchema));
 	}
 
 	private WorkspaceGenerationVerifier.VerifiedGeneration run(GenerationRequest request)
-			throws IOException, InterruptedException {
-		return run(request, null);
-	}
-
-	private WorkspaceGenerationVerifier.VerifiedGeneration run(GenerationRequest request,
-			ExocortexConversationExporter conversationExporter)
 			throws IOException, InterruptedException {
 		DynamicContentManager manager = DynamicContentManager.active();
 		if (manager == null) throw new IOException("Dynamic content is not available yet");
@@ -73,82 +80,51 @@ public final class ContentGenerationAgent {
 			RecipeVisualReferences.Bundle visualReferences = RecipeVisualReferences.forRequest(request.recipeContext());
 			GeneralistGenerationTools toolset = new GeneralistGenerationTools(
 					workspace, request, visualReferences.entityReferenceSection());
-			JsonArray tools = GeneralistGenerationTools.definitions();
 			String initialReferences = visualReferences.promptSection();
 			if (request.fixedType() == DynamicContentType.ENTITY) {
 				initialReferences += visualReferences.entityReferenceSection();
 			}
-			JsonArray history = initialHistory(request, initialReferences);
-			WorkspaceGenerationVerifier.VerifiedGeneration staged = null;
-			try (GenerationConversationLog conversation = GenerationConversationLog.open(
-					workspace, openAi.model(), openAi.reasoningEffort(), SYSTEM_PROMPT, tools, history,
-					conversationExporter)) {
-				LittleChemistry.LOGGER.info("{} generation conversation log: {}", openAi.model(),
-						conversation.directory());
-				try (OpenAiClient.ToolSession modelSession = openAi.openToolSession()) {
-					for (int round = 0; round < MAX_TOOL_ROUNDS; round++) {
-						if (Thread.currentThread().isInterrupted()) {
-							throw new InterruptedException("Content generation was interrupted");
-						}
-						OpenAiClient.ToolRound response = modelSession.runToolRound(SYSTEM_PROMPT, tools, history);
-						response.outputItems().forEach(item -> history.add(item.deepCopy()));
-						conversation.recordModelRound(round, response, history);
-						if (response.calls().isEmpty()) {
-							throw new IOException(openAi.model() + " did not call a generation workspace tool");
-						}
-						for (OpenAiClient.ToolCall call : response.calls()) {
-							LittleChemistry.LOGGER.info("{} generation workspace tool: {}", openAi.model(), call.name());
-							long started = System.nanoTime();
-							GeneralistGenerationTools.ToolResult execution = toolset.execute(call.name(), call.arguments());
-							long duration = System.nanoTime() - started;
-							JsonObject output = new JsonObject();
-							output.addProperty("type", "function_call_output");
-							output.addProperty("call_id", call.callId());
-							output.add("output", execution.responseOutput());
-							history.add(output);
-							if (execution.verified() != null) staged = execution.verified();
-							conversation.recordToolResult(round, call, execution, duration, output, history);
-							if (execution.rejection() != null) {
-								conversation.recordRejected(execution.rejection(), history);
-								throw new RecipeRejectedException(execution.rejection());
+			AtomicReference<WorkspaceGenerationVerifier.VerifiedGeneration> staged = new AtomicReference<>();
+			AtomicReference<WorkstationRecipeRejection> rejected = new AtomicReference<>();
+			ExocortexAgent agent = new ExocortexAgent(new ExocortexAgent.Options(
+					title(request), SYSTEM_PROMPT, workspace.root(), BUILTIN_TOOLS,
+					GeneralistGenerationTools.appToolDefinitions(), ExocortexAgent.MODEL, ExocortexAgent.EFFORT, "saved"),
+					(name, input) -> {
+						GeneralistGenerationTools.ToolResult result = toolset.executeApp(name, input);
+						synchronized (staged) {
+							if (result.verified() != null) {
+								WorkspaceGenerationVerifier.VerifiedGeneration previous = staged.getAndSet(result.verified());
+								if (previous != null && previous != result.verified()) {
+									GenerationWorkspace.discardPending(previous.content());
+								}
+								result.output().addProperty("next",
+										"Staged. Your job is complete: end your turn now with one short sentence.");
 							}
-							if (staged != null) {
-								conversation.recordVerified(staged, history);
-								return staged;
-							}
+							if (result.rejection() != null) rejected.set(result.rejection());
 						}
-					}
-					throw new IOException(openAi.model() + " exceeded " + MAX_TOOL_ROUNDS
-							+ " workspace rounds without a successful verify");
-				} catch (RecipeRejectedException rejection) {
-					throw rejection;
-				} catch (IOException | InterruptedException | RuntimeException | Error failure) {
-					try {
-						conversation.recordFailure(failure, history);
-					} catch (IOException loggingFailure) {
-						failure.addSuppressed(loggingFailure);
-					}
-					throw failure;
-				}
-			} catch (IOException | InterruptedException | RuntimeException | Error failure) {
-				if (staged != null) GenerationWorkspace.discardPending(staged.content());
+						boolean ok = result.output().has("ok") && result.output().get("ok").getAsBoolean();
+						return new ExocortexAgent.ToolOutput(PRETTY.toJson(result.output()), !ok);
+					});
+			try {
+				ExocortexAgent.Result result = agent.run(request.userPrompt(initialReferences),
+						() -> staged.get() != null || rejected.get() != null, FOLLOW_UP, MAX_FOLLOW_UPS);
+				LOGGER.info("Generation conversation {} finished after {} turn(s)", result.conversationId(), result.turns());
+			} catch (IOException | InterruptedException | RuntimeException failure) {
+				WorkspaceGenerationVerifier.VerifiedGeneration pending = staged.get();
+				if (pending != null) GenerationWorkspace.discardPending(pending.content());
 				throw failure;
 			}
+			if (rejected.get() != null) throw new RecipeRejectedException(rejected.get());
+			return staged.get();
 		}
 	}
 
-	private static JsonArray initialHistory(GenerationRequest request, String visualReferenceSection) {
-		JsonObject message = new JsonObject();
-		message.addProperty("type", "message");
-		message.addProperty("role", "user");
-		JsonArray content = new JsonArray();
-		JsonObject text = new JsonObject();
-		text.addProperty("type", "input_text");
-		text.addProperty("text", request.userPrompt(visualReferenceSection));
-		content.add(text);
-		message.add("content", content);
-		JsonArray history = new JsonArray();
-		history.add(message);
-		return history;
+	private static String title(GenerationRequest request) {
+		if (!request.flexible()) return "Create " + request.fixedDisplayName();
+		JsonObject context = request.recipeContext();
+		String type = context != null && context.has("recipeType") ? context.get("recipeType").getAsString() : "recipe";
+		return "Invent " + type + " result";
 	}
+
+	private static final com.google.gson.Gson PRETTY = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 }

@@ -1,9 +1,10 @@
 package com.yeyito.littlechemistry.ai.generation;
 
+import com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent;
+
+/** The generation backend. Exocortex runs it; there is one model, kept as a type for the network protocol. */
 public enum GenerationModel {
-	LUNA("luna", "gpt-5.6-luna", "Luna"),
-	TERRA("terra", "gpt-5.6-terra", "Terra"),
-	SOL("sol", "gpt-5.6-sol", "Sol");
+	OPUS("opus", ExocortexAgent.MODEL, ExocortexAgent.MODEL_DISPLAY_NAME);
 
 	private final String serializedName;
 	private final String modelId;

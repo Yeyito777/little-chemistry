@@ -108,6 +108,7 @@ final class WorkspaceGenerationVerifier {
 						+ safeMessage(error), error);
 			}
 			validateResult(selection, generated, compiledBehavior.source());
+			validateLiveFeature(identifier, compiledBehavior);
 			String digestAfterCompilation = GenerationWorkspace.sourceDigest(snapshot);
 			if (!digestBeforeCompilation.equals(digestAfterCompilation)) {
 				throw new IllegalArgumentException("Generated source changed while verification was running");
@@ -118,6 +119,23 @@ final class WorkspaceGenerationVerifier {
 		} catch (Exception | Error failure) {
 			workspace.deleteSnapshot(snapshot);
 			throw failure;
+		}
+	}
+
+	/**
+	 * Dry-runs {@code LiveFeature.enable} against a recording {@code Live}: every hook target must exist and every
+	 * registration must be well formed. Nothing is attached and no callback runs.
+	 */
+	private static void validateLiveFeature(String identifier, DynamicBehaviorCompiler.Compiled compiled) {
+		if (!DynamicBehaviorSource.capabilities(compiled.source()).contains(DynamicBehaviorCapability.LIVE)) return;
+		try {
+			com.yeyito.littlechemistry.live.LiveRuntime.validate(identifier, compiled.constructor().newInstance());
+		} catch (java.lang.reflect.InvocationTargetException error) {
+			throw new IllegalArgumentException("GeneratedBehaviorImpl constructor failed: "
+					+ safeMessage(error.getCause()), error);
+		} catch (Exception | LinkageError error) {
+			throw new IllegalArgumentException("LiveFeature.enable failed during validation (nothing was attached): "
+					+ safeMessage(error), error);
 		}
 	}
 
@@ -606,6 +624,7 @@ final class WorkspaceGenerationVerifier {
 	}
 
 	private static boolean allows(DynamicContentType type, DynamicBehaviorCapability capability) {
+		if (capability == DynamicBehaviorCapability.LIVE) return true;
 		boolean entity = switch (capability) {
 			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_ATTACK, ENTITY_DEATH -> true;
 			default -> false;

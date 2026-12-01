@@ -7,17 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class GenerationModelTest {
 	@Test
-	void usesConcreteGpt56TierIds() {
-		assertEquals("gpt-5.6-luna", GenerationModel.LUNA.modelId());
-		assertEquals("gpt-5.6-terra", GenerationModel.TERRA.modelId());
-		assertEquals("gpt-5.6-sol", GenerationModel.SOL.modelId());
-	}
-
-	@Test
-	void parsesOnlySupportedWandChoices() {
-		for (GenerationModel model : GenerationModel.values()) {
-			assertEquals(model, GenerationModel.parse(model.serializedName()));
-		}
-		assertThrows(IllegalArgumentException.class, () -> GenerationModel.parse("gpt-5.6"));
+	void generationRunsOnOpusThroughExocortex() {
+		assertEquals("claude-opus-5-5", GenerationModel.OPUS.modelId());
+		assertEquals(GenerationModel.OPUS, GenerationModel.parse("opus"));
+		assertThrows(IllegalArgumentException.class, () -> GenerationModel.parse("sol"));
 	}
 }

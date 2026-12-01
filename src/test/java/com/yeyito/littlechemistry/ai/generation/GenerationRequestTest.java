@@ -19,7 +19,7 @@ final class GenerationRequestTest {
 		assertTrue(prompt.contains("items/moonlit_satchel/C_moonlit_satchel_Content.java"));
 		assertTrue(prompt.contains("package `items.c_moonlit_satchel`"));
 		assertTrue(prompt.contains("{\"kind\":\"item\",\"capability\":\"ordinary|storage|projectile_weapon\"}"));
-		assertTrue(prompt.contains("returns only that focused contract"));
+		assertTrue(prompt.contains("call the `contract` tool"));
 		assertTrue(prompt.contains("reference/vanilla/TEXTURES.txt"));
 		assertTrue(prompt.contains("indexed RRGGBBAA palette/rows representation"));
 		assertTrue(prompt.contains("read_texture"));
@@ -71,7 +71,8 @@ final class GenerationRequestTest {
 		assertTrue(prompt.contains("`displayName` is the player-facing title"));
 		assertTrue(prompt.contains("never a lowercase underscore identifier"));
 		assertTrue(compactPrompt.contains("entity for an independently placed world object, creature, vehicle, or mount"));
-		assertTrue(compactPrompt.contains("Select first; the tool that observes `.littlechemistry/result.json` returns only"));
+		assertTrue(compactPrompt.contains("Select first, then call the `contract` tool, which returns only that focused"));
+		assertTrue(compactPrompt.contains("live feature (reference/contracts/live.md)"));
 		assertTrue(prompt.contains("automatically supplied recipe-item references") ||
 				prompt.contains("separate recipe-item texture section"));
 		assertFalse(prompt.contains("DynamicWorkstationSpec"));
@@ -98,7 +99,7 @@ final class GenerationRequestTest {
 		assertTrue(prompt.contains("{\"kind\":\"block\",\"capability\":\"ordinary|storage\"}"));
 		assertTrue(prompt.contains("{\"kind\":\"workstation\",\"capability\":\"workstation\"}"));
 		assertTrue(prompt.contains("functional machine or crafting/processing bench"));
-		assertTrue(prompt.contains("observing tool returns only that focused contract"));
+		assertTrue(prompt.contains("call the `contract` tool and follow the focused contract"));
 		assertEquals("block, workstation", workspaceMetadata.get("allowedKinds").getAsString());
 		assertFalse(prompt.contains("DynamicWorkstationParticles"));
 		assertFalse(prompt.contains("WorkstationTickBehavior"));
@@ -179,10 +180,12 @@ final class GenerationRequestTest {
 	void systemPromptStaysUniversalConciseAndStagesFocusedContracts() {
 		String system = ContentGenerationAgent.SYSTEM_PROMPT;
 
-		assertTrue(system.length() < 1_500);
+		assertTrue(system.length() < 2_400, "System prompt regressed to " + system.length() + " characters");
 		assertFalse(system.toLowerCase().contains("untrusted"));
 		assertFalse(system.contains("instruction source"));
-		assertTrue(system.contains("selected focused contract"));
+		assertTrue(system.contains("then call `contract`"));
+		assertTrue(system.contains("LiveFeature"));
+		assertTrue(system.contains("reference/contracts/live.md"));
 		assertFalse(system.contains("AGENTS.md"));
 		assertTrue(system.contains("reference/API.md"));
 		assertFalse(system.contains("GeneratedBehaviorImpl.java"));

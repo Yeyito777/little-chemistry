@@ -49,6 +49,7 @@ public final class DynamicBehaviorRegistry {
 		}
 		LOADED.clear();
 		LOADED.putAll(replacement);
+		syncLiveFeatures();
 	}
 
 	public static synchronized DynamicBehaviorCompiler.Compiled compile(String source) {
@@ -58,14 +59,25 @@ public final class DynamicBehaviorRegistry {
 	public static synchronized void install(String name, DynamicBehaviorCompiler.Compiled compiled,
 			DynamicBehavior behavior) {
 		LOADED.put(name, new Loaded(behavior, compiled.classLoader()));
+		syncLiveFeatures();
 	}
 
 	public static synchronized void remove(Set<String> names) {
 		names.forEach(LOADED::remove);
+		syncLiveFeatures();
 	}
 
 	public static synchronized void clear() {
 		LOADED.clear();
+		syncLiveFeatures();
+	}
+
+	/** Server-side behaviors drive which generated live features run in this process. */
+	private static void syncLiveFeatures() {
+		java.util.Map<String, DynamicBehavior> behaviors = new java.util.LinkedHashMap<>();
+		LOADED.forEach((name, loaded) -> behaviors.put(name, loaded.behavior()));
+		com.yeyito.littlechemistry.live.LiveRuntime.reconcile(
+				com.yeyito.littlechemistry.live.LiveRuntime.Side.SERVER, behaviors);
 	}
 
 	/** Returns the callback contracts implemented by the currently loaded singleton for a definition name. */

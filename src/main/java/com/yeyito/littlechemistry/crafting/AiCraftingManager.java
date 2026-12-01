@@ -7,11 +7,7 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.LittleChemistrySettings;
-import com.yeyito.littlechemistry.ai.AuthConfig;
-import com.yeyito.littlechemistry.ai.OpenAiClient;
-import com.yeyito.littlechemistry.ai.generation.GenerationModel;
 import com.yeyito.littlechemistry.ai.generation.GenerationWorkspace;
-import com.yeyito.littlechemistry.ai.generation.ExocortexConversationExporter;
 import com.yeyito.littlechemistry.ai.generation.RecipeGenerationAgent;
 import com.yeyito.littlechemistry.behavior.WorkstationRecipeRequest;
 import com.yeyito.littlechemistry.content.DynamicBlockEntity;
@@ -90,7 +86,6 @@ public final class AiCraftingManager {
 	// This is the canonical server-wide limit for concurrent crafts of every supported kind.
 	private static final int MAX_ACTIVE_JOBS = 32;
 	private static final int PARTICLE_INTERVAL_TICKS = 8;
-	private static final String REASONING_EFFORT = "medium";
 	private static final ExecutorService GENERATION_EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
 	private static final LittleChemistrySettings SETTINGS = new LittleChemistrySettings();
 	private static volatile AiCraftingManager active;
@@ -1122,13 +1117,10 @@ public final class AiCraftingManager {
 
 	private Future<?> submitGeneration(CompletableFuture<RecipeGenerationAgent.GeneratedRecipe> promise,
 			JsonObject context, String workstationPolicy, JsonObject recipeDataSchema) {
-		ExocortexConversationExporter conversationExporter = SETTINGS.exocortexLogging()
-				? ExocortexConversationExporter.findExactLittleChemistryLogs().orElse(null) : null;
 		return GENERATION_EXECUTOR.submit(() -> {
 			try {
-				OpenAiClient client = new OpenAiClient(new AuthConfig(), GenerationModel.SOL.modelId(), REASONING_EFFORT);
-				promise.complete(new RecipeGenerationAgent(client).generate(
-						context, workstationPolicy, recipeDataSchema, conversationExporter));
+				promise.complete(new RecipeGenerationAgent().generate(
+						context, workstationPolicy, recipeDataSchema, null));
 			} catch (InterruptedException interrupted) {
 				Thread.currentThread().interrupt();
 				promise.completeExceptionally(interrupted);
