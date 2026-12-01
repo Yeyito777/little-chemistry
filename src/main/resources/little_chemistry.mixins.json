@@ -21,6 +21,8 @@
     "ServerPlayerGameModeMixin"
   ],
   "client": [
+    "AbstractContainerScreenAccessor",
+    "AbstractContainerScreenViewerMixin",
     "ClientLevelParticleMixin",
     "CraftingScreenMixin",
     "EquipmentAssetManagerMixin",

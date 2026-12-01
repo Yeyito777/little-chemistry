@@ -327,6 +327,18 @@ public final class AiCraftingManager {
 		return Optional.ofNullable(recipesByKey.get(key));
 	}
 
+	Map<RecipeSignature, AiCraftingRecipe> viewerCraftingRecipes() {
+		return Collections.unmodifiableMap(recipes);
+	}
+
+	Map<SmeltingRecipeSignature, AiSmeltingRecipe> viewerSmeltingRecipes() {
+		return Collections.unmodifiableMap(smeltingRecipes);
+	}
+
+	Map<WorkstationRecipeSignature, AiWorkstationRecipe> viewerWorkstationRecipes() {
+		return Collections.unmodifiableMap(workstationRecipes);
+	}
+
 	public boolean isSmeltingLocked(Container furnace) {
 		return furnaceLocks.containsKey(furnace);
 	}
@@ -1687,6 +1699,7 @@ public final class AiCraftingManager {
 		}
 		root.add("recipes", encodedRecipes);
 		writeAtomically(recipesFile, root);
+		com.yeyito.littlechemistry.viewer.RecipeViewerServer.markDirty();
 	}
 
 	private static JsonObject parseObject(Path path) throws IOException {

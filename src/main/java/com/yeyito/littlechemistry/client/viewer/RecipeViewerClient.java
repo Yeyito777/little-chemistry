@@ -1,0 +1,150 @@
+package com.yeyito.littlechemistry.client.viewer;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.mixin.AbstractContainerScreenAccessor;
+import com.yeyito.littlechemistry.network.RecipeViewerPayload;
+import com.yeyito.littlechemistry.viewer.ViewerSnapshot;
+import com.yeyito.littlechemistry.viewer.ViewerSnapshotCodec;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+
+/** Client wiring for the recipe viewer: key mappings, snapshot sync, and the container-screen overlay. */
+public final class RecipeViewerClient {
+	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(LittleChemistry.id("recipe_viewer"));
+	public static final KeyMapping SHOW_RECIPES = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key.little_chemistry.show_recipes", InputConstants.KEY_R, CATEGORY));
+	public static final KeyMapping SHOW_USES = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key.little_chemistry.show_uses", InputConstants.KEY_U, CATEGORY));
+	public static final KeyMapping BACK = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key.little_chemistry.recipe_back", InputConstants.KEY_BACKSPACE, CATEGORY));
+	public static final KeyMapping TOGGLE_OVERLAY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key.little_chemistry.toggle_ingredients", InputConstants.KEY_O, CATEGORY));
+	private static long receivedRevision = Long.MIN_VALUE;
+
+	private RecipeViewerClient() {
+	}
+
+	public static void initialize() {
+		ClientPlayNetworking.registerGlobalReceiver(RecipeViewerPayload.TYPE, (payload, context) -> {
+			Minecraft client = context.client();
+			if (payload.revision() <= receivedRevision) return;
+			try {
+				var registries = client.getConnection() != null ? client.getConnection().registryAccess()
+						: client.level.registryAccess();
+				ViewerSnapshot snapshot = ViewerSnapshotCodec.decode(payload.snapshot(), registries);
+				receivedRevision = payload.revision();
+				ClientRecipeIndex.replace(snapshot);
+				LittleChemistry.LOGGER.info("Recipe viewer received {} recipes in {} categories (revision {})",
+						snapshot.recipes().size(), snapshot.categories().size(), snapshot.revision());
+			} catch (Exception error) {
+				LittleChemistry.LOGGER.error("Could not read the recipe viewer snapshot", error);
+			}
+		});
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			receivedRevision = Long.MIN_VALUE;
+			ClientRecipeIndex.clear();
+			IngredientList.invalidate();
+		});
+		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+			if (!(screen instanceof AbstractContainerScreen<?> container)) return;
+			layoutFor(container);
+			ScreenMouseEvents.allowMouseClick(screen).register((current, event) -> {
+				IngredientListOverlay overlay = IngredientListOverlay.INSTANCE;
+				return !overlay.mouseClicked(event, false);
+			});
+			ScreenMouseEvents.allowMouseScroll(screen).register((current, mouseX, mouseY, scrollX, scrollY) ->
+					!IngredientListOverlay.INSTANCE.mouseScrolled(mouseX, mouseY, scrollY));
+			ScreenKeyboardEvents.allowKeyPress(screen).register((current, event) -> !keyPressed(container, event));
+			ScreenKeyboardEvents.allowCharType(screen).register((current, event) ->
+					!IngredientListOverlay.INSTANCE.charTyped(event));
+			ScreenEvents.remove(screen).register(removed -> IngredientListOverlay.INSTANCE.focusLost());
+		});
+	}
+
+	public static boolean isToggleOverlay(KeyEvent event) {
+		return TOGGLE_OVERLAY.matches(event) && event.hasControlDown();
+	}
+
+	private static void layoutFor(AbstractContainerScreen<?> screen) {
+		AbstractContainerScreenAccessor accessor = (AbstractContainerScreenAccessor) screen;
+		int guiRight = accessor.littleChemistry$leftPos() + accessor.littleChemistry$imageWidth();
+		int guiLeft = accessor.littleChemistry$leftPos();
+		for (AbstractWidget widget : Screens.getWidgets(screen)) {
+			if (widget.getX() >= guiLeft + accessor.littleChemistry$imageWidth() - 4) {
+				guiRight = Math.max(guiRight, widget.getRight());
+			}
+		}
+		IngredientListOverlay.INSTANCE.layout(screen.width, screen.height, guiRight);
+	}
+
+	/** Draws the overlay between the container contents and the carried stack. */
+	public static void renderContainerOverlay(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics,
+			int mouseX, int mouseY, float partialTick) {
+		layoutIfMoved(screen);
+		boolean carrying = !screen.getMenu().getCarried().isEmpty();
+		IngredientListOverlay.INSTANCE.render(graphics, mouseX, mouseY, partialTick, !carrying);
+	}
+
+	private static int lastLeft = Integer.MIN_VALUE;
+	private static Screen lastScreen;
+
+	private static void layoutIfMoved(AbstractContainerScreen<?> screen) {
+		int left = ((AbstractContainerScreenAccessor) screen).littleChemistry$leftPos();
+		if (left != lastLeft || screen != lastScreen) {
+			lastLeft = left;
+			lastScreen = screen;
+			layoutFor(screen);
+		}
+	}
+
+	private static boolean keyPressed(AbstractContainerScreen<?> screen, KeyEvent event) {
+		IngredientListOverlay overlay = IngredientListOverlay.INSTANCE;
+		if (overlay.keyPressed(event)) return true;
+		if (isToggleOverlay(event)) {
+			overlay.toggleHidden();
+			return true;
+		}
+		if (otherTextFieldFocused(screen)) return false;
+		boolean recipes = SHOW_RECIPES.matches(event);
+		boolean uses = SHOW_USES.matches(event);
+		if (!recipes && !uses) return false;
+		ItemStack stack = hoveredStack(screen);
+		if (stack.isEmpty()) return false;
+		RecipeViewerScreen.show(stack, recipes ? RecipeViewerScreen.Mode.RECIPES : RecipeViewerScreen.Mode.USES);
+		return true;
+	}
+
+	private static ItemStack hoveredStack(AbstractContainerScreen<?> screen) {
+		Minecraft minecraft = Minecraft.getInstance();
+		double mouseX = minecraft.mouseHandler.getScaledXPos(minecraft.getWindow());
+		double mouseY = minecraft.mouseHandler.getScaledYPos(minecraft.getWindow());
+		ItemStack overlay = IngredientListOverlay.INSTANCE.stackAt(mouseX, mouseY);
+		if (!overlay.isEmpty()) return overlay;
+		Slot slot = ((AbstractContainerScreenAccessor) screen).littleChemistry$hoveredSlot();
+		return slot == null ? ItemStack.EMPTY : slot.getItem();
+	}
+
+	private static boolean otherTextFieldFocused(Screen screen) {
+		if (screen.getFocused() instanceof EditBox box && box.isFocused()) return true;
+		for (AbstractWidget widget : Screens.getWidgets(screen)) {
+			if (widget instanceof EditBox box && box.isFocused() && box.isVisible()) return true;
+		}
+		return false;
+	}
+}

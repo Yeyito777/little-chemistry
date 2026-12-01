@@ -48,5 +48,11 @@
   "tooltip.little_chemistry.block_drop.silk_touch": "Silk Touch: drops itself",
   "tooltip.little_chemistry.block_drop.explosion_decay": "Explosion damage may reduce drops",
   "tooltip.little_chemistry.furnace_fuel": "Furnace fuel: %s s (%s smelts)",
-  "tooltip.little_chemistry.workstation": "AI Workstation"
+  "tooltip.little_chemistry.workstation": "AI Workstation",
+  "key.category.little_chemistry.recipe_viewer": "Little Chemistry Recipes",
+  "key.little_chemistry.show_recipes": "Show Recipes",
+  "key.little_chemistry.show_uses": "Show Uses",
+  "key.little_chemistry.recipe_back": "Previous Recipe Page",
+  "key.little_chemistry.toggle_ingredients": "Toggle Ingredient List (with Ctrl)",
+  "screen.little_chemistry.recipes": "Recipes"
 }
