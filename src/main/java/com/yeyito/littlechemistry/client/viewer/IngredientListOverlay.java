@@ -1,5 +1,6 @@
 package com.yeyito.littlechemistry.client.viewer;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -170,7 +171,7 @@ public final class IngredientListOverlay {
 		double x = event.x();
 		double y = event.y();
 		if (search != null && search.isMouseOver(x, y)) {
-			if (event.button() == 1) {
+			if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
 				search.setValue("");
 			}
 			setSearchFocused(true);
@@ -192,8 +193,8 @@ public final class IngredientListOverlay {
 		if (!stack.isEmpty()) {
 			Minecraft minecraft = Minecraft.getInstance();
 			if (minecraft.player != null && !minecraft.player.containerMenu.getCarried().isEmpty()) return true;
-			if (event.button() == 0) RecipeViewerScreen.show(stack, RecipeViewerScreen.Mode.RECIPES);
-			else if (event.button() == 1) RecipeViewerScreen.show(stack, RecipeViewerScreen.Mode.USES);
+			if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) RecipeViewerScreen.show(stack, RecipeViewerScreen.Mode.RECIPES);
+			else if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) RecipeViewerScreen.show(stack, RecipeViewerScreen.Mode.USES);
 		}
 		return true;
 	}

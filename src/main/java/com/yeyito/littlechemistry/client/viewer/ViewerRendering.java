@@ -18,7 +18,6 @@ import java.util.List;
 /** Shared drawing helpers for the overlay and the recipe screen. */
 final class ViewerRendering {
 	static final Identifier SLOT = Identifier.withDefaultNamespace("container/slot");
-	static final Identifier ARROW = Identifier.withDefaultNamespace("container/furnace/burn_progress");
 	static final Identifier FLAME = Identifier.withDefaultNamespace("container/furnace/lit_progress");
 
 	private ViewerRendering() {
@@ -52,8 +51,13 @@ final class ViewerRendering {
 		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT, x, y, 18, 18);
 	}
 
+	/** Vanilla-gray recipe arrow, 22×15, drawn inside a 24×16 cell. */
 	static void arrow(GuiGraphicsExtractor graphics, int x, int y) {
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, ARROW, x, y, 24, 16);
+		int color = 0xFF8B8B8B;
+		graphics.fill(x + 1, y + 6, x + 15, y + 10, color);
+		for (int column = 0; column < 8; column++) {
+			graphics.fill(x + 15 + column, y + 1 + column, x + 16 + column, y + 15 - column, color);
+		}
 	}
 
 	static void flame(GuiGraphicsExtractor graphics, int x, int y) {

@@ -68,8 +68,14 @@ public final class IngredientList {
 	}
 
 	private static List<Entry> build(Minecraft minecraft) {
-		CreativeModeTabs.tryRebuildTabContents(minecraft.level.enabledFeatures(),
-				minecraft.player.canUseGameMasterBlocks(), minecraft.level.registryAccess());
+		var registries = minecraft.level.registryAccess();
+		if (CreativeModeTabs.tryRebuildTabContents(minecraft.level.enabledFeatures(),
+				minecraft.player.canUseGameMasterBlocks(), registries) && minecraft.getConnection() != null) {
+			// Rebuilding here consumes the creative screen's own rebuild, so refresh its search index the same way.
+			List<ItemStack> searchItems = List.copyOf(CreativeModeTabs.searchTab().getDisplayItems());
+			minecraft.getConnection().searchTrees().updateCreativeTooltips(registries, searchItems);
+			minecraft.getConnection().searchTrees().updateCreativeTags(searchItems);
+		}
 		List<Entry> result = new ArrayList<>();
 		Set<String> seen = new HashSet<>();
 		for (CreativeModeTab tab : CreativeModeTabs.allTabs()) {

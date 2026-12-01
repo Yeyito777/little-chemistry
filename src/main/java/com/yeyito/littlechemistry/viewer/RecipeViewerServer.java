@@ -56,8 +56,9 @@ public final class RecipeViewerServer {
 			if (ticking != server) return;
 			List<DynamicContentDefinition> catalog = DynamicContentCatalog.definitions();
 			if (catalog != lastCatalog) {
+				// Single-player shares the catalog with the client, which re-applies equal copies on sync.
+				if (lastCatalog == null || !catalog.equals(lastCatalog)) dirty = true;
 				lastCatalog = catalog;
-				dirty = true;
 			}
 			if (!dirty) return;
 			if (rebuild()) {

@@ -1,5 +1,6 @@
 package com.yeyito.littlechemistry.client.viewer;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
@@ -143,13 +144,28 @@ public final class RecipeViewerScreen extends Screen {
 			}
 		}
 		panelWidth = Math.min(needed, Math.max(MIN_WIDTH, width - 60));
-		panelHeight = Math.max(120, Math.min(height - 34, 256));
+		int maxHeight = Math.max(120, Math.min(height - 34, 256));
 		panelX = Math.max(26, (width - panelWidth) / 2 - Math.max(0, (width - panelWidth) / 2 - 26) / 4);
-		panelY = Math.max(24, (height - panelHeight) / 2 + 10);
+		panelY = Math.max(24, (height - maxHeight) / 2 + 10);
+		panelHeight = maxHeight;
+		panelHeight = Math.min(maxHeight, Math.max(120, contentHeight()));
 		visibleTabs = Math.max(1, (panelWidth - 4) / (TAB_SIZE + 2));
 		int overlayLeft = panelX + panelWidth;
 		IngredientListOverlay.INSTANCE.layout(width, height, overlayLeft);
 		clampPage();
+	}
+
+	/** Height the current tab needs, so short tabs get a short panel anchored at the same top edge. */
+	private int contentHeight() {
+		Tab current = current();
+		if (current.group() == null) return Integer.MAX_VALUE;
+		int perPage = perPage();
+		int shown = Math.min(perPage, current.group().recipes().size());
+		int tallest = 18;
+		for (ViewerSnapshot.Recipe recipe : current.group().recipes()) {
+			tallest = Math.max(tallest, size(current.group().category(), recipe)[1]);
+		}
+		return HEADER + shown * (tallest + SPACING) + 4;
 	}
 
 	private void clampPage() {
@@ -486,14 +502,16 @@ public final class RecipeViewerScreen extends Screen {
 		hits.add(new Hit(x, y, 32, 32, stack, List.of(), Action.STACK, 0));
 		int textX = x + 38;
 		Component name = stack.getHoverName().copy().withStyle(definition.rarityTier().color());
+		List<FormattedCharSequence> nameLines = font.split(name, width - 42);
+		graphics.fill(textX - 3, y - 1, x + width, y + 3 + (nameLines.size() + 1) * 10, 0xFF2B2B2B);
 		int line = y + 2;
-		for (FormattedCharSequence part : font.split(name, width - 38)) {
+		for (FormattedCharSequence part : nameLines) {
 			graphics.text(font, part, textX, line, 0xFFFFFFFF, true);
 			line += 10;
 		}
 		String rarity = capitalize(definition.rarityTier().serializedName());
 		graphics.text(font, Component.literal(rarity).withStyle(definition.rarityTier().color()), textX, line, 0xFFFFFFFF, true);
-		graphics.text(font, kind(definition), textX + font.width(rarity) + 6, line, TEXT, false);
+		graphics.text(font, kind(definition), textX + font.width(rarity) + 6, line, 0xFFA0A0A0, true);
 		line = Math.max(line + 14, y + 38);
 		int bottom = panelY + panelHeight - 8;
 		if (!definition.description().isBlank()) {
@@ -578,8 +596,8 @@ public final class RecipeViewerScreen extends Screen {
 			case PREVIOUS_PAGE -> page = Math.floorMod(page - 1, pageCount());
 			case NEXT_PAGE -> page = Math.floorMod(page + 1, pageCount());
 			case STACK -> {
-				if (event.button() == 0) show(hit.stack(), Mode.RECIPES);
-				else if (event.button() == 1) show(hit.stack(), Mode.USES);
+				if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) show(hit.stack(), Mode.RECIPES);
+				else if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) show(hit.stack(), Mode.USES);
 			}
 			case NONE -> {
 			}
@@ -673,6 +691,11 @@ public final class RecipeViewerScreen extends Screen {
 	@Override
 	public boolean isPauseScreen() {
 		return false;
+	}
+
+	@Override
+	public boolean isInGameUi() {
+		return true;
 	}
 
 	private static boolean inside(double x, double y, int left, int top, int width, int height) {
