@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "name": "V5 live features",
+  "recipes": [
+    {
+      "label": "Springheel boots",
+      "width": 3,
+      "height": 2,
+      "ingredients": [
+        "minecraft:feather", null, "minecraft:feather",
+        "minecraft:slime_ball", "minecraft:leather_boots", "minecraft:slime_ball"
+      ]
+    },
+    {
+      "label": "Wayfinder lens",
+      "width": 3,
+      "height": 3,
+      "ingredients": [
+        null, "minecraft:glass_pane", null,
+        "minecraft:compass", "minecraft:spyglass", "minecraft:clock",
+        null, "minecraft:redstone", null
+      ]
+    },
+    {
+      "label": "Monster ward lantern",
+      "width": 3,
+      "height": 3,
+      "ingredients": [
+        "minecraft:amethyst_shard", "minecraft:rotten_flesh", "minecraft:amethyst_shard",
+        "minecraft:bone", "minecraft:soul_lantern", "minecraft:bone",
+        "minecraft:amethyst_shard", "minecraft:spider_eye", "minecraft:amethyst_shard"
+      ]
+    }
+  ]
+}

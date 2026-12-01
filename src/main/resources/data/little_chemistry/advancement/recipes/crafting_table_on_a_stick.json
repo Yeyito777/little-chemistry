@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "little_chemistry:crafting_table_on_a_stick"
+        "recipes": "little_chemistry:crafting_table_on_a_stick"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

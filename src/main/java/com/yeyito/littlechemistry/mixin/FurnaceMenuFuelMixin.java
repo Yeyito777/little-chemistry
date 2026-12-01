@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class FurnaceMenuFuelMixin {
 	@Inject(method = "isFuel", at = @At("HEAD"), cancellable = true)
 	private void littleChemistry$isFuel(ItemStack stack, CallbackInfoReturnable<Boolean> callback) {
-		Integer duration = FurnaceFuelMixin.dynamicBurnDuration(stack);
+		Integer duration = com.yeyito.littlechemistry.content.DynamicFuel.burnDuration(stack);
 		if (duration != null) callback.setReturnValue(duration > 0);
 	}
 }

@@ -38,10 +38,11 @@ public abstract class ClientLevelParticleMixin {
 		callback.cancel();
 	}
 
-	@Inject(method = "addBreakingBlockEffect", at = @At("HEAD"), cancellable = true)
-	private void littleChemistry$dynamicHitParticles(BlockPos position, Direction direction, CallbackInfo callback) {
+	/** 26.3 plays the hit sound in addBreakingBlockEffects, so only its particle half is replaced. */
+	@Inject(method = "addBreakingParticles", at = @At("HEAD"), cancellable = true)
+	private void littleChemistry$dynamicHitParticles(BlockPos position, Direction direction, BlockState state,
+			CallbackInfo callback) {
 		ClientLevel level = (ClientLevel)(Object)this;
-		BlockState state = level.getBlockState(position);
 		if (!state.is(DynamicContentObjects.BLOCK)) return;
 		String textureHash = DynamicParticleTextures.textureFor(level, position);
 		if (textureHash != null) spawnHitParticle(level, position, state, direction, textureHash);

@@ -28,6 +28,8 @@ dependencies {
 
 test {
 	useJUnitPlatform()
+	// -PtestJava=/path/to/bin/java runs the suite on another runtime, e.g. Mojang's bundled JRE.
+	if (project.hasProperty('testJava')) executable = project.property('testJava')
 }
 
 // The live agent is attached into the running game JVM, so it ships as its own tiny JAR inside the mod.
@@ -112,6 +114,17 @@ publishing {
 	publications {
 		create('mavenJava', MavenPublication) {
 			from components.java
+		}
+	}
+}
+
+loom {
+	runs {
+		client {
+			runDir 'run/client'
+		}
+		server {
+			runDir 'run/server'
 		}
 	}
 }

@@ -68,6 +68,14 @@ public final class LittleChemistryCommands {
 						.then(literal("llm")
 								.then(argument("question", StringArgumentType.greedyString())
 										.executes(LittleChemistryCommands::askLlm)))
+						.then(literal("give")
+								.requires(CREATE_PREDICATE)
+								.then(argument("targets", net.minecraft.commands.arguments.EntityArgument.players())
+										.then(argument("name", StringArgumentType.word())
+												.executes(context -> giveDynamicContent(context, 1))
+												.then(argument("count", IntegerArgumentType.integer(1, 64))
+														.executes(context -> giveDynamicContent(context,
+																IntegerArgumentType.getInteger(context, "count")))))))
 						.then(literal("live")
 								.requires(PermissionPredicates.require(SETTINGS_PERMISSION, PermissionLevel.ADMINS))
 								.executes(LittleChemistryCommands::showLiveFeatures))
@@ -157,6 +165,32 @@ public final class LittleChemistryCommands {
 			return 0;
 		}
 		return ContentGenerationService.request(player, type, armorSlot, name) ? 1 : 0;
+	}
+
+	private static int giveDynamicContent(CommandContext<CommandSourceStack> context, int count)
+			throws CommandSyntaxException {
+		DynamicContentManager manager = DynamicContentManager.active();
+		if (manager == null) {
+			context.getSource().sendFailure(error("Dynamic content is not available yet."));
+			return 0;
+		}
+		String name = DynamicContentManager.normalizeIdentifier(StringArgumentType.getString(context, "name"));
+		var definition = manager.findDefinition(LittleChemistry.id(name));
+		if (definition == null) {
+			context.getSource().sendFailure(error("No generated content named '" + name + "' exists."));
+			return 0;
+		}
+		int given = 0;
+		for (ServerPlayer target : net.minecraft.commands.arguments.EntityArgument.getPlayers(context, "targets")) {
+			var stack = com.yeyito.littlechemistry.content.DynamicContentObjects.createStack(definition);
+			stack.setCount(Math.min(count, stack.getMaxStackSize()));
+			if (!target.getInventory().add(stack)) target.drop(stack, false, net.minecraft.util.Prediction.SERVER_ONLY);
+			given++;
+		}
+		int players = given;
+		context.getSource().sendSuccess(() -> Component.literal("Gave " + definition.displayName() + " to " + players
+				+ " player(s)").withStyle(ChatFormatting.GREEN), false);
+		return given;
 	}
 
 	private static int spawnDynamicEntity(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

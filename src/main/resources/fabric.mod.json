@@ -3,7 +3,7 @@
   "id": "little_chemistry",
   "version": "${version}",
   "name": "Little Chemistry",
-  "description": "AI-powered crafting that invents and caches recipes when Minecraft does not already know one.",
+  "description": "AI-powered crafting that invents new content and live game features when Minecraft does not already know a recipe.",
   "authors": [
     "yeyito"
   ],
@@ -27,8 +27,8 @@
     "little_chemistry.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.19.3",
-    "minecraft": "~26.2",
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
     "java": ">=25",
     "fabric-api": "*"
   }
