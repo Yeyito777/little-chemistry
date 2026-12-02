@@ -10,7 +10,10 @@
 - [x] 7. Self-repair: runtime failures (server, single-player, remote clients) go back to the inventing Exocortex conversation; the verified fix is published in place live. Tested by planting a client-side NPE in Springfeather Boots: fixed and live on server and client 15 s after the first error.
 - [x] 8. JEI-style recipe viewer: item list with search, R/U recipes and uses, AI crafting/smelting/workstation tabs, server recipe sync.
 
+- [x] 9. AI invention in every vanilla workstation with a menu (brewing, anvil, smithing, grindstone, loom, cartography, stonecutter, enchanting, blast furnace, smoker).
+- [x] 10. Recipe viewer: special recipes, brewing/anvil/grindstone tabs, resolved fuel times, cheat mode, click parity.
+- [x] 11. Custom workstations end to end with real Opus inventions (Iron Forging Press, Alchemical Alembic and recipes invented inside both).
+
 # Next
 
 - [ ] Optional full Minecraft source decompile into the shared reference cache so `Grep` reaches classes not yet materialized by `class_source`.
-- [ ] Recipe viewer: cheat/give mode, brewing and anvil tabs, special recipes without display data (dyeing, fireworks), burn time for non-constant fuels.

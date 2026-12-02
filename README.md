@@ -259,7 +259,7 @@ Minecraft's built-in item, block, and entity registries remain immutable after b
 ./gradlew build
 ```
 
-The production JAR is written to `build/libs/little-chemistry-5.0.0.jar`.
+The production JAR is written to `build/libs/little-chemistry-5.2.0.jar`.
 
 ### Optional automatic Prism installation
 
