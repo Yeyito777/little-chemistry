@@ -47,6 +47,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 						new RuntimeCustomParticle(level, options, x, y, z, velocityX, velocityY, velocityZ));
 		ClientTickEvents.END_CLIENT_TICK.register(RuntimeTextureStore::tick);
 		com.yeyito.littlechemistry.live.client.LiveClientRuntime.initialize();
+		StationScreenButton.register();
 		com.yeyito.littlechemistry.client.viewer.RecipeViewerClient.initialize();
 		SpecialModelRenderers.ID_MAPPER.put(
 				LittleChemistry.id("dynamic"),

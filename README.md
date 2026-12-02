@@ -96,6 +96,25 @@ see "is repairing it…" and "the fix is live". If the original conversation is 
 runs per content at a time, at most three per content in 20 minutes. Until it is fixed, a feature failing 40 times in
 10 seconds is switched off.
 
+## Vanilla workstations
+
+Beyond crafting tables and furnaces, **Make Recipe** works in the brewing stand, anvil, smithing table, grindstone, loom,
+cartography table, stonecutter, enchanting table, blast furnace, and smoker. Any item can be placed in their input slots by
+hand (shift-click keeps vanilla's routing), and the button appears beside the screen whenever vanilla has no result for the
+current inputs. Vanilla recipes always win. Inputs are never locked: closing the menu returns them as vanilla does while the
+AI keeps working, and the invented result appears whenever the same inputs are present again.
+
+- **Brewing stand:** each bottle slot is its own recipe with the reagent; invented recipes use normal blaze fuel and brewing
+  time and transform the base, one result each.
+- **Anvil:** the input with the optional addition; one experience level.
+- **Enchanting table:** the item with any catalyst. A known recipe turns the button into **Enchant**, which spends one
+  catalyst and one level and replaces the item.
+- **Blast furnace and smoker:** their own recipes, separate from the furnace's, at 100 ticks.
+
+Taking a result spends one of each input and leaves crafting remainders such as buckets. Recipes live in
+`little-chemistry/station-recipes.json`; like every invented recipe they are server-wide, shown in the recipe viewer, and
+removed when their result or a generated ingredient is deleted.
+
 ## Custom workstations
 
 Whenever the content AI creates a block, it must explicitly classify the block as ordinary or as a workstation. Recipe

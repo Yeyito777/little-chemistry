@@ -94,6 +94,7 @@ public final class AiCraftingManager {
 	private final Path tablesFile;
 	private final Path recipesFile;
 	private final Path recipeTransactionsDirectory;
+	private final StationRecipes stations;
 	private final Map<TableKey, SharedCraftingContainer> tables = new HashMap<>();
 	private final Map<UUID, SharedCraftingContainer> portableTables = new HashMap<>();
 	private final Map<RecipeSignature, AiCraftingRecipe> recipes = new LinkedHashMap<>();
@@ -122,6 +123,7 @@ public final class AiCraftingManager {
 		this.recipeTransactionsDirectory = directory.resolve("recipe-transactions");
 		loadTables();
 		loadRecipes();
+		this.stations = new StationRecipes(this, server, directory);
 		if (pruneUnavailableRecipes()) recipesNeedRewrite = true;
 		if (recipesNeedRewrite) saveRecipes(recipes, smeltingRecipes);
 		recoverRecipeTransactions();
@@ -170,11 +172,21 @@ public final class AiCraftingManager {
 			job.workstations.forEach(key -> manager.finishLoadedWorkstation(key, job.signature, false));
 		}
 		manager.furnaceLocks.clear();
+		manager.stations.stop();
 		try {
 			manager.flushTables();
 		} catch (IOException error) {
 			LittleChemistry.LOGGER.error("Could not save shared crafting tables while stopping", error);
 		}
+	}
+
+	/** Invented recipes of the other vanilla workstations. */
+	public StationRecipes stations() {
+		return stations;
+	}
+
+	boolean canStartJob() {
+		return activeJobCount() < MAX_ACTIVE_JOBS;
 	}
 
 	public static AiCraftingManager active() {
@@ -666,6 +678,7 @@ public final class AiCraftingManager {
 
 	public void removeRecipesFor(Set<String> outputNames) throws IOException {
 		cancelJobsReferencing(outputNames);
+		stations.removeReferences(outputNames);
 		Map<RecipeSignature, AiCraftingRecipe> updated = new LinkedHashMap<>(recipes);
 		updated.entrySet().removeIf(entry -> outputNames.contains(entry.getValue().outputName())
 				|| entry.getKey().referencesDynamicContent(outputNames));
@@ -1031,11 +1044,11 @@ public final class AiCraftingManager {
 		workstationRecipes.putAll(updated);
 	}
 
-	private static void discardPendingSource(RecipeGenerationAgent.GeneratedRecipe generated) {
+	static void discardPendingSource(RecipeGenerationAgent.GeneratedRecipe generated) {
 		if (generated != null && generated.content() != null) GenerationWorkspace.discardPending(generated.content());
 	}
 
-	private Path beginRecipeTransaction(String displayName) throws IOException {
+	Path beginRecipeTransaction(String displayName) throws IOException {
 		String identifier = DynamicContentManager.normalizeIdentifier(
 				DynamicContentManager.normalizeDisplayName(displayName));
 		Files.createDirectories(recipeTransactionsDirectory);
@@ -1055,7 +1068,7 @@ public final class AiCraftingManager {
 		}
 	}
 
-	private void finishRecipeTransactionQuietly(Path transaction) {
+	void finishRecipeTransactionQuietly(Path transaction) {
 		try {
 			finishRecipeTransaction(transaction);
 		} catch (IOException cleanupFailure) {
@@ -1080,6 +1093,7 @@ public final class AiCraftingManager {
 				}
 				boolean recipeCommitted = recipes.values().stream().anyMatch(recipe -> recipe.outputName().equals(contentId))
 						|| smeltingRecipes.values().stream().anyMatch(recipe -> recipe.outputName().equals(contentId))
+						|| stations.hasOutput(contentId)
 						|| workstationRecipes.values().stream().anyMatch(recipe ->
 							recipe.outputName() != null && recipe.outputName().equals(contentId));
 				if (!recipeCommitted && contentManager != null && contentManager.containsName(contentId)) {
@@ -1099,7 +1113,7 @@ public final class AiCraftingManager {
 		}
 	}
 
-	private static String uniqueDisplayName(DynamicContentManager manager, String requested) {
+	static String uniqueDisplayName(DynamicContentManager manager, String requested) {
 		String base = DynamicContentManager.normalizeDisplayName(requested);
 		if (!manager.containsName(base)) return base;
 		for (int suffix = 2; suffix < 10_000; suffix++) {
@@ -1115,14 +1129,14 @@ public final class AiCraftingManager {
 		notifyRequesters(job.requesters, message);
 	}
 
-	private void notifyRequesters(Set<UUID> requesters, Component message) {
+	void notifyRequesters(Set<UUID> requesters, Component message) {
 		for (UUID playerId : requesters) {
 			ServerPlayer player = server.getPlayerList().getPlayer(playerId);
 			if (player != null) player.sendSystemMessage(message);
 		}
 	}
 
-	private Future<?> submitGeneration(CompletableFuture<RecipeGenerationAgent.GeneratedRecipe> promise,
+	Future<?> submitGeneration(CompletableFuture<RecipeGenerationAgent.GeneratedRecipe> promise,
 			JsonObject context) {
 		return submitGeneration(promise, context, null, null);
 	}
@@ -1143,7 +1157,7 @@ public final class AiCraftingManager {
 	}
 
 	private int activeJobCount() {
-		return jobs.size() + smeltingJobs.size() + new HashSet<>(workstationJobs.values()).size();
+		return jobs.size() + smeltingJobs.size() + new HashSet<>(workstationJobs.values()).size() + stations.activeJobs();
 	}
 
 	private ActiveWorkstationJob workstationJob(ServerLevel level, BlockPos pos) {
@@ -1222,7 +1236,7 @@ public final class AiCraftingManager {
 						+ "_" + outputName));
 	}
 
-	private void rebuildRecipeIndex() {
+	void rebuildRecipeIndex() {
 		recipesByKey.clear();
 		for (AiCraftingRecipe recipe : recipes.values()) {
 			RecipeHolder<CraftingRecipe> holder = craftingHolder(recipe);
@@ -1232,6 +1246,7 @@ public final class AiCraftingManager {
 			RecipeHolder<SmeltingRecipe> holder = smeltingHolder(recipe);
 			recipesByKey.put(holder.id(), holder);
 		}
+		stations.index(recipesByKey);
 	}
 
 	private boolean pruneUnavailableRecipes() {
@@ -1702,7 +1717,7 @@ public final class AiCraftingManager {
 		com.yeyito.littlechemistry.viewer.RecipeViewerServer.markDirty();
 	}
 
-	private static JsonObject parseObject(Path path) throws IOException {
+	static JsonObject parseObject(Path path) throws IOException {
 		try {
 			JsonElement parsed = JsonParser.parseString(Files.readString(path));
 			if (parsed instanceof JsonObject object) return object;
@@ -1712,7 +1727,7 @@ public final class AiCraftingManager {
 		}
 	}
 
-	private static int requireFormat(JsonObject root, int minimum, int maximum) throws IOException {
+	static int requireFormat(JsonObject root, int minimum, int maximum) throws IOException {
 		if (!root.has("format")) {
 			throw new IOException("Unsupported Little Chemistry crafting data format");
 		}
@@ -1723,7 +1738,7 @@ public final class AiCraftingManager {
 		return format;
 	}
 
-	private static void writeAtomically(Path destination, JsonObject root) throws IOException {
+	static void writeAtomically(Path destination, JsonObject root) throws IOException {
 		Files.createDirectories(destination.getParent());
 		Path temporary = destination.resolveSibling(destination.getFileName() + ".tmp");
 		Files.writeString(temporary, root.toString());
@@ -1734,11 +1749,11 @@ public final class AiCraftingManager {
 		}
 	}
 
-	private static Component error(String message) {
+	static Component error(String message) {
 		return Component.literal("[Little Chemistry] " + message).withStyle(ChatFormatting.RED);
 	}
 
-	private static String safeMessage(Throwable throwable) {
+	static String safeMessage(Throwable throwable) {
 		Throwable current = throwable;
 		while (current.getCause() != null) current = current.getCause();
 		String message = current.getMessage();

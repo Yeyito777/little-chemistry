@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "name": "Custom workstations",
+  "recipes": [
+    {
+      "label": "Crystal growing station",
+      "width": 3,
+      "height": 3,
+      "ingredients": [
+        "minecraft:amethyst_shard", "minecraft:glass", "minecraft:amethyst_shard",
+        "minecraft:glass", "minecraft:cauldron", "minecraft:glass",
+        "minecraft:copper_ingot", "minecraft:crafting_table", "minecraft:copper_ingot"
+      ]
+    },
+    {
+      "label": "Press",
+      "width": 3,
+      "height": 3,
+      "ingredients": [
+        "minecraft:iron_block", "minecraft:piston", "minecraft:iron_block",
+        "minecraft:iron_ingot", null, "minecraft:iron_ingot",
+        "minecraft:smooth_stone", "minecraft:crafting_table", "minecraft:smooth_stone"
+      ]
+    }
+  ]
+}

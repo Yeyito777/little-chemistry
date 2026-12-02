@@ -2,6 +2,9 @@ package com.yeyito.littlechemistry.mixin;
 
 import com.yeyito.littlechemistry.crafting.AiCraftingManager;
 import com.yeyito.littlechemistry.crafting.AiRecipeMenuAccess;
+import com.yeyito.littlechemistry.crafting.QuickMoveAware;
+import net.minecraft.world.item.ItemStack;
+import org.spongepowered.asm.mixin.Unique;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -13,7 +16,26 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(AbstractContainerMenu.class)
-public abstract class AbstractContainerMenuMixin {
+public abstract class AbstractContainerMenuMixin implements QuickMoveAware {
+	@Unique private boolean littleChemistry$quickMoving;
+
+	@Override
+	public boolean littleChemistry$isQuickMoving() {
+		return littleChemistry$quickMoving;
+	}
+
+	@Inject(method = "moveItemStackTo", at = @At("HEAD"))
+	private void littleChemistry$beginQuickMove(ItemStack stack, int start, int end, boolean backwards,
+			CallbackInfoReturnable<Boolean> result) {
+		littleChemistry$quickMoving = true;
+	}
+
+	@Inject(method = "moveItemStackTo", at = @At("RETURN"))
+	private void littleChemistry$endQuickMove(ItemStack stack, int start, int end, boolean backwards,
+			CallbackInfoReturnable<Boolean> result) {
+		littleChemistry$quickMoving = false;
+	}
+
 	@Inject(method = "clicked", at = @At("HEAD"), cancellable = true)
 	private void littleChemistry$blockLockedGridClicks(int slotIndex, int buttonNum, ContainerInput input,
 			Player player, CallbackInfo callback) {

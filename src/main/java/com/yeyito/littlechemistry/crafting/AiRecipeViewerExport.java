@@ -54,6 +54,8 @@ public final class AiRecipeViewerExport {
 					recipe.cookingTime(), recipe.experience(), ""));
 		}
 
+		exportStations(manager, builder);
+
 		for (DynamicContentDefinition definition : DynamicContentCatalog.definitions()) {
 			if (definition.workstation() == null) continue;
 			builder.workstationCategory(definition.name(), definition.displayName(),
@@ -81,6 +83,38 @@ public final class AiRecipeViewerExport {
 					List.of(new ViewerSnapshot.Slot(outputSlot, List.of(output), output.getCount(), ViewerSnapshot.Use.DEFAULT)),
 					0, 0.0F, signature.processId()));
 		}
+	}
+
+	private static void exportStations(AiCraftingManager manager, ViewerSnapshotBuilder builder) {
+		for (AiStationRecipe recipe : manager.stations().all()) {
+			ItemStack output = recipe.outputStack();
+			if (output.isEmpty()) continue;
+			VanillaStation station = recipe.signature().station();
+			String category = ViewerSnapshotBuilder.AI_STATION_PREFIX + station.id();
+			ItemStack block = new ItemStack(station.block());
+			builder.category(category, "AI " + station.displayName(), layout(station), block).catalyst(block);
+			List<ViewerSnapshot.Slot> inputs = new ArrayList<>();
+			List<ItemStack> stacks = recipe.signature().inputs();
+			for (int slot = 0; slot < stacks.size(); slot++) {
+				ItemStack stack = stacks.get(slot);
+				inputs.add(stack.isEmpty() ? ViewerSnapshot.Slot.EMPTY : new ViewerSnapshot.Slot(
+						station.slots().get(slot), List.of(stack), 1, ViewerSnapshot.Use.DEFAULT));
+			}
+			boolean cooking = layout(station) == ViewerSnapshot.Layout.COOKING;
+			builder.recipe(new ViewerSnapshot.Recipe(category + "/" + recipe.outputName() + "/" + recipe.id(), category,
+					0, 0, inputs,
+					List.of(new ViewerSnapshot.Slot("", List.of(output), output.getCount(), ViewerSnapshot.Use.DEFAULT)),
+					cooking ? recipe.cookingTime() : 0, cooking ? recipe.experience() : 0.0F, ""));
+		}
+	}
+
+	private static ViewerSnapshot.Layout layout(VanillaStation station) {
+		return switch (station) {
+			case BLASTING, SMOKING -> ViewerSnapshot.Layout.COOKING;
+			case SMITHING -> ViewerSnapshot.Layout.SMITHING;
+			case STONECUTTER -> ViewerSnapshot.Layout.SINGLE;
+			default -> ViewerSnapshot.Layout.WORKSTATION;
+		};
 	}
 
 	private static ViewerSnapshot.Use use(CraftingIngredientUse use) {

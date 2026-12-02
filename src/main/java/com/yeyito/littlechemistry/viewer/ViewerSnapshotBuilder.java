@@ -21,6 +21,8 @@ public final class ViewerSnapshotBuilder {
 	public static final String STONECUTTING = "minecraft:stonecutting";
 	public static final String SMITHING = "minecraft:smithing";
 	public static final String FUEL = "minecraft:fuel";
+	/** Invented recipes of vanilla workstations: this prefix plus {@code VanillaStation.id()}. */
+	public static final String AI_STATION_PREFIX = "little_chemistry:ai_station/";
 	public static final String WORKSTATION_PREFIX = "little_chemistry:workstation/";
 
 	private final Map<String, CategoryBuilder> categories = new LinkedHashMap<>();

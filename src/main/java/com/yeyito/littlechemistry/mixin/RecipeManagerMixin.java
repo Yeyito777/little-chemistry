@@ -1,6 +1,8 @@
 package com.yeyito.littlechemistry.mixin;
 
 import com.yeyito.littlechemistry.crafting.AiCraftingManager;
+import com.yeyito.littlechemistry.crafting.VanillaStation;
+import net.minecraft.world.item.crafting.BrewingInput;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Recipe;
@@ -17,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.List;
 import java.util.Optional;
 
 @Mixin(net.minecraft.world.item.crafting.RecipeManager.class)
@@ -38,6 +41,17 @@ public abstract class RecipeManagerMixin {
 			if (invented.isPresent()) {
 				result.setReturnValue((Optional<RecipeHolder<T>>)(Optional<?>)invented);
 			}
+		} else if (manager.belongsTo(level)) {
+			Optional<RecipeHolder<Recipe<?>>> invented = Optional.empty();
+			if (type == RecipeType.BLASTING && input instanceof SingleRecipeInput single) {
+				invented = manager.stations().findHolder(VanillaStation.BLASTING, List.of(single.item()));
+			} else if (type == RecipeType.SMOKING && input instanceof SingleRecipeInput single) {
+				invented = manager.stations().findHolder(VanillaStation.SMOKING, List.of(single.item()));
+			} else if (type == RecipeType.BREWING && input instanceof BrewingInput brewing) {
+				invented = manager.stations().findHolder(VanillaStation.BREWING,
+						List.of(brewing.reagent(), brewing.input()));
+			}
+			if (invented.isPresent()) result.setReturnValue((Optional<RecipeHolder<T>>)(Optional<?>)invented);
 		}
 	}
 
