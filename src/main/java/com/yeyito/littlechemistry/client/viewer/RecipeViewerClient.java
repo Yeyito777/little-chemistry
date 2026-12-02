@@ -177,6 +177,14 @@ public final class RecipeViewerClient {
 
 	private static boolean otherTextFieldFocused(Screen screen) {
 		if (screen.getFocused() instanceof EditBox box && box.canConsumeInput()) return true;
+		if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen<?> book) {
+			var component = ((com.yeyito.littlechemistry.mixin.AbstractRecipeBookScreenAccessor) book)
+					.littleChemistry$recipeBookComponent();
+			if (component != null && component.isVisible()) {
+				EditBox search = ((com.yeyito.littlechemistry.mixin.RecipeBookComponentAccessor) component).littleChemistry$searchBox();
+				if (search != null && search.canConsumeInput()) return true;
+			}
+		}
 		for (AbstractWidget widget : Screens.getWidgets(screen)) {
 			if (widget instanceof EditBox box && box.canConsumeInput()) return true;
 		}

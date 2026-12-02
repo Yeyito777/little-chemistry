@@ -9,4 +9,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface RecipeBookComponentAccessor {
 	@Accessor("recipeBookPage")
 	RecipeBookPage littleChemistry$recipeBookPage();
+
+	@Accessor("searchBox")
+	net.minecraft.client.gui.components.EditBox littleChemistry$searchBox();
 }

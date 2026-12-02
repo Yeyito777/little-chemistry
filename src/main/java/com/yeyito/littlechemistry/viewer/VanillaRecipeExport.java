@@ -60,7 +60,7 @@ public final class VanillaRecipeExport {
 	public static void declareFuelCategory(ViewerSnapshotBuilder builder) {
 		builder.category(ViewerSnapshotBuilder.FUEL, "Fuel", ViewerSnapshot.Layout.FUEL, new ItemStack(Items.COAL))
 				.catalyst(new ItemStack(Items.FURNACE)).catalyst(new ItemStack(Items.BLAST_FURNACE))
-				.catalyst(new ItemStack(Items.SMOKER));
+				.catalyst(new ItemStack(Items.SMOKER)).catalyst(new ItemStack(Items.BREWING_STAND));
 	}
 
 	public static void exportRecipes(MinecraftServer server, ViewerSnapshotBuilder builder) {

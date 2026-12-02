@@ -161,22 +161,40 @@ Little Chemistry includes a built-in recipe viewer in the style of Just Enough I
   names; `@mod` filters by mod (`@little` shows only Little Chemistry content), `#text` searches tooltips and generated
   descriptions, `-word` excludes, and `|` separates alternatives. Right-click the box to clear it; scroll or use the
   arrows to page.
-- **Recipes and uses.** Hover any stack in the list, a container slot, or a recipe and press **R** (or left-click in the
-  list) to see how it is made, or **U** (or right-click) to see what it is used in. **U** on a crafting station (a crafting
-  table, furnace, or generated workstation) lists every recipe it makes. **Backspace** goes back, **Escape** returns to
-  the container, and **Ctrl+O** hides the list. Every key can be rebound under *Little Chemistry Recipes* in Controls.
+- **Recipes and uses.** Hover any stack in the list, any container slot (chests, anvils, brewing stands, furnaces,
+  generated workstations), a recipe-book entry, or a stack in the recipe screen and press **R** to see how it is made
+  or **U** to see what it is used in. Clicking works the same way: left click shows recipes and right click shows uses,
+  for list items, recipe inputs and outputs, and the crafting-station icons beside the panel; on a category tab, left
+  click selects it and right click lists everything its station makes. Plain clicks on real container slots keep their
+  normal inventory behaviour. **Backspace** goes back, **Escape** returns to the container, and **Ctrl+O** hides the
+  list. Every key can be rebound under *Little Chemistry Recipes* in Controls.
+- **Exact variants.** Lookups follow the components that make a distinct item: potion, stored and applied
+  enchantments, dye colour, firework rocket and star, banner patterns, pot sherds, suspicious-stew effects, and goat
+  horn. **R** on a red leather cap shows the dye recipe that makes it, **R** on a Lingering Potion of Healing shows its
+  brews, and the plain item keeps only its own recipes. A variant no recipe makes exactly falls back to the recipes for
+  its plain item.
 - **Recipe screen.** Each category is a tab: Crafting, AI Crafting, Smelting, AI Smelting, Blasting, Smoking, Campfire
-  Cooking, Stonecutting, Smithing, Fuel, and one tab per generated workstation, with its crafting stations listed beside
-  the panel. Crafting recipes use the 3×3 grid, cooking recipes show time and experience, tag ingredients cycle through
-  their alternatives, and workstation recipes are drawn in the workstation's own slot layout and colors with required
-  counts, kept (green corner) or damaged (orange corner) ingredients, and slot descriptions. Generated content also gets
-  an Information tab with its rarity, kind, description, and the recipes or workstations that invented it.
+  Cooking, Stonecutting, Smithing, Brewing, Anvil, Grindstone, Fuel, and one tab per generated or AI-enabled station,
+  with its crafting stations listed beside the panel. Crafting recipes use the 3×3 grid; cooking recipes show time and
+  experience; brewing shows the reagent above the bottle with the brewing fuel; anvil recipes show the enchantment
+  cost; tag ingredients cycle through their alternatives, and corresponding alternatives move together (a dye and the
+  colour it gives). Workstation recipes are drawn in the workstation's own slot layout and colours with required
+  counts, kept (green corner) or damaged (orange corner) ingredients, and slot descriptions. Generated content also
+  gets an Information tab with its rarity, kind, description, and the recipes or workstations that invented it.
+- **Special recipes.** Recipes Minecraft only computes in code (armour and wolf-armour dyeing, tipped arrows, firework
+  rockets, stars and fades, banner copying, shield decoration, decorated pots, book cloning, map extending, and item
+  repair) are shown from samples the server runs through the recipes' own matching and crafting, so every result is
+  the real one. Fuel lists every furnace fuel with its burn time and the brewing-stand fuel with its number of brews.
+- **Cheat mode.** Creative players and operators get a small toggle beside the search box. While it is on, the list
+  turns red, left click gives a full stack and right click gives one item; **R** and **U** still show recipes. The
+  server checks permission on every request and only gives real items and existing generated content.
 
 Since 1.21.2 clients no longer receive the server's recipes, so the server sends a viewer snapshot
-(`little_chemistry:recipe_viewer_v1`): every recipe display from the RecipeManager, every native and generated fuel,
-and every invented crafting, smelting, and workstation recipe, with distinct stacks written once and the whole body
-deflated (about 43 KB for the 26.3 recipe set). It is sent on join, after `/reload`, and again whenever an invented
-recipe is saved or generated content changes. Single-player uses the same path through the integrated server.
+(`little_chemistry:recipe_viewer_v1`): every recipe display from the RecipeManager, the data-driven brewing recipes,
+anvil and grindstone recipes computed by the vanilla menus, the sampled special recipes, every native and generated
+fuel, and every invented recipe, with distinct stacks written once and the whole body deflated (about 72 KB for the
+26.3 recipe set). It is sent on join, after `/reload`, and again whenever an invented recipe is saved or generated
+content changes. Single-player uses the same path through the integrated server.
 
 ## Dynamic server content
 

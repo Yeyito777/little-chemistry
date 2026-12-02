@@ -409,9 +409,14 @@ public final class RecipeViewerScreen extends Screen {
 				ViewerRendering.slotBackground(graphics, x, y);
 				if (!recipe.inputs().isEmpty()) drawSlot(graphics, recipe.inputs().getFirst(), x + 1, y + 1, false);
 				ViewerRendering.flame(graphics, x + 22, y + 2);
-				String text = recipe.duration() > 0
-						? seconds(recipe.duration()) + "s, smelts " + trim(recipe.duration() / 200.0F)
-						: "Fuel";
+				String text;
+				if (recipe.process().equals(com.yeyito.littlechemistry.viewer.StationRecipeExport.BREWING_FUEL_PROCESS)) {
+					text = "Brews " + recipe.duration();
+				} else {
+					text = recipe.duration() > 0
+							? seconds(recipe.duration()) + "s, smelts " + trim(recipe.duration() / 200.0F)
+							: "Fuel";
+				}
 				graphics.text(font, text, x + 40, y + 5, TEXT, false);
 			}
 			case WORKSTATION -> drawWorkstation(graphics, category, recipe, x, y);

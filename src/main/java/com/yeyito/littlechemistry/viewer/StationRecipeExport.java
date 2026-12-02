@@ -45,6 +45,11 @@ import java.util.Optional;
  * burn times. Anvil and grindstone results come from running the vanilla menus on sample stacks.
  */
 public final class StationRecipeExport {
+	/** Slot ID of the brewing-fuel slot; it is shown but not indexed as a use of the fuel item. */
+	public static final String BREWING_FUEL_SLOT = "fuel";
+	/** Fuel-category {@code process} marking a brewing-stand fuel, whose {@code duration} is its number of brews. */
+	public static final String BREWING_FUEL_PROCESS = "brewing";
+
 	private StationRecipeExport() {
 	}
 
@@ -97,7 +102,9 @@ public final class StationRecipeExport {
 			if (output.isEmpty()) continue;
 			List<ViewerSnapshot.Slot> inputs = new ArrayList<>(List.of(ViewerSnapshot.Slot.of(reagents),
 					ViewerSnapshot.Slot.of(bases)));
-			if (!fuels.isEmpty()) inputs.add(ViewerSnapshot.Slot.of(fuels));
+			if (!fuels.isEmpty()) {
+				inputs.add(new ViewerSnapshot.Slot(BREWING_FUEL_SLOT, fuels, 1, ViewerSnapshot.Use.DEFAULT));
+			}
 			builder.recipe(new ViewerSnapshot.Recipe(holder.id().identifier().toString(), ViewerSnapshotBuilder.BREWING,
 					0, 0, inputs, List.of(ViewerSnapshot.Slot.of(List.of(output))), 0, 0.0F, ""));
 		}
@@ -282,6 +289,30 @@ public final class StationRecipeExport {
 				.withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(furnace.getBlockPos()))
 				.withParameter(LootContextParams.CONTAINER, furnace)
 				.create(LootContextParamSets.CONTAINER_PROCESS)).create(Optional.empty());
+		net.minecraft.world.level.block.entity.BrewingStandBlockEntity stand =
+				new net.minecraft.world.level.block.entity.BrewingStandBlockEntity(BlockPos.ZERO,
+						Blocks.BREWING_STAND.defaultBlockState());
+		stand.setLevel(level);
+		LootContext brewingContext = new LootContext.Builder(new LootParams.Builder(level)
+				.withParameter(LootContextParams.BLOCK_STATE, stand.getBlockState())
+				.withParameter(LootContextParams.BLOCK_ENTITY, stand)
+				.withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(stand.getBlockPos()))
+				.withParameter(LootContextParams.CONTAINER, stand)
+				.create(LootContextParamSets.CONTAINER_PROCESS)).create(Optional.empty());
+		for (Item item : items) {
+			ItemStack stack = new ItemStack(item);
+			if (!stack.has(DataComponents.BREWING_FUEL)) continue;
+			int uses;
+			try {
+				uses = ResolvableInt.getFromItem(stack, DataComponents.BREWING_FUEL,
+						net.minecraft.world.item.component.BrewingFuel::uses, brewingContext, 0);
+			} catch (RuntimeException error) {
+				uses = 0;
+			}
+			builder.recipe(new ViewerSnapshot.Recipe("fuel/brewing/" + BuiltInRegistries.ITEM.getKey(item),
+					ViewerSnapshotBuilder.FUEL, 0, 0, List.of(ViewerSnapshot.Slot.of(List.of(stack))), List.of(), uses,
+					0.0F, BREWING_FUEL_PROCESS));
+		}
 		for (Item item : items) {
 			ItemStack stack = new ItemStack(item);
 			if (!stack.has(DataComponents.COOKING_FUEL)) continue;

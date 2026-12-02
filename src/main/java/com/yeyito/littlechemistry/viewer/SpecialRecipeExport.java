@@ -154,7 +154,7 @@ public final class SpecialRecipeExport {
 					book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(Filterable.passThrough("Book"),
 							"Author", 0, List.of(Filterable.passThrough(Component.literal("Page"))), true));
 					List<List<ItemStack>> variants = new ArrayList<>();
-					for (int copies = 1; copies <= 8; copies++) {
+					for (int copies : new int[]{1, 8}) {
 						List<ItemStack> grid = grid();
 						grid.set(0, book);
 						for (int copy = 1; copy <= copies; copy++) grid.set(copy, new ItemStack(Items.WRITABLE_BOOK));

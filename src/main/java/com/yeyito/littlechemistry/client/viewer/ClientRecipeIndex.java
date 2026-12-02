@@ -37,10 +37,20 @@ public final class ClientRecipeIndex {
 		for (ViewerSnapshot.Recipe recipe : snapshot.recipes()) {
 			byCategory.computeIfAbsent(recipe.category(), key -> new ArrayList<>()).add(recipe);
 			index(byOutput, recipe, recipe.outputs(), false);
-			index(byInput, recipe, recipe.inputs(), false);
+			List<ViewerSnapshot.Slot> inputs = indexedInputs(recipe);
+			index(byInput, recipe, inputs, false);
 			index(byOutputBase, recipe, recipe.outputs(), true);
-			index(byInputBase, recipe, recipe.inputs(), true);
+			index(byInputBase, recipe, inputs, true);
 		}
+	}
+
+	/** Brewing fuel appears in every brewing recipe; it is listed under Fuel instead of flooding its uses. */
+	private List<ViewerSnapshot.Slot> indexedInputs(ViewerSnapshot.Recipe recipe) {
+		ViewerSnapshot.Category category = snapshot.category(recipe.category());
+		if (category == null || category.layout() != ViewerSnapshot.Layout.BREWING) return recipe.inputs();
+		return recipe.inputs().stream()
+				.filter(slot -> !slot.slotId().equals(com.yeyito.littlechemistry.viewer.StationRecipeExport.BREWING_FUEL_SLOT))
+				.toList();
 	}
 
 	private static void index(Map<String, List<ViewerSnapshot.Recipe>> map, ViewerSnapshot.Recipe recipe,
