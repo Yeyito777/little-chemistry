@@ -64,17 +64,37 @@ final class ViewerRendering {
 		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, FLAME, x, y, 14, 14);
 	}
 
-	/** The alternative shown now: the focused stack if the slot accepts it, otherwise one per second in turn. */
-	static ItemStack shown(ViewerSnapshot.Slot slot, ItemStack focus) {
+	/**
+	 * One alternative index shared by every slot of a recipe, so corresponding alternatives move together (a dye
+	 * and the colour it produces). It follows the focused stack when a slot holds it, otherwise advances each second.
+	 */
+	static int cycleIndex(ViewerSnapshot.Recipe recipe, ItemStack focus) {
+		if (focus != null && !focus.isEmpty()) {
+			String key = ViewerKeys.key(focus);
+			for (List<ViewerSnapshot.Slot> slots : List.of(recipe.inputs(), recipe.outputs())) {
+				for (ViewerSnapshot.Slot slot : slots) {
+					if (slot.stacks().size() < 2) continue;
+					for (int index = 0; index < slot.stacks().size(); index++) {
+						if (ViewerKeys.key(slot.stacks().get(index)).equals(key)) return index;
+					}
+				}
+			}
+		}
+		return (int) (Util.getMillis() / 1000L);
+	}
+
+	/** The alternative shown now: the focused stack if the slot holds it, otherwise the shared cycle position. */
+	static ItemStack shown(ViewerSnapshot.Slot slot, int cycle, ItemStack focus) {
 		if (slot.isEmpty()) return ItemStack.EMPTY;
 		if (focus != null && !focus.isEmpty()) {
 			String key = ViewerKeys.key(focus);
+			ItemStack atCycle = slot.stacks().get(Math.floorMod(cycle, slot.stacks().size()));
+			if (ViewerKeys.key(atCycle).equals(key)) return atCycle;
 			for (ItemStack stack : slot.stacks()) {
 				if (ViewerKeys.key(stack).equals(key)) return stack;
 			}
 		}
-		int index = (int) ((Util.getMillis() / 1000L) % slot.stacks().size());
-		return slot.stacks().get(index);
+		return slot.stacks().get(Math.floorMod(cycle, slot.stacks().size()));
 	}
 
 	static List<Component> useLines(ViewerSnapshot.Slot slot) {

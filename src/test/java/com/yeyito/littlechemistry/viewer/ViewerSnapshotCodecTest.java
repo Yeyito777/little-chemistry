@@ -145,7 +145,7 @@ final class ViewerSnapshotCodecTest {
 	@Test
 	void alternativesAreCapped() {
 		List<ItemStack> many = new ArrayList<>();
-		for (int index = 0; index < 200; index++) many.add(new ItemStack(Items.STICK));
+		for (int index = 0; index < 300; index++) many.add(new ItemStack(Items.STICK));
 		many.add(1, ItemStack.EMPTY);
 		assertEquals(ViewerSnapshotBuilder.MAX_ALTERNATIVES, ViewerSnapshotBuilder.capped(many).size());
 	}

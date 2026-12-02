@@ -55,6 +55,52 @@ final class ClientRecipeIndexTest {
 	}
 
 	@Test
+	void exactVariantsFindTheirOwnRecipesAndFallBackToThePlainItem() {
+		ViewerSnapshotBuilder builder = new ViewerSnapshotBuilder();
+		builder.category(ViewerSnapshotBuilder.CRAFTING, "Crafting", ViewerSnapshot.Layout.CRAFTING,
+				new ItemStack(Items.CRAFTING_TABLE));
+		ItemStack plain = new ItemStack(Items.TORCH);
+		ItemStack red = plain.copy();
+		red.set(DataComponents.DYED_COLOR, new net.minecraft.world.item.component.DyedItemColor(0xFF0000));
+		ItemStack blue = plain.copy();
+		blue.set(DataComponents.DYED_COLOR, new net.minecraft.world.item.component.DyedItemColor(0x0000FF));
+		ItemStack green = plain.copy();
+		green.set(DataComponents.DYED_COLOR, new net.minecraft.world.item.component.DyedItemColor(0x00FF00));
+		builder.recipe(new ViewerSnapshot.Recipe("plain", ViewerSnapshotBuilder.CRAFTING, 1, 1,
+				List.of(ViewerSnapshot.Slot.of(List.of(new ItemStack(Items.STICK)))), List.of(ViewerSnapshot.Slot.of(List.of(plain))), 0, 0, ""));
+		builder.recipe(new ViewerSnapshot.Recipe("dye", ViewerSnapshotBuilder.CRAFTING, 0, 0,
+				List.of(ViewerSnapshot.Slot.of(List.of(plain)), ViewerSnapshot.Slot.of(List.of(new ItemStack(Items.COAL), new ItemStack(Items.RAW_IRON)))),
+				List.of(ViewerSnapshot.Slot.of(List.of(red, blue))), 0, 0, ""));
+		ClientRecipeIndex index = new ClientRecipeIndex(builder.build(1));
+		assertEquals(List.of("plain"), index.recipesFor(plain).getFirst().recipes().stream().map(ViewerSnapshot.Recipe::id).toList());
+		assertEquals(List.of("dye"), index.recipesFor(red).getFirst().recipes().stream().map(ViewerSnapshot.Recipe::id).toList());
+		assertEquals(List.of("plain", "dye"), index.recipesFor(green).getFirst().recipes().stream()
+				.map(ViewerSnapshot.Recipe::id).toList());
+		assertEquals(List.of("dye"), index.usesOf(plain).getFirst().recipes().stream().map(ViewerSnapshot.Recipe::id).toList());
+	}
+
+	@Test
+	void alternativesCycleTogetherAndFollowTheFocus() {
+		ItemStack plain = new ItemStack(Items.TORCH);
+		ItemStack red = plain.copy();
+		red.set(DataComponents.DYED_COLOR, new net.minecraft.world.item.component.DyedItemColor(0xFF0000));
+		ItemStack blue = plain.copy();
+		blue.set(DataComponents.DYED_COLOR, new net.minecraft.world.item.component.DyedItemColor(0x0000FF));
+		ViewerSnapshot.Slot dyes = ViewerSnapshot.Slot.of(List.of(new ItemStack(Items.COAL), new ItemStack(Items.RAW_IRON)));
+		ViewerSnapshot.Slot results = ViewerSnapshot.Slot.of(List.of(red, blue));
+		ViewerSnapshot.Recipe recipe = new ViewerSnapshot.Recipe("dye", ViewerSnapshotBuilder.CRAFTING, 0, 0,
+				List.of(ViewerSnapshot.Slot.of(List.of(plain)), dyes), List.of(results), 0, 0, "");
+		int cycle = ViewerRendering.cycleIndex(recipe, new ItemStack(Items.RAW_IRON));
+		assertEquals(1, cycle);
+		assertEquals(Items.RAW_IRON, ViewerRendering.shown(dyes, cycle, new ItemStack(Items.RAW_IRON)).getItem());
+		assertEquals(0x0000FF, ViewerRendering.shown(results, cycle, new ItemStack(Items.RAW_IRON))
+				.get(DataComponents.DYED_COLOR).rgb());
+		int byOutput = ViewerRendering.cycleIndex(recipe, red);
+		assertEquals(Items.COAL, ViewerRendering.shown(dyes, byOutput, red).getItem());
+		assertEquals(Items.TORCH, ViewerRendering.shown(recipe.inputs().getFirst(), byOutput, red).getItem());
+	}
+
+	@Test
 	void recipesForGroupsByCategoryInSnapshotOrder() {
 		List<ClientRecipeIndex.Group> groups = index().recipesFor(new ItemStack(Items.TORCH));
 		assertEquals(List.of(ViewerSnapshotBuilder.CRAFTING, ViewerSnapshotBuilder.AI_CRAFTING),

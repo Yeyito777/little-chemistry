@@ -29,7 +29,14 @@ public final class IngredientListOverlay {
 	private static final int NAV_HEIGHT = 20;
 	private static final int SEARCH_HEIGHT = 18;
 
+	private static final int CHEAT_BUTTON = 18;
+	private static final ItemStack CHEAT_ICON = new ItemStack(net.minecraft.world.item.Items.COMMAND_BLOCK);
 	private boolean hidden;
+	private boolean cheatMode;
+	private boolean layoutCheatButton;
+	private int lastScreenWidth;
+	private int lastScreenHeight;
+	private int lastGuiRight;
 	private String query = "";
 	private boolean searchFocused;
 	private int page;
@@ -67,6 +74,10 @@ public final class IngredientListOverlay {
 	/** Places the overlay in the free space to the right of the host GUI rectangle. */
 	public void layout(int screenWidth, int screenHeight, int guiRight) {
 		Font font = Minecraft.getInstance().font;
+		lastScreenWidth = screenWidth;
+		lastScreenHeight = screenHeight;
+		lastGuiRight = guiRight;
+		layoutCheatButton = RecipeViewerClient.cheatAllowed();
 		left = guiRight + MARGIN;
 		right = screenWidth - MARGIN;
 		columns = (right - left) / CELL;
@@ -80,8 +91,8 @@ public final class IngredientListOverlay {
 			return;
 		}
 		gridX = left + (right - left - columns * CELL) / 2;
-		int searchLeft = gridX;
-		int searchWidth = columns * CELL;
+		int searchLeft = gridX + (layoutCheatButton ? CHEAT_BUTTON + 2 : 0);
+		int searchWidth = columns * CELL - (layoutCheatButton ? CHEAT_BUTTON + 2 : 0);
 		boolean focused = searchFocused;
 		if (search != null && search.isFocused()) search.setFocused(false);
 		search = new EditBox(font, searchLeft + 1, searchY + 1, searchWidth - 2, SEARCH_HEIGHT - 2, Component.empty());
@@ -109,7 +120,15 @@ public final class IngredientListOverlay {
 		return Math.max(1, (visibleEntries().size() + perPage() - 1) / perPage());
 	}
 
+	/** Cheat mode is on only while the player may still cheat. */
+	public boolean cheating() {
+		return cheatMode && RecipeViewerClient.cheatAllowed();
+	}
+
 	public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, boolean tooltips) {
+		if (RecipeViewerClient.cheatAllowed() != layoutCheatButton && lastScreenWidth > 0) {
+			layout(lastScreenWidth, lastScreenHeight, lastGuiRight);
+		}
 		if (!active()) return;
 		Minecraft minecraft = Minecraft.getInstance();
 		Font font = minecraft.font;
@@ -128,6 +147,17 @@ public final class IngredientListOverlay {
 		String pageText = (page + 1) + "/" + pages;
 		graphics.text(font, pageText, (navLeft + navRight - font.width(pageText)) / 2, navY + 5, 0xFFFFFFFF, true);
 
+		if (cheating()) {
+			graphics.fill(gridX, gridY, gridX + columns * CELL, gridY + rows * CELL, 0x30FF2020);
+		}
+		if (layoutCheatButton) {
+			int buttonX = gridX;
+			boolean buttonHover = inside(mouseX, mouseY, buttonX, searchY, CHEAT_BUTTON, SEARCH_HEIGHT);
+			ViewerRendering.panel(graphics, buttonX, searchY, CHEAT_BUTTON, SEARCH_HEIGHT);
+			if (cheating()) graphics.fill(buttonX + 2, searchY + 2, buttonX + CHEAT_BUTTON - 2, searchY + SEARCH_HEIGHT - 2, 0xFFB03030);
+			else if (buttonHover) graphics.fill(buttonX + 2, searchY + 2, buttonX + CHEAT_BUTTON - 2, searchY + SEARCH_HEIGHT - 2, 0xFFA8A8A8);
+			graphics.item(CHEAT_ICON, buttonX + 1, searchY + 1);
+		}
 		int start = page * perPage();
 		ItemStack hovered = ItemStack.EMPTY;
 		for (int index = 0; index < perPage() && start + index < entries.size(); index++) {
@@ -180,6 +210,10 @@ public final class IngredientListOverlay {
 		}
 		setSearchFocused(false);
 		if (!contains(x, y)) return false;
+		if (layoutCheatButton && inside(x, y, gridX, searchY, CHEAT_BUTTON, SEARCH_HEIGHT)) {
+			if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) cheatMode = !cheatMode;
+			return true;
+		}
 		int navRight = gridX + columns * CELL;
 		if (inside(x, y, gridX, navY, 12, 17)) {
 			changePage(-1);
@@ -193,8 +227,7 @@ public final class IngredientListOverlay {
 		if (!stack.isEmpty()) {
 			Minecraft minecraft = Minecraft.getInstance();
 			if (minecraft.player != null && !minecraft.player.containerMenu.getCarried().isEmpty()) return true;
-			if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) RecipeViewerScreen.show(stack, RecipeViewerScreen.Mode.RECIPES);
-			else if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) RecipeViewerScreen.show(stack, RecipeViewerScreen.Mode.USES);
+			RecipeViewerClient.clickStack(stack, event.button());
 		}
 		return true;
 	}

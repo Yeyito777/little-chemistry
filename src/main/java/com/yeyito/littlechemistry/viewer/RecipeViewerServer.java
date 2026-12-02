@@ -34,6 +34,10 @@ public final class RecipeViewerServer {
 	public static void register() {
 		PayloadTypeRegistry.clientboundPlay().registerLarge(RecipeViewerPayload.TYPE, RecipeViewerPayload.CODEC,
 				RecipeViewerPayload.MAX_SNAPSHOT_BYTES + 1024);
+		PayloadTypeRegistry.serverboundPlay().register(com.yeyito.littlechemistry.network.RecipeViewerGivePayload.TYPE,
+				com.yeyito.littlechemistry.network.RecipeViewerGivePayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(com.yeyito.littlechemistry.network.RecipeViewerGivePayload.TYPE,
+				(payload, context) -> RecipeViewerCheats.give(context.player(), payload.stack()));
 		ServerLifecycleEvents.SERVER_STARTED.register(started -> {
 			server = started;
 			vanilla = null;
@@ -85,13 +89,17 @@ public final class RecipeViewerServer {
 			if (vanilla == null) {
 				ViewerSnapshotBuilder vanillaBuilder = new ViewerSnapshotBuilder();
 				VanillaRecipeExport.declareCategories(vanillaBuilder);
+				StationRecipeExport.declareCategories(vanillaBuilder);
 				VanillaRecipeExport.exportRecipes(active, vanillaBuilder);
+				SpecialRecipeExport.export(active, vanillaBuilder);
+				StationRecipeExport.export(active, vanillaBuilder);
+				VanillaRecipeExport.declareFuelCategory(vanillaBuilder);
+				StationRecipeExport.exportFuels(active, vanillaBuilder, nativeItems());
 				vanilla = vanillaBuilder.build(0);
 			}
 			ViewerSnapshotBuilder builder = new ViewerSnapshotBuilder();
 			builder.addAll(vanilla);
 			AiRecipeViewerExport.export(AiCraftingManager.active(), builder);
-			VanillaRecipeExport.declareFuelCategory(builder);
 			VanillaRecipeExport.exportFuels(builder);
 			ViewerSnapshot snapshot = builder.build(++revision);
 			byte[] encoded = ViewerSnapshotCodec.encode(snapshot, active.registryAccess());
@@ -107,6 +115,15 @@ public final class RecipeViewerServer {
 			LittleChemistry.LOGGER.error("Could not build the recipe viewer snapshot", error);
 			return false;
 		}
+	}
+
+	private static List<net.minecraft.world.item.Item> nativeItems() {
+		List<net.minecraft.world.item.Item> items = new java.util.ArrayList<>();
+		for (net.minecraft.world.item.Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+			if (item != net.minecraft.world.item.Items.AIR
+					&& !com.yeyito.littlechemistry.content.DynamicContentObjects.isCarrierItem(item)) items.add(item);
+		}
+		return items;
 	}
 
 	private static void send(ServerPlayer player) {

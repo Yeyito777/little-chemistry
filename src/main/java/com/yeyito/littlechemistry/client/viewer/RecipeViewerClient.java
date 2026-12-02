@@ -77,6 +77,30 @@ public final class RecipeViewerClient {
 		});
 	}
 
+	/** Creative players and game-master operators see the cheat toggle; the server checks again on every give. */
+	public static boolean cheatAllowed() {
+		Minecraft minecraft = Minecraft.getInstance();
+		return minecraft.player != null && com.yeyito.littlechemistry.viewer.RecipeViewerCheats.mayCheat(minecraft.player)
+				&& ClientPlayNetworking.canSend(com.yeyito.littlechemistry.network.RecipeViewerGivePayload.TYPE);
+	}
+
+	/**
+	 * JEI click semantics for any ingredient: in cheat mode left click gives a full stack and right click one item;
+	 * otherwise left click shows recipes and right click shows uses.
+	 */
+	public static void clickStack(ItemStack stack, int button) {
+		if (stack.isEmpty()) return;
+		boolean left = button == InputConstants.MOUSE_BUTTON_LEFT;
+		boolean right = button == InputConstants.MOUSE_BUTTON_RIGHT;
+		if (!left && !right) return;
+		if (IngredientListOverlay.INSTANCE.cheating()) {
+			int count = left ? stack.getMaxStackSize() : 1;
+			ClientPlayNetworking.send(new com.yeyito.littlechemistry.network.RecipeViewerGivePayload(stack.copyWithCount(count)));
+			return;
+		}
+		RecipeViewerScreen.show(stack, left ? RecipeViewerScreen.Mode.RECIPES : RecipeViewerScreen.Mode.USES);
+	}
+
 	public static boolean isToggleOverlay(KeyEvent event) {
 		return TOGGLE_OVERLAY.matches(event) && event.hasControlDown();
 	}
@@ -137,13 +161,24 @@ public final class RecipeViewerClient {
 		ItemStack overlay = IngredientListOverlay.INSTANCE.stackAt(mouseX, mouseY);
 		if (!overlay.isEmpty()) return overlay;
 		Slot slot = ((AbstractContainerScreenAccessor) screen).littleChemistry$hoveredSlot();
-		return slot == null ? ItemStack.EMPTY : slot.getItem();
+		if (slot != null && slot.hasItem()) return slot.getItem();
+		if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen<?> book) {
+			var component = ((com.yeyito.littlechemistry.mixin.AbstractRecipeBookScreenAccessor) book)
+					.littleChemistry$recipeBookComponent();
+			if (component != null && component.isVisible()) {
+				var page = ((com.yeyito.littlechemistry.mixin.RecipeBookComponentAccessor) component).littleChemistry$recipeBookPage();
+				var button = page == null ? null : ((com.yeyito.littlechemistry.mixin.RecipeBookPageAccessor) page)
+						.littleChemistry$hoveredButton();
+				if (button != null) return button.getDisplayStack();
+			}
+		}
+		return ItemStack.EMPTY;
 	}
 
 	private static boolean otherTextFieldFocused(Screen screen) {
-		if (screen.getFocused() instanceof EditBox box && box.isFocused()) return true;
+		if (screen.getFocused() instanceof EditBox box && box.canConsumeInput()) return true;
 		for (AbstractWidget widget : Screens.getWidgets(screen)) {
-			if (widget instanceof EditBox box && box.isFocused() && box.isVisible()) return true;
+			if (widget instanceof EditBox box && box.canConsumeInput()) return true;
 		}
 		return false;
 	}

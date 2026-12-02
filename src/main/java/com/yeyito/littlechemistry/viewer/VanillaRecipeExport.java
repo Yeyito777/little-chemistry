@@ -67,6 +67,7 @@ public final class VanillaRecipeExport {
 		ContextMap context = SlotDisplayContext.fromLevel(server.overworld());
 		FeatureFlagSet features = server.getWorldData().enabledFeatures();
 		for (RecipeHolder<?> holder : server.getRecipeManager().getRecipes()) {
+			if (SpecialRecipeExport.handles(holder.value())) continue;
 			List<RecipeDisplay> displays;
 			try {
 				displays = holder.value().display();
@@ -127,17 +128,8 @@ public final class VanillaRecipeExport {
 		}
 	}
 
-	/** Every native fuel item plus every generated item that declares a burn time. */
+	/** Every generated item that declares a burn time; native fuels come from {@link StationRecipeExport#exportFuels}. */
 	public static void exportFuels(ViewerSnapshotBuilder builder) {
-		for (Item item : BuiltInRegistries.ITEM) {
-			if (item == Items.AIR || DynamicContentObjects.isCarrierItem(item)) continue;
-			ItemStack stack = new ItemStack(item);
-			CookingFuel fuel = stack.get(DataComponents.COOKING_FUEL);
-			if (fuel == null) continue;
-			int ticks = fuel.burnTime() instanceof ResolvableInt.Constant constant ? constant.value() : 0;
-			builder.recipe(new ViewerSnapshot.Recipe("fuel/" + BuiltInRegistries.ITEM.getKey(item), ViewerSnapshotBuilder.FUEL,
-					0, 0, List.of(ViewerSnapshot.Slot.of(List.of(stack))), List.of(), ticks, 0.0F, ""));
-		}
 		for (DynamicContentDefinition definition : DynamicContentCatalog.definitions()) {
 			if (definition.item() == null || definition.item().fuelBurnTicks() <= 0) continue;
 			ItemStack stack = DynamicContentObjects.createStack(definition);

@@ -21,6 +21,8 @@ public final class ClientRecipeIndex {
 	private final Map<String, List<ViewerSnapshot.Recipe>> byCategory = new HashMap<>();
 	private final Map<String, List<ViewerSnapshot.Recipe>> byOutput = new HashMap<>();
 	private final Map<String, List<ViewerSnapshot.Recipe>> byInput = new HashMap<>();
+	private final Map<String, List<ViewerSnapshot.Recipe>> byOutputBase = new HashMap<>();
+	private final Map<String, List<ViewerSnapshot.Recipe>> byInputBase = new HashMap<>();
 	private final Map<String, List<String>> categoriesByCatalyst = new HashMap<>();
 
 	ClientRecipeIndex(ViewerSnapshot snapshot) {
@@ -29,22 +31,24 @@ public final class ClientRecipeIndex {
 			ViewerSnapshot.Category category = snapshot.categories().get(index);
 			categoryOrder.put(category.id(), index);
 			for (ItemStack catalyst : category.catalysts()) {
-				categoriesByCatalyst.computeIfAbsent(ViewerKeys.key(catalyst), key -> new ArrayList<>()).add(category.id());
+				categoriesByCatalyst.computeIfAbsent(ViewerKeys.baseKey(catalyst), key -> new ArrayList<>()).add(category.id());
 			}
 		}
 		for (ViewerSnapshot.Recipe recipe : snapshot.recipes()) {
 			byCategory.computeIfAbsent(recipe.category(), key -> new ArrayList<>()).add(recipe);
-			index(byOutput, recipe, recipe.outputs());
-			index(byInput, recipe, recipe.inputs());
+			index(byOutput, recipe, recipe.outputs(), false);
+			index(byInput, recipe, recipe.inputs(), false);
+			index(byOutputBase, recipe, recipe.outputs(), true);
+			index(byInputBase, recipe, recipe.inputs(), true);
 		}
 	}
 
 	private static void index(Map<String, List<ViewerSnapshot.Recipe>> map, ViewerSnapshot.Recipe recipe,
-			List<ViewerSnapshot.Slot> slots) {
+			List<ViewerSnapshot.Slot> slots, boolean base) {
 		Set<String> seen = new HashSet<>();
 		for (ViewerSnapshot.Slot slot : slots) {
 			for (ItemStack stack : slot.stacks()) {
-				String key = ViewerKeys.key(stack);
+				String key = base ? ViewerKeys.baseKey(stack) : ViewerKeys.key(stack);
 				if (seen.add(key)) map.computeIfAbsent(key, ignored -> new ArrayList<>()).add(recipe);
 			}
 		}
@@ -78,19 +82,30 @@ public final class ClientRecipeIndex {
 		return byCategory.getOrDefault(categoryId, List.of());
 	}
 
-	/** Recipes that produce the stack, grouped by category in snapshot order. */
+	/**
+	 * Recipes that produce the exact variant (a red leather helmet, a Sharpness III book), grouped by category in
+	 * snapshot order. A variant no recipe makes exactly (a mixed dye colour, a renamed item) falls back to the
+	 * recipes for its plain item.
+	 */
 	public List<Group> recipesFor(ItemStack focus) {
-		return group(byOutput.getOrDefault(ViewerKeys.key(focus), List.of()), List.of());
+		return group(lookup(byOutput, byOutputBase, focus), List.of());
 	}
 
 	/** Recipes that consume the stack, preceded by every category it is a crafting station for. */
 	public List<Group> usesOf(ItemStack focus) {
-		String key = ViewerKeys.key(focus);
-		return group(byInput.getOrDefault(key, List.of()), categoriesByCatalyst.getOrDefault(key, List.of()));
+		String base = ViewerKeys.baseKey(focus);
+		return group(lookup(byInput, byInputBase, focus), categoriesByCatalyst.getOrDefault(base, List.of()));
+	}
+
+	private static List<ViewerSnapshot.Recipe> lookup(Map<String, List<ViewerSnapshot.Recipe>> exact,
+			Map<String, List<ViewerSnapshot.Recipe>> base, ItemStack focus) {
+		List<ViewerSnapshot.Recipe> found = exact.get(ViewerKeys.key(focus));
+		if (found != null && !found.isEmpty()) return found;
+		return base.getOrDefault(ViewerKeys.baseKey(focus), List.of());
 	}
 
 	public boolean isCatalyst(ItemStack stack) {
-		return categoriesByCatalyst.containsKey(ViewerKeys.key(stack));
+		return categoriesByCatalyst.containsKey(ViewerKeys.baseKey(stack));
 	}
 
 	private List<Group> group(List<ViewerSnapshot.Recipe> recipes, List<String> stationCategories) {

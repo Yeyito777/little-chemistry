@@ -24,14 +24,23 @@ public record ViewerSnapshot(long revision, List<Category> categories, List<Reci
 		return null;
 	}
 
-	/** How the client lays out a category's recipes. */
+	/**
+	 * How the client lays out a category's recipes. Input slot order per layout: CRAFTING is the grid in row order
+	 * (zero width = shapeless); COOKING, SINGLE and FUEL take one input; SMITHING is [template, base, addition];
+	 * BREWING is [reagent, base] plus an optional [fuel]; ANVIL is [input, addition] with the level cost in
+	 * {@code duration}; GRINDSTONE is [top, bottom]. Every layout shows the first output slot as the result.
+	 * Any category may use any layout, so non-vanilla stations can reuse them.
+	 */
 	public enum Layout {
 		CRAFTING,
 		COOKING,
 		SINGLE,
 		SMITHING,
 		FUEL,
-		WORKSTATION
+		WORKSTATION,
+		BREWING,
+		ANVIL,
+		GRINDSTONE
 	}
 
 	/**

@@ -66,6 +66,7 @@ public final class RecipeViewerScreen extends Screen {
 	private int firstTab;
 	private int visibleTabs;
 	private final List<Hit> hits = new ArrayList<>();
+	private int cycle;
 
 	private RecipeViewerScreen(Screen parent, ItemStack focus, Mode mode, List<Tab> tabs) {
 		super(Component.translatable("screen.little_chemistry.recipes"));
@@ -329,6 +330,9 @@ public final class RecipeViewerScreen extends Screen {
 			case SINGLE -> new int[]{82, 18};
 			case SMITHING -> new int[]{108, 18};
 			case FUEL -> new int[]{150, 18};
+			case BREWING -> new int[]{110, 54};
+			case ANVIL -> new int[]{116, 30};
+			case GRINDSTONE -> new int[]{86, 40};
 			case WORKSTATION -> {
 				WorkstationLayout layout = WorkstationLayout.of(category, recipe);
 				yield layout == null ? genericSize(recipe) : new int[]{layout.width(), layout.height() + 12};
@@ -344,6 +348,7 @@ public final class RecipeViewerScreen extends Screen {
 
 	private void drawRecipe(GuiGraphicsExtractor graphics, ViewerSnapshot.Category category, ViewerSnapshot.Recipe recipe,
 			int x, int y) {
+		cycle = ViewerRendering.cycleIndex(recipe, focus);
 		switch (category.layout()) {
 			case CRAFTING -> {
 				int width = recipe.shapeless() ? shapelessWidth(recipe) : Math.max(1, recipe.width());
@@ -410,6 +415,44 @@ public final class RecipeViewerScreen extends Screen {
 				graphics.text(font, text, x + 40, y + 5, TEXT, false);
 			}
 			case WORKSTATION -> drawWorkstation(graphics, category, recipe, x, y);
+			case BREWING -> {
+				// [reagent, base, fuel?] like the brewing stand: fuel at the left, reagent above the bottle.
+				if (recipe.inputs().size() > 2) {
+					ViewerRendering.slotBackground(graphics, x, y);
+					drawSlot(graphics, recipe.inputs().get(2), x + 1, y + 1, false);
+				}
+				ViewerRendering.slotBackground(graphics, x + 34, y);
+				if (!recipe.inputs().isEmpty()) drawSlot(graphics, recipe.inputs().get(0), x + 35, y + 1, false);
+				graphics.fill(x + 42, y + 20, x + 44, y + 34, 0xFF8B8B8B);
+				ViewerRendering.slotBackground(graphics, x + 34, y + 36);
+				if (recipe.inputs().size() > 1) drawSlot(graphics, recipe.inputs().get(1), x + 35, y + 37, false);
+				ViewerRendering.arrow(graphics, x + 56, y + 37);
+				ViewerRendering.slotBackground(graphics, x + 88, y + 36);
+				drawOutputs(graphics, recipe, x + 89, y + 37);
+			}
+			case ANVIL -> {
+				ViewerRendering.slotBackground(graphics, x, y);
+				if (!recipe.inputs().isEmpty()) drawSlot(graphics, recipe.inputs().get(0), x + 1, y + 1, false);
+				graphics.text(font, "+", x + 23, y + 5, TEXT, false);
+				ViewerRendering.slotBackground(graphics, x + 32, y);
+				if (recipe.inputs().size() > 1) drawSlot(graphics, recipe.inputs().get(1), x + 33, y + 1, false);
+				ViewerRendering.arrow(graphics, x + 58, y + 1);
+				ViewerRendering.slotBackground(graphics, x + 92, y);
+				drawOutputs(graphics, recipe, x + 93, y + 1);
+				if (recipe.duration() > 0) {
+					Component cost = Component.translatable("container.repair.cost", recipe.duration());
+					graphics.text(font, cost, x + 116 - font.width(cost), y + 21, 0xFF3D8C1E, false);
+				}
+			}
+			case GRINDSTONE -> {
+				ViewerRendering.slotBackground(graphics, x, y);
+				if (!recipe.inputs().isEmpty()) drawSlot(graphics, recipe.inputs().get(0), x + 1, y + 1, false);
+				ViewerRendering.slotBackground(graphics, x, y + 22);
+				if (recipe.inputs().size() > 1) drawSlot(graphics, recipe.inputs().get(1), x + 1, y + 23, false);
+				ViewerRendering.arrow(graphics, x + 28, y + 12);
+				ViewerRendering.slotBackground(graphics, x + 62, y + 11);
+				drawOutputs(graphics, recipe, x + 63, y + 12);
+			}
 		}
 	}
 
@@ -475,7 +518,7 @@ public final class RecipeViewerScreen extends Screen {
 
 	private void drawSlot(GuiGraphicsExtractor graphics, ViewerSnapshot.Slot slot, int x, int y, boolean showCount,
 			DynamicWorkstationSlot workstationSlot) {
-		ItemStack stack = ViewerRendering.shown(slot, focus);
+		ItemStack stack = ViewerRendering.shown(slot, cycle, focus);
 		if (stack.isEmpty()) return;
 		graphics.item(stack, x, y);
 		graphics.itemDecorations(font, stack, x, y);
@@ -581,6 +624,9 @@ public final class RecipeViewerScreen extends Screen {
 	private ItemStack hoveredStack(double mouseX, double mouseY) {
 		Hit hit = actionAt(mouseX, mouseY);
 		if (hit != null && !hit.stack().isEmpty()) return hit.stack();
+		if (hit != null && hit.action() == Action.TAB && tabs.get(hit.value()).group() != null) {
+			return tabs.get(hit.value()).group().category().icon();
+		}
 		return IngredientListOverlay.INSTANCE.stackAt(mouseX, mouseY);
 	}
 
@@ -590,15 +636,19 @@ public final class RecipeViewerScreen extends Screen {
 		Hit hit = actionAt(event.x(), event.y());
 		if (hit == null) return super.mouseClicked(event, doubleClick);
 		switch (hit.action()) {
-			case TAB -> selectTab(hit.value());
+			case TAB -> {
+				if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+					Tab clicked = tabs.get(hit.value());
+					if (clicked.group() != null) show(clicked.group().category().icon(), Mode.USES);
+				} else {
+					selectTab(hit.value());
+				}
+			}
 			case PREVIOUS_TAB -> selectTab(Math.floorMod(tab - 1, tabs.size()));
 			case NEXT_TAB -> selectTab(Math.floorMod(tab + 1, tabs.size()));
 			case PREVIOUS_PAGE -> page = Math.floorMod(page - 1, pageCount());
 			case NEXT_PAGE -> page = Math.floorMod(page + 1, pageCount());
-			case STACK -> {
-				if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) show(hit.stack(), Mode.RECIPES);
-				else if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) show(hit.stack(), Mode.USES);
-			}
+			case STACK -> RecipeViewerClient.clickStack(hit.stack(), event.button());
 			case NONE -> {
 			}
 		}

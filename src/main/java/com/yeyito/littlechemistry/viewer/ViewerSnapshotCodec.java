@@ -21,7 +21,7 @@ import java.util.zip.Inflater;
  * and slots refer to it by index, then the whole body is deflated.
  */
 public final class ViewerSnapshotCodec {
-	public static final int FORMAT = 1;
+	public static final int FORMAT = 2;
 	public static final int MAX_DECODED_BYTES = 64 * 1024 * 1024;
 	private static final int MAX_LIST = 1 << 20;
 

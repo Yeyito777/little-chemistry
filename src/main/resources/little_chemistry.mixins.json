@@ -35,12 +35,15 @@
     "LoomScreenMixin",
     "AbstractContainerScreenAccessor",
     "AbstractContainerScreenViewerMixin",
+    "AbstractRecipeBookScreenAccessor",
     "ClientLevelParticleMixin",
     "CraftingScreenMixin",
     "EquipmentAssetManagerMixin",
     "HumanoidArmorLayerMixin",
     "FurnaceScreenMixin",
-    "ParticleEngineMixin"
+    "ParticleEngineMixin",
+    "RecipeBookComponentAccessor",
+    "RecipeBookPageAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -9,7 +9,7 @@ import java.util.Map;
 
 /** Collects categories (in display order) and recipes into an immutable {@link ViewerSnapshot}. */
 public final class ViewerSnapshotBuilder {
-	public static final int MAX_ALTERNATIVES = 64;
+	public static final int MAX_ALTERNATIVES = 256;
 
 	public static final String CRAFTING = "minecraft:crafting";
 	public static final String AI_CRAFTING = "little_chemistry:ai_crafting";
@@ -23,6 +23,9 @@ public final class ViewerSnapshotBuilder {
 	public static final String FUEL = "minecraft:fuel";
 	/** Invented recipes of vanilla workstations: this prefix plus {@code VanillaStation.id()}. */
 	public static final String AI_STATION_PREFIX = "little_chemistry:ai_station/";
+	public static final String BREWING = "minecraft:brewing";
+	public static final String ANVIL = "minecraft:anvil";
+	public static final String GRINDSTONE = "minecraft:grindstone";
 	public static final String WORKSTATION_PREFIX = "little_chemistry:workstation/";
 
 	private final Map<String, CategoryBuilder> categories = new LinkedHashMap<>();
@@ -43,6 +46,10 @@ public final class ViewerSnapshotBuilder {
 
 	public boolean hasCategory(String id) {
 		return categories.containsKey(id);
+	}
+
+	public int recipeCount() {
+		return recipes.size();
 	}
 
 	public void recipe(ViewerSnapshot.Recipe recipe) {
