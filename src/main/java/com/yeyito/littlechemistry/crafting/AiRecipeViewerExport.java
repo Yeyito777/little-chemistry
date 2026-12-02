@@ -113,7 +113,13 @@ public final class AiRecipeViewerExport {
 			case BLASTING, SMOKING -> ViewerSnapshot.Layout.COOKING;
 			case SMITHING -> ViewerSnapshot.Layout.SMITHING;
 			case STONECUTTER -> ViewerSnapshot.Layout.SINGLE;
-			default -> ViewerSnapshot.Layout.WORKSTATION;
+			case BREWING -> ViewerSnapshot.Layout.BREWING;
+			case ANVIL -> ViewerSnapshot.Layout.ANVIL;
+			case GRINDSTONE -> ViewerSnapshot.Layout.GRINDSTONE;
+			// [map, material] and [item, catalyst]: two inputs and a result, like the anvil row without a cost.
+			case CARTOGRAPHY, ENCHANTING -> ViewerSnapshot.Layout.ANVIL;
+			// [cloth, dye, pattern]: three inputs in a row, like smithing.
+			case LOOM -> ViewerSnapshot.Layout.SMITHING;
 		};
 	}
 
