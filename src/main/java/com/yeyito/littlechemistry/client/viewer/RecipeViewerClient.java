@@ -26,7 +26,7 @@ import net.minecraft.world.item.ItemStack;
 
 /** Client wiring for the recipe viewer: key mappings, snapshot sync, and the container-screen overlay. */
 public final class RecipeViewerClient {
-	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(LittleChemistry.id("recipe_viewer"));
+	static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(LittleChemistry.id("recipe_viewer"));
 	public static final KeyMapping SHOW_RECIPES = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 			"key.little_chemistry.show_recipes", InputConstants.KEY_R, CATEGORY));
 	public static final KeyMapping SHOW_USES = KeyMappingHelper.registerKeyMapping(new KeyMapping(
