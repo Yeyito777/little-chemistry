@@ -203,6 +203,23 @@ fuel, and every invented recipe, with distinct stacks written once and the whole
 26.3 recipe set). It is sent on join, after `/reload`, and again whenever an invented recipe is saved or generated
 content changes. Single-player uses the same path through the integrated server.
 
+## Inventory tweaks
+
+Mouse Tweaks-style handling in every container screen except the creative inventory. Each tweak is a run of ordinary
+container clicks, so it behaves like doing the clicks by hand and works on any server:
+
+- Right-drag holding a stack: one item into each slot the cursor enters.
+- Left-drag holding a stack, onto a stack of the same item: gathers every matching stack the cursor passes onto the
+  cursor (with shift held, moves them to the other inventory instead). Dragging over empty slots first keeps vanilla's
+  even split.
+- Shift + left-drag with an empty cursor: shift-clicks every slot the cursor enters.
+- Mouse wheel over a stack: down moves one item to the other inventory (a matching stack first, then a free slot), up
+  pulls one matching item from it. In the player inventory screen the other inventory is the hotbar or main inventory.
+
+A sort button sits at the top-right of each storage section (chests, barrels, shulker boxes, portable storage, and the
+player's main inventory; the hotbar keeps its layout). It merges equal stacks and orders them by item. Sorting runs on
+the server (`little_chemistry:sort_inventory`), so the button only appears on servers with this version.
+
 ## Dynamic server content
 
 Server administrators can create content while the server is running:

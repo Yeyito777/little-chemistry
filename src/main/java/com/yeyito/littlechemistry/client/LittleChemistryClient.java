@@ -48,6 +48,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(RuntimeTextureStore::tick);
 		com.yeyito.littlechemistry.live.client.LiveClientRuntime.initialize();
 		StationScreenButton.register();
+		InventoryTweaks.register();
 		com.yeyito.littlechemistry.client.viewer.RecipeViewerClient.initialize();
 		SpecialModelRenderers.ID_MAPPER.put(
 				LittleChemistry.id("dynamic"),

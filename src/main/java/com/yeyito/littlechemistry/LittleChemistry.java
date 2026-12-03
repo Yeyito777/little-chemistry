@@ -97,6 +97,7 @@ public final class LittleChemistry implements ModInitializer {
 		com.yeyito.littlechemistry.live.LiveRuntime.initialize();
 		com.yeyito.littlechemistry.behavior.ClientCompileClassPath.warmUp();
 		com.yeyito.littlechemistry.behavior.CompileJarSnapshots.capture();
+		com.yeyito.littlechemistry.inventory.InventorySorting.initialize();
 		PayloadTypeRegistry.clientboundPlay().registerLarge(
 				DynamicContentPayload.TYPE,
 				DynamicContentPayload.CODEC,

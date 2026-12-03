@@ -21,4 +21,10 @@ public interface AbstractContainerScreenAccessor {
 
 	@Accessor("hoveredSlot")
 	Slot littleChemistry$hoveredSlot();
+
+	@Accessor("isQuickCrafting")
+	void littleChemistry$setQuickCrafting(boolean quickCrafting);
+
+	@Accessor("quickCraftSlots")
+	java.util.Set<Slot> littleChemistry$quickCraftSlots();
 }
