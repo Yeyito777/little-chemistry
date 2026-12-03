@@ -61,22 +61,13 @@ public final class RecipeVisualReferences {
 		return build(ingredientReferences(stacks), true, true).digest();
 	}
 
-	/** Digest produced by the immediately preceding exporter, before native world-carrier sheets were automatic. */
-	public static String legacyDigestWithoutWorldCarriersForStacks(List<ItemStack> stacks) {
-		return build(ingredientReferences(stacks), false, false).digest();
-	}
-
-	/** Digest produced after world-carrier textures were supplied but before their native geometry/UV profiles were staged. */
-	static String legacyDigestWithoutEntityProfilesForStacks(List<ItemStack> stacks) {
-		return build(ingredientReferences(stacks), true, false).digest();
-	}
-
-	/** Migrates only a recognized previous exporter digest; unrelated installed-artwork changes remain stale. */
+	/**
+	 * The digest a saved recipe is keyed by after loading: always the current one. A stored digest only records the
+	 * artwork the recipe was invented from; installed or generated artwork drifting since (a game or mod update, a
+	 * different runtime layout) must never make an invented recipe unreachable or get it pruned from the world.
+	 */
 	public static String migrateCompatibleDigestForStacks(List<ItemStack> stacks, String storedDigest) {
-		String current = digestForStacks(stacks);
-		if (current.equals(storedDigest)) return current;
-		return legacyDigestWithoutWorldCarriersForStacks(stacks).equals(storedDigest)
-				|| legacyDigestWithoutEntityProfilesForStacks(stacks).equals(storedDigest) ? current : storedDigest;
+		return digestForStacks(stacks);
 	}
 
 	private static Set<IngredientReference> ingredientReferences(List<ItemStack> stacks) {

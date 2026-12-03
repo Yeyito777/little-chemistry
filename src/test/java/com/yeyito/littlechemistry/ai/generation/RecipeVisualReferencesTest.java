@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -113,19 +114,13 @@ final class RecipeVisualReferencesTest {
 	}
 
 	@Test
-	void recipesRecognizeAndRewriteThePreWorldCarrierVisualDigest() {
+	void savedRecipesKeepTheirKeyWhenIngredientArtworkChanged() {
 		List<ItemStack> ingredients = List.of(new ItemStack(Items.OAK_BOAT));
-		String legacy = RecipeVisualReferences.legacyDigestWithoutWorldCarriersForStacks(ingredients);
-		String previous = RecipeVisualReferences.legacyDigestWithoutEntityProfilesForStacks(ingredients);
 		String current = RecipeVisualReferences.digestForStacks(ingredients);
+		String stale = "0".repeat(64);
 
-		String migrated = RecipeVisualReferences.migrateCompatibleDigestForStacks(ingredients, legacy);
-		String migratedPrevious = RecipeVisualReferences.migrateCompatibleDigestForStacks(ingredients, previous);
-
-		assertNotEquals(legacy, current);
-		assertTrue(migrated.equals(current));
-		assertNotEquals(previous, current);
-		assertTrue(migratedPrevious.equals(current));
+		assertEquals(current, RecipeVisualReferences.migrateCompatibleDigestForStacks(ingredients, stale));
+		assertEquals(current, RecipeVisualReferences.migrateCompatibleDigestForStacks(ingredients, current));
 	}
 
 	@Test
