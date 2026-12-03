@@ -55,6 +55,13 @@ public final class LiveRuntime {
 		ServerPlayNetworking.registerGlobalReceiver(com.yeyito.littlechemistry.network.LiveFailurePayload.TYPE,
 				(payload, context) -> {
 					FeatureFailures.Sink sink = serverSink;
+					if (payload.report().contains("Where: " + REMOTE_COMPILE)) {
+						// Older clients report their own compile failures; the server verified this source, so the
+						// cause is that client's environment, never the generated code.
+						LiveLog.LOGGER.warn("{} could not compile {} on their client; not repairing verified code",
+								context.player().getPlainTextName(), payload.name());
+						return;
+					}
 					if (sink != null) {
 						sink.failed(payload.name(), "Reported by remote client " + context.player().getPlainTextName()
 								+ "\n" + payload.report());
@@ -81,6 +88,7 @@ public final class LiveRuntime {
 	}
 
 	private static volatile FeatureFailures.Sink serverSink;
+	private static final String REMOTE_COMPILE = "compiling the live feature on a remote multiplayer client";
 
 	/** The server's repair entry point, also used for failures that remote clients report. */
 	public static void setRepairSink(FeatureFailures.Sink sink) {

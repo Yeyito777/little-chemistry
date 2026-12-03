@@ -11,7 +11,10 @@ import com.yeyito.littlechemistry.ai.generation.ContentGenerationService;
 import com.yeyito.littlechemistry.ai.generation.GenerationModel;
 import com.yeyito.littlechemistry.content.DynamicArmorSlot;
 import com.yeyito.littlechemistry.content.DynamicContentType;
+import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentManager;
+import java.util.ArrayList;
+import java.util.List;
 import com.yeyito.littlechemistry.content.DynamicEntitySpawner;
 import com.yeyito.littlechemistry.crafting.CraftingGenerationTestHarness;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -78,7 +81,8 @@ public final class LittleChemistryCommands {
 																IntegerArgumentType.getInteger(context, "count")))))))
 						.then(literal("live")
 								.requires(PermissionPredicates.require(SETTINGS_PERMISSION, PermissionLevel.ADMINS))
-								.executes(LittleChemistryCommands::showLiveFeatures))
+								.executes(LittleChemistryCommands::showLiveFeatures)
+								.then(literal("check").executes(LittleChemistryCommands::checkBehaviors)))
 							.then(literal("item")
 									.requires(CREATE_PREDICATE)
 								.then(literal("create")
@@ -287,6 +291,39 @@ public final class LittleChemistryCommands {
 		}));
 
 		return 1;
+	}
+
+	/** Recompiles every generated behavior with this runtime, off the server thread, and reports failures. */
+	private static int checkBehaviors(CommandContext<CommandSourceStack> context) {
+		DynamicContentManager manager = DynamicContentManager.active();
+		if (manager == null) return 0;
+		List<DynamicContentDefinition> definitions = manager.definitions().stream()
+				.filter(definition -> definition.behaviorSource() != null && !definition.behaviorSource().isBlank())
+				.toList();
+		CommandSourceStack source = context.getSource();
+		MinecraftServer server = source.getServer();
+		Thread.ofVirtual().name("Little Chemistry behavior check").start(() -> {
+			List<String> failures = new ArrayList<>();
+			for (DynamicContentDefinition definition : definitions) {
+				try {
+					com.yeyito.littlechemistry.behavior.DynamicBehaviorCompiler.compile(definition.behaviorSource());
+				} catch (RuntimeException | LinkageError error) {
+					String message = error.getMessage() == null ? error.toString() : error.getMessage();
+					String[] lines = message.strip().split("\n");
+					failures.add(definition.name() + ": " + (lines.length > 1 ? lines[1] : lines[0]).strip());
+					LittleChemistry.LOGGER.warn("Behavior check: {} does not compile: {}", definition.name(), message);
+				}
+			}
+			LittleChemistry.LOGGER.info("Behavior check: {} compiled, {} failed", definitions.size(), failures.size());
+			server.execute(() -> {
+				source.sendSuccess(() -> Component.literal("Compiled " + definitions.size() + " behaviors; "
+						+ failures.size() + " failed").withStyle(failures.isEmpty() ? ChatFormatting.GREEN
+						: ChatFormatting.RED), false);
+				failures.stream().limit(10).forEach(line -> source.sendSuccess(
+						() -> Component.literal("  " + line).withStyle(ChatFormatting.GRAY), false));
+			});
+		});
+		return definitions.size();
 	}
 
 	private static int showLiveFeatures(CommandContext<CommandSourceStack> context) {

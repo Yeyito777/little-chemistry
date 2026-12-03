@@ -39,8 +39,13 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class LiveRepairService {
 	private static final Logger LOGGER = LoggerFactory.getLogger("little_chemistry/repair");
-	private static final int MAX_REPAIRS = 3;
-	private static final long REPAIR_WINDOW_MILLIS = 20 * 60_000L;
+	/** A repair continues while each fix changes the failure; the same error after this many fixes stops it. */
+	private static final int MAX_SAME_FAILURE_FIXES = 3;
+	/** Cost ceiling per content, whatever the progress. */
+	private static final int MAX_REPAIRS_PER_HOUR = 10;
+	private static final long HOUR_MILLIS = 60 * 60_000L;
+	/** A fix that held this long counts as having worked; a later failure starts a fresh streak. */
+	private static final long HELD_MILLIS = 30 * 60_000L;
 	private static final int MAX_FOLLOW_UPS = 3;
 	private static final ExecutorService EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
 	private static final com.google.gson.Gson PRETTY = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
@@ -61,7 +66,7 @@ public final class LiveRepairService {
 
 	private final MinecraftServer server;
 	private final Set<String> running = ConcurrentHashMap.newKeySet();
-	private final Map<String, Deque<Long>> attempts = new ConcurrentHashMap<>();
+	private final Map<String, History> histories = new ConcurrentHashMap<>();
 	private final Map<String, Future<?>> tasks = new ConcurrentHashMap<>();
 
 	private LiveRepairService(MinecraftServer server) {
@@ -94,21 +99,47 @@ public final class LiveRepairService {
 			LOGGER.info("{} failed again while its repair is running; the running repair continues", name);
 			return;
 		}
-		Deque<Long> history = attempts.computeIfAbsent(name, ignored -> new ArrayDeque<>());
+		History history = histories.computeIfAbsent(name, ignored -> new History());
 		long now = System.currentTimeMillis();
+		String signature = signature(report);
+		Attempt attempt;
 		synchronized (history) {
-			while (!history.isEmpty() && now - history.peekFirst() > REPAIR_WINDOW_MILLIS) history.removeFirst();
-			if (history.size() >= MAX_REPAIRS) {
+			while (!history.times.isEmpty() && now - history.times.peekFirst() > HOUR_MILLIS) history.times.removeFirst();
+			boolean held = history.lastPublished > 0 && now - history.lastPublished > HELD_MILLIS;
+			boolean sameAsBefore = !held && signature.equals(history.lastSignature);
+			int streak = sameAsBefore ? history.streak + 1 : 1;
+			if (sameAsBefore && history.streak >= MAX_SAME_FAILURE_FIXES) {
 				running.remove(name);
-				notifyPlayers(Component.literal("[Little Chemistry] " + name + " keeps failing after " + MAX_REPAIRS
-						+ " repairs; leaving it as is.").withStyle(ChatFormatting.RED));
+				if (!history.gaveUpNotified) {
+					history.gaveUpNotified = true;
+					notifyPlayers(Component.literal("[Little Chemistry] " + name + " still fails the same way after "
+							+ MAX_SAME_FAILURE_FIXES + " fixes; leaving it until it fails differently.")
+							.withStyle(ChatFormatting.RED));
+				}
 				return;
 			}
-			history.addLast(now);
+			if (history.times.size() >= MAX_REPAIRS_PER_HOUR) {
+				running.remove(name);
+				if (!history.gaveUpNotified) {
+					history.gaveUpNotified = true;
+					notifyPlayers(Component.literal("[Little Chemistry] " + name + " has been repaired "
+							+ MAX_REPAIRS_PER_HOUR + " times this hour; pausing its repairs.")
+							.withStyle(ChatFormatting.RED));
+				}
+				return;
+			}
+			history.gaveUpNotified = false;
+			history.times.addLast(now);
+			history.lastSignature = signature;
+			history.streak = streak;
+			attempt = new Attempt(history.times.size(), streak, history.lastPublished > 0 && !held);
 		}
 		tasks.put(name, EXECUTOR.submit(() -> {
 			try {
-				repair(name, report);
+				repair(name, report, attempt);
+				synchronized (history) {
+					history.lastPublished = System.currentTimeMillis();
+				}
 			} catch (InterruptedException interrupted) {
 				Thread.currentThread().interrupt();
 			} catch (Throwable failure) {
@@ -122,7 +153,24 @@ public final class LiveRepairService {
 		}));
 	}
 
-	private void repair(String name, String report) throws Exception {
+	private static final class History {
+		final Deque<Long> times = new ArrayDeque<>();
+		String lastSignature = "";
+		int streak;
+		long lastPublished;
+		boolean gaveUpNotified;
+	}
+
+	/** Which repair this is: number this hour, same-failure streak, and whether a recent fix of ours just failed. */
+	private record Attempt(int number, int sameFailureStreak, boolean afterRecentFix) {
+	}
+
+	/** The failure's exception line with numbers removed, so the same bug at other coordinates matches. */
+	static String signature(String report) {
+		return firstLine(report).replaceAll("[0-9]+", "#");
+	}
+
+	private void repair(String name, String report, Attempt attempt) throws Exception {
 		DynamicContentManager manager = DynamicContentManager.active();
 		if (manager == null) return;
 		DynamicContentDefinition definition = manager.findDefinition(LittleChemistry.id(name));
@@ -145,7 +193,7 @@ public final class LiveRepairService {
 				case "contract" -> ExocortexAgent.ToolOutput.ok(GenerationContracts.liveContract());
 				default -> ExocortexAgent.ToolOutput.error("Unknown repair tool: " + tool);
 			};
-			String prompt = prompt(definition, behaviorPath, report);
+			String prompt = prompt(definition, behaviorPath, report, attempt);
 			ExocortexAgent.Result result = null;
 			if (entry != null && jobRoot.equals(entry.jobRoot())) {
 				try {
@@ -255,8 +303,19 @@ public final class LiveRepairService {
 		}
 	}
 
-	private static String prompt(DynamicContentDefinition definition, String behaviorPath, String report) {
-		return """
+	private static String prompt(DynamicContentDefinition definition, String behaviorPath, String report,
+			Attempt attempt) {
+		String again = "";
+		if (attempt.afterRecentFix()) {
+			again = attempt.sameFailureStreak() > 1
+					? "Your previous fix is live but did not hold: the content failed again with the SAME error (fix " +
+					"attempt " + attempt.sameFailureStreak() + " for it). Your earlier diagnosis was wrong or incomplete; "
+					+ "re-read the exact Minecraft source on the failing path and check every assumption before "
+					+ "changing the code.\n\n"
+					: "Your previous fix is live and got past the earlier failure, but the content now fails "
+					+ "differently.\n\n";
+		}
+		return again + """
 				Your generated content "%s" (`%s`, %s) failed in the running game:
 
 				```

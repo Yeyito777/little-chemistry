@@ -93,8 +93,15 @@ repair workspace with the published source) and sends the error. Opus fixes `Gen
 `verify`, which compiles it, dry-runs any live feature, and publishes the new behavior in place: same content id,
 stacks, blocks, and entities, replaced on the server and every client without a reload. Players with operator rights
 see "is repairing it…" and "the fix is live". If the original conversation is gone, a new one does the repair. One repair
-runs per content at a time, at most three per content in 20 minutes. Until it is fixed, a feature failing 40 times in
-10 seconds is switched off.
+runs per content at a time. When a fix is followed by another failure, the same conversation hears that its fix did not
+hold and keeps going as long as the error changes; it stops only after three fixes in a row leave the same error (up
+to ten repairs per content per hour). A fix that held for 30 minutes counts as working. A remote client that cannot
+compile a feature the server already verified only logs it and tells its player; that is never sent for repair. Until
+it is fixed, a feature failing 40 times in 10 seconds is switched off.
+
+Runtime compilation reads copies of the mod JARs taken at startup (`.little-chemistry/compile-jars/<pid>/`), so
+replacing a JAR in `mods/` while the game runs cannot hide the mod's own classes from the compiler.
+`/littlechemistry live check` recompiles every generated behavior with the current runtime and reports failures.
 
 ## Vanilla workstations
 

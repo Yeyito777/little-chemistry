@@ -414,6 +414,10 @@ public final class DynamicContentManager {
 		return definitions.stream().anyMatch(definition -> definition.name().equals(name));
 	}
 
+	public List<DynamicContentDefinition> definitions() {
+		return List.copyOf(definitions);
+	}
+
 	public DynamicContentDefinition findDefinition(Identifier id) {
 		if (id == null || !LittleChemistry.MOD_ID.equals(id.getNamespace())) return null;
 		return definitions.stream()

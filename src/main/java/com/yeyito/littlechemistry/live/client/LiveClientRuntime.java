@@ -92,16 +92,25 @@ public final class LiveClientRuntime {
 		}
 		COMPILER.execute(() -> {
 			Map<String, DynamicBehavior> behaviors = new HashMap<>();
+			List<String> failed = new java.util.ArrayList<>();
 			sources.forEach((name, source) -> {
 				try {
 					behaviors.put(name, COMPILED.computeIfAbsent(source, LiveClientRuntime::instantiate));
 				} catch (RuntimeException error) {
+					// Not reported for repair: the server already compiled and verified this exact source, so a
+					// failure here is this client's environment, and "repairing" correct code only churns it.
 					LittleChemistry.LOGGER.error("Could not compile live feature {} on this client", name, error);
-					com.yeyito.littlechemistry.live.FeatureFailures.report(name,
-							"compiling the live feature on a remote multiplayer client", error);
+					failed.add(name);
 				}
 			});
 			client.execute(() -> {
+				if (!failed.isEmpty() && client.player != null) {
+					client.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+							"[Little Chemistry] This client could not compile " + failed.size() + " live feature"
+									+ (failed.size() == 1 ? "" : "s") + " (" + String.join(", ", failed.stream().limit(4).toList())
+									+ (failed.size() > 4 ? ", …" : "") + "); restart the game. Details are in the log.")
+							.withStyle(net.minecraft.ChatFormatting.RED));
+				}
 				if (generation == catalogGeneration && !client.hasSingleplayerServer()) {
 					LiveRuntime.reconcile(LiveRuntime.Side.CLIENT, behaviors);
 				}

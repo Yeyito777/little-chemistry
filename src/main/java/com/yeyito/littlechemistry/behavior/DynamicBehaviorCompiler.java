@@ -104,6 +104,9 @@ public final class DynamicBehaviorCompiler {
 		}
 		try {
 			FabricLoader.getInstance().getAllMods().forEach(mod -> {
+				// Nested JARs have no file paths; the "java" builtin's origin is the JDK home, not a class path.
+				if (mod.getOrigin().getKind() != net.fabricmc.loader.api.metadata.ModOrigin.Kind.PATH
+						|| mod.getMetadata().getId().equals("java")) return;
 				for (Path path : mod.getOrigin().getPaths()) addClassPath(classPath, path);
 			});
 		} catch (RuntimeException | LinkageError ignored) {
@@ -128,7 +131,7 @@ public final class DynamicBehaviorCompiler {
 
 	private static void addClassPath(Set<Path> classPath, Path path) {
 		try {
-			Path normalized = path.toAbsolutePath().normalize();
+			Path normalized = CompileJarSnapshots.forCompile(path).toAbsolutePath().normalize();
 			if (normalized.getFileSystem().equals(Path.of(".").toAbsolutePath().getFileSystem())
 					&& (Files.isDirectory(normalized) || Files.isRegularFile(normalized))) {
 				classPath.add(normalized);
