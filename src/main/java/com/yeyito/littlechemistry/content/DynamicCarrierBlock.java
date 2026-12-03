@@ -48,6 +48,7 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.List;
@@ -246,14 +247,48 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 		return customShape(model.elements(), collisionOnly, facing);
 	}
 
+	/**
+	 * Built shapes by element list identity: building one costs milliseconds for a detailed model, and the game asks
+	 * for the shape of the block under the crosshair several times per frame. Definitions are immutable; a replaced
+	 * definition brings new lists, and the bounded map drops stale ones.
+	 */
+	private static final java.util.concurrent.ConcurrentHashMap<ShapeKey, VoxelShape> SHAPES =
+			new java.util.concurrent.ConcurrentHashMap<>();
+	private static final int MAX_CACHED_SHAPES = 4096;
+
+	private record ShapeKey(IdentityList elements, boolean collisionOnly, Direction facing) {
+	}
+
+	private record IdentityList(List<DynamicBlockModelElement> list) {
+		@Override public boolean equals(Object other) {
+			return other instanceof IdentityList identity && identity.list == list;
+		}
+
+		@Override public int hashCode() {
+			return System.identityHashCode(list);
+		}
+	}
+
 	static VoxelShape customShape(List<DynamicBlockModelElement> elements, boolean collisionOnly, Direction facing) {
+		ShapeKey key = new ShapeKey(new IdentityList(elements), collisionOnly, facing);
+		VoxelShape cached = SHAPES.get(key);
+		if (cached != null) return cached;
+		VoxelShape built = buildCustomShape(elements, collisionOnly, facing);
+		if (SHAPES.size() >= MAX_CACHED_SHAPES) SHAPES.clear();
+		SHAPES.put(key, built);
+		return built;
+	}
+
+	private static VoxelShape buildCustomShape(List<DynamicBlockModelElement> elements, boolean collisionOnly,
+			Direction facing) {
 		VoxelShape result = Shapes.empty();
 		for (DynamicBlockModelElement element : elements) {
 			if (collisionOnly && !element.collision()) continue;
-			result = Shapes.or(result, Shapes.box(
+			result = Shapes.joinUnoptimized(result, Shapes.box(
 					element.fromX() / 16.0, element.fromY() / 16.0, element.fromZ() / 16.0,
-					element.toX() / 16.0, element.toY() / 16.0, element.toZ() / 16.0));
+					element.toX() / 16.0, element.toY() / 16.0, element.toZ() / 16.0), BooleanOp.OR);
 		}
+		result = result.optimize();
 		return switch (facing) {
 			case EAST -> Shapes.rotate(result, Rotation.CLOCKWISE_90.rotation());
 			case SOUTH -> Shapes.rotate(result, Rotation.CLOCKWISE_180.rotation());
