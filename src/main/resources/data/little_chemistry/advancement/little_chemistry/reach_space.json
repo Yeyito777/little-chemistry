@@ -1,0 +1,25 @@
+{
+  "parent": "little_chemistry:little_chemistry/root",
+  "criteria": {
+    "reached": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Fly above y = 1,000,000"
+    },
+    "frame": "challenge",
+    "icon": {
+      "id": "minecraft:firework_rocket"
+    },
+    "title": {
+      "text": "Reach Space"
+    }
+  },
+  "requirements": [
+    [
+      "reached"
+    ]
+  ]
+}
