@@ -11,7 +11,7 @@
 //   [0] sun direction (xyz), sunlight (w: 1 clear, less in rain)
 //   [1] h camera altitude, t altitude progress 0..1, clarity (planet over haze), glow weight
 //   [2] surface spin, cloud spin, star angle (radians), star visibility
-//   [3] detail scale, has world map (0/1), unused, unused
+//   [3] detail scale, has world map (0/1), terrain fog end (blocks), unused
 // ColorModulator.a: overall strength (output is premultiplied).
 
 uniform sampler2D Sampler0;
@@ -21,6 +21,7 @@ layout(location = 0) in vec3 direction;
 layout(location = 0) out vec4 fragColor;
 
 const float PI = 3.14159265;
+const float RADIUS_BLOCKS = 1000000.0;
 const float ATMOSPHERE = 0.10;          // shell thickness
 const float RAYLEIGH_HEIGHT = 0.018;
 const float MIE_HEIGHT = 0.004;
@@ -68,7 +69,9 @@ vec2 sphere(float b, float c) {
     float d = b * b - c;
     if (d < 0.0) return vec2(-1.0, -1.0);
     d = sqrt(d);
-    return vec2(-b - d, -b + d);
+    // The near root as c / (-b + d) when looking down: no cancellation, so the ground stays exact a few blocks below.
+    float near = b < 0.0 ? c / (-b + d) : -b - d;
+    return vec2(near, -b + d);
 }
 
 vec2 densities(vec3 p) {
@@ -218,7 +221,10 @@ void main() {
         lit += ground.rgb * 0.012 * (1.0 - day);
         // Haze over the ground is toned down from the physical value so continents still read from orbit.
         vec3 physical = lit * 1.3 * transmittance + inscatter * 0.6;
-        color = mix(FogColor.rgb, 1.0 - exp(-physical * 1.4), clarity);
+        // Within the terrain's fog range the planet stays fog, matching the fogged edge of the real ground drawn over it.
+        float fogEnd = TextureMat[3].z;
+        float beyondTerrain = smoothstep(fogEnd, fogEnd * 1.25 + 16.0, planet.x * RADIUS_BLOCKS);
+        color = mix(FogColor.rgb, 1.0 - exp(-physical * 1.4), clarity * beyondTerrain);
         alpha = 1.0;
     } else {
         vec3 light = inscatter;

@@ -18,15 +18,15 @@ import net.minecraft.util.Util;
 import java.util.List;
 
 /**
- * The ending, played once when a player first reaches space: the HUD steps aside, "Space" fades in over the planet, the
- * view settles toward it, then credits roll up the right side to original ambient music. The player keeps control
- * throughout (moving the view hands the camera back at once) and opening the pause menu skips it.
+ * The ending, played once when a player first reaches space: the HUD and hand step aside for the whole ending, "Space"
+ * fades in over the planet, the view settles toward it, then credits roll up the right side to original ambient music.
+ * The player keeps control throughout (moving the view hands the camera back at once) and opening the pause menu skips
+ * it; either way the HUD comes back when it ends.
  */
 public final class SpaceEnding {
 	public static final SoundEvent MUSIC = SoundEvent.createVariableRangeEvent(LittleChemistry.id("music.space"));
 	private static final double MUSIC_AT = 0.8;
 	private static final double TITLE_IN = 1.2, TITLE_HOLD = 4.5, TITLE_OUT = 7.5;
-	private static final double HUD_BACK = 10.0;
 	private static final double CREDITS_AT = 8.0;
 	private static final double CREDITS_SPEED = 13.0; // GUI pixels per second
 	private static final double SETTLE_SECONDS = 7.0;
@@ -83,11 +83,11 @@ public final class SpaceEnding {
 			music = new Music();
 			minecraft.getSoundManager().play(music);
 		}
-		if (hidHud && time >= HUD_BACK) restoreHud(minecraft);
 		if (!cameraFree) settleCamera(minecraft, time);
 		double creditsEnd = CREDITS_AT + (creditsHeight + minecraft.getWindow().getGuiScaledHeight()) / CREDITS_SPEED;
 		if (endAt == Double.MAX_VALUE && time >= creditsEnd) endAt = time;
-		if (time >= creditsEnd + 6.0) stop(minecraft);
+		// The panel fades for three seconds after the last line leaves; the HUD returns once it is gone.
+		if (time >= creditsEnd + 3.5) stop(minecraft);
 	}
 
 	/** Eases the view down toward the planet; any mouse movement by the player ends it. */

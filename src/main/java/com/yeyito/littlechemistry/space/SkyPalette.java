@@ -93,12 +93,16 @@ public final class SkyPalette {
 	}
 
 	/**
-	 * How much of the planet shows through the haze: none until the real terrain has faded into fog (the planet below
-	 * is then exactly the fog colour, so the hand-over is invisible), then clearing logarithmically up to about 60k.
+	 * How much of the planet shows through the haze: none at the build top (the planet below is then exactly the fog
+	 * colour, so the hand-over is invisible), then clearing quickly at first and more slowly up to about 30k, evenly in
+	 * log height, so the ground stays faintly visible below from the first few hundred blocks up. The shader also keeps
+	 * the planet in fog right where the real terrain fades out, so the two meet without a seam.
 	 */
 	public static double clarity(double y) {
-		if (!(y > 800.0)) return 0.0;
-		return SpaceAltitude.smoothstep(Math.log(800.0), Math.log(60_000.0), Math.log(y));
+		if (!(y > SpaceAltitude.ATMOSPHERE_START_Y)) return 0.0;
+		double u = Math.clamp(Math.log(y / SpaceAltitude.ATMOSPHERE_START_Y)
+				/ Math.log(30_000.0 / SpaceAltitude.ATMOSPHERE_START_Y), 0.0, 1.0);
+		return 1.0 - (1.0 - u) * (1.0 - u);
 	}
 
 	/** Weight of the computed atmosphere glow over the vanilla sky. */

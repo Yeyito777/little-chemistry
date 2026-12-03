@@ -12,7 +12,7 @@ final class SkyPaletteTest {
 		assertArrayEquals(new float[] {0.47F, 0.65F, 1.0F}, SkyPalette.sky(0.47F, 0.65F, 1.0F, 0.0));
 		assertArrayEquals(new float[] {0.7F, 0.8F, 1.0F}, SkyPalette.fog(0.7F, 0.8F, 1.0F, 0.0));
 		assertEquals(0.0, SkyPalette.strength(SpaceAltitude.ATMOSPHERE_START_Y));
-		assertEquals(0.0, SkyPalette.clarity(500));
+		assertEquals(0.0, SkyPalette.clarity(200));
 		assertEquals(0.4F, SkyPalette.starBrightness(0.4F, 0.0));
 		assertEquals(1.0F, SkyPalette.sunScale(0.0));
 	}
@@ -51,11 +51,19 @@ final class SkyPaletteTest {
 	}
 
 	@Test
-	void planetClearsOfHazeBySixtyThousand() {
-		assertEquals(0.0, SkyPalette.clarity(800));
-		double low = SkyPalette.clarity(5_000);
-		assertTrue(low > 0.1 && low < 0.6, "clarity at 5k " + low);
-		assertEquals(1.0, SkyPalette.clarity(60_000));
+	void groundShowsFaintlyFromJustAboveTheBuildTopAndClearsByThirtyThousand() {
+		assertEquals(0.0, SkyPalette.clarity(SpaceAltitude.ATMOSPHERE_START_Y));
+		double atFiveHundred = SkyPalette.clarity(500);
+		double atOneThousand = SkyPalette.clarity(1_000);
+		assertTrue(atFiveHundred > 0.1 && atFiveHundred < 0.3, "clarity at 500 " + atFiveHundred);
+		assertTrue(atOneThousand > 0.3 && atOneThousand < 0.5, "clarity at 1k " + atOneThousand);
+		double previous = 0;
+		for (double y = 320; y <= 70_000; y *= 1.1) {
+			double clarity = SkyPalette.clarity(y);
+			assertTrue(clarity >= previous);
+			previous = clarity;
+		}
+		assertEquals(1.0, SkyPalette.clarity(30_000), 1e-9);
 		assertEquals(1.0, SkyPalette.strength(SpaceAltitude.ATMOSPHERE_START_Y + 60));
 	}
 }

@@ -68,6 +68,11 @@ public final class SpaceSkyRenderer {
 		return minecraft.gameRenderer.mainCamera().position().y;
 	}
 
+	/** Where the render-distance fog fully hides terrain, in blocks (vanilla's FogRenderer uses the same value). */
+	public static double terrainFogEnd() {
+		return Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0;
+	}
+
 	public static void render(SkyRenderState state) {
 		if (disabled || state.skybox != DimensionType.Skybox.OVERWORLD) return;
 		try {
@@ -95,13 +100,14 @@ public final class SpaceSkyRenderer {
 		float surfaceSpin = (float) ((time / SPIN_TICKS) % 1.0 * Math.PI * 2);
 		float cloudSpin = (float) ((time / (SPIN_TICKS * 0.87)) % 1.0 * Math.PI * 2);
 		double h = SpaceAltitude.planetAltitude(y);
-		// Detail noise frequency on the unit sphere: roughly one feature per few hundred metres of view distance.
-		float detail = (float) Math.clamp(0.6 / Math.max(h, 1e-4), 40.0, 4000.0);
+		// Detail noise frequency on the unit sphere: features about a third of the camera height across, so the ground
+		// below always has some texture (the shader fades it out where it would alias).
+		float detail = (float) Math.clamp(2.5 / Math.max(h, 1e-4), 40.0, 20000.0);
 		Matrix4f params = new Matrix4f(
 				sun.x, sun.y, sun.z, state.rainBrightness,
 				(float) h, (float) t, (float) SkyPalette.clarity(y), (float) SkyPalette.glow(t),
 				surfaceSpin, cloudSpin, state.starAngle, (float) SpaceAltitude.smoothstep(0.35, 0.9, t),
-				detail, planet.fromWorld() ? 1.0F : 0.0F, 0.0F, 0.0F);
+				detail, planet.fromWorld() ? 1.0F : 0.0F, (float) terrainFogEnd(), 0.0F);
 
 		GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(
 				RenderSystem.getModelViewMatrixCopy(), new Vector4f(1, 1, 1, (float) strength), new Vector3f(), params);
