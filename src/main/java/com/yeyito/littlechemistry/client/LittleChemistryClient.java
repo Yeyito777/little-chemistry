@@ -51,6 +51,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		InventoryTweaks.register();
 		com.yeyito.littlechemistry.client.viewer.RecipeViewerClient.initialize();
 		com.yeyito.littlechemistry.client.viewer.ChemistryTreeClient.initialize();
+		com.yeyito.littlechemistry.client.space.SpaceClient.initialize();
 		SpecialModelRenderers.ID_MAPPER.put(
 				LittleChemistry.id("dynamic"),
 				DynamicSpecialItemRenderer.Unbaked.MAP_CODEC

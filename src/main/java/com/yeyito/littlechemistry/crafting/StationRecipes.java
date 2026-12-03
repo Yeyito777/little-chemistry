@@ -188,6 +188,7 @@ public final class StationRecipes {
 			updated.put(job.signature, new AiStationRecipe(job.signature, created.name(), count,
 					job.signature.visualReferenceDigest(), UUID.randomUUID()));
 			install(updated);
+			com.yeyito.littlechemistry.space.InventionCredits.record(server, created, job.requesters);
 			manager.finishRecipeTransactionQuietly(transaction);
 			transaction = null;
 			String quantity = count == 1 ? "" : count + " × ";

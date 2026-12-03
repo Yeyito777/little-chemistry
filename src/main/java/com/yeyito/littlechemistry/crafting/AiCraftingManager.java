@@ -775,6 +775,7 @@ public final class AiCraftingManager {
 					? contentManager.createGenerated(generated.type(), displayName, generated.content())
 					: contentManager.createGenerated(generated.type(), generated.armorSlot(), displayName, generated.content());
 			installRecipe(job.signature, createdDefinition.name(), generated.outputCount(), generated.ingredientUses());
+			com.yeyito.littlechemistry.space.InventionCredits.record(server, createdDefinition, job.requesters);
 			finishRecipeTransactionQuietly(recipeTransaction);
 			recipeTransaction = null;
 			String quantity = generated.outputCount() == 1 ? "" : generated.outputCount() + " × ";
@@ -891,6 +892,7 @@ public final class AiCraftingManager {
 					? contentManager.createGenerated(generated.type(), displayName, generated.content())
 					: contentManager.createGenerated(generated.type(), generated.armorSlot(), displayName, generated.content());
 			installSmeltingRecipe(job.signature, createdDefinition.name(), generated.outputCount());
+			com.yeyito.littlechemistry.space.InventionCredits.record(server, createdDefinition, job.requesters);
 			finishRecipeTransactionQuietly(recipeTransaction);
 			recipeTransaction = null;
 			String quantity = generated.outputCount() == 1 ? "" : generated.outputCount() + " × ";
@@ -988,6 +990,7 @@ public final class AiCraftingManager {
 					? contentManager.createGenerated(generated.type(), displayName, generated.content())
 					: contentManager.createGenerated(generated.type(), generated.armorSlot(), displayName, generated.content());
 			installWorkstationRecipe(job.signature, createdDefinition.name(), generated.outputCount(), generated.recipeData());
+			com.yeyito.littlechemistry.space.InventionCredits.record(server, createdDefinition, job.requesters);
 			finishRecipeTransactionQuietly(recipeTransaction);
 			recipeTransaction = null;
 			String quantity = generated.outputCount() == 1 ? "" : generated.outputCount() + " × ";

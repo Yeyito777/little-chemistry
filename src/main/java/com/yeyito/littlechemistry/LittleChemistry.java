@@ -157,6 +157,7 @@ public final class LittleChemistry implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STOPPED.register(DynamicContentManager::stop);
 		ServerTickEvents.END_SERVER_TICK.register(AiCraftingManager::tick);
 		com.yeyito.littlechemistry.viewer.RecipeViewerServer.register();
+		com.yeyito.littlechemistry.space.SpaceServer.register();
 		ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) -> {
 			for (var recipe : player.level().getServer().getRecipeManager().getRecipes()) {
 				player.getRecipeBook().add(recipe.id());

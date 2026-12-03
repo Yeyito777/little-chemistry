@@ -145,6 +145,7 @@ public final class ContentGenerationService {
 			DynamicContentDefinition definition = requestedArmorSlot == null
 					? activeManager.createGenerated(type, displayName, generated)
 					: activeManager.createGenerated(type, requestedArmorSlot, displayName, generated);
+			com.yeyito.littlechemistry.space.InventionCredits.record(server, definition, java.util.Set.of(playerId));
 			if (recipient != null) {
 				String createdKind = type == DynamicContentType.ARMOR
 						? definition.armor().slot().serializedName() + " armor" : type.serializedName();

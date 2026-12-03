@@ -30,6 +30,9 @@
     "ServerPlayerGameModeMixin",
     "ServerRecipeBookMixin",
     "SmithingMenuMixin",
+    "SpaceLightMixin",
+    "SpaceMovementCheckMixin",
+    "SpaceThinAirMixin",
     "StonecutterMenuMixin"
   ],
   "client": [
@@ -44,7 +47,13 @@
     "FurnaceScreenMixin",
     "ParticleEngineMixin",
     "RecipeBookComponentAccessor",
-    "RecipeBookPageAccessor"
+    "RecipeBookPageAccessor",
+    "SpaceEnvironmentProbeMixin",
+    "SpaceHudMixin",
+    "SpaceLevelRendererMixin",
+    "SpaceMusicManagerMixin",
+    "SpaceSkyRendererMixin",
+    "SpaceWeatherMixin"
   ],
   "injectors": {
     "defaultRequire": 1

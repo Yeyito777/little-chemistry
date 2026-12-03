@@ -1,0 +1,10 @@
+{
+  "music.space": {
+    "sounds": [
+      {
+        "name": "little_chemistry:music/space",
+        "stream": true
+      }
+    ]
+  }
+}

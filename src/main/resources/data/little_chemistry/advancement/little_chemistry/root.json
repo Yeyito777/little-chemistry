@@ -1,0 +1,26 @@
+{
+  "criteria": {
+    "joined": {
+      "trigger": "minecraft:tick"
+    }
+  },
+  "display": {
+    "announce_to_chat": false,
+    "background": "little_chemistry:gui/advancements/backgrounds/space",
+    "description": {
+      "text": "Craft anything; the AI invents what Minecraft does not know"
+    },
+    "icon": {
+      "id": "little_chemistry:wand_of_creation"
+    },
+    "show_toast": false,
+    "title": {
+      "text": "Little Chemistry"
+    }
+  },
+  "requirements": [
+    [
+      "joined"
+    ]
+  ]
+}
