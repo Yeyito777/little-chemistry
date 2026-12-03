@@ -80,6 +80,22 @@ class HookEngineTest {
 	}
 
 	@Test
+	void suspendedThreadsSkipHandlers() {
+		TestOwner owner = owner();
+		hook(owner, fixture(), "add", null, true, call -> call.cancel(-7));
+		HookFixtures fixture = new HookFixtures();
+		assertEquals(-7, fixture.add(2, 3));
+		LiveHooks.suspendOnThisThread();
+		try {
+			assertEquals(5, fixture.add(2, 3));
+		} finally {
+			LiveHooks.resumeOnThisThread();
+		}
+		assertEquals(-7, fixture.add(2, 3));
+		HookManager.detach(owner);
+	}
+
+	@Test
 	void afterHandlersReplaceReturnValuesOfEveryPrimitiveKind() {
 		TestOwner owner = owner();
 		hook(owner, fixture(), "scale", null, false, call -> call.setReturnValue(((Double) call.returnValue()) * 2));

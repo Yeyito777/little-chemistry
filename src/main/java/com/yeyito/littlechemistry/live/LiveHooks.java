@@ -40,6 +40,18 @@ public final class LiveHooks {
 		serverStopping = stopping;
 	}
 
+	/** Depth of sections (entity saving) on this thread in which no generated handler runs. */
+	private static final ThreadLocal<int[]> SUSPENDED = ThreadLocal.withInitial(() -> new int[1]);
+
+	public static void suspendOnThisThread() {
+		SUSPENDED.get()[0]++;
+	}
+
+	public static void resumeOnThisThread() {
+		int[] depth = SUSPENDED.get();
+		if (depth[0] > 0) depth[0]--;
+	}
+
 	/**
 	 * Background threads (chunk generation, saving, lighting, networking) also call hooked methods. A handler there
 	 * that touches the world can deadlock the server, so handlers only run there when registered with anyThread.
@@ -47,6 +59,7 @@ public final class LiveHooks {
 	private static boolean runs(Registration registration) {
 		Thread current = Thread.currentThread();
 		if (serverStopping && current != clientThread) return false;
+		if (SUSPENDED.get()[0] > 0) return false;
 		if (registration.anyThread) return true;
 		return current == serverThread || current == clientThread;
 	}
