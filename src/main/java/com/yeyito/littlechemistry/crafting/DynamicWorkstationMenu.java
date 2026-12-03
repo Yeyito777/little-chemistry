@@ -27,6 +27,7 @@ public final class DynamicWorkstationMenu extends AbstractContainerMenu implemen
 	public static MenuType<DynamicWorkstationMenu> TYPE;
 
 	private final DynamicWorkstationSpec specification;
+	private final String workstationName;
 	private final Container workstation;
 	private final DynamicBlockEntity serverWorkstation;
 	private final int machineSlots;
@@ -42,19 +43,21 @@ public final class DynamicWorkstationMenu extends AbstractContainerMenu implemen
 	/** Client constructor used by ExtendedMenuType. */
 	public DynamicWorkstationMenu(int containerId, Inventory inventory, WorkstationOpenData openingData) {
 		this(containerId, inventory, new SimpleContainer(openingData.specification().slots().size()),
-				openingData.specification(), null);
+				openingData.specification(), null, openingData.contentId().getPath());
 	}
 
 	/** Authoritative server constructor used by DynamicBlockEntity. */
 	public DynamicWorkstationMenu(int containerId, Inventory inventory, DynamicBlockEntity workstation,
 			DynamicWorkstationSpec specification) {
-		this(containerId, inventory, workstation, specification, workstation);
+		this(containerId, inventory, workstation, specification, workstation,
+				workstation.contentId() == null ? "" : workstation.contentId().getPath());
 	}
 
 	private DynamicWorkstationMenu(int containerId, Inventory inventory, Container workstation,
-			DynamicWorkstationSpec specification, DynamicBlockEntity serverWorkstation) {
+			DynamicWorkstationSpec specification, DynamicBlockEntity serverWorkstation, String workstationName) {
 		super(TYPE, containerId);
 		this.specification = specification;
+		this.workstationName = workstationName;
 		this.workstation = workstation;
 		this.serverWorkstation = serverWorkstation;
 		this.machineSlots = specification.slots().size();
@@ -100,6 +103,11 @@ public final class DynamicWorkstationMenu extends AbstractContainerMenu implemen
 
 	public DynamicWorkstationSpec specification() {
 		return specification;
+	}
+
+	/** The generated workstation's content name, so recipes can be matched to the open station. */
+	public String workstationName() {
+		return workstationName;
 	}
 
 	public int uiState(String channelId) {

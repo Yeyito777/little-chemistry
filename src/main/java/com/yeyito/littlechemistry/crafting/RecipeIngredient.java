@@ -39,7 +39,7 @@ public final class RecipeIngredient {
 		return normalized;
 	}
 
-	static boolean matches(ItemStack expected, ItemStack candidate) {
+	public static boolean matches(ItemStack expected, ItemStack candidate) {
 		return same(normalize(expected), normalize(candidate));
 	}
 
