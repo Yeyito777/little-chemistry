@@ -14,7 +14,10 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Keeps clients' recipe viewers current: builds one snapshot of vanilla and invented recipes, sends it
@@ -27,6 +30,13 @@ public final class RecipeViewerServer {
 	private static List<DynamicContentDefinition> lastCatalog;
 	private static long revision;
 	private static RecipeViewerPayload current;
+	/** Recent snapshots by revision: a join rebuild reaches only the joining player, so others may hold an older one. */
+	private static final Map<Long, Sent> SENT = new LinkedHashMap<>() {
+		@Override
+		protected boolean removeEldestEntry(Map.Entry<Long, Sent> eldest) {
+			return size() > 8;
+		}
+	};
 
 	private RecipeViewerServer() {
 	}
@@ -38,6 +48,10 @@ public final class RecipeViewerServer {
 				com.yeyito.littlechemistry.network.RecipeViewerGivePayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(com.yeyito.littlechemistry.network.RecipeViewerGivePayload.TYPE,
 				(payload, context) -> RecipeViewerCheats.give(context.player(), payload.stack()));
+		PayloadTypeRegistry.serverboundPlay().register(com.yeyito.littlechemistry.network.RecipeTransferPayload.TYPE,
+				com.yeyito.littlechemistry.network.RecipeTransferPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(com.yeyito.littlechemistry.network.RecipeTransferPayload.TYPE,
+				(payload, context) -> RecipeTransferServer.transfer(context.player(), payload));
 		ServerLifecycleEvents.SERVER_STARTED.register(started -> {
 			server = started;
 			vanilla = null;
@@ -50,6 +64,9 @@ public final class RecipeViewerServer {
 			server = null;
 			vanilla = null;
 			current = null;
+			synchronized (SENT) {
+				SENT.clear();
+			}
 			lastCatalog = null;
 		});
 		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((reloaded, resources, success) -> {
@@ -108,12 +125,38 @@ public final class RecipeViewerServer {
 				return false;
 			}
 			current = new RecipeViewerPayload(snapshot.revision(), encoded);
+			Map<String, ViewerSnapshot.Recipe> byId = new HashMap<>();
+			for (ViewerSnapshot.Recipe recipe : snapshot.recipes()) byId.putIfAbsent(recipe.id(), recipe);
+			synchronized (SENT) {
+				SENT.put(snapshot.revision(), new Sent(snapshot, byId));
+			}
 			LittleChemistry.LOGGER.info("Recipe viewer snapshot {}: {} recipes in {} categories, {} bytes",
 					snapshot.revision(), snapshot.recipes().size(), snapshot.categories().size(), encoded.length);
 			return true;
 		} catch (RuntimeException error) {
 			LittleChemistry.LOGGER.error("Could not build the recipe viewer snapshot", error);
 			return false;
+		}
+	}
+
+	private record Sent(ViewerSnapshot snapshot, Map<String, ViewerSnapshot.Recipe> recipes) {
+	}
+
+	/**
+	 * A recipe as the snapshot of {@code revision} showed it, or null when that snapshot is gone. Lookups go by revision
+	 * because invented recipe IDs are positional: the same ID may name another recipe in a newer snapshot.
+	 */
+	static ViewerSnapshot.Recipe sentRecipe(long revision, String id) {
+		synchronized (SENT) {
+			Sent sent = SENT.get(revision);
+			return sent == null ? null : sent.recipes().get(id);
+		}
+	}
+
+	static ViewerSnapshot.Category sentCategory(long revision, String id) {
+		synchronized (SENT) {
+			Sent sent = SENT.get(revision);
+			return sent == null ? null : sent.snapshot().category(id);
 		}
 	}
 

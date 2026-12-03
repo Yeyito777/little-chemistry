@@ -49,6 +49,9 @@ public final class RecipeViewerScreen extends Screen {
 	private static final int SPACING = 8;
 	private static final int HEADER = 46;
 	private static final int MIN_WIDTH = 176;
+	private static final int TRANSFER_SIZE = 10;
+	private static final Identifier BUTTON = Identifier.withDefaultNamespace("widget/button");
+	private static final Identifier BUTTON_HIGHLIGHTED = Identifier.withDefaultNamespace("widget/button_highlighted");
 
 	private final Screen parent;
 	private final Deque<View> history = new ArrayDeque<>();
@@ -67,6 +70,9 @@ public final class RecipeViewerScreen extends Screen {
 	private int visibleTabs;
 	private final List<Hit> hits = new ArrayList<>();
 	private int cycle;
+	/** Where the recipe being drawn put each input: {input index, x, y}, for the transfer button's missing marks. */
+	private final List<int[]> drawnInputs = new ArrayList<>();
+	private ViewerSnapshot.Recipe drawing;
 
 	private RecipeViewerScreen(Screen parent, ItemStack focus, Mode mode, List<Tab> tabs) {
 		super(Component.translatable("screen.little_chemistry.recipes"));
@@ -144,6 +150,8 @@ public final class RecipeViewerScreen extends Screen {
 				needed = Math.max(needed, size(candidate.group().category(), recipe)[0] + 16);
 			}
 		}
+		// Room on the right of each recipe for the transfer button when opened from a station.
+		if (parent instanceof AbstractContainerScreen<?>) needed += 2 * (TRANSFER_SIZE + 4);
 		panelWidth = Math.min(needed, Math.max(MIN_WIDTH, width - 60));
 		int maxHeight = Math.max(120, Math.min(height - 34, 256));
 		panelX = Math.max(26, (width - panelWidth) / 2 - Math.max(0, (width - panelWidth) / 2 - 26) / 4);
@@ -221,7 +229,12 @@ public final class RecipeViewerScreen extends Screen {
 				ViewerSnapshot.Recipe recipe = recipes.get(index);
 				int[] size = size(current.group().category(), recipe);
 				int x = panelX + (panelWidth - size[0]) / 2;
+				drawnInputs.clear();
+				drawing = recipe;
 				drawRecipe(graphics, current.group().category(), recipe, x, y);
+				drawing = null;
+				drawTransfer(graphics, current.group().category(), recipe, index, x + size[0] + 4,
+						y + size[1] - TRANSFER_SIZE, mouseX, mouseY);
 				y += size[1] + SPACING;
 			}
 		}
@@ -461,6 +474,36 @@ public final class RecipeViewerScreen extends Screen {
 		}
 	}
 
+	/** JEI's "+" button: shown only for recipes that go into the station the viewer was opened from. */
+	private void drawTransfer(GuiGraphicsExtractor graphics, ViewerSnapshot.Category category, ViewerSnapshot.Recipe recipe,
+			int index, int x, int y, int mouseX, int mouseY) {
+		RecipeTransferClient.State state = RecipeTransferClient.state(parent, category, recipe);
+		if (state == null) return;
+		boolean hovered = inside(mouseX, mouseY, x, y, TRANSFER_SIZE, TRANSFER_SIZE);
+		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, hovered && state.ready() ? BUTTON_HIGHLIGHTED : BUTTON,
+				x, y, TRANSFER_SIZE, TRANSFER_SIZE);
+		if (!state.ready()) graphics.fill(x + 1, y + 1, x + TRANSFER_SIZE - 1, y + TRANSFER_SIZE - 1, 0x80FF2020);
+		graphics.text(font, "+", x + (TRANSFER_SIZE - font.width("+")) / 2 + 1, y + 1, 0xFFFFFFFF, true);
+		if (hovered) {
+			for (int[] input : drawnInputs) {
+				if (state.missing().contains(input[0])) {
+					graphics.fill(input[1], input[2], input[1] + 16, input[2] + 16, 0x80FF0000);
+				}
+			}
+		}
+		hits.add(new Hit(x, y, TRANSFER_SIZE, TRANSFER_SIZE, ItemStack.EMPTY, state.tooltip(), Action.TRANSFER, index));
+	}
+
+	private void transfer(Hit hit, boolean max) {
+		Tab current = current();
+		if (current.group() == null || hit.value() >= current.group().recipes().size()) return;
+		ViewerSnapshot.Recipe recipe = current.group().recipes().get(hit.value());
+		RecipeTransferClient.State state = RecipeTransferClient.state(parent, current.group().category(), recipe);
+		if (state == null || !state.ready()) return;
+		RecipeTransferClient.transfer(parent, recipe, max);
+		onClose();
+	}
+
 	private static int shapelessWidth(ViewerSnapshot.Recipe recipe) {
 		int count = recipe.inputs().size();
 		return count <= 1 ? 1 : count <= 4 ? 2 : 3;
@@ -525,6 +568,7 @@ public final class RecipeViewerScreen extends Screen {
 			DynamicWorkstationSlot workstationSlot) {
 		ItemStack stack = ViewerRendering.shown(slot, cycle, focus);
 		if (stack.isEmpty()) return;
+		recordInput(slot, x, y);
 		graphics.item(stack, x, y);
 		graphics.itemDecorations(font, stack, x, y);
 		int marker = ViewerRendering.useColor(slot.use());
@@ -537,6 +581,19 @@ public final class RecipeViewerScreen extends Screen {
 			extra.add(Component.literal(workstationSlot.tooltip()).withStyle(ChatFormatting.DARK_AQUA));
 		}
 		hits.add(new Hit(x, y, 16, 16, stack, extra, Action.STACK, 0));
+	}
+
+	/** Matches a drawn slot to its recipe input by identity, each input once, so repeated ingredients stay apart. */
+	private void recordInput(ViewerSnapshot.Slot slot, int x, int y) {
+		if (drawing == null) return;
+		for (int input = 0; input < drawing.inputs().size(); input++) {
+			if (drawing.inputs().get(input) != slot) continue;
+			boolean taken = false;
+			for (int[] drawn : drawnInputs) if (drawn[0] == input) taken = true;
+			if (taken) continue;
+			drawnInputs.add(new int[]{input, x, y});
+			return;
+		}
 	}
 
 	private void drawInformation(GuiGraphicsExtractor graphics, DynamicContentDefinition definition, int x, int y,
@@ -654,6 +711,9 @@ public final class RecipeViewerScreen extends Screen {
 			case PREVIOUS_PAGE -> page = Math.floorMod(page - 1, pageCount());
 			case NEXT_PAGE -> page = Math.floorMod(page + 1, pageCount());
 			case STACK -> RecipeViewerClient.clickStack(hit.stack(), event.button());
+			case TRANSFER -> {
+				if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) transfer(hit, event.hasShiftDown());
+			}
 			case NONE -> {
 			}
 		}
@@ -770,7 +830,8 @@ public final class RecipeViewerScreen extends Screen {
 		PREVIOUS_TAB,
 		NEXT_TAB,
 		PREVIOUS_PAGE,
-		NEXT_PAGE
+		NEXT_PAGE,
+		TRANSFER
 	}
 
 	private record Hit(int x, int y, int width, int height, ItemStack stack, List<Component> extra, Action action,
