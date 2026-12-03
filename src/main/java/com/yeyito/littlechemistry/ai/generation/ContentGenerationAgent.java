@@ -44,10 +44,6 @@ public final class ContentGenerationAgent {
 			repair every diagnostic until it succeeds. Edit only inside this workspace. Textures are authored and studied as
 			text (RRGGBBAA palette plus hexadecimal rows); use `read_texture` for installed artwork.
 
-			Space begins at y=1,000,000 in the overworld; reaching it earns "Reach Space" and plays the ending, the goal of a
-			playthrough. Air drag fades above y=320, so a rocket or jetpack meant to reach space must keep accelerating to
-			hundreds of blocks per tick (minutes to orbit); vanilla-like speeds would take hours. Falling from there is lethal.
-
 			Nothing about the game is off limits. Beyond the content's own callbacks, its behavior may implement `LiveFeature`
 			to hook any Minecraft method in the running game (reference/contracts/live.md), so implement what the concept
 			truly implies rather than a weaker approximation. When `verify` succeeds the result is staged: end your turn
