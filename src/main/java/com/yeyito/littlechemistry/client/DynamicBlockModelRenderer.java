@@ -185,6 +185,8 @@ final class DynamicBlockModelRenderer {
 		vertices.addVertex(pose, x, y, z)
 				.setColor(255, 255, 255, 255)
 				.setUv(u, v)
+				// Glint item pipelines also sample UV3; formats without it ignore the call.
+				.setUv3(u, v)
 				.setOverlay(overlay)
 				.setLight(light)
 				.setNormal(pose, normalX, normalY, normalZ);
