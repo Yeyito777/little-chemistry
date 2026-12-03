@@ -203,6 +203,37 @@ fuel, and every invented recipe, with distinct stacks written once and the whole
 26.3 recipe set). It is sent on join, after `/reload`, and again whenever an invented recipe is saved or generated
 content changes. Single-player uses the same path through the integrated server.
 
+## Recipe transfer
+
+Opened from a station screen (crafting table or the 2x2 grid, furnaces, brewing stand, smithing, anvil, grindstone,
+stonecutter, loom, and generated workstations), each recipe that fits the open station gets a **+** button. Clicking moves
+one craft's ingredients from the inventory into the station's inputs in the recipe's layout, returning whatever was there
+first; shift-click moves as many crafts as fit. The button is red, with the missing slots marked, when ingredients are
+short. The server resolves the recipe from its own snapshot and moves the items (`little_chemistry:recipe_transfer`),
+committing only a complete plan; invented recipes transfer like vanilla ones.
+
+## Chemistry Tree
+
+A pause-menu button (and an unbound key in the recipe viewer's controls category) opens the tree of everything invented
+in the world, built client-side from the synced recipe snapshot. Columns are depths: 0 is made only from vanilla
+things, otherwise one more than the deepest invented ingredient of its shallowest recipe. Drag pans, the wheel zooms,
+hovering lights a node's ingredients and products, left click opens its recipes and right click its uses.
+
+## Space
+
+The sky changes with altitude from the build limit up: blue deepens to black, clouds fall away, stars show by day, and
+a planet built from the world's own biomes (sampled once on the server, cached in `little-chemistry/planet-map.bin`)
+replaces the terrain below. At y = 1,000,000 in the overworld the server grants **Reach Space**, the end goal of a
+playthrough; the first time, the HUD hides and credits roll over the planet with the world's inventions and their
+discoverers (`inventions.json`) to an original track (`tools/space_music.py`). Esc skips; `/littlechemistry space credits`
+replays it. Above y = 320 air drag fades and the server's movement checks allow fast vertical flight.
+
+## HUD info
+
+Durability shows on every damageable item without advanced tooltips. Food tooltips show the hunger and saturation an
+item restores; while holding food the hunger, saturation, and health it would restore flash on the bars, and the hunger
+bar always shows current saturation and exhaustion (synced by `little_chemistry:food_stats`).
+
 ## Inventory tweaks
 
 Mouse Tweaks-style handling in every container screen except the creative inventory. Each tweak is a run of ordinary
