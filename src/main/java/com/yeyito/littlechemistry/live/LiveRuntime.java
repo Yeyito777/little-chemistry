@@ -64,7 +64,10 @@ public final class LiveRuntime {
 			LiveFeatureContext feature = context(payload.feature());
 			if (feature != null) feature.receiveFromClient(context.player(), payload.channel(), payload.message());
 		});
-		ServerLifecycleEvents.SERVER_STARTING.register(started -> server = started);
+		ServerLifecycleEvents.SERVER_STARTING.register(started -> {
+			server = started;
+			LiveHooks.setServerThread(Thread.currentThread());
+		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(stopped -> {
 			reconcile(Side.SERVER, Map.of());
 			if (server == stopped) server = null;

@@ -98,8 +98,13 @@ public final class HookManager {
 
 	/** Attaches a handler; the method body is patched on the next {@link #flush()}. */
 	static synchronized void attach(HookTarget target, boolean before, HookOwner owner, HookHandler handler) {
+		attach(target, before, owner, handler, false);
+	}
+
+	static synchronized void attach(HookTarget target, boolean before, HookOwner owner, HookHandler handler,
+			boolean anyThread) {
 		int id = LiveHooks.allocate(target);
-		LiveHooks.add(id, before, owner, handler);
+		LiveHooks.add(id, before, owner, handler, anyThread);
 		TRANSFORMER.request(target, id);
 		if (!TRANSFORMER.isInstrumented(target)) PENDING.add(target.owner());
 	}

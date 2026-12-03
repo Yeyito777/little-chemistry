@@ -39,6 +39,11 @@ class HookEngineTest {
 		return owner;
 	}
 
+	@org.junit.jupiter.api.BeforeEach
+	void treatTestThreadAsServerThread() {
+		LiveHooks.setServerThread(Thread.currentThread());
+	}
+
 	@AfterEach
 	void detachAll() {
 		owners.forEach(HookManager::detach);
@@ -122,6 +127,29 @@ class HookEngineTest {
 		hook(owner, fixture(), "greet", null, true, call -> call.cancel("nope"));
 		owner.enabled = false;
 		assertEquals("hi ann", new HookFixtures().greet("ann"));
+	}
+
+	@Test
+	void backgroundThreadsSkipHandlersUnlessRegisteredForAnyThread() throws Exception {
+		TestOwner owner = owner();
+		hook(owner, fixture(), "greet", null, true, call -> call.cancel("hooked"));
+		java.util.concurrent.atomic.AtomicReference<String> fromWorker = new java.util.concurrent.atomic.AtomicReference<>();
+		Thread worker = new Thread(() -> fromWorker.set(new HookFixtures().greet("ann")));
+		worker.start();
+		worker.join();
+		assertEquals("hi ann", fromWorker.get());
+		assertEquals("hooked", new HookFixtures().greet("ann"));
+
+		TestOwner everywhere = owner();
+		for (HookTarget target : HookManager.resolve(fixture(), "add", null)) {
+			HookManager.attach(target, true, everywhere, call -> call.cancel(7), true);
+		}
+		HookManager.flush();
+		java.util.concurrent.atomic.AtomicInteger sum = new java.util.concurrent.atomic.AtomicInteger();
+		Thread second = new Thread(() -> sum.set(new HookFixtures().add(1, 1)));
+		second.start();
+		second.join();
+		assertEquals(7, sum.get());
 	}
 
 	@Test

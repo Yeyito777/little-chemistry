@@ -43,6 +43,7 @@ public final class LiveClientRuntime {
 	}
 
 	public static void initialize() {
+		com.yeyito.littlechemistry.live.LiveHooks.setClientThread(Thread.currentThread());
 		com.yeyito.littlechemistry.live.FeatureFailures.setClientSink((name, report) -> {
 			Minecraft client = Minecraft.getInstance();
 			client.execute(() -> {

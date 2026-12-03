@@ -17,7 +17,29 @@ public final class LiveHooks {
 	private LiveHooks() {
 	}
 
-	record Registration(HookOwner owner, HookHandler handler) {
+	/** Threads whose calls run handlers by default: the server thread and the client render thread. */
+	private static volatile Thread serverThread;
+	private static volatile Thread clientThread;
+
+	static void setServerThread(Thread thread) {
+		serverThread = thread;
+	}
+
+	public static void setClientThread(Thread thread) {
+		clientThread = thread;
+	}
+
+	/**
+	 * Background threads (chunk generation, saving, lighting, networking) also call hooked methods. A handler there
+	 * that touches the world can deadlock the server, so handlers only run there when registered with anyThread.
+	 */
+	private static boolean runs(Registration registration) {
+		if (registration.anyThread) return true;
+		Thread current = Thread.currentThread();
+		return current == serverThread || current == clientThread;
+	}
+
+	record Registration(HookOwner owner, HookHandler handler, boolean anyThread) {
 	}
 
 	/** Handlers of one hooked method body, swapped copy-on-write so the game threads never lock. */
@@ -51,9 +73,9 @@ public final class LiveHooks {
 		return id >= 0 && id < current.length ? current[id] : null;
 	}
 
-	static synchronized void add(int id, boolean before, HookOwner owner, HookHandler handler) {
+	static synchronized void add(int id, boolean before, HookOwner owner, HookHandler handler, boolean anyThread) {
 		Slot slot = slot(id);
-		Registration registration = new Registration(owner, handler);
+		Registration registration = new Registration(owner, handler, anyThread);
 		if (before) {
 			Registration[] grown = Arrays.copyOf(slot.before, slot.before.length + 1);
 			grown[slot.before.length] = registration;
@@ -91,7 +113,7 @@ public final class LiveHooks {
 		if (before.length == 0) return CONTINUE;
 		HookCall call = new HookCall(slot.target, self, arguments, null);
 		for (Registration registration : before) {
-			if (!registration.owner.enabled()) continue;
+			if (!registration.owner.enabled() || !runs(registration)) continue;
 			try {
 				registration.handler.handle(call);
 			} catch (Throwable failure) {
@@ -110,7 +132,7 @@ public final class LiveHooks {
 		if (after.length == 0) return returnValue;
 		HookCall call = new HookCall(slot.target, self, arguments, returnValue);
 		for (Registration registration : after) {
-			if (!registration.owner.enabled()) continue;
+			if (!registration.owner.enabled() || !runs(registration)) continue;
 			Object before = call.returnValue();
 			try {
 				registration.handler.handle(call);

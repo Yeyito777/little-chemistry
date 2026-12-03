@@ -142,6 +142,7 @@ public final class LiveFeatureContext implements Live, HookOwner {
 
 	private final class FeatureHook implements Hook {
 		private final List<HookTarget> targets;
+		private boolean anyThread;
 
 		FeatureHook(List<HookTarget> targets) {
 			this.targets = targets;
@@ -165,6 +166,12 @@ public final class LiveFeatureContext implements Live, HookOwner {
 		}
 
 		@Override
+		public Hook anyThread() {
+			anyThread = true;
+			return this;
+		}
+
+		@Override
 		public List<HookTarget> targets() {
 			return targets;
 		}
@@ -173,7 +180,7 @@ public final class LiveFeatureContext implements Live, HookOwner {
 			if (handler == null) throw new IllegalArgumentException("Hook handler is null");
 			hookCount += targets.size();
 			if (validationOnly) return;
-			for (HookTarget target : targets) HookManager.attach(target, before, LiveFeatureContext.this, handler);
+			for (HookTarget target : targets) HookManager.attach(target, before, LiveFeatureContext.this, handler, anyThread);
 		}
 	}
 

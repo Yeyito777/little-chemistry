@@ -236,7 +236,10 @@ final class GenerationContracts {
 			`returnValue()`/`setReturnValue(v)` in `after`. `replace(call -> value)` swaps the body. Hooks are process-wide: a
 			shared class such as `Entity` runs on both the client and server threads in single-player, so check
 			`level().isClientSide()` (or `self instanceof ServerPlayer`) to act on the right side. Keep handlers on hot paths
-			(ticks, rendering, movement) cheap and return early when they do not apply. Handler exceptions are caught and
+			(ticks, rendering, movement) cheap and return early when they do not apply. Handlers run only on the server
+			thread and the client render thread; calls from background threads (chunk generation, saving, lighting,
+			networking) skip them, because world access there deadlocks the server. Add `.anyThread()` before
+			registering only for handlers that never touch the world, or that must change world generation itself. Handler exceptions are caught and
 			logged; a feature that keeps failing is switched off, so write defensive code instead of relying on that.
 
 			Choose real authority: change server state on the server (`ServerPlayer`, `ServerLevel`) and let vanilla sync it;
