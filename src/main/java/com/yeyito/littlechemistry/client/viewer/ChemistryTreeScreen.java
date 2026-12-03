@@ -460,7 +460,7 @@ public final class ChemistryTreeScreen extends Screen {
 	private void openViewer(ChemistryTree.Node node, RecipeViewerScreen.Mode mode) {
 		if (node.stack().isEmpty()) return;
 		save();
-		if (RecipeViewerScreen.show(node.stack(), mode)) {
+		if (RecipeViewerScreen.show(node.stack(), mode, true)) {
 			openedViewer = minecraft.gui.screen();
 			openedFrom = this;
 		}

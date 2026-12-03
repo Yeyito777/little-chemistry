@@ -85,6 +85,11 @@ public final class RecipeViewerScreen extends Screen {
 
 	/** Opens (or navigates the open) recipe screen; does nothing when the stack has no recipes or uses. */
 	public static boolean show(ItemStack stack, Mode mode) {
+		return show(stack, mode, false);
+	}
+
+	/** As {@link #show(ItemStack, Mode)}, optionally starting on the first recipe tab rather than the information tab. */
+	public static boolean show(ItemStack stack, Mode mode, boolean recipeFirst) {
 		if (stack == null || stack.isEmpty()) return false;
 		Minecraft minecraft = Minecraft.getInstance();
 		Screen current = minecraft.gui.screen();
@@ -92,7 +97,9 @@ public final class RecipeViewerScreen extends Screen {
 		List<Tab> tabs = tabsFor(stack, mode);
 		if (tabs.isEmpty()) return false;
 		IngredientListOverlay.INSTANCE.focusLost();
-		minecraft.gui.setScreen(new RecipeViewerScreen(current, stack, mode, tabs));
+		RecipeViewerScreen screen = new RecipeViewerScreen(current, stack, mode, tabs);
+		if (recipeFirst && tabs.size() > 1 && tabs.getFirst().info() != null) screen.tab = 1;
+		minecraft.gui.setScreen(screen);
 		return true;
 	}
 
