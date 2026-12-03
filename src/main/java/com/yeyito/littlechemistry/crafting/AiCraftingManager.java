@@ -1358,7 +1358,12 @@ public final class AiCraftingManager {
 						ingredientUses = List.copyOf(decodedUses);
 					}
 					try {
-						recipes.put(signature, new AiCraftingRecipe(signature, output, outputCount, ingredientUses));
+						// Two saved recipes can share an identity (older saves matched invented items by every
+						// component); the first one invented keeps the grid.
+						if (recipes.putIfAbsent(signature,
+								new AiCraftingRecipe(signature, output, outputCount, ingredientUses)) != null) {
+							recipesNeedRewrite = true;
+						}
 					} catch (IllegalArgumentException invalid) {
 						throw new IOException("Invalid AI crafting ingredient uses", invalid);
 					}
@@ -1386,8 +1391,10 @@ public final class AiCraftingManager {
 					if (cookingTime < 1 || cookingTime > Short.MAX_VALUE) {
 						throw new IOException("Invalid AI smelting recipe cooking time");
 					}
-					smeltingRecipes.put(signature, new AiSmeltingRecipe(
-							recipeKey, signature, output, outputCount, experience, cookingTime));
+					if (smeltingRecipes.putIfAbsent(signature, new AiSmeltingRecipe(
+							recipeKey, signature, output, outputCount, experience, cookingTime)) != null) {
+						recipesNeedRewrite = true;
+					}
 				}
 				case "workstation" -> {
 					String workstation = encoded.get("workstation").getAsString();
@@ -1430,8 +1437,10 @@ public final class AiCraftingManager {
 						if (workstationDefinition != null && workstationDefinition.workstation() != null) {
 							workstationDefinition.workstation().recipeDataSchema().validateValue(recipeData);
 						}
-						workstationRecipes.put(signature,
-								new AiWorkstationRecipe(signature, output, outputCount, recipeData));
+						if (workstationRecipes.putIfAbsent(signature,
+								new AiWorkstationRecipe(signature, output, outputCount, recipeData)) != null) {
+							recipesNeedRewrite = true;
+						}
 					}
 				}
 				default -> throw new IOException("Unknown AI recipe type: " + type);

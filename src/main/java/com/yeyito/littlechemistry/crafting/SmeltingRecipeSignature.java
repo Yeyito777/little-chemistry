@@ -29,7 +29,7 @@ public final class SmeltingRecipeSignature {
 				? RecipeVisualReferences.digestForStacks(java.util.List.of(this.ingredient))
 				: RecipeVisualReferences.migrateCompatibleDigestForStacks(
 						java.util.List.of(this.ingredient), requireDigest(visualReferenceDigest));
-		this.hashCode = Objects.hash(ItemStack.hashItemAndComponents(this.ingredient), this.visualReferenceDigest);
+		this.hashCode = Objects.hash(RecipeIngredient.hash(this.ingredient), this.visualReferenceDigest);
 	}
 
 	public static SmeltingRecipeSignature fromInput(SingleRecipeInput input) {
@@ -81,7 +81,7 @@ public final class SmeltingRecipeSignature {
 	public boolean equals(Object other) {
 		return this == other || other instanceof SmeltingRecipeSignature signature
 				&& visualReferenceDigest.equals(signature.visualReferenceDigest)
-				&& ItemStack.isSameItemSameComponents(ingredient, signature.ingredient);
+				&& RecipeIngredient.same(ingredient, signature.ingredient);
 	}
 
 	@Override

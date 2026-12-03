@@ -281,8 +281,11 @@ public final class StationRecipes {
 					pruned = true;
 					continue;
 				}
-				recipes.put(signature, new AiStationRecipe(signature, output, encoded.get("outputCount").getAsInt(), digest,
-						UUID.fromString(encoded.get("id").getAsString())));
+				if (recipes.putIfAbsent(signature, new AiStationRecipe(signature, output,
+						encoded.get("outputCount").getAsInt(), digest,
+						UUID.fromString(encoded.get("id").getAsString()))) != null) {
+					pruned = true;
+				}
 			} catch (IllegalArgumentException | NullPointerException | IllegalStateException invalid) {
 				throw new IOException("Invalid AI workstation recipe in " + file.getFileName(), invalid);
 			}

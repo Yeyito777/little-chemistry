@@ -40,7 +40,34 @@ public final class RecipeIngredient {
 	}
 
 	static boolean matches(ItemStack expected, ItemStack candidate) {
-		return ItemStack.isSameItemSameComponents(normalize(expected), normalize(candidate));
+		return same(normalize(expected), normalize(candidate));
+	}
+
+	/**
+	 * Recipe identity of an ingredient. An invented item is its content: its own live code may write components onto
+	 * a stack (an armor bonus while held, stored data), and such a stack must still be that ingredient. Vanilla items
+	 * keep exact component matching (a water bottle is not an awkward potion).
+	 */
+	public static boolean same(ItemStack first, ItemStack second) {
+		Identifier firstContent = contentId(first);
+		Identifier secondContent = contentId(second);
+		if (firstContent != null || secondContent != null) {
+			return firstContent != null && firstContent.equals(secondContent) && first.getItem() == second.getItem();
+		}
+		return ItemStack.isSameItemSameComponents(first, second);
+	}
+
+	/** Hash consistent with {@link #same}. */
+	public static int hash(ItemStack stack) {
+		if (stack.isEmpty()) return 0;
+		Identifier content = contentId(stack);
+		return content == null ? ItemStack.hashItemAndComponents(stack)
+				: 31 * stack.getItem().hashCode() + content.hashCode();
+	}
+
+	private static Identifier contentId(ItemStack stack) {
+		var type = DynamicContentObjects.CONTENT_ID;
+		return type == null || stack.isEmpty() ? null : stack.get(type);
 	}
 
 	static boolean referencesDynamicContent(ItemStack stack, Set<String> names) {

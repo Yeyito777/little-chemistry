@@ -28,7 +28,7 @@ public final class StationSignature {
 		this.station = station;
 		this.inputs = List.copyOf(normalized);
 		int hash = station.hashCode();
-		for (ItemStack input : this.inputs) hash = hash * 31 + (input.isEmpty() ? 0 : ItemStack.hashItemAndComponents(input));
+		for (ItemStack input : this.inputs) hash = hash * 31 + RecipeIngredient.hash(input);
 		this.hashCode = hash;
 	}
 
@@ -93,7 +93,7 @@ public final class StationSignature {
 		if (!(other instanceof StationSignature signature) || signature.station != station
 				|| signature.hashCode != hashCode) return false;
 		for (int index = 0; index < inputs.size(); index++) {
-			if (!ItemStack.isSameItemSameComponents(inputs.get(index), signature.inputs.get(index))) return false;
+			if (!RecipeIngredient.same(inputs.get(index), signature.inputs.get(index))) return false;
 		}
 		return true;
 	}

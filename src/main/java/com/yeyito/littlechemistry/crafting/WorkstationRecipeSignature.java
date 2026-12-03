@@ -223,12 +223,12 @@ public final class WorkstationRecipeSignature {
 		public boolean equals(Object other) {
 			return this == other || other instanceof Ingredient ingredient
 					&& slotId.equals(ingredient.slotId) && count == ingredient.count && use == ingredient.use
-					&& ItemStack.isSameItemSameComponents(stack, ingredient.stack);
+					&& RecipeIngredient.same(stack, ingredient.stack);
 		}
 
 		@Override
 		public int hashCode() {
-			return Objects.hash(slotId, count, use, ItemStack.hashItemAndComponents(stack));
+			return Objects.hash(slotId, count, use, RecipeIngredient.hash(stack));
 		}
 	}
 }

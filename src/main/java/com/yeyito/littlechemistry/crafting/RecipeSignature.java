@@ -47,7 +47,7 @@ public final class RecipeSignature {
 				? RecipeVisualReferences.digestForStacks(this.ingredients)
 				: RecipeVisualReferences.migrateCompatibleDigestForStacks(
 						this.ingredients, requireDigest(visualReferenceDigest));
-		this.hashCode = Objects.hash(width, height, ItemStack.hashStackList(this.ingredients), this.visualReferenceDigest);
+		this.hashCode = Objects.hash(width, height, this.ingredients.stream().mapToInt(RecipeIngredient::hash).reduce(1, (hash, item) -> 31 * hash + item), this.visualReferenceDigest);
 	}
 
 	public static RecipeSignature capture(CraftingContainer container) {
@@ -157,7 +157,7 @@ public final class RecipeSignature {
 			return false;
 		}
 		for (int i = 0; i < ingredients.size(); i++) {
-			if (!ItemStack.isSameItemSameComponents(ingredients.get(i), signature.ingredients.get(i))) return false;
+			if (!RecipeIngredient.same(ingredients.get(i), signature.ingredients.get(i))) return false;
 		}
 		return true;
 	}
