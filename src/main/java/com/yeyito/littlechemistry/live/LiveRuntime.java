@@ -74,7 +74,9 @@ public final class LiveRuntime {
 		ServerLifecycleEvents.SERVER_STARTING.register(started -> {
 			server = started;
 			LiveHooks.setServerThread(Thread.currentThread());
+			LiveHooks.setServerStopping(false);
 		});
+		ServerLifecycleEvents.SERVER_STOPPING.register(stopping -> LiveHooks.setServerStopping(true));
 		ServerLifecycleEvents.SERVER_STOPPED.register(stopped -> {
 			reconcile(Side.SERVER, Map.of());
 			if (server == stopped) server = null;

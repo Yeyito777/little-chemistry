@@ -30,12 +30,24 @@ public final class LiveHooks {
 	}
 
 	/**
+	 * While a server shuts down it saves every entity and closes the chunk system; a handler that reads the world then
+	 * (say, a block under an entity being saved) waits for a chunk load that never comes and the stop hangs until the
+	 * watchdog kills it, losing what was not yet saved. Server-side handlers are off from stopping until next start.
+	 */
+	private static volatile boolean serverStopping;
+
+	static void setServerStopping(boolean stopping) {
+		serverStopping = stopping;
+	}
+
+	/**
 	 * Background threads (chunk generation, saving, lighting, networking) also call hooked methods. A handler there
 	 * that touches the world can deadlock the server, so handlers only run there when registered with anyThread.
 	 */
 	private static boolean runs(Registration registration) {
-		if (registration.anyThread) return true;
 		Thread current = Thread.currentThread();
+		if (serverStopping && current != clientThread) return false;
+		if (registration.anyThread) return true;
 		return current == serverThread || current == clientThread;
 	}
 
