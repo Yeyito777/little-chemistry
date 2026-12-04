@@ -30,6 +30,8 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.InterpolationHandler;
+import net.minecraft.world.entity.LinearInterpolationHandler;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
@@ -142,6 +144,15 @@ public final class DynamicVehicleEntity extends DynamicCarrierEntity {
 
 	public Vec3 observedVelocity() {
 		return observedVelocity;
+	}
+
+	/**
+	 * Remote clients smooth the pilot's moves over three ticks like boats: they reach the server unevenly (two in one
+	 * tick, none the next), and the living-entity default of one step per update shows that as stutter.
+	 */
+	@Override
+	protected InterpolationHandler createInterpolationHandler() {
+		return level().isClientSide() ? LinearInterpolationHandler.create(this, 3) : super.createInterpolationHandler();
 	}
 
 	/** New vehicles start full; a placed item's saved tank overrides this in {@link #restoreFrom}. */
