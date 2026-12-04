@@ -81,10 +81,15 @@ public final class DynamicVehicleEntity extends DynamicCarrierEntity {
 	private float throttle;
 	private boolean action1;
 	private boolean action2;
+	/** A press and its release can land in one server tick; the press still counts for that tick. */
+	private boolean tapped1;
+	private boolean tapped2;
 	private VehicleInput input = VehicleInput.NONE;
 	private VehicleInput previousInput = VehicleInput.NONE;
 	private Vec3 observedVelocity = Vec3.ZERO;
-	private @Nullable Vec3 lastPosition;
+	/** The pilot's moves can land two to a server tick, so speed is read over a few ticks. */
+	private final Vec3[] recentPositions = new Vec3[4];
+	private int recentCount;
 	private double wear;
 	private float roll;
 	private float rollO;
@@ -151,6 +156,8 @@ public final class DynamicVehicleEntity extends DynamicCarrierEntity {
 		this.throttle = Float.isFinite(throttle) ? Mth.clamp(throttle, 0.0F, 1.0F) : 0.0F;
 		this.action1 = action1;
 		this.action2 = action2;
+		tapped1 |= action1;
+		tapped2 |= action2;
 	}
 
 	public double energy() {
@@ -223,8 +230,12 @@ public final class DynamicVehicleEntity extends DynamicCarrierEntity {
 		}
 		if (!(level() instanceof ServerLevel level)) return;
 		Vec3 position = position();
-		observedVelocity = lastPosition == null ? Vec3.ZERO : position.subtract(lastPosition);
-		lastPosition = position;
+		int slot = recentCount % recentPositions.length;
+		Vec3 oldest = recentCount >= recentPositions.length ? recentPositions[slot] : recentPositions[0];
+		int span = Math.min(recentCount, recentPositions.length);
+		recentPositions[slot] = position;
+		recentCount++;
+		observedVelocity = span == 0 ? Vec3.ZERO : position.subtract(oldest).scale(1.0 / span);
 		if (wear > 0.0) wear = Math.max(0.0, wear - 1.0);
 
 		ServerPlayer pilot = pilot();
@@ -235,8 +246,10 @@ public final class DynamicVehicleEntity extends DynamicCarrierEntity {
 			action2 = false;
 			input = VehicleInput.NONE;
 		} else {
-			input = VehicleInput.of(pilot.getLastClientInput(), action1, action2);
+			input = VehicleInput.of(pilot.getLastClientInput(), action1 || tapped1, action2 || tapped2);
 		}
+		tapped1 = false;
+		tapped2 = false;
 		double demand = pilot == null ? 0.0
 				: VehiclePhysics.demand(spec, input, throttle, !onGround() && !isInWater());
 		if (spec.fuel() != null && demand > 0.0 && energy() > 0.0) {

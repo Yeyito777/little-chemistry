@@ -112,6 +112,27 @@ final class GenerationContracts {
 				native entity bundle supplied with this contract; it pairs exact texture rows with cuboids, pivots, and face UVs. For
 				additional mobs or world objects, pair a path from `TEXTURES.txt` with its model class/factory through
 				`read_entity_reference`. Native geometry is useful source material, not a restriction on custom design.
+
+			## Vehicles
+
+			Anything a player drives uses `DynamicEntityProperties.vehicle(width, height, health, armor, fireImmune, engineSound,
+			hurtSound, breakSound, handling)`, not Live hooks. Handling is data, speeds in blocks/s and turns in degrees/s:
+			`DynamicVehicleSpec.ground|boat(top, accel, turn)`, `submarine|hover(top, accel, turn, climb)`, or
+			`plane(top, accel, turn, stallSpeed)`. Chain `withSeats(new DynamicVehicleSeat(right, up, forward), ...)` (the first seat
+			pilots), `withFuel(capacity, burnPerSecond, Map.of(itemId, energyPerItem))`, `withRocket(true)` (thrust ignores thin air
+			and reaches space), `withStepHeight`, `withGrip`, or `withFloats`. Mounting, sneak to dismount, smooth driving, breaking
+			into its item with fuel kept, and the speed/fuel HUD are built in. WASD, jump, and sprint (down) drive; planes take W/S as
+			throttle and steer by view. Extra behavior implements `com.yeyito.littlechemistry.behavior.VehicleBehavior`, whose server-side
+			`vehicleTick(DynamicVehicleContext v)` reads `input()` (V/B are `action1`/`action2`) and `throttle()`/`speed()`, and acts
+			through `useEnergy(n)`, `setPower(0..8)`, `push(vec)`, `hud(text)`, and `state()`.
+
+			```java
+			DynamicVehicleSpec.plane(45, 14, 100, 15).withFuel(400, 2, Map.of("minecraft:blaze_powder", 100.0))
+			// afterburner on V:
+			public void vehicleTick(DynamicVehicleContext jet) {
+			    jet.setPower(jet.input().action1() && jet.useEnergy(0.4) ? 2F : 1F);
+			}
+			```
 			""");
 
 	private static final Contract WORKSTATION = new Contract("reference/contracts/workstation.md", """

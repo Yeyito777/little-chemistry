@@ -59,7 +59,7 @@ public final class VehicleClient {
 			sentVehicle = -1;
 			return;
 		}
-		int actions = (ACTION_1.isDown() ? 1 : 0) | (ACTION_2.isDown() ? 2 : 0);
+		int actions = (held(ACTION_1) ? 1 : 0) | (held(ACTION_2) ? 2 : 0);
 		ticksSinceSend++;
 		if (vehicle.getId() != sentVehicle || vehicle.throttle() != sentThrottle || actions != sentActions
 				|| ticksSinceSend >= 20) {
@@ -70,6 +70,13 @@ public final class VehicleClient {
 			sentActions = actions;
 			ticksSinceSend = 0;
 		}
+	}
+
+	/** A tap shorter than a client tick still counts as one tick held. */
+	private static boolean held(KeyMapping key) {
+		boolean clicked = false;
+		while (key.consumeClick()) clicked = true;
+		return key.isDown() || clicked;
 	}
 
 	private static void drawHud(GuiGraphicsExtractor graphics, DeltaTracker delta) {
