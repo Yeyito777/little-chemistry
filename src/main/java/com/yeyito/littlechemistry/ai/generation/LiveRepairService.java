@@ -54,9 +54,12 @@ public final class LiveRepairService {
 			invented failed at runtime. Your working directory is a repair workspace holding that content's complete
 			published source under `<category>/<name>/`, the world's other content under read-only `existing/`, and
 			`reference/` (API.md, contracts/, classes/INDEX.txt; decompile any runtime class with `class_source`).
-			Fix the cause in `<category>/<name>/GeneratedBehaviorImpl.java`, keeping the content's intended behavior. Read
-			exact Minecraft source instead of guessing. Call `verify` until it succeeds; it compiles the behavior, dry-runs
-			any LiveFeature, and publishes the fix live. Then end your turn with one short sentence.
+			Fix the cause in `<category>/<name>/GeneratedBehaviorImpl.java`, keeping every promised capability: removing or
+			weakening a LiveFeature, hook, or mechanic the content promises is never a fix. Read exact Minecraft source
+			instead of guessing. Call `verify` until it succeeds; it compiles the behavior, dry-runs any LiveFeature, and
+			publishes the fix live. If the failure is not caused by this source (one machine's broken install or class
+			path, another mod, a server fault), call `not_a_source_bug` with the reason instead and change nothing. Then
+			end your turn with one short sentence.
 			""";
 	private static final String FOLLOW_UP = """
 			The repair is not finished: `verify` has not succeeded yet. Continue in this workspace and call `verify` \
@@ -68,6 +71,8 @@ public final class LiveRepairService {
 	private final Set<String> running = ConcurrentHashMap.newKeySet();
 	private final Map<String, History> histories = new ConcurrentHashMap<>();
 	private final Map<String, Future<?>> tasks = new ConcurrentHashMap<>();
+	/** Failure signature -> time a repair agent (or triage) judged it not to be a source bug; not repaired again. */
+	private final Map<String, Long> environmentFaults = new ConcurrentHashMap<>();
 
 	private LiveRepairService(MinecraftServer server) {
 		this.server = server;
@@ -95,6 +100,22 @@ public final class LiveRepairService {
 
 	private void failed(String name, String report) {
 		if (!server.isRunning()) return;
+		String faultKey = name + "|" + signature(report);
+		Long judged = environmentFaults.get(faultKey);
+		if (judged != null && System.currentTimeMillis() - judged < HOUR_MILLIS) {
+			LOGGER.info("{} failed again with a known environment fault; not repairing", name);
+			return;
+		}
+		if (com.yeyito.littlechemistry.live.LiveFailureTriage.classify(report)
+				== com.yeyito.littlechemistry.live.LiveFailureTriage.Verdict.BROKEN_CLASSPATH) {
+			environmentFaults.put(faultKey, System.currentTimeMillis());
+			LOGGER.warn("{} failed because a game could not compile generated source at all (broken class path); "
+					+ "not repairing:\n{}", name, report);
+			notifyPlayers(Component.literal("[Little Chemistry] " + name + " could not compile on one game: "
+					+ firstLine(report) + ". That game's class path is broken; the content is not being changed.")
+					.withStyle(ChatFormatting.YELLOW));
+			return;
+		}
 		if (!running.add(name)) {
 			LOGGER.info("{} failed again while its repair is running; the running repair continues", name);
 			return;
@@ -136,9 +157,10 @@ public final class LiveRepairService {
 		}
 		tasks.put(name, EXECUTOR.submit(() -> {
 			try {
-				repair(name, report, attempt);
-				synchronized (history) {
-					history.lastPublished = System.currentTimeMillis();
+				if (repair(name, report, attempt)) {
+					synchronized (history) {
+						history.lastPublished = System.currentTimeMillis();
+					}
 				}
 			} catch (InterruptedException interrupted) {
 				Thread.currentThread().interrupt();
@@ -170,11 +192,12 @@ public final class LiveRepairService {
 		return firstLine(report).replaceAll("[0-9]+", "#");
 	}
 
-	private void repair(String name, String report, Attempt attempt) throws Exception {
+	/** Runs one repair; true when a fix was published. */
+	private boolean repair(String name, String report, Attempt attempt) throws Exception {
 		DynamicContentManager manager = DynamicContentManager.active();
-		if (manager == null) return;
+		if (manager == null) return false;
 		DynamicContentDefinition definition = manager.findDefinition(LittleChemistry.id(name));
-		if (definition == null) return;
+		if (definition == null) return false;
 		notifyPlayers(Component.literal("[Little Chemistry] ").withStyle(ChatFormatting.AQUA)
 				.append(Component.literal(definition.displayName() + " failed (" + firstLine(report) + "). "
 						+ ExocortexAgent.MODEL_DISPLAY_NAME + " is repairing it…").withStyle(ChatFormatting.GRAY)));
@@ -186,9 +209,11 @@ public final class LiveRepairService {
 		String category = GenerationWorkspace.category(definition.type());
 		String behaviorPath = category + "/" + name + "/GeneratedBehaviorImpl.java";
 		AtomicReference<DynamicBehaviorCompiler.Compiled> staged = new AtomicReference<>();
+		AtomicReference<String> notSourceBug = new AtomicReference<>();
 		try (GenerationWorkspace workspace = GenerationWorkspace.openRepair(worldRoot, jobRoot, definition)) {
 			ExocortexAgent.ToolExecutor tools = (tool, input) -> switch (tool) {
 				case "verify" -> verify(workspace, definition, behaviorPath, staged);
+				case "not_a_source_bug" -> notSourceBug(input, notSourceBug);
 				case "class_source" -> classSource(workspace, input);
 				case "contract" -> ExocortexAgent.ToolOutput.ok(GenerationContracts.liveContract());
 				default -> ExocortexAgent.ToolOutput.error("Unknown repair tool: " + tool);
@@ -198,15 +223,22 @@ public final class LiveRepairService {
 			if (entry != null && jobRoot.equals(entry.jobRoot())) {
 				try {
 					result = agent(definition, workspace, tools).resume(entry.conversationId(), prompt,
-							() -> staged.get() != null, FOLLOW_UP, MAX_FOLLOW_UPS);
+							() -> staged.get() != null || notSourceBug.get() != null, FOLLOW_UP, MAX_FOLLOW_UPS);
 				} catch (ExocortexAgent.ConversationGoneException gone) {
 					LOGGER.info("Original conversation for {} is gone; repairing in a new one", name);
 				}
 			}
 			if (result == null) {
-				result = agent(definition, workspace, tools).run(prompt, () -> staged.get() != null, FOLLOW_UP,
-						MAX_FOLLOW_UPS);
+				result = agent(definition, workspace, tools).run(prompt,
+						() -> staged.get() != null || notSourceBug.get() != null, FOLLOW_UP, MAX_FOLLOW_UPS);
 				ConversationLedger.record(worldRoot, name, result.conversationId(), jobRoot);
+			}
+			if (notSourceBug.get() != null && staged.get() == null) {
+				environmentFaults.put(name + "|" + signature(report), System.currentTimeMillis());
+				LOGGER.info("Repair of {} found no source bug: {}", name, notSourceBug.get());
+				notifyPlayers(Component.literal("[Little Chemistry] " + definition.displayName()
+						+ " was left unchanged: " + firstLine(notSourceBug.get())).withStyle(ChatFormatting.YELLOW));
+				return false;
 			}
 			DynamicBehaviorCompiler.Compiled fixed = staged.get();
 			if (fixed == null) throw new IOException("The repair ended without a verified fix");
@@ -223,6 +255,7 @@ public final class LiveRepairService {
 			notifyPlayers(Component.literal("[Little Chemistry] ").withStyle(ChatFormatting.AQUA)
 					.append(Component.literal("Repaired " + definition.displayName() + "; the fix is live.")
 							.withStyle(ChatFormatting.GREEN)));
+			return true;
 		}
 	}
 
@@ -256,7 +289,24 @@ public final class LiveRepairService {
 				+ "path; then Read or Grep it.", classSchema, 120_000));
 		tools.add(ExocortexAgent.tool("contract", "Return the live-feature contract (reference/contracts/live.md).",
 				empty.deepCopy(), 30_000));
+		JsonObject reasonSchema = classSchema.deepCopy();
+		reasonSchema.getAsJsonObject("properties").remove("class");
+		reasonSchema.getAsJsonObject("properties").add("reason", className.deepCopy());
+		JsonArray reasonRequired = new JsonArray();
+		reasonRequired.add("reason");
+		reasonSchema.add("required", reasonRequired);
+		tools.add(ExocortexAgent.tool("not_a_source_bug", "End the repair without changing the content because the "
+				+ "failure is not caused by its source (e.g. one machine's broken install or class path). Give the "
+				+ "evidence in one sentence.", reasonSchema, 30_000));
 		return tools;
+	}
+
+	private static ExocortexAgent.ToolOutput notSourceBug(JsonObject input, AtomicReference<String> verdict) {
+		String reason = input.has("reason") ? input.get("reason").getAsString().strip() : "";
+		if (reason.isEmpty()) return ExocortexAgent.ToolOutput.error("reason is required");
+		verdict.set(reason);
+		return ExocortexAgent.ToolOutput.ok("{\"ok\":true,\"message\":\"Recorded; the content stays unchanged. "
+				+ "End your turn with one short sentence.\"}");
 	}
 
 	private static ExocortexAgent.ToolOutput verify(GenerationWorkspace workspace, DynamicContentDefinition definition,
@@ -264,11 +314,9 @@ public final class LiveRepairService {
 		try {
 			Path file = workspace.root().resolve(behaviorPath);
 			if (!Files.isRegularFile(file)) return ExocortexAgent.ToolOutput.error("Missing " + behaviorPath);
-			DynamicBehaviorCompiler.Compiled compiled = workspace.compileBehavior(
-					Files.readString(file, StandardCharsets.UTF_8));
-			WorkspaceGenerationVerifier.validateCapabilities(definition.type(), compiled.source());
-			definition.withBehaviorSource(compiled.source());
-			WorkspaceGenerationVerifier.validateLiveFeature(definition.name(), compiled);
+			DynamicBehaviorCompiler.Compiled compiled = checkReplacement(definition,
+					workspace.compileBehavior(Files.readString(file, StandardCharsets.UTF_8)));
+			requireKeptCapabilities(definition.behaviorSource(), compiled.source());
 			staged.set(compiled);
 			JsonObject output = new JsonObject();
 			output.addProperty("ok", true);
@@ -283,6 +331,52 @@ public final class LiveRepairService {
 			output.addProperty("message", error.getMessage() == null ? error.toString() : error.getMessage());
 			return ExocortexAgent.ToolOutput.error(PRETTY.toJson(output));
 		}
+	}
+
+	/** The checks every in-place behavior replacement passes, whether a repair agent or an operator restore made it. */
+	static DynamicBehaviorCompiler.Compiled checkReplacement(DynamicContentDefinition definition,
+			DynamicBehaviorCompiler.Compiled compiled) {
+		WorkspaceGenerationVerifier.validateCapabilities(definition.type(), compiled.source());
+		definition.withBehaviorSource(compiled.source());
+		WorkspaceGenerationVerifier.validateLiveFeature(definition.name(), compiled);
+		return compiled;
+	}
+
+	/** A repair may not drop a callback or LiveFeature the published content had: that removes promised behavior. */
+	static void requireKeptCapabilities(String published, String fixed) {
+		java.util.EnumSet<com.yeyito.littlechemistry.behavior.DynamicBehaviorCapability> dropped =
+				java.util.EnumSet.noneOf(com.yeyito.littlechemistry.behavior.DynamicBehaviorCapability.class);
+		dropped.addAll(com.yeyito.littlechemistry.behavior.DynamicBehaviorSource.capabilities(published));
+		dropped.removeAll(com.yeyito.littlechemistry.behavior.DynamicBehaviorSource.capabilities(fixed));
+		if (!dropped.isEmpty()) {
+			throw new IllegalArgumentException("The fix removes " + dropped + ", which the published content "
+					+ "implements. Removing a promised capability is not a fix: keep it and fix the cause, or call "
+					+ "not_a_source_bug if the failure is not in this source.");
+		}
+	}
+
+	/**
+	 * Republishes {@code name}'s behavior from operator-supplied source through the same checks and in-place publish a
+	 * repair uses (live on the server and every client, no restart). Used to restore features a bad repair removed.
+	 * Compiles on the calling thread; publishes on the server thread and waits for it.
+	 */
+	public static DynamicContentDefinition republish(MinecraftServer server, String name, String source)
+			throws Exception {
+		DynamicContentManager manager = DynamicContentManager.active();
+		if (manager == null) throw new IOException("Dynamic content is not loaded");
+		DynamicContentDefinition definition = manager.findDefinition(LittleChemistry.id(name));
+		if (definition == null) throw new IOException("No generated content named " + name);
+		DynamicBehaviorCompiler.Compiled compiled = checkReplacement(definition, DynamicBehaviorCompiler.compile(source));
+		if (compiled.source().equals(definition.behaviorSource())) return definition;
+		CompletableFuture<DynamicContentDefinition> published = new CompletableFuture<>();
+		server.execute(() -> {
+			try {
+				published.complete(manager.replaceBehavior(name, compiled));
+			} catch (Throwable failure) {
+				published.completeExceptionally(failure);
+			}
+		});
+		return published.get();
 	}
 
 	private static ExocortexAgent.ToolOutput classSource(GenerationWorkspace workspace, JsonObject input) {
@@ -309,9 +403,9 @@ public final class LiveRepairService {
 		if (attempt.afterRecentFix()) {
 			again = attempt.sameFailureStreak() > 1
 					? "Your previous fix is live but did not hold: the content failed again with the SAME error (fix " +
-					"attempt " + attempt.sameFailureStreak() + " for it). Your earlier diagnosis was wrong or incomplete; "
-					+ "re-read the exact Minecraft source on the failing path and check every assumption before "
-					+ "changing the code.\n\n"
+					"attempt " + attempt.sameFailureStreak() + " for it). Either the diagnosis was incomplete (re-read the "
+					+ "exact Minecraft source on the failing path) or the fault is not in this source (then call "
+					+ "not_a_source_bug).\n\n"
 					: "Your previous fix is live and got past the earlier failure, but the content now fails "
 					+ "differently.\n\n";
 		}
@@ -325,7 +419,8 @@ public final class LiveRepairService {
 				This working directory is a repair workspace: `%s` is its current published behavior (the catalog's \
 				canonical source), next to its factory and assets; the factory, textures, and definition stay as they \
 				are. Find the cause (read the exact Minecraft source around the failing frames with `class_source`), fix \
-				`GeneratedBehaviorImpl.java` while keeping the intended behavior, and call `verify` until it succeeds. \
+				`GeneratedBehaviorImpl.java` while keeping every promised capability, and call `verify` until it \
+				succeeds; if the cause is not in this source, call `not_a_source_bug` instead. \
 				`verify` publishes the fix live to the server and every client; the content's items, blocks, and \
 				entities keep working without a reload.""".formatted(definition.displayName(), definition.name(),
 				definition.type().serializedName(), report.strip(), behaviorPath);

@@ -37,6 +37,8 @@ public final class LiveClientRuntime {
 	});
 	/** Behavior source -> compiled singleton, so an unchanged definition keeps its running feature. */
 	private static final Map<String, DynamicBehavior> COMPILED = new ConcurrentHashMap<>();
+	/** Content name -> hash of the behavior source this client runs, sent with failure reports. */
+	private static final Map<String, String> RUNNING_HASHES = new ConcurrentHashMap<>();
 	private static long catalogGeneration;
 
 	private LiveClientRuntime() {
@@ -48,7 +50,8 @@ public final class LiveClientRuntime {
 			Minecraft client = Minecraft.getInstance();
 			client.execute(() -> {
 				if (client.getConnection() != null && !client.hasSingleplayerServer()) {
-					ClientPlayNetworking.send(new com.yeyito.littlechemistry.network.LiveFailurePayload(name, report));
+					ClientPlayNetworking.send(new com.yeyito.littlechemistry.network.LiveFailurePayload(name, report,
+							RUNNING_HASHES.getOrDefault(name, "")));
 				}
 			});
 		});
@@ -73,6 +76,7 @@ public final class LiveClientRuntime {
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			catalogGeneration++;
+			RUNNING_HASHES.clear();
 			LiveRuntime.reconcile(LiveRuntime.Side.CLIENT, Map.of());
 		});
 	}
@@ -93,6 +97,7 @@ public final class LiveClientRuntime {
 		COMPILER.execute(() -> {
 			Map<String, DynamicBehavior> behaviors = new HashMap<>();
 			List<String> failed = new java.util.ArrayList<>();
+			boolean[] brokenClasspath = {false};
 			sources.forEach((name, source) -> {
 				try {
 					behaviors.put(name, COMPILED.computeIfAbsent(source, LiveClientRuntime::instantiate));
@@ -101,17 +106,27 @@ public final class LiveClientRuntime {
 					// failure here is this client's environment, and "repairing" correct code only churns it.
 					LittleChemistry.LOGGER.error("Could not compile live feature {} on this client", name, error);
 					failed.add(name);
+					if (com.yeyito.littlechemistry.live.LiveFailureTriage.classify(String.valueOf(error.getMessage()))
+							== com.yeyito.littlechemistry.live.LiveFailureTriage.Verdict.BROKEN_CLASSPATH) {
+						brokenClasspath[0] = true;
+					}
 				}
 			});
 			client.execute(() -> {
 				if (!failed.isEmpty() && client.player != null) {
-					client.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-							"[Little Chemistry] This client could not compile " + failed.size() + " live feature"
-									+ (failed.size() == 1 ? "" : "s") + " (" + String.join(", ", failed.stream().limit(4).toList())
-									+ (failed.size() > 4 ? ", …" : "") + "); restart the game. Details are in the log.")
+					String names = failed.size() + " live feature" + (failed.size() == 1 ? "" : "s") + " ("
+							+ String.join(", ", failed.stream().limit(4).toList()) + (failed.size() > 4 ? ", …" : "") + ")";
+					client.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(brokenClasspath[0]
+									? "[Little Chemistry] Could not run " + names + ": "
+											+ com.yeyito.littlechemistry.live.LiveFailureTriage.brokenClasspathAdvice()
+									: "[Little Chemistry] This client could not compile " + names
+											+ "; restart the game. Details are in the log.")
 							.withStyle(net.minecraft.ChatFormatting.RED));
 				}
 				if (generation == catalogGeneration && !client.hasSingleplayerServer()) {
+					RUNNING_HASHES.clear();
+					behaviors.keySet().forEach(name -> RUNNING_HASHES.put(name,
+							DynamicBehaviorSource.sourceHash(sources.get(name))));
 					LiveRuntime.reconcile(LiveRuntime.Side.CLIENT, behaviors);
 				}
 			});

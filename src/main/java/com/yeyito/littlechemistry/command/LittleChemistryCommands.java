@@ -82,7 +82,9 @@ public final class LittleChemistryCommands {
 						.then(literal("live")
 								.requires(PermissionPredicates.require(SETTINGS_PERMISSION, PermissionLevel.ADMINS))
 								.executes(LittleChemistryCommands::showLiveFeatures)
-								.then(literal("check").executes(LittleChemistryCommands::checkBehaviors)))
+								.then(literal("check").executes(LittleChemistryCommands::checkBehaviors))
+								.then(literal("restore").then(argument("name", StringArgumentType.word())
+										.executes(LittleChemistryCommands::restoreBehaviors))))
 							.then(literal("item")
 									.requires(CREATE_PREDICATE)
 								.then(literal("create")
@@ -324,6 +326,65 @@ public final class LittleChemistryCommands {
 			});
 		});
 		return definitions.size();
+	}
+
+	/**
+	 * Republishes behavior from {@code <world>/little-chemistry/restore/<name>.java} (or every file there for
+	 * {@code all}) through the repair publish path: compiled, validated, and applied live on the server and every
+	 * client. Used to put back features that a bad repair removed. Results go to the caller and the server log.
+	 */
+	private static int restoreBehaviors(CommandContext<CommandSourceStack> context) {
+		DynamicContentManager manager = DynamicContentManager.active();
+		if (manager == null) {
+			context.getSource().sendFailure(error("Dynamic content is not loaded"));
+			return 0;
+		}
+		String requested = StringArgumentType.getString(context, "name");
+		java.nio.file.Path directory = manager.generationWorkspaceRoot().toAbsolutePath().normalize()
+				.getParent().resolve("restore");
+		List<java.nio.file.Path> files = new ArrayList<>();
+		try {
+			if (requested.equals("all")) {
+				try (var listing = java.nio.file.Files.list(directory)) {
+					listing.filter(path -> path.getFileName().toString().endsWith(".java")).sorted().forEach(files::add);
+				}
+			} else {
+				files.add(directory.resolve(requested + ".java"));
+			}
+		} catch (IOException failure) {
+			context.getSource().sendFailure(error("Cannot read " + directory + ": " + failure.getMessage()));
+			return 0;
+		}
+		CommandSourceStack source = context.getSource();
+		MinecraftServer server = source.getServer();
+		Thread.ofVirtual().name("Little Chemistry behavior restore").start(() -> {
+			for (java.nio.file.Path file : files) {
+				String name = file.getFileName().toString().replaceFirst("\\.java$", "");
+				String line;
+				boolean ok = false;
+				try {
+					String before = manager.findDefinition(LittleChemistry.id(name)) == null ? null
+							: manager.findDefinition(LittleChemistry.id(name)).behaviorSource();
+					DynamicContentDefinition restored = com.yeyito.littlechemistry.ai.generation.LiveRepairService
+							.republish(server, name, java.nio.file.Files.readString(file));
+					ok = true;
+					line = restored.behaviorSource().equals(before) ? name + ": already this source"
+							: name + ": restored (" + restored.behaviorSource().length() + " chars, live now)";
+				} catch (Exception | LinkageError failure) {
+					Throwable cause = failure instanceof java.util.concurrent.ExecutionException && failure.getCause() != null
+							? failure.getCause() : failure;
+					String message = cause.getMessage() == null ? cause.toString() : cause.getMessage();
+					line = name + ": NOT restored: " + message.strip().replace('\n', ' ');
+				}
+				LittleChemistry.LOGGER.info("Behavior restore: {}", line);
+				String text = line;
+				boolean success = ok;
+				server.execute(() -> source.sendSuccess(() -> Component.literal(text.length() > 400
+						? text.substring(0, 399) + "…" : text)
+						.withStyle(success ? ChatFormatting.GREEN : ChatFormatting.RED), true));
+			}
+		});
+		return files.size();
 	}
 
 	private static int showLiveFeatures(CommandContext<CommandSourceStack> context) {

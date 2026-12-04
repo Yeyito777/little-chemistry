@@ -55,11 +55,24 @@ public final class LiveRuntime {
 		ServerPlayNetworking.registerGlobalReceiver(com.yeyito.littlechemistry.network.LiveFailurePayload.TYPE,
 				(payload, context) -> {
 					FeatureFailures.Sink sink = serverSink;
-					if (payload.report().contains("Where: " + REMOTE_COMPILE)) {
-						// Older clients report their own compile failures; the server verified this source, so the
-						// cause is that client's environment, never the generated code.
+					String player = context.player().getPlainTextName();
+					if (payload.report().contains("Where: " + REMOTE_COMPILE)
+							|| LiveFailureTriage.classify(payload.report()) == LiveFailureTriage.Verdict.BROKEN_CLASSPATH) {
+						// The server verified this source, so a client that cannot compile it has an environment
+						// fault; tell that player instead of "repairing" correct code.
 						LiveLog.LOGGER.warn("{} could not compile {} on their client; not repairing verified code",
-								context.player().getPlainTextName(), payload.name());
+								player, payload.name());
+						if (LiveFailureTriage.classify(payload.report()) == LiveFailureTriage.Verdict.BROKEN_CLASSPATH) {
+							context.player().sendSystemMessage(net.minecraft.network.chat.Component.literal(
+									"[Little Chemistry] " + payload.name() + " cannot run on your game: "
+											+ LiveFailureTriage.brokenClasspathAdvice())
+									.withStyle(net.minecraft.ChatFormatting.RED));
+						}
+						return;
+					}
+					if (!currentSource(payload.name(), payload.sourceHash())) {
+						LiveLog.LOGGER.info("Dropped {}'s failure report for {}: it ran a replaced version",
+								player, payload.name());
 						return;
 					}
 					if (sink != null) {
@@ -83,6 +96,16 @@ public final class LiveRuntime {
 		});
 		ServerTickEvents.END_SERVER_TICK.register(LiveRuntime::tick);
 		HookManager.warmUp();
+	}
+
+	/** True when a client report names the behavior version the server currently publishes (or carries no hash). */
+	static boolean currentSource(String name, String sourceHash) {
+		if (sourceHash == null || sourceHash.isEmpty()) return true;
+		var manager = com.yeyito.littlechemistry.content.DynamicContentManager.active();
+		var definition = manager == null ? null
+				: manager.findDefinition(com.yeyito.littlechemistry.LittleChemistry.id(name));
+		return definition != null && sourceHash.equals(
+				com.yeyito.littlechemistry.behavior.DynamicBehaviorSource.sourceHash(definition.behaviorSource()));
 	}
 
 	public static MinecraftServer server() {

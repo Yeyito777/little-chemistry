@@ -83,6 +83,20 @@ public final class DynamicBehaviorSource {
 		return CAPABILITY_CACHE.computeIfAbsent(source, DynamicBehaviorSource::inspectCapabilities);
 	}
 
+	/**
+	 * Identifies one exact behavior version, so a failure report can be matched to the source that produced it: reports
+	 * from a version that has since been replaced are dropped instead of "repairing" the current source.
+	 */
+	public static String sourceHash(String source) {
+		try {
+			byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(
+					(source == null ? "" : source.strip()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+			return java.util.HexFormat.of().formatHex(digest, 0, 12);
+		} catch (java.security.NoSuchAlgorithmException impossible) {
+			throw new AssertionError(impossible);
+		}
+	}
+
 	public static boolean supports(String source, DynamicBehaviorCapability capability) {
 		return capabilities(source).contains(capability);
 	}
