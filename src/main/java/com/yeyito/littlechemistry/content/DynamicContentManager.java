@@ -7,8 +7,7 @@ import com.yeyito.littlechemistry.behavior.DynamicBehaviorRegistry;
 import com.yeyito.littlechemistry.ai.generation.GenerationWorkspace;
 import com.yeyito.littlechemistry.crafting.AiCraftingManager;
 import com.yeyito.littlechemistry.network.DynamicAssetPayload;
-import com.yeyito.littlechemistry.network.DynamicContentDeflatedPayload;
-import com.yeyito.littlechemistry.network.DynamicContentPayload;
+import com.yeyito.littlechemistry.network.DynamicContentResyncPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -56,14 +55,15 @@ public final class DynamicContentManager {
 	private long revision;
 	private final List<DynamicContentDefinition> definitions;
 	private final Map<String, Path> assets = new HashMap<>();
-	private DynamicContentPayload cachedPayload;
-	private DynamicContentDeflatedPayload lastDeflated;
-	private DynamicContentPayload lastDeflatedSource;
+	private final DynamicContentJournal journal;
+	private final DynamicContentCatalogWriter writer;
+	private final DynamicContentSync sync;
 
-	private DynamicContentManager(MinecraftServer server, Path dataFile, UUID serverId, long revision,
-			List<DynamicContentDefinition> definitions) {
+	private DynamicContentManager(MinecraftServer server, Path dataFile, DynamicContentJournal journal, UUID serverId,
+			long revision, List<DynamicContentDefinition> definitions) throws IOException {
 		this.server = server;
 		this.dataFile = dataFile;
+		this.journal = journal;
 		this.serverId = serverId;
 		this.revision = revision;
 		this.definitions = new ArrayList<>(definitions);
@@ -74,12 +74,17 @@ public final class DynamicContentManager {
 				throw new IllegalStateException("Could not rebuild texture for " + definition.name(), error);
 			}
 		}
+		this.writer = new DynamicContentCatalogWriter(dataFile,
+				(savedRevision, savedDefinitions) -> DynamicContentJson.encode(serverId, savedRevision, savedDefinitions),
+				journal::deleteThrough);
+		this.sync = new DynamicContentSync(server, serverId, revision, definitions);
 	}
 
 	public static void start(MinecraftServer server) {
 		Path dataFile = server.getWorldPath(LevelResource.ROOT)
 				.resolve("little-chemistry")
 				.resolve("dynamic-content.json");
+		DynamicContentJournal journal = new DynamicContentJournal(dataFile.resolveSibling("dynamic-content.journal"));
 		try {
 			DynamicContentManager manager;
 			Map<String, Set<String>> recoveryDefinitionDigests;
@@ -88,10 +93,16 @@ public final class DynamicContentManager {
 				if (decoded.format() < DynamicContentJson.CURRENT_FORMAT) {
 					backupLegacyCatalog(dataFile, decoded.format());
 				}
-				manager = new DynamicContentManager(server, dataFile, decoded.serverId(), decoded.revision(), decoded.definitions());
+				Replayed replayed = replayJournal(journal, decoded.serverId(), decoded.revision(), decoded.definitions());
+				manager = new DynamicContentManager(server, dataFile, journal, decoded.serverId(), replayed.revision(),
+						replayed.definitions());
 				recoveryDefinitionDigests = decoded.recoveryDefinitionDigests();
 			} else {
-				manager = new DynamicContentManager(server, dataFile, UUID.randomUUID(), 0, List.of());
+				if (!journal.entries().isEmpty()) {
+					Path setAside = journal.quarantine(journal.entries());
+					LOGGER.error("Found a dynamic content journal without its catalog; set it aside at {}", setAside);
+				}
+				manager = new DynamicContentManager(server, dataFile, journal, UUID.randomUUID(), 0, List.of());
 				recoveryDefinitionDigests = Map.of();
 			}
 			try {
@@ -105,8 +116,8 @@ public final class DynamicContentManager {
 				}
 				LittleChemistry.LOGGER.warn("Could not initialize this world's generation source workspace", sourceFailure);
 			}
-			manager.save(); // Also upgrades legacy slot-based catalogs to the virtual format.
-			manager.rebuildPayload();
+			manager.saveNow(); // Also upgrades legacy slot-based catalogs to the virtual format, and retires the journal.
+			journal.tidy();
 			active = manager;
 			DynamicContentCatalog.replace(manager.definitions);
 			DynamicBehaviorRegistry.replace(manager.definitions);
@@ -200,11 +211,51 @@ public final class DynamicContentManager {
 		return newest;
 	}
 
+	/**
+	 * Applies journaled commits newer than the catalog file in order. An entry that does not follow (or cannot be read)
+	 * ends the replay: it and every later entry are set aside rather than applied out of order.
+	 */
+	static Replayed replayJournal(DynamicContentJournal journal, UUID serverId, long revision,
+			List<DynamicContentDefinition> definitions) throws IOException {
+		List<DynamicContentJournal.Entry> entries = journal.entries();
+		int applied = 0;
+		for (int index = 0; index < entries.size(); index++) {
+			DynamicContentJournal.Entry entry = entries.get(index);
+			if (entry.revision() <= revision) continue; // Already in the catalog; pruned after the startup save.
+			try {
+				DynamicContentJson.Delta delta = DynamicContentJson.decodeDelta(entry.read());
+				if (!delta.serverId().equals(serverId) || delta.baseRevision() != revision
+						|| delta.revision() != entry.revision()) {
+					throw new IOException("Journal entry " + entry.revision() + " does not follow catalog revision " + revision);
+				}
+				definitions = delta.applyTo(definitions);
+				revision = delta.revision();
+				applied++;
+			} catch (IOException | RuntimeException invalid) {
+				Path setAside = journal.quarantine(entries.subList(index, entries.size()));
+				LOGGER.error("Could not replay dynamic content journal entry {}; it and later entries were set aside at {}",
+						entry.revision(), setAside, invalid);
+				break;
+			}
+		}
+		if (applied > 0) {
+			LOGGER.info("Recovered {} dynamic content commits from the journal (now revision {})",
+					applied, revision);
+		}
+		return new Replayed(revision, definitions);
+	}
+
+	record Replayed(long revision, List<DynamicContentDefinition> definitions) {
+	}
+
 	public static void stop(MinecraftServer server) {
 		DynamicContentManager manager = active;
 		if (manager != null && manager.server == server) {
 			GenerationWorkspace.discardPendingForWorld(manager.generationWorkspaceRoot());
 			active = null;
+			manager.sync.close();
+			manager.writer.close();
+			if (manager.writer.durableRevision() >= manager.revision) manager.journal.tidy();
 			DynamicContentCatalog.clear();
 			DynamicBehaviorRegistry.clear();
 		}
@@ -363,22 +414,19 @@ public final class DynamicContentManager {
 	private DynamicContentDefinition commit(DynamicContentDefinition definition, Map<String, byte[]> textureAssets,
 			byte[] armorDisplayTextureBytes,
 			DynamicBehaviorCompiler.Compiled compiledBehavior, DynamicBehavior behavior) throws IOException {
+		long started = System.nanoTime();
 		List<DynamicContentDefinition> updatedDefinitions = new ArrayList<>(definitions);
 		updatedDefinitions.add(definition);
-		long updatedRevision = revision + 1;
-		DynamicContentPayload updatedPayload = buildPayload(updatedRevision, updatedDefinitions);
+		DynamicContentSync.Delta delta = sync.prepare(revision + 1, List.of(definition), List.of());
 		for (var asset : textureAssets.entrySet()) storeAsset(asset.getKey(), asset.getValue());
 		if (armorDisplayTextureBytes != null) {
 			storeAsset(definition.armorDisplayTextureHash(), armorDisplayTextureBytes);
 		}
-		save(updatedRevision, updatedDefinitions);
-
-		definitions.add(definition);
-		revision = updatedRevision;
-		cachedPayload = updatedPayload;
+		persist(delta, updatedDefinitions);
 		DynamicContentCatalog.replace(definitions);
 		DynamicBehaviorRegistry.install(definition.name(), compiledBehavior, behavior);
-		broadcast();
+		sync.published(delta, definitions);
+		logCommit("Added " + definition.name(), started);
 		try {
 			GenerationWorkspace.exportDefinition(generationWorkspaceRoot(), definition);
 		} catch (IOException sourceFailure) {
@@ -400,17 +448,15 @@ public final class DynamicContentManager {
 		if (index < 0) throw new IOException("No generated content named " + name);
 		DynamicContentDefinition updated = definitions.get(index).withBehaviorSource(compiled.source());
 		DynamicBehavior behavior = compiled.instantiate();
+		long started = System.nanoTime();
 		List<DynamicContentDefinition> updatedDefinitions = new ArrayList<>(definitions);
 		updatedDefinitions.set(index, updated);
-		long updatedRevision = revision + 1;
-		DynamicContentPayload updatedPayload = buildPayload(updatedRevision, updatedDefinitions);
-		save(updatedRevision, updatedDefinitions);
-		definitions.set(index, updated);
-		revision = updatedRevision;
-		cachedPayload = updatedPayload;
+		DynamicContentSync.Delta delta = sync.prepare(revision + 1, List.of(updated), List.of());
+		persist(delta, updatedDefinitions);
 		DynamicContentCatalog.replace(definitions);
 		DynamicBehaviorRegistry.install(name, compiled, behavior);
-		broadcast();
+		sync.published(delta, definitions);
+		logCommit("Replaced the behavior of " + name, started);
 		try {
 			GenerationWorkspace.exportDefinition(generationWorkspaceRoot(), updated);
 		} catch (IOException sourceFailure) {
@@ -459,20 +505,21 @@ public final class DynamicContentManager {
 					+ String.join(", ", dropDependents));
 		}
 
-		long updatedRevision = revision + 1;
-		DynamicContentPayload updatedPayload = buildPayload(updatedRevision, updatedDefinitions);
-		save(updatedRevision, updatedDefinitions);
-		definitions.clear();
-		definitions.addAll(updatedDefinitions);
-		revision = updatedRevision;
-		cachedPayload = updatedPayload;
+		long started = System.nanoTime();
+		Set<String> removed = new HashSet<>();
+		for (DynamicContentDefinition definition : definitions) {
+			if (names.contains(definition.name())) removed.add(definition.name());
+		}
+		DynamicContentSync.Delta delta = sync.prepare(revision + 1, List.of(), removed);
+		persist(delta, updatedDefinitions);
 		DynamicContentCatalog.replace(definitions);
 		DynamicBehaviorRegistry.remove(names);
 		AiCraftingManager craftingManager = AiCraftingManager.active();
 		if (craftingManager != null) craftingManager.removeRecipesFor(names);
 		purgeLoadedReferences(names);
 		removeUnusedAssets();
-		broadcast();
+		sync.published(delta, definitions);
+		logCommit("Deleted " + removed, started);
 		GenerationWorkspace.removeDefinitions(generationWorkspaceRoot(), names);
 		return deleted;
 	}
@@ -535,30 +582,17 @@ public final class DynamicContentManager {
 		}
 	}
 
-	public void sendSnapshot(ServerPlayer player) {
-		DynamicContentPayload payload = cachedPayload;
-		if (ServerPlayNetworking.canSend(player, DynamicContentDeflatedPayload.TYPE)) {
-			ServerPlayNetworking.send(player, deflated(payload));
-		} else if (ServerPlayNetworking.canSend(player, DynamicContentPayload.TYPE)) {
-			if (payload.definitionsJson().length <= DynamicContentPayload.MAX_DEFINITIONS_BYTES) {
-				ServerPlayNetworking.send(player, payload);
-			} else {
-				LittleChemistry.LOGGER.warn("Player {} runs an older Little Chemistry client that cannot receive this world's "
-						+ "{}-byte catalog; it needs the current mod version", player.getGameProfile().name(),
-						payload.definitionsJson().length);
-			}
-		} else {
-			LittleChemistry.LOGGER.warn("Player {} cannot receive Little Chemistry dynamic content; is the client mod installed?",
-					player.getGameProfile().name());
-		}
+	/** A joining player receives the whole catalog; later commits reach it as deltas. */
+	public void playerJoined(ServerPlayer player) {
+		sync.join(player);
 	}
 
-	private synchronized DynamicContentDeflatedPayload deflated(DynamicContentPayload payload) {
-		if (lastDeflatedSource != payload) {
-			lastDeflated = DynamicContentDeflatedPayload.of(payload);
-			lastDeflatedSource = payload;
-		}
-		return lastDeflated;
+	public void playerLeft(UUID player) {
+		sync.leave(player);
+	}
+
+	public void resync(ServerPlayer player, DynamicContentResyncPayload request) {
+		sync.resync(player, request);
 	}
 
 	public void sendAssets(ServerPlayer player, List<String> hashes) {
@@ -663,54 +697,41 @@ public final class DynamicContentManager {
 		storeAsset(hash, generated);
 	}
 
-	private void broadcast() {
-		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-			sendSnapshot(player);
-		}
-	}
-
-	private void save() throws IOException {
-		save(revision, definitions);
-	}
-
-	private void save(long savedRevision, List<DynamicContentDefinition> savedDefinitions) throws IOException {
-		Files.createDirectories(dataFile.getParent());
-		byte[] bytes = DynamicContentJson.encode(serverId, savedRevision, savedDefinitions);
-		Path temporary = dataFile.resolveSibling(dataFile.getFileName() + ".tmp");
-		Files.write(temporary, bytes);
-		try {
-			Files.move(temporary, dataFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-		} catch (java.nio.file.AtomicMoveNotSupportedException ignored) {
-			Files.move(temporary, dataFile, StandardCopyOption.REPLACE_EXISTING);
-		}
-	}
-
-	private void rebuildPayload() throws IOException {
-		cachedPayload = buildPayload(revision, definitions);
-	}
-
-	private DynamicContentPayload buildPayload(long payloadRevision, List<DynamicContentDefinition> payloadDefinitions)
+	/**
+	 * Makes a validated change durable and current: journaled first (small and synced, so a crash cannot lose it), then
+	 * the in-memory catalog, then the whole-file rewrite on the writer thread.
+	 */
+	private void persist(DynamicContentSync.Delta delta, List<DynamicContentDefinition> updatedDefinitions)
 			throws IOException {
-		byte[] json = DynamicContentJson.encodeCompact(serverId, payloadRevision, payloadDefinitions);
-		if (json.length > DynamicContentDeflatedPayload.MAX_INFLATED_BYTES) {
-			throw new IOException("Dynamic content catalog exceeds the network safety limit");
-		}
-		DynamicContentPayload payload = new DynamicContentPayload(serverId, payloadRevision, json);
-		DynamicContentDeflatedPayload deflated = DynamicContentDeflatedPayload.of(payload);
-		if (deflated.deflated().length > DynamicContentDeflatedPayload.MAX_DEFLATED_BYTES) {
-			throw new IOException("Dynamic content catalog exceeds the network safety limit");
-		}
-		synchronized (this) {
-			lastDeflated = deflated;
-			lastDeflatedSource = payload;
-		}
-		return payload;
+		journal.append(delta.payload().revision(), delta.json());
+		definitions.clear();
+		definitions.addAll(updatedDefinitions);
+		revision = delta.payload().revision();
+		writer.submit(revision, definitions);
 	}
 
-	/** Compact catalog JSON size now; {@code verify} projects a new invention against {@link #MAX_CATALOG_BYTES}. */
-	public int catalogBytes() {
-		DynamicContentPayload payload = cachedPayload;
-		return payload == null ? 0 : payload.definitionsJson().length;
+	/** Writes the catalog synchronously; only at load, before anything else can commit. */
+	private void saveNow() throws IOException {
+		writer.submit(revision, definitions);
+		try {
+			if (!writer.flush(60_000)) throw new IOException("Could not write the dynamic content catalog");
+		} catch (InterruptedException interrupted) {
+			Thread.currentThread().interrupt();
+			throw new IOException("Interrupted while writing the dynamic content catalog", interrupted);
+		}
+	}
+
+	private void logCommit(String change, long startedNanos) {
+		LOGGER.debug("{} as revision {} in {} ms on the server thread", change, revision,
+				(System.nanoTime() - startedNanos) / 1_000_000);
+	}
+
+	/**
+	 * Compact catalog JSON size now (exact after each background snapshot, an upper estimate just after a commit);
+	 * {@code verify} projects a new invention against {@link #MAX_CATALOG_BYTES}.
+	 */
+	public long catalogBytes() {
+		return sync.catalogBytes();
 	}
 
 	/** Uncompressed catalog ceiling: well inside the deflated packet limit at the catalog's ~4x compression. */

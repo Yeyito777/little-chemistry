@@ -30,6 +30,14 @@ public final class RecipeViewerServer {
 	private static List<DynamicContentDefinition> lastCatalog;
 	private static long revision;
 	private static RecipeViewerPayload current;
+	/** Encoding a snapshot (stack palette plus deflate) took ~30 ms of every commit's tick, so it runs here instead. */
+	private static final java.util.concurrent.ExecutorService ENCODER =
+			java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
+				Thread thread = new Thread(runnable, "Little Chemistry recipe viewer snapshot");
+				thread.setDaemon(true);
+				return thread;
+			});
+	private static boolean encoding;
 	/** Recent snapshots by revision: a join rebuild reaches only the joining player, so others may hold an older one. */
 	private static final Map<Long, Sent> SENT = new LinkedHashMap<>() {
 		@Override
@@ -56,6 +64,7 @@ public final class RecipeViewerServer {
 			server = started;
 			vanilla = null;
 			current = null;
+			encoding = false;
 			revision = System.currentTimeMillis();
 			markDirty();
 		});
@@ -81,14 +90,13 @@ public final class RecipeViewerServer {
 				if (lastCatalog == null || !catalog.equals(lastCatalog)) dirty = true;
 				lastCatalog = catalog;
 			}
-			if (!dirty) return;
-			if (rebuild()) {
-				for (ServerPlayer player : ticking.getPlayerList().getPlayers()) send(player);
-			}
+			if (!dirty || encoding) return;
+			rebuildInBackground(ticking);
 		});
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, joined) -> {
 			if (joined != server) return;
-			if (dirty || current == null) rebuild();
+			// A pending change reaches this player with the next background rebuild; only a first snapshot blocks.
+			if (current == null) rebuild();
 			send(handler.getPlayer());
 		});
 	}
@@ -98,45 +106,83 @@ public final class RecipeViewerServer {
 		dirty = true;
 	}
 
+	/** Synchronous rebuild for a join with no snapshot yet; later changes go through {@link #rebuildInBackground}. */
 	private static boolean rebuild() {
 		MinecraftServer active = server;
 		if (active == null) return false;
 		dirty = false;
 		try {
-			if (vanilla == null) {
-				ViewerSnapshotBuilder vanillaBuilder = new ViewerSnapshotBuilder();
-				VanillaRecipeExport.declareCategories(vanillaBuilder);
-				StationRecipeExport.declareCategories(vanillaBuilder);
-				VanillaRecipeExport.exportRecipes(active, vanillaBuilder);
-				SpecialRecipeExport.export(active, vanillaBuilder);
-				StationRecipeExport.export(active, vanillaBuilder);
-				VanillaRecipeExport.declareFuelCategory(vanillaBuilder);
-				StationRecipeExport.exportFuels(active, vanillaBuilder, nativeItems());
-				vanilla = vanillaBuilder.build(0);
-			}
-			ViewerSnapshotBuilder builder = new ViewerSnapshotBuilder();
-			builder.addAll(vanilla);
-			AiRecipeViewerExport.export(AiCraftingManager.active(), builder);
-			VanillaRecipeExport.exportFuels(builder);
-			ViewerSnapshot snapshot = builder.build(++revision);
-			byte[] encoded = ViewerSnapshotCodec.encode(snapshot, active.registryAccess());
-			if (encoded.length > RecipeViewerPayload.MAX_SNAPSHOT_BYTES) {
-				LittleChemistry.LOGGER.error("Recipe viewer snapshot is too large to send ({} bytes)", encoded.length);
-				return false;
-			}
-			current = new RecipeViewerPayload(snapshot.revision(), encoded);
-			Map<String, ViewerSnapshot.Recipe> byId = new HashMap<>();
-			for (ViewerSnapshot.Recipe recipe : snapshot.recipes()) byId.putIfAbsent(recipe.id(), recipe);
-			synchronized (SENT) {
-				SENT.put(snapshot.revision(), new Sent(snapshot, byId));
-			}
-			LittleChemistry.LOGGER.info("Recipe viewer snapshot {}: {} recipes in {} categories, {} bytes",
-					snapshot.revision(), snapshot.recipes().size(), snapshot.categories().size(), encoded.length);
-			return true;
+			ViewerSnapshot snapshot = buildSnapshot(active);
+			return install(snapshot, ViewerSnapshotCodec.encode(snapshot, active.registryAccess()));
 		} catch (RuntimeException error) {
 			LittleChemistry.LOGGER.error("Could not build the recipe viewer snapshot", error);
 			return false;
 		}
+	}
+
+	/**
+	 * Collects the snapshot on the server thread (it reads live recipe state) and encodes it off-thread, then installs
+	 * and broadcasts it on the server thread. Changes made meanwhile leave {@code dirty} set for the next tick.
+	 */
+	private static void rebuildInBackground(MinecraftServer active) {
+		dirty = false;
+		ViewerSnapshot snapshot;
+		try {
+			snapshot = buildSnapshot(active);
+		} catch (RuntimeException error) {
+			LittleChemistry.LOGGER.error("Could not build the recipe viewer snapshot", error);
+			return;
+		}
+		encoding = true;
+		var registries = active.registryAccess();
+		java.util.concurrent.CompletableFuture.supplyAsync(() -> ViewerSnapshotCodec.encode(snapshot, registries), ENCODER)
+				.whenComplete((encoded, error) -> active.execute(() -> {
+					encoding = false;
+					if (server != active) return;
+					if (error != null) {
+						LittleChemistry.LOGGER.error("Could not encode the recipe viewer snapshot", error);
+						return;
+					}
+					if (install(snapshot, encoded)) {
+						for (ServerPlayer player : active.getPlayerList().getPlayers()) send(player);
+					}
+				}));
+	}
+
+	private static ViewerSnapshot buildSnapshot(MinecraftServer active) {
+		if (vanilla == null) {
+			ViewerSnapshotBuilder vanillaBuilder = new ViewerSnapshotBuilder();
+			VanillaRecipeExport.declareCategories(vanillaBuilder);
+			StationRecipeExport.declareCategories(vanillaBuilder);
+			VanillaRecipeExport.exportRecipes(active, vanillaBuilder);
+			SpecialRecipeExport.export(active, vanillaBuilder);
+			StationRecipeExport.export(active, vanillaBuilder);
+			VanillaRecipeExport.declareFuelCategory(vanillaBuilder);
+			StationRecipeExport.exportFuels(active, vanillaBuilder, nativeItems());
+			vanilla = vanillaBuilder.build(0);
+		}
+		ViewerSnapshotBuilder builder = new ViewerSnapshotBuilder();
+		builder.addAll(vanilla);
+		AiRecipeViewerExport.export(AiCraftingManager.active(), builder);
+		VanillaRecipeExport.exportFuels(builder);
+		return builder.build(++revision);
+	}
+
+	private static boolean install(ViewerSnapshot snapshot, byte[] encoded) {
+		if (current != null && snapshot.revision() <= current.revision()) return false;
+		if (encoded.length > RecipeViewerPayload.MAX_SNAPSHOT_BYTES) {
+			LittleChemistry.LOGGER.error("Recipe viewer snapshot is too large to send ({} bytes)", encoded.length);
+			return false;
+		}
+		current = new RecipeViewerPayload(snapshot.revision(), encoded);
+		Map<String, ViewerSnapshot.Recipe> byId = new HashMap<>();
+		for (ViewerSnapshot.Recipe recipe : snapshot.recipes()) byId.putIfAbsent(recipe.id(), recipe);
+		synchronized (SENT) {
+			SENT.put(snapshot.revision(), new Sent(snapshot, byId));
+		}
+		LittleChemistry.LOGGER.info("Recipe viewer snapshot {}: {} recipes in {} categories, {} bytes",
+				snapshot.revision(), snapshot.recipes().size(), snapshot.categories().size(), encoded.length);
+		return true;
 	}
 
 	private record Sent(ViewerSnapshot snapshot, Map<String, ViewerSnapshot.Recipe> recipes) {

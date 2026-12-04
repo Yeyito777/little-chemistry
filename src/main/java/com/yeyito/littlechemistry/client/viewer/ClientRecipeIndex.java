@@ -68,8 +68,9 @@ public final class ClientRecipeIndex {
 		return current;
 	}
 
-	static void replace(ViewerSnapshot snapshot) {
-		current = new ClientRecipeIndex(snapshot);
+	/** Publishes an index built elsewhere (the viewer builds it off the render thread). */
+	static void install(ClientRecipeIndex index) {
+		current = index;
 	}
 
 	static void clear() {

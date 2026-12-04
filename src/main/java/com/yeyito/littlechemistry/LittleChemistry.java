@@ -110,6 +110,11 @@ public final class LittleChemistry implements ModInitializer {
 				com.yeyito.littlechemistry.network.DynamicContentDeflatedPayload.MAX_DEFLATED_BYTES + 1024
 		);
 		PayloadTypeRegistry.clientboundPlay().registerLarge(
+				com.yeyito.littlechemistry.network.DynamicContentDeltaPayload.TYPE,
+				com.yeyito.littlechemistry.network.DynamicContentDeltaPayload.CODEC,
+				com.yeyito.littlechemistry.network.DynamicContentDeflatedPayload.MAX_DEFLATED_BYTES + 1024
+		);
+		PayloadTypeRegistry.clientboundPlay().registerLarge(
 				DynamicAssetPayload.TYPE,
 				DynamicAssetPayload.CODEC,
 				com.yeyito.littlechemistry.content.DynamicTextureAsset.MAX_ENCODED_BYTES + 128
@@ -117,6 +122,9 @@ public final class LittleChemistry implements ModInitializer {
 		PayloadTypeRegistry.clientboundPlay().register(OpenCreationScreenPayload.TYPE, OpenCreationScreenPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(OpenDeletionScreenPayload.TYPE, OpenDeletionScreenPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(DynamicAssetRequestPayload.TYPE, DynamicAssetRequestPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(
+				com.yeyito.littlechemistry.network.DynamicContentResyncPayload.TYPE,
+				com.yeyito.littlechemistry.network.DynamicContentResyncPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(CreateContentRequestPayload.TYPE, CreateContentRequestPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().registerLarge(
 				DeleteContentRequestPayload.TYPE,
@@ -129,6 +137,11 @@ public final class LittleChemistry implements ModInitializer {
 				manager.sendAssets(context.player(), payload.hashes());
 			}
 		});
+		ServerPlayNetworking.registerGlobalReceiver(com.yeyito.littlechemistry.network.DynamicContentResyncPayload.TYPE,
+				(payload, context) -> {
+					DynamicContentManager manager = DynamicContentManager.active();
+					if (manager != null) manager.resync(context.player(), payload);
+				});
 		ServerPlayNetworking.registerGlobalReceiver(CreateContentRequestPayload.TYPE, (payload, context) -> {
 			ItemStack mainHand = context.player().getMainHandItem();
 			ItemStack offHand = context.player().getOffhandItem();
@@ -173,8 +186,12 @@ public final class LittleChemistry implements ModInitializer {
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			DynamicContentManager manager = DynamicContentManager.active();
 			if (manager != null) {
-				manager.sendSnapshot(handler.getPlayer());
+				manager.playerJoined(handler.getPlayer());
 			}
+		});
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			DynamicContentManager manager = DynamicContentManager.active();
+			if (manager != null && manager.belongsTo(server)) manager.playerLeft(handler.getPlayer().getUUID());
 		});
 
 		Registry.register(

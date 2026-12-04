@@ -36,27 +36,47 @@ public final class RecipeViewerClient {
 	public static final KeyMapping TOGGLE_OVERLAY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 			"key.little_chemistry.toggle_ingredients", InputConstants.KEY_O, CATEGORY));
 	private static long receivedRevision = Long.MIN_VALUE;
+	/** Bumped on disconnect so a snapshot decoded for the previous server is dropped. */
+	private static long connection;
+	private static final java.util.concurrent.ExecutorService DECODER =
+			java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
+				Thread thread = new Thread(runnable, "Little Chemistry recipe viewer");
+				thread.setDaemon(true);
+				return thread;
+			});
 
 	private RecipeViewerClient() {
 	}
 
 	public static void initialize() {
+		// Decoding the stacks and indexing thousands of recipes happens on a worker; the render thread only swaps it in.
 		ClientPlayNetworking.registerGlobalReceiver(RecipeViewerPayload.TYPE, (payload, context) -> {
 			Minecraft client = context.client();
 			if (payload.revision() <= receivedRevision) return;
-			try {
-				var registries = client.getConnection() != null ? client.getConnection().registryAccess()
-						: client.level.registryAccess();
-				ViewerSnapshot snapshot = ViewerSnapshotCodec.decode(payload.snapshot(), registries);
-				receivedRevision = payload.revision();
-				ClientRecipeIndex.replace(snapshot);
-				LittleChemistry.LOGGER.info("Recipe viewer received {} recipes in {} categories (revision {})",
-						snapshot.recipes().size(), snapshot.categories().size(), snapshot.revision());
-			} catch (Exception error) {
-				LittleChemistry.LOGGER.error("Could not read the recipe viewer snapshot", error);
-			}
+			var registries = client.getConnection() != null ? client.getConnection().registryAccess()
+					: client.level.registryAccess();
+			long epoch = connection;
+			DECODER.execute(() -> {
+				try {
+					long started = System.nanoTime();
+					ViewerSnapshot snapshot = ViewerSnapshotCodec.decode(payload.snapshot(), registries);
+					ClientRecipeIndex index = new ClientRecipeIndex(snapshot);
+					long millis = (System.nanoTime() - started) / 1_000_000;
+					client.execute(() -> {
+						if (epoch != connection || payload.revision() <= receivedRevision) return;
+						receivedRevision = payload.revision();
+						ClientRecipeIndex.install(index);
+						LittleChemistry.LOGGER.info("Recipe viewer received {} recipes in {} categories (revision {}, "
+								+ "decoded in {} ms off the render thread)", snapshot.recipes().size(),
+								snapshot.categories().size(), snapshot.revision(), millis);
+					});
+				} catch (Exception error) {
+					LittleChemistry.LOGGER.error("Could not read the recipe viewer snapshot", error);
+				}
+			});
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			connection++;
 			receivedRevision = Long.MIN_VALUE;
 			ClientRecipeIndex.clear();
 			IngredientList.invalidate();

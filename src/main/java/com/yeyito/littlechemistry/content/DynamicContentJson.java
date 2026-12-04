@@ -94,6 +94,18 @@ public final class DynamicContentJson {
 	}
 
 	public static Decoded decode(byte[] bytes) {
+		return decode(bytes, true);
+	}
+
+	/**
+	 * Decodes a catalog received from a server. It is validated exactly like a persisted one, but skips the recovery
+	 * digests, which only matter to the world that owns the source workspace and cost two re-encodes per entry.
+	 */
+	public static Decoded decodeSynchronized(byte[] bytes) {
+		return decode(bytes, false);
+	}
+
+	private static Decoded decode(byte[] bytes, boolean recoveryDigests) {
 		JsonObject root = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
 		int format = storedFormat(root);
 		if (!isSupportedFormat(format)) {
@@ -109,100 +121,181 @@ public final class DynamicContentJson {
 		Map<String, Set<String>> recoveryDefinitionDigests = new HashMap<>();
 		for (JsonElement element : encodedDefinitions) {
 			JsonObject entry = element.getAsJsonObject();
-			String persistedDigest = digestDefinition(entry);
-			DynamicContentType type = DynamicContentType.fromSerializedName(entry.get("type").getAsString());
-			String name = entry.get("name").getAsString();
-			if (!name.matches("[a-z0-9_]{1,64}")) {
-				throw new IllegalArgumentException("Invalid dynamic content name in synchronized data");
-			}
-			String displayName = entry.get("displayName").getAsString();
-			if (displayName.isBlank() || displayName.length() > 64
-					|| displayName.chars().anyMatch(Character::isISOControl)) {
-				throw new IllegalArgumentException("Invalid dynamic content display name in synchronized data");
-			}
-			String description = format >= 11 && entry.has("description")
-					? entry.get("description").getAsString() : "";
-			long textureSeed = entry.get("textureSeed").getAsLong();
-			String textureHash;
-			if (format >= 2) {
-				textureHash = entry.get("textureHash").getAsString();
-			} else {
-				try {
-					textureHash = DynamicTextureAsset.sha256(DynamicTextureAsset.generate(textureSeed));
-				} catch (java.io.IOException error) {
-					throw new IllegalArgumentException("Could not migrate a legacy dynamic texture", error);
-				}
-			}
-			DynamicTextureSpec texture = format >= 3 && entry.has("texture")
-					? decodeTexture(entry.getAsJsonObject("texture")) : null;
-			String armorDisplayTextureHash = format >= 7 && entry.has("armorDisplayTextureHash")
-					? entry.get("armorDisplayTextureHash").getAsString() : null;
-			DynamicArmorDisplayTextureSpec armorDisplayTexture = format >= 7 && entry.has("armorDisplayTexture")
-					? decodeArmorDisplayTexture(entry.getAsJsonObject("armorDisplayTexture")) : null;
-			DynamicArmorGeometry armorGeometry = format >= 24 && entry.has("armorGeometry")
-					? decodeArmorGeometry(entry.getAsJsonObject("armorGeometry")) : null;
-			DynamicBlockProperties block = type == DynamicContentType.BLOCK
-					? format >= 3 && entry.has("block") ? decodeBlock(entry.getAsJsonObject("block")) : DynamicBlockProperties.DEFAULT
-					: null;
-			DynamicItemProperties item = type == DynamicContentType.ITEM
-					? format >= 3 && entry.has("item") ? decodeItem(entry.getAsJsonObject("item")) : DynamicItemProperties.DEFAULT
-					: null;
-			DynamicArmorProperties armor = type == DynamicContentType.ARMOR
-					? format >= 6 && entry.has("armor") ? decodeArmor(entry.getAsJsonObject("armor")) : null
-					: null;
-			DynamicEntityProperties entity = type == DynamicContentType.ENTITY && entry.has("entity")
-					? decodeEntity(entry.getAsJsonObject("entity"), format) : null;
-			DynamicRarity rarityTier = format >= 12 && entry.has("rarity")
-					? DynamicRarity.parse(entry.get("rarity").getAsString())
-					: DynamicRarity.fromProperties(block, item, armor);
-			DynamicBlockModel blockModel = type == DynamicContentType.BLOCK && format >= 10 && entry.has("blockModel")
-					? decodeBlockModel(entry.getAsJsonObject("blockModel")) : null;
-			DynamicEntityModel entityModel = type == DynamicContentType.ENTITY && entry.has("entityModel")
-					? decodeCompatibleEntityModel(entry.getAsJsonObject("entityModel")) : null;
-			List<DynamicParticleDefinition> customParticles = entry.has("customParticles")
-					? decodeCustomParticles(entry.getAsJsonArray("customParticles")) : List.of();
-				DynamicWorkstationSpec workstation = format >= 18 && entry.has("workstation")
-						? DynamicWorkstationJson.decode(entry.getAsJsonObject("workstation")) : null;
-					DynamicItemVisuals itemVisuals = format >= 22 && entry.has("itemVisuals")
-							? decodeItemVisuals(entry.getAsJsonArray("itemVisuals")) : DynamicItemVisuals.NONE;
-					DynamicStorageSpec storage = format >= 23 && entry.has("storage")
-							? decodeStorage(entry.getAsJsonObject("storage")) : null;
-			String behaviorSource;
-			if (format >= 9) {
-				if (!entry.has("behaviorSource")) {
-					throw new IllegalArgumentException("Dynamic content is missing required Java behavior source");
-				}
-				behaviorSource = entry.get("behaviorSource").getAsString();
-			} else if (format == 8) {
-				if (!entry.has("behaviorSource")) {
-					throw new IllegalArgumentException("Dynamic content is missing required Java behavior source");
-				}
-				behaviorSource = DynamicBehaviorSource.migrateMonolithicSource(
-						entry.get("behaviorSource").getAsString());
-			} else {
-				String legacySource = format >= 4 && entry.has("behaviorSource")
-						? entry.get("behaviorSource").getAsString() : null;
-				behaviorSource = DynamicBehaviorSource.completeLegacySource(legacySource);
-			}
-			DynamicContentDefinition definition = new DynamicContentDefinition(
-					type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
-						armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
-						customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry
-				);
+			DynamicContentDefinition definition = decodeDefinition(entry, format);
 			definitions.add(definition);
+			if (!recoveryDigests) continue;
+			String persistedDigest = digestDefinition(entry);
 			JsonObject preNormalization = encodeDefinition(definition);
-			preNormalization.addProperty("displayName", displayName);
-			preNormalization.addProperty("description", description);
+			preNormalization.addProperty("displayName", entry.get("displayName").getAsString());
+			preNormalization.addProperty("description", format >= 11 && entry.has("description")
+					? entry.get("description").getAsString() : "");
 			String oldDigest = digestDefinition(preNormalization);
 			String currentDigest = digestDefinition(encodeDefinition(definition));
 			Set<String> compatibleDigests = new java.util.HashSet<>();
 			if (!persistedDigest.equals(currentDigest)) compatibleDigests.add(persistedDigest);
 			if (!oldDigest.equals(currentDigest)) compatibleDigests.add(oldDigest);
-			if (!compatibleDigests.isEmpty()) recoveryDefinitionDigests.put(name, Set.copyOf(compatibleDigests));
+			if (!compatibleDigests.isEmpty()) {
+				recoveryDefinitionDigests.put(definition.name(), Set.copyOf(compatibleDigests));
+			}
 		}
 		validateUniqueNames(definitions);
 		DynamicBlockDrops.validateCatalog(definitions);
 		return new Decoded(format, serverId, revision, List.copyOf(definitions), Map.copyOf(recoveryDefinitionDigests));
+	}
+
+	private static DynamicContentDefinition decodeDefinition(JsonObject entry, int format) {
+		DynamicContentType type = DynamicContentType.fromSerializedName(entry.get("type").getAsString());
+		String name = entry.get("name").getAsString();
+		if (!name.matches("[a-z0-9_]{1,64}")) {
+			throw new IllegalArgumentException("Invalid dynamic content name in synchronized data");
+		}
+		String displayName = entry.get("displayName").getAsString();
+		if (displayName.isBlank() || displayName.length() > 64
+				|| displayName.chars().anyMatch(Character::isISOControl)) {
+			throw new IllegalArgumentException("Invalid dynamic content display name in synchronized data");
+		}
+		String description = format >= 11 && entry.has("description")
+				? entry.get("description").getAsString() : "";
+		long textureSeed = entry.get("textureSeed").getAsLong();
+		String textureHash;
+		if (format >= 2) {
+			textureHash = entry.get("textureHash").getAsString();
+		} else {
+			try {
+				textureHash = DynamicTextureAsset.sha256(DynamicTextureAsset.generate(textureSeed));
+			} catch (java.io.IOException error) {
+				throw new IllegalArgumentException("Could not migrate a legacy dynamic texture", error);
+			}
+		}
+		DynamicTextureSpec texture = format >= 3 && entry.has("texture")
+				? decodeTexture(entry.getAsJsonObject("texture")) : null;
+		String armorDisplayTextureHash = format >= 7 && entry.has("armorDisplayTextureHash")
+				? entry.get("armorDisplayTextureHash").getAsString() : null;
+		DynamicArmorDisplayTextureSpec armorDisplayTexture = format >= 7 && entry.has("armorDisplayTexture")
+				? decodeArmorDisplayTexture(entry.getAsJsonObject("armorDisplayTexture")) : null;
+		DynamicArmorGeometry armorGeometry = format >= 24 && entry.has("armorGeometry")
+				? decodeArmorGeometry(entry.getAsJsonObject("armorGeometry")) : null;
+		DynamicBlockProperties block = type == DynamicContentType.BLOCK
+				? format >= 3 && entry.has("block") ? decodeBlock(entry.getAsJsonObject("block")) : DynamicBlockProperties.DEFAULT
+				: null;
+		DynamicItemProperties item = type == DynamicContentType.ITEM
+				? format >= 3 && entry.has("item") ? decodeItem(entry.getAsJsonObject("item")) : DynamicItemProperties.DEFAULT
+				: null;
+		DynamicArmorProperties armor = type == DynamicContentType.ARMOR
+				? format >= 6 && entry.has("armor") ? decodeArmor(entry.getAsJsonObject("armor")) : null
+				: null;
+		DynamicEntityProperties entity = type == DynamicContentType.ENTITY && entry.has("entity")
+				? decodeEntity(entry.getAsJsonObject("entity"), format) : null;
+		DynamicRarity rarityTier = format >= 12 && entry.has("rarity")
+				? DynamicRarity.parse(entry.get("rarity").getAsString())
+				: DynamicRarity.fromProperties(block, item, armor);
+		DynamicBlockModel blockModel = type == DynamicContentType.BLOCK && format >= 10 && entry.has("blockModel")
+				? decodeBlockModel(entry.getAsJsonObject("blockModel")) : null;
+		DynamicEntityModel entityModel = type == DynamicContentType.ENTITY && entry.has("entityModel")
+				? decodeCompatibleEntityModel(entry.getAsJsonObject("entityModel")) : null;
+		List<DynamicParticleDefinition> customParticles = entry.has("customParticles")
+				? decodeCustomParticles(entry.getAsJsonArray("customParticles")) : List.of();
+			DynamicWorkstationSpec workstation = format >= 18 && entry.has("workstation")
+					? DynamicWorkstationJson.decode(entry.getAsJsonObject("workstation")) : null;
+				DynamicItemVisuals itemVisuals = format >= 22 && entry.has("itemVisuals")
+						? decodeItemVisuals(entry.getAsJsonArray("itemVisuals")) : DynamicItemVisuals.NONE;
+				DynamicStorageSpec storage = format >= 23 && entry.has("storage")
+						? decodeStorage(entry.getAsJsonObject("storage")) : null;
+		String behaviorSource;
+		if (format >= 9) {
+			if (!entry.has("behaviorSource")) {
+				throw new IllegalArgumentException("Dynamic content is missing required Java behavior source");
+			}
+			behaviorSource = entry.get("behaviorSource").getAsString();
+		} else if (format == 8) {
+			if (!entry.has("behaviorSource")) {
+				throw new IllegalArgumentException("Dynamic content is missing required Java behavior source");
+			}
+			behaviorSource = DynamicBehaviorSource.migrateMonolithicSource(
+					entry.get("behaviorSource").getAsString());
+		} else {
+			String legacySource = format >= 4 && entry.has("behaviorSource")
+					? entry.get("behaviorSource").getAsString() : null;
+			behaviorSource = DynamicBehaviorSource.completeLegacySource(legacySource);
+		}
+		return new DynamicContentDefinition(
+				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
+					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry
+			);
+	}
+
+	/**
+	 * One catalog change: the definitions added or replaced and the names removed between two consecutive revisions.
+	 * The same compact document is the network delta and the server's crash journal entry.
+	 */
+	public static byte[] encodeDelta(UUID serverId, long baseRevision, long revision,
+			List<DynamicContentDefinition> upserts, java.util.Collection<String> removals) {
+		JsonObject root = new JsonObject();
+		root.addProperty("format", CURRENT_FORMAT);
+		root.addProperty("serverId", serverId.toString());
+		root.addProperty("baseRevision", baseRevision);
+		root.addProperty("revision", revision);
+		JsonArray encodedUpserts = new JsonArray();
+		upserts.stream().map(DynamicContentJson::encodeDefinition).forEach(encodedUpserts::add);
+		root.add("upserts", encodedUpserts);
+		JsonArray encodedRemovals = new JsonArray();
+		removals.stream().sorted().forEach(encodedRemovals::add);
+		root.add("removals", encodedRemovals);
+		return COMPACT_GSON.toJson(root).getBytes(StandardCharsets.UTF_8);
+	}
+
+	public static Delta decodeDelta(byte[] bytes) {
+		JsonObject root = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
+		int format = storedFormat(root);
+		if (!isSupportedFormat(format)) throw new IllegalArgumentException("Unsupported dynamic content format");
+		UUID serverId = UUID.fromString(root.get("serverId").getAsString());
+		long baseRevision = root.get("baseRevision").getAsLong();
+		long revision = root.get("revision").getAsLong();
+		if (revision <= baseRevision) throw new IllegalArgumentException("Dynamic content delta does not advance");
+		JsonArray encodedUpserts = root.getAsJsonArray("upserts");
+		JsonArray encodedRemovals = root.getAsJsonArray("removals");
+		if (encodedUpserts.size() > 100_000 || encodedRemovals.size() > 100_000) {
+			throw new IllegalArgumentException("Too many synchronized dynamic content changes");
+		}
+		List<DynamicContentDefinition> upserts = new ArrayList<>(encodedUpserts.size());
+		for (JsonElement element : encodedUpserts) upserts.add(decodeDefinition(element.getAsJsonObject(), format));
+		validateUniqueNames(upserts);
+		List<String> removals = new ArrayList<>(encodedRemovals.size());
+		for (JsonElement element : encodedRemovals) {
+			String name = element.getAsString();
+			if (!name.matches("[a-z0-9_]{1,64}")) throw new IllegalArgumentException("Invalid removed content name");
+			removals.add(name);
+		}
+		return new Delta(serverId, baseRevision, revision, List.copyOf(upserts), List.copyOf(removals));
+	}
+
+	public record Delta(UUID serverId, long baseRevision, long revision, List<DynamicContentDefinition> upserts,
+			List<String> removals) {
+		/**
+		 * The catalog after this change, ordered exactly as the server orders it: replaced entries keep their position,
+		 * new ones are appended, removed ones drop out. Validated like a whole decoded catalog.
+		 */
+		public List<DynamicContentDefinition> applyTo(List<DynamicContentDefinition> base) {
+			Set<String> removed = Set.copyOf(removals);
+			Map<String, DynamicContentDefinition> replacing = new java.util.LinkedHashMap<>();
+			for (DynamicContentDefinition upsert : upserts) {
+				if (removed.contains(upsert.name())) {
+					throw new IllegalArgumentException("A dynamic content delta both replaces and removes " + upsert.name());
+				}
+				replacing.put(upsert.name(), upsert);
+			}
+			List<DynamicContentDefinition> result = new ArrayList<>(base.size() + upserts.size());
+			for (DynamicContentDefinition definition : base) {
+				if (removed.contains(definition.name())) continue;
+				DynamicContentDefinition replacement = replacing.remove(definition.name());
+				result.add(replacement == null ? definition : replacement);
+			}
+			result.addAll(replacing.values());
+			validateUniqueNames(result);
+			DynamicBlockDrops.validateCatalog(result);
+			return List.copyOf(result);
+		}
 	}
 
 	private static DynamicStorageSpec decodeStorage(JsonObject encoded) {

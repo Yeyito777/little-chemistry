@@ -446,7 +446,7 @@ public final class GenerationWorkspace implements AutoCloseable {
 		deleteTree(worldRoot.resolve(".jobs"));
 		for (String directory : SOURCE_DIRECTORIES) Files.createDirectories(worldRoot.resolve(directory));
 		recoverPending(worldRoot, definitions, recoveryDefinitionDigests);
-		for (DynamicContentDefinition definition : definitions) exportDefinition(worldRoot, definition);
+		for (DynamicContentDefinition definition : definitions) exportDefinition(worldRoot, definition, false);
 	}
 
 	private static void publishPendingTree(PendingSource pending) throws IOException {
@@ -498,7 +498,13 @@ public final class GenerationWorkspace implements AutoCloseable {
 		Files.deleteIfExists(pendingDirectory);
 	}
 
+	/** Exports one committed definition; texture PNGs are re-rendered only when its textures changed. */
 	public static void exportDefinition(Path requestedWorldRoot, DynamicContentDefinition definition) throws IOException {
+		exportDefinition(requestedWorldRoot, definition, true);
+	}
+
+	private static void exportDefinition(Path requestedWorldRoot, DynamicContentDefinition definition,
+			boolean reuseUnchangedTextures) throws IOException {
 		Path worldRoot = requestedWorldRoot.toAbsolutePath().normalize();
 		String category = category(definition.type());
 		Path content = worldRoot.resolve(category).resolve(definition.name());
@@ -534,8 +540,17 @@ public final class GenerationWorkspace implements AutoCloseable {
 		}
 		Path textureDirectory = worldRoot.resolve("textures").resolve(definition.name());
 		Files.createDirectories(textureDirectory);
-		writeText(textureDirectory.resolve("canonical.json"), GSON.toJson(textures));
-		exportTexturePngs(textureDirectory, definition);
+		// Rendering the PNGs dominates a commit's export (on the server thread), and a behavior change leaves them as they
+		// are. canonical.json is written only after the PNGs, so a match means they exist; the export at world load
+		// always re-renders, so a change in how PNGs are rendered still reaches every definition.
+		String texturesJson = GSON.toJson(textures);
+		Path texturesFile = textureDirectory.resolve("canonical.json");
+		if (!reuseUnchangedTextures || !Files.isDirectory(textureDirectory.resolve("canonical"))
+				|| !Files.isRegularFile(texturesFile)
+				|| !texturesJson.equals(Files.readString(texturesFile, StandardCharsets.UTF_8))) {
+			exportTexturePngs(textureDirectory, definition);
+			writeText(texturesFile, texturesJson);
+		}
 
 		Path particleDirectory = worldRoot.resolve("particles").resolve(definition.name());
 		Files.createDirectories(particleDirectory);

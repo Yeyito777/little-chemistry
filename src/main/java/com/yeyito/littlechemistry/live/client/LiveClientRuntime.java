@@ -3,10 +3,8 @@ package com.yeyito.littlechemistry.live.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.behavior.DynamicBehavior;
-import com.yeyito.littlechemistry.behavior.DynamicBehaviorCapability;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorCompiler;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorSource;
-import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.live.LiveFeatureContext;
 import com.yeyito.littlechemistry.live.LiveRuntime;
 import com.yeyito.littlechemistry.network.LiveMessagePayload;
@@ -83,17 +81,12 @@ public final class LiveClientRuntime {
 
 	/**
 	 * A remote multiplayer client compiles the live features of the definitions it received; with an integrated
-	 * server the server side already runs them in this process.
+	 * server the server side already runs them in this process. {@code sources} maps each live definition's name to
+	 * its behavior source (worked out off the render thread); unchanged sources keep their running feature.
 	 */
-	public static void catalogApplied(Minecraft client, List<DynamicContentDefinition> definitions) {
+	public static void catalogApplied(Minecraft client, Map<String, String> sources) {
 		if (client.hasSingleplayerServer()) return;
 		long generation = ++catalogGeneration;
-		Map<String, String> sources = new HashMap<>();
-		for (DynamicContentDefinition definition : definitions) {
-			if (DynamicBehaviorSource.capabilities(definition.behaviorSource()).contains(DynamicBehaviorCapability.LIVE)) {
-				sources.put(definition.name(), definition.behaviorSource());
-			}
-		}
 		COMPILER.execute(() -> {
 			Map<String, DynamicBehavior> behaviors = new HashMap<>();
 			List<String> failed = new java.util.ArrayList<>();
