@@ -273,7 +273,8 @@ public final class DynamicBehaviorCompiler {
 				|| EntityInteractBehavior.class.isAssignableFrom(generated)
 				|| EntityHurtBehavior.class.isAssignableFrom(generated)
 				|| EntityAttackBehavior.class.isAssignableFrom(generated)
-				|| EntityDeathBehavior.class.isAssignableFrom(generated);
+				|| EntityDeathBehavior.class.isAssignableFrom(generated)
+				|| VehicleBehavior.class.isAssignableFrom(generated);
 		if (entityBehavior && hasMutableFields(generated)) {
 			throw new IllegalArgumentException(GENERATED_CLASS_NAME + " may only declare static final primitive or String "
 					+ "constants when implementing entity capabilities: one instance serves every entity, so keep state in "

@@ -92,6 +92,7 @@ public final class LittleChemistry implements ModInitializer {
 		PortableCraftingComponents.register();
 		DynamicContentObjects.register();
 		DynamicEntityObjects.register();
+		com.yeyito.littlechemistry.vehicle.VehicleNetworking.register();
 		DynamicParticleRegistry.register();
 		LittleChemistryCommands.register();
 		com.yeyito.littlechemistry.live.LiveRuntime.initialize();

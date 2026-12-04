@@ -3,7 +3,9 @@ package com.yeyito.littlechemistry.content;
 /** Native movement family used by a generated entity's registered carrier type. */
 public enum DynamicEntityMovement {
 	GROUND("ground"),
-	FLYING("flying");
+	FLYING("flying"),
+	/** Ridden, player-driven carrier with no AI; handling comes from {@link DynamicVehicleSpec}. */
+	VEHICLE("vehicle");
 
 	private final String serializedName;
 

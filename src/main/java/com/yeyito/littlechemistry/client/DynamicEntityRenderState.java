@@ -13,6 +13,9 @@ public final class DynamicEntityRenderState extends HumanoidRenderState {
 	public boolean flying;
 	public float logicalWidth = 1.0F;
 	public float logicalHeight = 1.0F;
+	/** Native vehicles tilt the whole model: pitch nose-down positive, roll right-wing-down positive. */
+	public float vehiclePitch;
+	public float vehicleRoll;
 	/** Animation inputs for rig models, indexed by {@link DynamicRigSource} slot then declared state. */
 	public final double[] rigSources = new double[DynamicRigSource.COUNT + DynamicRig.MAX_STATES];
 }

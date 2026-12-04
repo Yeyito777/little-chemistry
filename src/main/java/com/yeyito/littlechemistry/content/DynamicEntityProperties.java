@@ -1,10 +1,11 @@
 package com.yeyito.littlechemistry.content;
 
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-/** Declarative, world-persistent native mechanics for a generated carrier mob. */
+/** Declarative, world-persistent native mechanics for a generated carrier mob or vehicle. */
 public record DynamicEntityProperties(
 		DynamicEntityMovement movement,
 		DynamicEntityDisposition disposition,
@@ -22,7 +23,8 @@ public record DynamicEntityProperties(
 		Identifier ambientSound,
 		Identifier hurtSound,
 		Identifier deathSound,
-		List<DynamicEntityDrop> drops
+		List<DynamicEntityDrop> drops,
+		@Nullable DynamicVehicleSpec vehicle
 ) {
 	public DynamicEntityProperties {
 		if (movement == null || disposition == null) {
@@ -47,6 +49,34 @@ public record DynamicEntityProperties(
 		}
 		drops = List.copyOf(drops == null ? List.of() : drops);
 		if (drops.size() > 16) throw new IllegalArgumentException("Entities may define at most 16 drops");
+		if ((movement == DynamicEntityMovement.VEHICLE) != (vehicle != null)) {
+			throw new IllegalArgumentException("Vehicle movement and a DynamicVehicleSpec go together");
+		}
+		if (vehicle != null && disposition == DynamicEntityDisposition.HOSTILE) {
+			throw new IllegalArgumentException("Vehicles cannot be hostile");
+		}
+	}
+
+	/** Creature or monster without vehicle handling. */
+	public DynamicEntityProperties(DynamicEntityMovement movement, DynamicEntityDisposition disposition, float width,
+			float height, float eyeHeight, double maxHealth, double movementSpeed, double attackDamage, double armor,
+			double knockbackResistance, double followRange, int experienceReward, boolean fireImmune,
+			Identifier ambientSound, Identifier hurtSound, Identifier deathSound, List<DynamicEntityDrop> drops) {
+		this(movement, disposition, width, height, eyeHeight, maxHealth, movementSpeed, attackDamage, armor,
+				knockbackResistance, followRange, experienceReward, fireImmune, ambientSound, hurtSound, deathSound,
+				drops, null);
+	}
+
+	/**
+	 * A ridden vehicle: no AI, no attack, no despawn. {@code engineSound} plays while the engine works; the hurt and
+	 * break sounds play when it is hit and destroyed. Breaking it drops its own item.
+	 */
+	public static DynamicEntityProperties vehicle(float width, float height, double maxHealth, double armor,
+			boolean fireImmune, Identifier engineSound, Identifier hurtSound, Identifier breakSound,
+			DynamicVehicleSpec handling) {
+		return new DynamicEntityProperties(DynamicEntityMovement.VEHICLE, DynamicEntityDisposition.PASSIVE, width,
+				height, Math.min(height, 1.0F), maxHealth, 0.0, 0.0, armor, 1.0, 1.0, 0, fireImmune, engineSound,
+				hurtSound, breakSound, List.of(), handling);
 	}
 
 	private static void requireRange(double value, double minimum, double maximum, String name) {

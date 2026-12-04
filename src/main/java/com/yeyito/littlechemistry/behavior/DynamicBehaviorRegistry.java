@@ -398,6 +398,13 @@ public final class DynamicBehaviorRegistry {
 				});
 	}
 
+	public static void vehicleTick(DynamicContentDefinition definition, DynamicVehicleContext context) {
+		invoke(definition, context.pilot(), VehicleBehavior.class, null, null, behavior -> {
+			behavior.vehicleTick(context);
+			return null;
+		});
+	}
+
 	private static DynamicGeneratedEntityContext entityContext(DynamicContentDefinition definition,
 			ServerLevel level, DynamicCarrierEntity entity, DynamicEntityState state) {
 		return new DynamicGeneratedEntityContext(level, entity, definition, state);

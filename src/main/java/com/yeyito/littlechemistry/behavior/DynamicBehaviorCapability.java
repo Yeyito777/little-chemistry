@@ -35,6 +35,7 @@ public enum DynamicBehaviorCapability {
 	ENTITY_HURT("entityHurt", EntityHurtBehavior.class),
 	ENTITY_ATTACK("entityAttack", EntityAttackBehavior.class),
 	ENTITY_DEATH("entityDeath", EntityDeathBehavior.class),
+	VEHICLE_TICK("vehicleTick", VehicleBehavior.class),
 	WORKSTATION("createWorkstationRecipe", WorkstationBehavior.class),
 	WORKSTATION_TICK("workstationTick", WorkstationTickBehavior.class),
 	WORKSTATION_SLOT("canUseWorkstationSlot", WorkstationSlotBehavior.class),

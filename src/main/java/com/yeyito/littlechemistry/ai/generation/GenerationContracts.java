@@ -150,6 +150,30 @@ final class GenerationContracts {
 			`read_entity_reference` and any supplied native entity bundle list vanilla bones and boxes in exactly these terms;
 			copy, adapt, or ignore them. `DynamicEntityModel.vanilla(profile, skin)` still reskins one of the nine animated
 			vanilla profiles when that body plan fits as-is.
+
+			## Vehicles
+
+			Anything a player drives uses `DynamicEntityProperties.vehicle(width, height, health, armor, fireImmune, engineSound,
+			hurtSound, breakSound, handling)`, not Live hooks. Handling is data, speeds in blocks/s and turns in degrees/s:
+			`DynamicVehicleSpec.ground|boat(top, accel, turn)`, `submarine|hover(top, accel, turn, climb)`, or
+			`plane(top, accel, turn, stallSpeed)`. Chain `withSeats(new DynamicVehicleSeat(right, up, forward), ...)` (the first seat
+			pilots), `withFuel(capacity, burnPerSecond, Map.of(itemId, energyPerItem))`, `withRocket(true)` (thrust ignores thin air
+			and reaches space), `withStepHeight`, `withGrip`, or `withFloats`. Mounting, sneak to dismount, smooth driving, breaking
+			into its item with fuel kept, and the speed/fuel HUD are built in. WASD, jump, and sprint (down) drive; planes take W/S as
+			throttle and steer by view. Extra behavior implements `com.yeyito.littlechemistry.behavior.VehicleBehavior`, whose server-side
+			`vehicleTick(DynamicVehicleContext v)` reads `input()` (V/B are `action1`/`action2`) and `throttle()`/`speed()`, and acts
+			through `useEnergy(n)`, `setPower(0..8)`, `push(vec)`, `hud(text)`, and `state()`, whose values drive the rig's
+			`state.<name>` animations (props, wheels, flaps). The model pitches and banks with the vehicle on its own.
+
+			```java
+			DynamicVehicleSpec.plane(45, 14, 100, 15).withFuel(400, 2, Map.of("minecraft:blaze_powder", 100.0))
+			rig.rotate("prop", null, null, "state.prop").state("prop");
+			// afterburner on V; the prop angle accumulates, so throttle changes never make it jump:
+			public void vehicleTick(DynamicVehicleContext jet) {
+			    jet.setPower(jet.input().action1() && jet.useEnergy(0.4) ? 2F : 1F);
+			    jet.state().setDouble("prop", (jet.state().getDouble("prop", 0) + jet.throttle() * 50) % 360);
+			}
+			```
 			""");
 
 	private static final Contract WORKSTATION = new Contract("reference/contracts/workstation.md", """

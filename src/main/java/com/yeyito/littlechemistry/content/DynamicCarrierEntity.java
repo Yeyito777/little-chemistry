@@ -178,7 +178,7 @@ public class DynamicCarrierEntity extends PathfinderMob {
 	 * Behaviors drive rig animations by writing the declared state keys (numbers or booleans) into the entity state;
 	 * only those keys are synchronized, and only when a value changes.
 	 */
-	private void syncRigStates(DynamicContentDefinition definition) {
+	protected void syncRigStates(DynamicContentDefinition definition) {
 		DynamicEntityModel model = definition.entityModel();
 		if (model == null || !model.usesRig() || model.rig().states().isEmpty()) return;
 		StringBuilder next = new StringBuilder();
@@ -254,12 +254,17 @@ public class DynamicCarrierEntity extends PathfinderMob {
 
 	@Override
 	public void die(DamageSource source) {
+		fireDeathCallback(source);
+		super.die(source);
+	}
+
+	/** Runs the generated death callback at most once. */
+	protected void fireDeathCallback(DamageSource source) {
 		DynamicContentDefinition definition = definition();
 		if (!deathCallbackFired && definition != null && level() instanceof ServerLevel serverLevel) {
 			deathCallbackFired = true;
 			DynamicBehaviorRegistry.entityDeath(definition, serverLevel, this, dynamicState, source);
 		}
-		super.die(source);
 	}
 
 	@Override

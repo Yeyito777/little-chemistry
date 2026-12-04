@@ -413,6 +413,29 @@ class DynamicContentJsonTest {
 	}
 
 	@Test
+	void roundTripPreservesVehicleHandlingSeatsAndFuel() {
+		DynamicContentDefinition base = entityDefinition(false, false);
+		DynamicVehicleSpec handling = DynamicVehicleSpec.plane(40.0, 12.0, 90.0, 14.0)
+				.withSeats(new DynamicVehicleSeat(0.0, 0.5, 0.4), new DynamicVehicleSeat(0.0, 0.5, -0.6))
+				.withFuel(200.0, 2.0, java.util.Map.of("minecraft:coal", 40.0))
+				.withRocket(true);
+		DynamicEntityProperties vehicle = DynamicEntityProperties.vehicle(2.5F, 1.2F, 40.0, 4.0, true,
+				Identifier.parse("minecraft:entity.minecart.riding"), Identifier.parse("minecraft:block.metal.hit"),
+				Identifier.parse("minecraft:entity.item.break"), handling);
+		DynamicContentDefinition definition = new DynamicContentDefinition(
+				DynamicContentType.ENTITY, "test_plane", "Test Plane", "A plane.", DynamicRarity.RARE, 0L,
+				TEXTURE_HASH, base.texture(), null, null, null, null, null,
+				DynamicBehaviorSource.completeLegacySource(null), null, List.of(), null, vehicle, base.entityModel());
+
+		byte[] encoded = DynamicContentJson.encode(UUID.randomUUID(), 3, List.of(definition));
+		DynamicEntityProperties decoded = DynamicContentJson.decode(encoded).definitions().getFirst().entity();
+
+		assertEquals(DynamicEntityMovement.VEHICLE, decoded.movement());
+		assertEquals(handling, decoded.vehicle());
+		assertEquals(null, entityDefinition(false, false).entity().vehicle());
+	}
+
+	@Test
 	void roundTripPreservesGeneratedEntityPropertiesModelAndParticles() {
 		DynamicContentDefinition definition = entityDefinition(false, true);
 
