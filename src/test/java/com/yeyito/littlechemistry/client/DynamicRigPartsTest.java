@@ -38,7 +38,7 @@ final class DynamicRigPartsTest {
 	void bakeMatchesVanillaModelPartsAtRestAndMidAnimation() {
 		DynamicRig rig = rig();
 		rig.validateForEntity(256, 256);
-		DynamicRigParts parts = DynamicRigParts.build(rig, DynamicRigSource.ENTITY, 256, 256);
+		DynamicRigParts parts = DynamicRigParts.build(rig, DynamicRigSource.ENTITY, 256, 256, null);
 		for (double time : new double[] {0, 0.37}) {
 			double[] sources = parts.pose.newSources();
 			sources[DynamicRigSource.TIME.slot()] = time;
@@ -72,12 +72,59 @@ final class DynamicRigPartsTest {
 		}
 	}
 
+	/** Thin cut-out cubes: the extruded ModelParts equal the side-independent bake, walls included, vertex for vertex. */
+	@Test
+	void extrudedPlatesMatchTheBake() {
+		int[] argb = new int[256 * 256];
+		java.util.Random random = new java.util.Random(7);
+		for (int index = 0; index < argb.length; index++) argb[index] = random.nextInt(3) == 0 ? 0 : 0xFF000000 | random.nextInt();
+		var skin = new com.yeyito.littlechemistry.content.DynamicPlateExtrusion.Texels(256, 256, argb);
+		DynamicRig rig = rig();
+		DynamicRigParts parts = DynamicRigParts.build(rig, DynamicRigSource.ENTITY, 256, 256, skin);
+		double[] sources = parts.pose.newSources();
+		sources[DynamicRigSource.TIME.slot()] = 0.37;
+		parts.apply(sources);
+		float[] pose = parts.pose.newPose();
+		parts.pose.evaluate(sources, pose);
+		List<float[]> expected = new ArrayList<>();
+		for (DynamicRigMesh.Quad quad : DynamicRigMesh.bake(parts.pose, pose, 256, 256, anchor -> null, skin)) {
+			for (int vertex = 0; vertex < 4; vertex++) {
+				expected.add(new float[] {quad.positions()[vertex * 3] / 16, quad.positions()[vertex * 3 + 1] / 16,
+						quad.positions()[vertex * 3 + 2] / 16, quad.uvs()[vertex * 2], quad.uvs()[vertex * 2 + 1],
+						quad.normal()[0], quad.normal()[1], quad.normal()[2]});
+			}
+		}
+		List<float[]> actual = new ArrayList<>();
+		int[] plates = {0};
+		parts.root().visit(new PoseStack(), (posed, path, index, cube) -> {
+			List<ModelPart.Polygon> polygons = cube instanceof DynamicPlateCube plate ? plate.allPolygons() : List.of(cube.polygons);
+			if (cube instanceof DynamicPlateCube) plates[0]++;
+			for (ModelPart.Polygon polygon : polygons) {
+				Vector3f normal = posed.transformNormal(polygon.normal(), new Vector3f());
+				for (ModelPart.Vertex vertex : polygon.vertices()) {
+					Vector3f position = posed.pose().transformPosition(vertex.worldX(), vertex.worldY(), vertex.worldZ(), new Vector3f());
+					actual.add(new float[] {position.x, position.y, position.z, vertex.u(), vertex.v(),
+							normal.x, normal.y, normal.z});
+				}
+			}
+		});
+		// The two wings and the propeller are one pixel thick.
+		assertEquals(3, plates[0]);
+		assertEquals(expected.size(), actual.size());
+		for (int index = 0; index < expected.size(); index++) {
+			for (int component = 0; component < 8; component++) {
+				assertEquals(expected.get(index)[component], actual.get(index)[component], 1e-4,
+						"vertex " + index + " component " + component);
+			}
+		}
+	}
+
 	@Test
 	void zeroScaleHidesABone() {
 		DynamicRigBuilder rig = new DynamicRigBuilder();
 		rig.bone("flame", null).texOffs(0, 0).addBox(0, 0, 0, 1, 1, 1);
 		rig.scale("flame", "state.on", "state.on", "state.on").state("on");
-		DynamicRigParts parts = DynamicRigParts.build(rig.build(), DynamicRigSource.ENTITY, 16, 16);
+		DynamicRigParts parts = DynamicRigParts.build(rig.build(), DynamicRigSource.ENTITY, 16, 16, null);
 		parts.apply(parts.pose.newSources());
 		assertFalse(parts.parts[0].visible);
 	}

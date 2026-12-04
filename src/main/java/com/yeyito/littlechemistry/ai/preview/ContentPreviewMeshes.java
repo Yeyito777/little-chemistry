@@ -12,8 +12,10 @@ import com.yeyito.littlechemistry.content.DynamicBlockModelFace;
 import com.yeyito.littlechemistry.content.DynamicBlockShape;
 import com.yeyito.littlechemistry.content.DynamicBlockTexture;
 import com.yeyito.littlechemistry.content.DynamicBlockUv;
+import com.yeyito.littlechemistry.content.DynamicElementPlates;
 import com.yeyito.littlechemistry.content.DynamicEntityModel;
 import com.yeyito.littlechemistry.content.DynamicEntityVisualProfile;
+import com.yeyito.littlechemistry.content.DynamicPlateExtrusion;
 import com.yeyito.littlechemistry.content.DynamicRig;
 import com.yeyito.littlechemistry.content.DynamicRigMesh;
 import com.yeyito.littlechemistry.content.DynamicRigPose;
@@ -188,7 +190,7 @@ public final class ContentPreviewMeshes {
 					.rotateZYX(radians(part.roll()), radians(part.yaw()), radians(part.pitch()))
 					.boxUv("armor", part.textureU(), part.textureV(), part.x(), part.y(), part.z(),
 							part.width(), part.height(), part.depth(),
-							part.dilation(), part.dilation(), part.dilation(), part.mirror())
+							part.dilation(), part.dilation(), part.dilation(), part.mirror(), true)
 					.pop();
 		}
 		return builder.build();
@@ -341,7 +343,10 @@ public final class ContentPreviewMeshes {
 		DynamicRigPose compiled = DynamicRigPose.compile(rig, allowed);
 		float[] pose = compiled.newPose();
 		compiled.evaluate(moving ? movingSources(compiled) : null, pose);
-		for (DynamicRigMesh.Quad quad : DynamicRigMesh.bake(compiled, pose, width, height, anchors)) {
+		PreviewTexture sampled = builder.registered(skin);
+		DynamicPlateExtrusion.Texels texels = sampled == null ? null
+				: new DynamicPlateExtrusion.Texels(sampled.width(), sampled.height(), sampled.argb());
+		for (DynamicRigMesh.Quad quad : DynamicRigMesh.bake(compiled, pose, width, height, anchors, texels)) {
 			float[] uv = quad.uvs().clone();
 			for (int index = 0; index < 8; index += 2) {
 				uv[index] *= width;
@@ -375,8 +380,27 @@ public final class ContentPreviewMeshes {
 			builder.push().transform(new float[] {m.m00(), m.m10(), m.m20(), m.m30() * 16,
 					m.m01(), m.m11(), m.m21(), m.m31() * 16, m.m02(), m.m12(), m.m22(), m.m32() * 16});
 		}
-		cuboid(builder, model, element.faces(), select, element.fromX(), element.fromY(), element.fromZ(),
-				element.toX(), element.toY(), element.toZ());
+		DynamicPlateExtrusion.Plate<Direction> plate = DynamicElementPlates.plate(element, id -> {
+			DynamicBlockTexture texture = model.findTexture(id);
+			return texture == null ? null : texture.texture();
+		});
+		if (plate == null) {
+			cuboid(builder, model, element.faces(), select, element.fromX(), element.fromY(), element.fromZ(),
+					element.toX(), element.toY(), element.toZ());
+		} else {
+			// DynamicBlockModelRenderer.element: the kept broad faces, then walls in their source face's texture.
+			Map<Direction, DynamicBlockModelFace> kept = new java.util.EnumMap<>(Direction.class);
+			for (var face : plate.kept()) kept.put(face.tag(), element.faces().get(face.tag()));
+			cuboid(builder, model, kept, select, element.fromX(), element.fromY(), element.fromZ(),
+					element.toX(), element.toY(), element.toZ());
+			for (DynamicPlateExtrusion.Wall<Direction> wall : plate.walls()) {
+				String id = select.apply(element.faces().get(wall.source()).texture());
+				DynamicTextureSpec texture = model.texture(id).texture();
+				float u = wall.u() * texture.width();
+				float v = wall.v() * texture.height();
+				builder.quad(wall.positions(), new float[] {u, v, u, v, u, v, u, v}, id, true);
+			}
+		}
 		if (element.rotation() != null) builder.pop();
 	}
 

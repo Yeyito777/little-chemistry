@@ -1,6 +1,7 @@
 package com.yeyito.littlechemistry.client;
 
 import com.yeyito.littlechemistry.content.DynamicEntityModel;
+import com.yeyito.littlechemistry.content.DynamicPlateExtrusion;
 import com.yeyito.littlechemistry.content.DynamicRigMesh;
 import com.yeyito.littlechemistry.content.DynamicRigSource;
 import net.minecraft.client.model.EntityModel;
@@ -42,7 +43,8 @@ public final class DynamicRigEntityModels {
 			this.definition = definition;
 			int width = definition.vanillaTexture().texture().width();
 			int height = definition.vanillaTexture().texture().height();
-			parts = DynamicRigParts.build(definition.rig(), DynamicRigSource.ENTITY, width, height);
+			parts = DynamicRigParts.build(definition.rig(), DynamicRigSource.ENTITY, width, height,
+					DynamicPlateExtrusion.Texels.of(definition.vanillaTexture().texture()));
 			model = new RigModel(parts, definition.vanillaTexture().hash());
 			float[] bounds = DynamicRigMesh.bounds(DynamicRigMesh.bake(parts.pose, width, height));
 			float horizontal = 0;

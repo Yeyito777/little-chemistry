@@ -176,7 +176,7 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 	private static void renderModelGeometry(DynamicBlockRenderState state, String textureFilter,
 			PoseStack.Pose pose, VertexConsumer vertices) {
 		if (state.assemblyElements != null) {
-			DynamicBlockModelRenderer.renderElements(state.assemblyElements, textureFilter, pose, vertices,
+			DynamicBlockModelRenderer.renderElements(state.model, state.assemblyElements, textureFilter, pose, vertices,
 					state.faceLightCoords, OverlayTexture.NO_OVERLAY);
 		} else {
 			DynamicBlockModelRenderer.render(state.shape, state.model, textureFilter, pose, vertices,

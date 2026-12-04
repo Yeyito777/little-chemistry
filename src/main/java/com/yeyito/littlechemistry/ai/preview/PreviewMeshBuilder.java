@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.ai.preview;
 
+import com.yeyito.littlechemistry.content.DynamicPlateExtrusion;
+
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -22,6 +24,11 @@ public final class PreviewMeshBuilder {
 	public PreviewMeshBuilder texture(PreviewTexture texture) {
 		textures.put(texture.id(), texture);
 		return this;
+	}
+
+	/** A texture registered so far, or null. */
+	public PreviewTexture registered(String id) {
+		return textures.get(id);
 	}
 
 	public PreviewMeshBuilder push() {
@@ -82,6 +89,15 @@ public final class PreviewMeshBuilder {
 	 */
 	public PreviewMeshBuilder boxUv(String texture, float u, float v, float minX, float minY, float minZ,
 			float width, float height, float depth, float growX, float growY, float growZ, boolean mirror) {
+		return boxUv(texture, u, v, minX, minY, minZ, width, height, depth, growX, growY, growZ, mirror, false);
+	}
+
+	/**
+	 * {@code plate} draws a thin cut-out box as the game does for authored parts ({@link DynamicPlateExtrusion}),
+	 * sampling the registered {@code texture}; vanilla model boxes pass false.
+	 */
+	public PreviewMeshBuilder boxUv(String texture, float u, float v, float minX, float minY, float minZ,
+			float width, float height, float depth, float growX, float growY, float growZ, boolean mirror, boolean plate) {
 		float maxX = minX + width + growX;
 		float maxY = minY + height + growY;
 		float maxZ = minZ + depth + growZ;
@@ -98,12 +114,44 @@ public final class PreviewMeshBuilder {
 		float u0 = u, u1 = u + depth, u2 = u + depth + width, u22 = u + depth + width + width;
 		float u3 = u + depth + width + depth, u4 = u + depth + width + depth + width;
 		float v0 = v, v1 = v + depth, v2 = v + depth + height;
-		polygon(texture, mirror, u1, v0, u2, v1, l1, l0, t0, t1);
-		polygon(texture, mirror, u2, v1, u22, v0, t2, t3, l3, l2);
-		polygon(texture, mirror, u0, v1, u1, v2, t0, l0, l3, t3);
-		polygon(texture, mirror, u1, v1, u2, v2, t1, t0, t3, t2);
-		polygon(texture, mirror, u2, v1, u3, v2, l1, t1, t2, l2);
-		polygon(texture, mirror, u3, v1, u4, v2, l0, l1, l2, l3);
+		List<float[][]> faces = List.of(
+				polygon(mirror, u1, v0, u2, v1, l1, l0, t0, t1),
+				polygon(mirror, u2, v1, u22, v0, t2, t3, l3, l2),
+				polygon(mirror, u0, v1, u1, v2, t0, l0, l3, t3),
+				polygon(mirror, u1, v1, u2, v2, t1, t0, t3, t2),
+				polygon(mirror, u2, v1, u3, v2, l1, t1, t2, l2),
+				polygon(mirror, u3, v1, u4, v2, l0, l1, l2, l3));
+		PreviewTexture registered = textures.get(texture);
+		if (!plate || registered == null) {
+			for (float[][] face : faces) quad(face[0], face[1], texture, true);
+			return this;
+		}
+		DynamicPlateExtrusion.Texels texels = new DynamicPlateExtrusion.Texels(registered.width(), registered.height(),
+				registered.argb());
+		List<DynamicPlateExtrusion.Face<String>> plateFaces = new ArrayList<>(6);
+		for (float[][] face : faces) plateFaces.add(new DynamicPlateExtrusion.Face<>(face[0], face[1], texels, texture));
+		return plate(plateFaces, DynamicPlateExtrusion.extrude(plateFaces));
+	}
+
+	/**
+	 * Emits {@code faces} (each sampling the registered texture its tag names) as drawn, or, when {@code plate} is
+	 * not null, its kept broad faces followed by its walls, exactly as the client renderers do.
+	 */
+	public PreviewMeshBuilder plate(List<DynamicPlateExtrusion.Face<String>> faces,
+			DynamicPlateExtrusion.Plate<String> plate) {
+		if (plate == null) {
+			for (DynamicPlateExtrusion.Face<String> face : faces) quad(face.positions(), face.texels(), face.tag(), true);
+			return this;
+		}
+		for (DynamicPlateExtrusion.Face<String> face : faces) {
+			if (plate.kept().contains(face)) quad(face.positions(), face.texels(), face.tag(), true);
+		}
+		for (DynamicPlateExtrusion.Wall<String> wall : plate.walls()) {
+			PreviewTexture source = textures.get(wall.source());
+			float u = wall.u() * source.width();
+			float v = wall.v() * source.height();
+			quad(wall.positions(), new float[] {u, v, u, v, u, v, u, v}, wall.source(), true);
+		}
 		return this;
 	}
 
@@ -111,7 +159,8 @@ public final class PreviewMeshBuilder {
 		return new PreviewMesh(quads, textures);
 	}
 
-	private void polygon(String texture, boolean mirror, float u0, float v0, float u1, float v1, float[]... corners) {
+	/** One box face as {xyz, uv}: vanilla's corner order, reversed when mirrored. */
+	private static float[][] polygon(boolean mirror, float u0, float v0, float u1, float v1, float[]... corners) {
 		float[][] uvs = {{u1, v0}, {u0, v0}, {u0, v1}, {u1, v1}};
 		float[] xyz = new float[12];
 		float[] uv = new float[8];
@@ -121,7 +170,7 @@ public final class PreviewMeshBuilder {
 			uv[index * 2] = uvs[source][0];
 			uv[index * 2 + 1] = uvs[source][1];
 		}
-		quad(xyz, uv, texture, true);
+		return new float[][] {xyz, uv};
 	}
 
 	private PreviewMeshBuilder multiply(float[] right) {

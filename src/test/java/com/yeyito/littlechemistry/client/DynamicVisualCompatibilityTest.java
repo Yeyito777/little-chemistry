@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.yeyito.littlechemistry.content.DynamicBlockShape;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentJson;
+import com.yeyito.littlechemistry.content.DynamicElementPlates;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
@@ -72,11 +73,18 @@ final class DynamicVisualCompatibilityTest {
 	@Test
 	void legacyBlockAndEntityGeometryBakesIdentically() throws Exception {
 		int checked = 0;
+		int plated = 0;
 		for (byte[] payload : payloads()) {
 			for (DynamicContentDefinition definition : DynamicContentJson.decode(payload).definitions()) {
 				var model = definition.blockModel() != null ? definition.blockModel()
 						: definition.entityModel() != null ? definition.entityModel().geometry() : null;
 				if (model == null) continue;
+				// Thin cut-out elements intentionally draw as extruded plates now (DynamicPlateExtrusionTest).
+				if (model.elements().stream().anyMatch(element -> DynamicElementPlates.plate(element,
+						id -> model.findTexture(id) == null ? null : model.findTexture(id).texture()) != null)) {
+					plated++;
+					continue;
+				}
 				DynamicBlockShape shape = definition.block() != null ? definition.block().shape() : DynamicBlockShape.CUSTOM;
 				for (var texture : model.textures()) {
 					Recorder current = new Recorder();
@@ -91,7 +99,7 @@ final class DynamicVisualCompatibilityTest {
 							for (var cell : variant.cells()) {
 								Recorder cellCurrent = new Recorder();
 								Recorder cellLegacy = new Recorder();
-								DynamicBlockModelRenderer.renderElements(cell.elements(), texture.id(), pose, cellCurrent,
+								DynamicBlockModelRenderer.renderElements(model, cell.elements(), texture.id(), pose, cellCurrent,
 										new int[] {1, 2, 3, 4, 5, 6}, 0);
 								LegacyBlockModelRendererReference.renderElements(cell.elements(), texture.id(), pose,
 										cellLegacy, new int[] {1, 2, 3, 4, 5, 6}, 0);
@@ -103,7 +111,7 @@ final class DynamicVisualCompatibilityTest {
 				}
 			}
 		}
-		assertTrue(checked > 10, "checked " + checked);
+		assertTrue(checked > 8 && plated > 0, "checked " + checked + ", plates " + plated);
 	}
 
 	@Test
@@ -114,7 +122,7 @@ final class DynamicVisualCompatibilityTest {
 		for (byte[] payload : payloads()) {
 			for (DynamicContentDefinition definition : DynamicContentJson.decode(payload).definitions()) {
 				if (definition.armorGeometry() == null) continue;
-				var model = DynamicArmorModels.build(definition.armorGeometry(), selected);
+				var model = DynamicArmorModels.build(definition.armorGeometry(), null, selected);
 				model.setupAnim(new HumanoidRenderState());
 				for (var part : definition.armorGeometry().parts()) {
 					assertTrue(model.root().getAllParts().stream().anyMatch(candidate -> !candidate.isEmpty()));

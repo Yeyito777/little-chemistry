@@ -1,23 +1,22 @@
 package com.yeyito.littlechemistry.client;
 
 import com.yeyito.littlechemistry.content.DynamicArmorAnchor;
+import com.yeyito.littlechemistry.content.DynamicArmorDisplayTextureSpec;
 import com.yeyito.littlechemistry.content.DynamicArmorGeometry;
 import com.yeyito.littlechemistry.content.DynamicArmorGeometryPart;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
+import com.yeyito.littlechemistry.content.DynamicPlateExtrusion;
 import com.yeyito.littlechemistry.content.DynamicRigSource;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeDeformation;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
-import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -26,8 +25,12 @@ import java.util.Map;
 
 /** Builds bounded AI-authored armor cuboids or rigs on Minecraft's normally animated humanoid anchors. */
 public final class DynamicArmorModels {
-	private static final Map<HumanoidModel<?>, Map<DynamicArmorGeometry, HumanoidModel<HumanoidRenderState>>> CACHE =
+	private static final Map<HumanoidModel<?>, Map<Key, HumanoidModel<HumanoidRenderState>>> CACHE =
 			new IdentityHashMap<>();
+
+	/** The sheet's pixels shape thin plates, so a model is cached per geometry and sheet. */
+	private record Key(DynamicArmorGeometry geometry, String sheetHash) {
+	}
 
 	private DynamicArmorModels() {
 	}
@@ -37,44 +40,55 @@ public final class DynamicArmorModels {
 		DynamicArmorGeometry geometry = definition == null ? null : definition.armorGeometry();
 		if (geometry == null) return null;
 		return CACHE.computeIfAbsent(selectedModel, ignored -> new HashMap<>())
-				.computeIfAbsent(geometry, ignored -> build(geometry, selectedModel));
+				.computeIfAbsent(new Key(geometry, definition.armorDisplayTextureHash()),
+						ignored -> build(geometry, sheetTexels(definition, geometry), selectedModel));
 	}
 
-	static HumanoidModel<HumanoidRenderState> build(DynamicArmorGeometry geometry, HumanoidModel<?> selectedModel) {
-		if (geometry.rig() != null) return buildRig(geometry, selectedModel);
-		MeshDefinition mesh = new MeshDefinition();
-		PartDefinition root = mesh.getRoot();
-		EnumMap<DynamicArmorAnchor, PartDefinition> anchors = new EnumMap<>(DynamicArmorAnchor.class);
-		PartDefinition head = root.addOrReplaceChild("head", CubeListBuilder.create(), PartPose.ZERO);
-		anchors.put(DynamicArmorAnchor.HEAD, head);
-		head.addOrReplaceChild("hat", CubeListBuilder.create(), PartPose.ZERO);
-		anchors.put(DynamicArmorAnchor.BODY, root.addOrReplaceChild("body", CubeListBuilder.create(), PartPose.ZERO));
-		anchors.put(DynamicArmorAnchor.RIGHT_ARM, root.addOrReplaceChild(
-				"right_arm", CubeListBuilder.create(), PartPose.offset(-5.0F, 2.0F, 0.0F)));
-		anchors.put(DynamicArmorAnchor.LEFT_ARM, root.addOrReplaceChild(
-				"left_arm", CubeListBuilder.create(), PartPose.offset(5.0F, 2.0F, 0.0F)));
-		anchors.put(DynamicArmorAnchor.RIGHT_LEG, root.addOrReplaceChild(
-				"right_leg", CubeListBuilder.create(), PartPose.offset(-1.9F, 12.0F, 0.0F)));
-		anchors.put(DynamicArmorAnchor.LEFT_LEG, root.addOrReplaceChild(
-				"left_leg", CubeListBuilder.create(), PartPose.offset(1.9F, 12.0F, 0.0F)));
+	/** The pixels the geometry samples: its own skin, else the item's 64x32 equipped sheet. */
+	private static DynamicPlateExtrusion.Texels sheetTexels(DynamicContentDefinition definition, DynamicArmorGeometry geometry) {
+		if (geometry.skin() != null) return DynamicPlateExtrusion.Texels.of(geometry.skin().texture());
+		if (definition.armorDisplayTexture() == null) return null;
+		return new DynamicPlateExtrusion.Texels(DynamicArmorDisplayTextureSpec.WIDTH, DynamicArmorDisplayTextureSpec.HEIGHT,
+				definition.armorDisplayTexture().argb());
+	}
 
+	static HumanoidModel<HumanoidRenderState> build(DynamicArmorGeometry geometry, DynamicPlateExtrusion.Texels sheet,
+			HumanoidModel<?> selectedModel) {
+		if (geometry.rig() != null) return buildRig(geometry, sheet, selectedModel);
+		// Parts are built here rather than through CubeListBuilder so a thin cut-out part can be an extruded plate.
+		EnumMap<DynamicArmorAnchor, Map<String, ModelPart>> parts = new EnumMap<>(DynamicArmorAnchor.class);
 		for (DynamicArmorGeometryPart part : geometry.parts()) {
-			CubeListBuilder cube = CubeListBuilder.create().texOffs(part.textureU(), part.textureV())
-					.mirror(part.mirror())
-					.addBox(part.x(), part.y(), part.z(), part.width(), part.height(), part.depth(),
-							new CubeDeformation(part.dilation()));
-			anchors.get(part.anchor()).addOrReplaceChild("little_chemistry_" + part.id(), cube,
-					PartPose.offsetAndRotation(part.pivotX(), part.pivotY(), part.pivotZ(),
-							(float) Math.toRadians(part.pitch()), (float) Math.toRadians(part.yaw()),
-							(float) Math.toRadians(part.roll())));
+			ModelPart.Cube vanilla = new ModelPart.Cube(part.textureU(), part.textureV(), part.x(), part.y(), part.z(),
+					part.width(), part.height(), part.depth(), part.dilation(), part.dilation(), part.dilation(),
+					part.mirror(), 64, 32, EnumSet.allOf(Direction.class));
+			ModelPart.Cube cube = DynamicPlateCube.extrude(vanilla, part.textureU(), part.textureV(), part.x(), part.y(),
+					part.z(), part.width(), part.height(), part.depth(), part.dilation(), part.mirror(), 64, 32, sheet);
+			ModelPart child = new ModelPart(List.of(cube), Map.of());
+			child.setInitialPose(PartPose.offsetAndRotation(part.pivotX(), part.pivotY(), part.pivotZ(),
+					(float) Math.toRadians(part.pitch()), (float) Math.toRadians(part.yaw()),
+					(float) Math.toRadians(part.roll())));
+			child.resetPose();
+			parts.computeIfAbsent(part.anchor(), ignored -> new LinkedHashMap<>()).put("little_chemistry_" + part.id(), child);
 		}
-		return new AnchoredArmorModel(LayerDefinition.create(mesh, 64, 32).bakeRoot(), selectedModel, null);
+		Map<String, ModelPart> headChildren = new LinkedHashMap<>(parts.getOrDefault(DynamicArmorAnchor.HEAD, Map.of()));
+		headChildren.put("hat", anchor(Map.of(), PartPose.ZERO));
+		Map<String, ModelPart> rootChildren = new LinkedHashMap<>();
+		rootChildren.put("head", anchor(headChildren, PartPose.ZERO));
+		rootChildren.put("body", anchor(parts.getOrDefault(DynamicArmorAnchor.BODY, Map.of()), PartPose.ZERO));
+		rootChildren.put("right_arm", anchor(parts.getOrDefault(DynamicArmorAnchor.RIGHT_ARM, Map.of()), PartPose.offset(-5, 2, 0)));
+		rootChildren.put("left_arm", anchor(parts.getOrDefault(DynamicArmorAnchor.LEFT_ARM, Map.of()), PartPose.offset(5, 2, 0)));
+		rootChildren.put("right_leg", anchor(parts.getOrDefault(DynamicArmorAnchor.RIGHT_LEG, Map.of()),
+				PartPose.offset(-1.9F, 12, 0)));
+		rootChildren.put("left_leg", anchor(parts.getOrDefault(DynamicArmorAnchor.LEFT_LEG, Map.of()),
+				PartPose.offset(1.9F, 12, 0)));
+		return new AnchoredArmorModel(new ModelPart(List.of(), rootChildren), selectedModel, null);
 	}
 
 	/** Format 2: rig bones become children of the anchor parts, which then copy the wearer's pose every frame. */
-	private static HumanoidModel<HumanoidRenderState> buildRig(DynamicArmorGeometry geometry, HumanoidModel<?> selectedModel) {
+	private static HumanoidModel<HumanoidRenderState> buildRig(DynamicArmorGeometry geometry,
+			DynamicPlateExtrusion.Texels sheet, HumanoidModel<?> selectedModel) {
 		DynamicRigParts rig = DynamicRigParts.build(geometry.rig(), DynamicRigSource.ARMOR,
-				geometry.textureWidth(), geometry.textureHeight());
+				geometry.textureWidth(), geometry.textureHeight(), sheet);
 		Map<String, ModelPart> rootChildren = new LinkedHashMap<>();
 		Map<String, ModelPart> headChildren = new LinkedHashMap<>(anchorChildren(rig, DynamicArmorAnchor.HEAD));
 		headChildren.put("hat", anchor(Map.of(), PartPose.ZERO));

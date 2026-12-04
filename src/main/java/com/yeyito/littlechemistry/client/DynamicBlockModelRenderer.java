@@ -10,8 +10,13 @@ import com.yeyito.littlechemistry.content.DynamicBlockUv;
 import net.minecraft.core.Direction;
 import net.minecraft.util.LightCoordsUtil;
 
-import java.util.Map;
+import com.yeyito.littlechemistry.content.DynamicElementPlates;
+import com.yeyito.littlechemistry.content.DynamicPlateExtrusion;
+
+import java.util.EnumMap;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Draws preset and AI-authored cuboid block models while filtering faces by named texture. */
 final class DynamicBlockModelRenderer {
@@ -24,10 +29,40 @@ final class DynamicBlockModelRenderer {
 		render(shape, model, textureFilter, pose, vertices, faceLight, 0, overlay, north, east, south, west);
 	}
 
-	static void renderElements(List<DynamicBlockModelElement> elements, String textureFilter,
+	/** {@code model} owns the elements' textures. */
+	static void renderElements(DynamicBlockModel model, List<DynamicBlockModelElement> elements, String textureFilter,
 			PoseStack.Pose pose, VertexConsumer vertices, int[] faceLight, int overlay) {
 		for (DynamicBlockModelElement element : elements) {
-			element(element, pose, vertices, faceLight, 0, overlay, textureFilter);
+			element(model, element, pose, vertices, faceLight, 0, overlay, textureFilter);
+		}
+	}
+
+	/** Plates by element identity; elements are immutable and belong to one catalog revision's model. */
+	private static final Map<DynamicBlockModelElement, CachedPlate> PLATES = new IdentityHashMap<>();
+	private static final CachedPlate NO_PLATE = new CachedPlate(null, null);
+
+	private record CachedPlate(DynamicBlockModel model, DynamicPlateExtrusion.Plate<Direction> plate) {
+	}
+
+	private static DynamicPlateExtrusion.Plate<Direction> plate(DynamicBlockModel model, DynamicBlockModelElement element) {
+		if (model == null) return null;
+		synchronized (PLATES) {
+			CachedPlate cached = PLATES.get(element);
+			if (cached == null || cached.model != model) {
+				DynamicPlateExtrusion.Plate<Direction> plate = DynamicElementPlates.plate(element, id -> {
+					var texture = model.findTexture(id);
+					return texture == null ? null : texture.texture();
+				});
+				cached = new CachedPlate(model, plate);
+				PLATES.put(element, cached);
+			}
+			return cached.plate;
+		}
+	}
+
+	static void clear() {
+		synchronized (PLATES) {
+			PLATES.clear();
 		}
 	}
 
@@ -53,7 +88,7 @@ final class DynamicBlockModelRenderer {
 					7, 0, 7, 9, 10, 9, model.faces(), textureFilter);
 			case CUSTOM -> {
 				for (DynamicBlockModelElement element : model.elements()) {
-					element(element, pose, vertices, faceLight, uniformLight, overlay, textureFilter);
+					element(model, element, pose, vertices, faceLight, uniformLight, overlay, textureFilter);
 				}
 			}
 			default -> cuboid(pose, vertices, faceLight, uniformLight, overlay,
@@ -61,17 +96,39 @@ final class DynamicBlockModelRenderer {
 		}
 	}
 
-	/** Rotated elements draw through a copied pose so normals and lighting rotate with them, as in vanilla bakes. */
-	private static void element(DynamicBlockModelElement element, PoseStack.Pose pose, VertexConsumer vertices,
-			int[] faceLight, int uniformLight, int overlay, String textureFilter) {
+	/**
+	 * Rotated elements draw through a copied pose so normals and lighting rotate with them, as in vanilla bakes. A thin
+	 * cut-out element draws as a plate: its broad faces, then per-texel walls instead of its narrow sides.
+	 */
+	private static void element(DynamicBlockModel model, DynamicBlockModelElement element, PoseStack.Pose pose,
+			VertexConsumer vertices, int[] faceLight, int uniformLight, int overlay, String textureFilter) {
 		PoseStack.Pose elementPose = pose;
 		if (element.rotation() != null) {
 			elementPose = pose.copy();
 			elementPose.mulPose(element.rotation().transform());
 		}
+		DynamicPlateExtrusion.Plate<Direction> plate = plate(model, element);
+		Map<Direction, DynamicBlockModelFace> faces = element.faces();
+		if (plate != null) {
+			Map<Direction, DynamicBlockModelFace> kept = new EnumMap<>(Direction.class);
+			for (var face : plate.kept()) kept.put(face.tag(), faces.get(face.tag()));
+			faces = kept;
+		}
 		cuboid(elementPose, vertices, faceLight, uniformLight, overlay,
 				element.fromX(), element.fromY(), element.fromZ(),
-				element.toX(), element.toY(), element.toZ(), element.faces(), textureFilter);
+				element.toX(), element.toY(), element.toZ(), faces, textureFilter);
+		if (plate == null) return;
+		for (DynamicPlateExtrusion.Wall<Direction> wall : plate.walls()) {
+			if (!matches(element.faces().get(wall.source()), textureFilter)) continue;
+			float[] p = wall.positions();
+			float[] n = wall.normal();
+			int light = faceLight == null ? uniformLight
+					: faceLight[Direction.getApproximateNearest(n[0], n[1], n[2]).ordinal()];
+			for (int corner = 0; corner < 4; corner++) {
+				vertex(elementPose, vertices, p[corner * 3] / 16, p[corner * 3 + 1] / 16, p[corner * 3 + 2] / 16,
+						wall.u(), wall.v(), light, overlay, n[0], n[1], n[2]);
+			}
+		}
 	}
 
 	private static void fence(DynamicBlockModel model, String textureFilter, PoseStack.Pose pose,

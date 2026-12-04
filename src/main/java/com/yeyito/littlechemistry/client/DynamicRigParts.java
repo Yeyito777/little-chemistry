@@ -1,5 +1,6 @@
 package com.yeyito.littlechemistry.client;
 
+import com.yeyito.littlechemistry.content.DynamicPlateExtrusion;
 import com.yeyito.littlechemistry.content.DynamicRig;
 import com.yeyito.littlechemistry.content.DynamicRigBone;
 import com.yeyito.littlechemistry.content.DynamicRigCube;
@@ -33,7 +34,7 @@ final class DynamicRigParts {
 	final Map<String, Map<String, ModelPart>> topLevel = new LinkedHashMap<>();
 	private final float[] poseBuffer;
 
-	private DynamicRigParts(DynamicRigPose pose, int textureWidth, int textureHeight) {
+	private DynamicRigParts(DynamicRigPose pose, int textureWidth, int textureHeight, DynamicPlateExtrusion.Texels skin) {
 		this.pose = pose;
 		this.poseBuffer = pose.newPose();
 		List<DynamicRigBone> bones = pose.bones();
@@ -44,7 +45,7 @@ final class DynamicRigParts {
 		for (int index = bones.size() - 1; index >= 0; index--) {
 			DynamicRigBone bone = bones.get(index);
 			List<ModelPart.Cube> cubes = new ArrayList<>(bone.cubes().size());
-			for (DynamicRigCube cube : bone.cubes()) cubes.add(cube(cube, textureWidth, textureHeight));
+			for (DynamicRigCube cube : bone.cubes()) cubes.add(cube(cube, textureWidth, textureHeight, skin));
 			Map<String, ModelPart> ownChildren = reversed(children.get(index));
 			ModelPart part = new ModelPart(cubes, ownChildren);
 			part.setInitialPose(PartPose.offsetAndRotation(bone.pivotX(), bone.pivotY(), bone.pivotZ(),
@@ -58,8 +59,10 @@ final class DynamicRigParts {
 		topLevel.replaceAll((anchor, map) -> reversed(map));
 	}
 
-	static DynamicRigParts build(DynamicRig rig, Set<DynamicRigSource> allowed, int textureWidth, int textureHeight) {
-		return new DynamicRigParts(DynamicRigPose.compile(rig, allowed), textureWidth, textureHeight);
+	/** {@code skin} holds the pixels the rig samples; thin cut-out cubes then become extruded plates. */
+	static DynamicRigParts build(DynamicRig rig, Set<DynamicRigSource> allowed, int textureWidth, int textureHeight,
+			DynamicPlateExtrusion.Texels skin) {
+		return new DynamicRigParts(DynamicRigPose.compile(rig, allowed), textureWidth, textureHeight, skin);
 	}
 
 	/** Model root holding every top-level bone; entity rigs have no anchors. */
@@ -87,7 +90,8 @@ final class DynamicRigParts {
 		}
 	}
 
-	static ModelPart.Cube cube(DynamicRigCube cube, int textureWidth, int textureHeight) {
+	static ModelPart.Cube cube(DynamicRigCube cube, int textureWidth, int textureHeight,
+			DynamicPlateExtrusion.Texels skin) {
 		ModelPart.Cube result = new ModelPart.Cube(cube.u(), cube.v(), cube.x(), cube.y(), cube.z(),
 				cube.width(), cube.height(), cube.depth(), cube.inflate(), cube.inflate(), cube.inflate(),
 				cube.mirror(), textureWidth, textureHeight, EnumSet.allOf(Direction.class));
@@ -100,7 +104,8 @@ final class DynamicRigParts {
 			result.polygons[index] = new ModelPart.Polygon(vertices, uv.u0(), uv.v0(), uv.u1(), uv.v1(),
 					textureWidth, textureHeight, cube.mirror(), entry.getKey().vanilla());
 		}
-		return result;
+		return DynamicPlateCube.extrude(result, cube.u(), cube.v(), cube.x(), cube.y(), cube.z(),
+				cube.width(), cube.height(), cube.depth(), cube.inflate(), cube.mirror(), textureWidth, textureHeight, skin);
 	}
 
 	private static int polygonIndex(DynamicRigFace face) {

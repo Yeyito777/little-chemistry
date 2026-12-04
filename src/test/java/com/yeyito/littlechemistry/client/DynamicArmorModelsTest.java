@@ -27,7 +27,7 @@ final class DynamicArmorModelsTest {
 				head.setPos(2, 3, 4);
 			}
 		};
-		var adult = DynamicArmorModels.build(geometry, selected);
+		var adult = DynamicArmorModels.build(geometry, null, selected);
 
 		assertTrue(adult.head.hasChild("little_chemistry_upper_ring"));
 		assertFalse(adult.head.getChild("little_chemistry_upper_ring").isEmpty());
