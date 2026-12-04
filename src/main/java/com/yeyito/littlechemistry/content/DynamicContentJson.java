@@ -28,11 +28,22 @@ public final class DynamicContentJson {
 	/** Formats 20 and 21 belonged to an abandoned development schema and must be restored from a format-19 backup. */
 	public static final int CURRENT_FORMAT = 28;
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	private static final Gson COMPACT_GSON = new GsonBuilder().create();
 
 	private DynamicContentJson() {
 	}
 
 	public static byte[] encode(UUID serverId, long revision, List<DynamicContentDefinition> definitions) {
+		return encode(serverId, revision, definitions, false);
+	}
+
+	/** The same document without indentation: about half the bytes, for the client sync payload's size limit. */
+	public static byte[] encodeCompact(UUID serverId, long revision, List<DynamicContentDefinition> definitions) {
+		return encode(serverId, revision, definitions, true);
+	}
+
+	private static byte[] encode(UUID serverId, long revision, List<DynamicContentDefinition> definitions,
+			boolean compact) {
 		JsonObject root = new JsonObject();
 		root.addProperty("format", CURRENT_FORMAT);
 		root.addProperty("serverId", serverId.toString());
@@ -40,7 +51,7 @@ public final class DynamicContentJson {
 		JsonArray entries = new JsonArray();
 		definitions.stream().map(DynamicContentJson::encodeDefinition).forEach(entries::add);
 		root.add("definitions", entries);
-		return GSON.toJson(root).getBytes(StandardCharsets.UTF_8);
+		return (compact ? COMPACT_GSON : GSON).toJson(root).getBytes(StandardCharsets.UTF_8);
 	}
 
 	/** Returns the complete canonical persisted representation of one generated definition. */
