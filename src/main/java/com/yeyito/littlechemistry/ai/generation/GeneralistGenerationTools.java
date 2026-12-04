@@ -29,10 +29,6 @@ final class GeneralistGenerationTools {
 	private static final int MAX_TEXT_ARGUMENT = 512 * 1024;
 	private static final int MAX_TOOL_OUTPUT = 80 * 1024;
 	private static final int MAX_WALK_FILES = 50_000;
-	/*
-	 * Model texture I/O is intentionally text-only. Keep raster viewers out of this list: references and derived armor
-	 * mappings must use the exact palette/rows representation generated code authors.
-	 */
 	private static final Set<String> NAMES = Set.of(
 			"bash", "read", "read_texture", "read_entity_reference",
 			"grep", "glob", "write", "edit", "patch", "verify");
@@ -60,9 +56,9 @@ final class GeneralistGenerationTools {
 		tools.add(tool("read", "Read a UTF-8 text file with line numbers. Runtime class-source paths under reference/classes are materialized on demand; use read_texture instead for texture JSON.",
 				objectSchema(new String[] {"path"}, property("path", stringSchema(1, 1_024)),
 						property("offset", integerSchema(1, 1_000_000)), property("limit", integerSchema(1, 2_000)))));
-		tools.add(tool("read_texture", "Read one installed texture reference as exact textual RRGGBBAA palette entries and hexadecimal pixel-index rows. This is the same indexed format generated textures must author; no PNG or vision input is sent.",
-				objectSchema(new String[] {"path"}, property("path", stringSchema(1, 1_024)))));
-		tools.add(tool("read_entity_reference", "Pair one installed entity texture with a native model factory and translate its CubeListBuilder cuboids, inherited pivots/rotations, and exact per-face UV rectangles into Little Chemistry's 0-16 generated model/UV conventions. Texture pixels remain text-only palette/rows data.",
+		tools.add(tool("read_texture", "Export one installed texture as a PNG (plus an enlarged copy) to Read; rows=true also returns palette/rows text.",
+				objectSchema(new String[] {"path"}, property("path", stringSchema(1, 1_024)), property("rows", booleanSchema()))));
+		tools.add(tool("read_entity_reference", "Pair one installed entity texture with a native model factory and translate its CubeListBuilder cuboids, inherited pivots/rotations, and exact per-face UV rectangles into Little Chemistry's 0-16 generated model/UV conventions. The texture is exported as a PNG to Read.",
 				objectSchema(new String[] {"texture_path", "model_class", "factory_method"},
 						property("texture_path", stringSchema(1, 1_024)),
 						property("model_class", stringSchema(1, 512)),
@@ -96,6 +92,12 @@ final class GeneralistGenerationTools {
 						+ "hook target without attaching it), and validate all request and runtime requirements. On success the "
 						+ "result is staged and your job is complete. Fix every diagnostic and call verify again until it succeeds.",
 				objectSchema(new String[0]), 600_000));
+		tools.add(com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent.tool("preview",
+				"Compile and run the factory like verify (without validating or staging) and render what it builds to "
+						+ "PNG sheets under preview/: icon, placed block from four angles and its state variants, entity "
+						+ "front/side/back/three-quarter at real size, armor on a player-sized mannequin, particle frames. "
+						+ "Read the returned files to see the result.",
+				objectSchema(new String[0]), 300_000));
 		tools.add(com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent.tool("contract",
 				"After writing .littlechemistry/result.json, returns the focused authoring contract for the selected result "
 						+ "kind (plus native entity references for entities). Call it once before authoring source.",
@@ -106,17 +108,19 @@ final class GeneralistGenerationTools {
 						+ "or com.yeyito.littlechemistry.live.Live. Search reference/classes/INDEX.txt for names.",
 				objectSchema(new String[] {"class"}, property("class", stringSchema(1, 512))), 120_000));
 		tools.add(com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent.tool("read_texture",
-				"Read one installed texture reference (a reference/vanilla/...json path from reference/vanilla/TEXTURES.txt) "
-						+ "as exact RRGGBBAA palette entries and hexadecimal pixel-index rows, the same format generated textures "
-						+ "author.",
-				objectSchema(new String[] {"path"}, property("path", stringSchema(1, 1_024))), 60_000));
+				"Export one installed texture (a reference/vanilla/... path from reference/vanilla/TEXTURES.txt) as a PNG in "
+						+ "the workspace, plus an enlarged copy when small, and return their paths to Read. rows=true also "
+						+ "returns it as RRGGBBAA palette plus hexadecimal rows.",
+				objectSchema(new String[] {"path"}, property("path", stringSchema(1, 1_024)),
+						property("rows", booleanSchema())), 60_000));
 		tools.add(com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent.tool("read_entity_reference",
 				"Pair one installed entity texture with a native model factory and translate its CubeListBuilder cuboids, "
-						+ "pivots/rotations, and per-face UV rectangles into Little Chemistry's 0-16 generated model/UV conventions.",
+						+ "pivots/rotations, and per-face UV rectangles into Little Chemistry's 0-16 generated model/UV conventions. "
+						+ "The texture is exported as a PNG to Read; rows=true also returns its palette/rows text.",
 				objectSchema(new String[] {"texture_path", "model_class", "factory_method"},
 						property("texture_path", stringSchema(1, 1_024)),
 						property("model_class", stringSchema(1, 512)),
-						property("factory_method", stringSchema(1, 128))), 120_000));
+						property("factory_method", stringSchema(1, 128)), property("rows", booleanSchema())), 120_000));
 		return tools;
 	}
 
@@ -126,6 +130,7 @@ final class GeneralistGenerationTools {
 			return switch (name) {
 				case "contract" -> contract();
 				case "class_source" -> classSource(arguments);
+				case "preview" -> preview(arguments);
 				case "verify", "read_texture", "read_entity_reference" -> execute(name, arguments);
 				default -> failure("UNKNOWN_TOOL", "Unknown Little Chemistry tool: " + name);
 			};
@@ -187,6 +192,32 @@ final class GeneralistGenerationTools {
 		paths.addProperty("behavior", files.get(1));
 		output.add("sourceFiles", paths);
 		output.addProperty("signatures", ApiDigest.forResult(choice.kind(), choice.capability(), choice.type()));
+	}
+
+	private ToolResult preview(JsonObject arguments) throws Exception {
+		requireOnly(arguments);
+		long start = System.nanoTime();
+		com.yeyito.littlechemistry.content.GeneratedContentSpec content;
+		try {
+			content = WorkspaceGenerationVerifier.buildForPreview(workspace, request);
+		} catch (Exception error) {
+			return failure("PREVIEW_FAILED", verificationMessage(error));
+		}
+		List<com.yeyito.littlechemistry.ai.preview.ContentPreview.Sheet> sheets =
+				com.yeyito.littlechemistry.ai.preview.ContentPreview.write(content, workspace.root().resolve("preview"));
+		JsonObject output = success();
+		JsonArray files = new JsonArray();
+		for (var sheet : sheets) {
+			JsonObject file = new JsonObject();
+			file.addProperty("path", "preview/" + sheet.file());
+			file.addProperty("shows", sheet.shows());
+			files.add(file);
+		}
+		output.add("files", files);
+		output.addProperty("renderMs", (System.nanoTime() - start) / 1_000_000);
+		output.addProperty("next", sheets.isEmpty() ? "The factory built nothing visual to preview."
+				: "Read each file to see it; fix what looks wrong, then preview again or verify.");
+		return new ToolResult(output, null);
 	}
 
 	private ToolResult classSource(JsonObject arguments) throws IOException {
@@ -387,26 +418,33 @@ final class GeneralistGenerationTools {
 	}
 
 	private ToolResult readTexture(JsonObject arguments) throws IOException {
-		requireOnly(arguments, "path");
+		requireOnly(arguments, "path", "rows");
 		String relative = requiredString(arguments, "path");
+		if (relative.endsWith(".png")) relative = relative.substring(0, relative.length() - 4) + ".json";
 		String canonical = canonicalTextureReference(relative);
-		workspace.materializeReference(canonical);
-		String encoded = Files.readString(workspace.resolve(canonical), StandardCharsets.UTF_8);
+		String nested = canonical.substring("reference/vanilla/".length());
+		java.awt.image.BufferedImage image = MinecraftReferenceExporter.image(nested);
+		String base = canonical.substring(0, canonical.length() - ".json".length());
+		String view = ReferencePngs.write(workspace.root(), base, image.getWidth(), image.getHeight(),
+				ReferencePngs.argb(image));
 		JsonObject output = success();
-		output.addProperty("path", canonical);
-		JsonObject texture = JsonParser.parseString(encoded).getAsJsonObject();
-		// Parse through the same record generated Java uses, preserving the hard text-only representation boundary.
-		validateIndexedTextureReference(texture);
-		for (var entry : texture.entrySet()) output.add(entry.getKey(), entry.getValue().deepCopy());
-		output.addProperty("representation", "text-only indexed texture: RRGGBBAA palette plus hexadecimal rows; "
-				+ "large sources are coordinate-labelled tiles in that same format");
-		output.addProperty("javaAuthoringHint", "Reuse the closest palette/row silhouette directly in "
-				+ "DynamicTextureSpec, then make deliberate ingredient-specific pixel edits instead of redrawing from memory.");
+		output.addProperty("png", base + ".png");
+		output.addProperty("view", view);
+		output.addProperty("width", image.getWidth());
+		output.addProperty("height", image.getHeight());
+		output.addProperty("next", "Read " + view + " to see it.");
+		if (arguments.has("rows") && arguments.get("rows").getAsBoolean()) {
+			workspace.materializeReference(canonical);
+			JsonObject texture = JsonParser.parseString(Files.readString(workspace.resolve(canonical),
+					StandardCharsets.UTF_8)).getAsJsonObject();
+			validateIndexedTextureReference(texture);
+			output.add("indexed", texture);
+		}
 		return new ToolResult(output, null);
 	}
 
 	private ToolResult readEntityReference(JsonObject arguments) throws IOException {
-		requireOnly(arguments, "texture_path", "model_class", "factory_method");
+		requireOnly(arguments, "texture_path", "model_class", "factory_method", "rows");
 		String texturePath = canonicalTextureReference(requiredString(arguments, "texture_path"));
 		String modelClass = requiredString(arguments, "model_class");
 		String factoryMethod = requiredString(arguments, "factory_method");
@@ -428,11 +466,16 @@ final class GeneralistGenerationTools {
 		validateIndexedTextureReference(texture);
 		JsonObject output = success();
 		output.addProperty("texturePath", texturePath);
-		output.add("texture", texture.deepCopy());
+		java.awt.image.BufferedImage image = MinecraftReferenceExporter.image(
+				texturePath.substring("reference/vanilla/".length()));
+		String base = texturePath.substring(0, texturePath.length() - ".json".length());
+		output.addProperty("texturePng", ReferencePngs.write(workspace.root(), base, image.getWidth(), image.getHeight(),
+				ReferencePngs.argb(image)));
+		if (arguments.has("rows") && arguments.get("rows").getAsBoolean()) output.add("texture", texture.deepCopy());
 		output.add("nativeModel", NativeEntityModelReference.translate(modelClass, factoryMethod,
 				Files.readString(sourcePath, StandardCharsets.UTF_8), texture));
-		output.addProperty("representation", "text-only native entity reference: exact indexed texture pixels plus "
-				+ "cuboids, pivots, rotations, and per-face pixel/normalized UV rectangles");
+		output.addProperty("representation", "native entity reference: cuboids, pivots, rotations, and per-face "
+				+ "pixel/normalized UV rectangles on the texture in texturePng");
 		output.addProperty("authoringFreedom", "Use this as faithful source material. Generated content may preserve, "
 				+ "simplify, extend, or replace the native geometry and texture rather than being forced to clone it.");
 		return new ToolResult(output, null);
@@ -815,11 +858,7 @@ final class GeneralistGenerationTools {
 		return schema;
 	}
 
-	/**
-	 * Generation tool results are deliberately text-only. In particular, do not add image/data-URL fields here: every
-	 * texture the model studies must cross the model boundary as the same RRGGBBAA palette plus hexadecimal rows that it
-	 * authors in generated Java. This keeps reference inspection and authored output in one exact representation.
-	 */
+	/** Tool results are JSON text; images reach the model as PNG files it Reads (read_texture, preview). */
 	record ToolResult(JsonObject output, WorkspaceGenerationVerifier.VerifiedGeneration verified,
 			com.yeyito.littlechemistry.crafting.WorkstationRecipeRejection rejection) {
 		ToolResult(JsonObject output, WorkspaceGenerationVerifier.VerifiedGeneration verified) {

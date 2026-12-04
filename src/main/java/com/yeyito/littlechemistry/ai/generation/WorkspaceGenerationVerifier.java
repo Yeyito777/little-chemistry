@@ -21,6 +21,7 @@ import com.yeyito.littlechemistry.content.DynamicParticleDefinition;
 import com.yeyito.littlechemistry.content.DynamicParticleFrame;
 import com.yeyito.littlechemistry.content.DynamicTextureAsset;
 import com.yeyito.littlechemistry.content.DynamicTextureSpec;
+import com.yeyito.littlechemistry.content.DynamicTexturePngSource;
 import com.yeyito.littlechemistry.content.DynamicWorkstationRecipeDataSchema;
 import com.yeyito.littlechemistry.content.DynamicWorkstationSlotIcon;
 import com.yeyito.littlechemistry.content.GeneratedContentSpec;
@@ -43,6 +44,7 @@ import java.util.regex.Pattern;
 /** The single build boundary: compile ordinary world source and validate the returned runtime definition. */
 final class WorkspaceGenerationVerifier {
 	private static final long MAX_SOURCE_BYTES = 4L * 1024L * 1024L;
+	static final int MAX_MODEL_TEXTURE_PIXELS = 65_536;
 	private static final Pattern WORKSTATION_POLICY_DIRECTIVE = Pattern.compile(
 			"(?i)(?:^|[.!?;:,]\\s+|[\\r\\n]+\\s*)(?:[-*]\\s+)?"
 					+ "(?:you\\b|act\\b|create\\b|generate\\b|return\\b|set\\b|write\\b|"
@@ -57,6 +59,21 @@ final class WorkspaceGenerationVerifier {
 	}
 
 	static VerifiedGeneration verify(GenerationWorkspace workspace, GenerationRequest request) throws Exception {
+		return build(workspace, request, true);
+	}
+
+	/**
+	 * Compiles and runs the factory exactly as {@link #verify} does, but skips result validation and never keeps the
+	 * snapshot, so {@code preview} can render work in progress.
+	 */
+	static GeneratedContentSpec buildForPreview(GenerationWorkspace workspace, GenerationRequest request) throws Exception {
+		VerifiedGeneration built = build(workspace, request, false);
+		workspace.deleteSnapshot(built.sourceSnapshot());
+		return built.content();
+	}
+
+	private static VerifiedGeneration build(GenerationWorkspace workspace, GenerationRequest request, boolean validate)
+			throws Exception {
 		if (readRejection(workspace, request) != null) {
 			throw new IllegalArgumentException("A workstation recipe rejection is terminal and does not compile source");
 		}
@@ -126,19 +143,25 @@ final class WorkspaceGenerationVerifier {
 			GeneratedContentSpec generated = null;
 			if (compiledFactory != null) {
 				var factory = compiledFactory;
-				var built = com.yeyito.littlechemistry.content.ValidationProblems.collect(
-						() -> factory.instantiate().create(checkedSource));
-				problems.addAll(built.problems());
+				var built = com.yeyito.littlechemistry.content.ValidationProblems.collect(() -> {
+					GeneratedContentFactory instance = factory.instantiate();
+					return DynamicTexturePngSource.with(snapshot, () -> instance.create(checkedSource));
+				});
+				// Preview renders work in progress: only problems that stop the content from being built block it.
+				if (validate) problems.addAll(built.problems());
 				if (built.failure() != null) {
 					problems.add("Generated factory failed while constructing content: " + safeMessage(built.failure()));
+				} else if (built.value() == null) {
+					problems.add("Generated factory returned null");
 				}
 				generated = built.value();
 			}
-			if (generated != null) {
+			if (generated != null && validate) {
 				GeneratedContentSpec content = generated;
 				Selection chosen = selection;
 				var checked = com.yeyito.littlechemistry.content.ValidationProblems.collect(() -> {
 					validateResult(chosen, content, checkedSource);
+					validateCatalogRoom(content);
 					return content;
 				});
 				problems.addAll(checked.problems());
@@ -686,6 +709,46 @@ final class WorkspaceGenerationVerifier {
 		};
 	}
 
+	/**
+	 * Every client receives the whole catalog, so its size is bounded. Checking here, with an upper estimate of what
+	 * this definition adds, lets the agent shrink it instead of losing a verified invention at commit.
+	 */
+	static void validateCatalogRoom(GeneratedContentSpec generated) {
+		DynamicContentManager manager = DynamicContentManager.active();
+		if (manager == null) return;
+		long current = manager.catalogBytes();
+		long added = estimatedCatalogBytes(generated);
+		if (current + added > DynamicContentManager.MAX_CATALOG_BYTES) {
+			throw new IllegalArgumentException("This content adds about " + added / 1024 + " KB to the world catalog, which "
+					+ "is " + current / 1024 + " KB of its " + DynamicContentManager.MAX_CATALOG_BYTES / 1024 + " KB limit: "
+					+ "shrink the behavior source and textures");
+		}
+	}
+
+	static long estimatedCatalogBytes(GeneratedContentSpec generated) {
+		long total = 16_384 + new com.google.gson.Gson().toJson(generated.behaviorSource()).length();
+		List<DynamicTextureSpec> textures = new java.util.ArrayList<>();
+		if (generated.texture() != null) textures.add(generated.texture());
+		generated.itemVisuals().states().forEach(state -> textures.add(state.texture()));
+		if (generated.blockModel() != null) {
+			generated.blockModel().textures().forEach(texture -> textures.add(texture.texture()));
+			total += 600L * generated.blockModel().elements().size();
+		}
+		if (generated.entityModel() != null) {
+			generated.entityModel().textures().forEach(texture -> textures.add(texture.texture()));
+			total += 600L * generated.entityModel().elements().size();
+		}
+		for (DynamicParticleDefinition particle : generated.customParticles()) {
+			particle.frames().forEach(frame -> textures.add(frame.texture()));
+		}
+		for (DynamicTextureSpec texture : textures) {
+			total += 100 + 12L * texture.palette().size();
+			for (String row : texture.rows()) total += row.length() + 3;
+		}
+		if (generated.armorDisplayTexture() != null) total += 64L * 32 * 2 + 4_096;
+		return total;
+	}
+
 	private static void validateIcon(DynamicTextureSpec texture) {
 		texture.requireDimensions(16, 16);
 		texture.requireBinaryAlpha();
@@ -696,12 +759,19 @@ final class WorkspaceGenerationVerifier {
 		for (DynamicBlockTexture texture : textures) {
 			DynamicTextureSpec specification = texture.texture();
 			totalPixels += specification.width() * specification.height();
-			String actual = DynamicTextureAsset.sha256(specification.renderPng());
+			byte[] png = specification.renderPng();
+			if (png.length > DynamicTextureAsset.MAX_ENCODED_BYTES) {
+				throw new IllegalArgumentException("Model texture '" + texture.id() + "' encodes to more than 256 KB");
+			}
+			String actual = DynamicTextureAsset.sha256(png);
 			if (!actual.equals(texture.hash())) {
 				throw new IllegalArgumentException("Model texture '" + texture.id() + "' has a stale texture hash");
 			}
 		}
-		if (totalPixels > 16_384) throw new IllegalArgumentException("Model textures exceed the 16,384-pixel budget");
+		// One 256x256 skin, or several smaller sheets; bounds the synchronized catalog per definition.
+		if (totalPixels > MAX_MODEL_TEXTURE_PIXELS) {
+			throw new IllegalArgumentException("Model textures exceed the " + MAX_MODEL_TEXTURE_PIXELS + "-pixel budget");
+		}
 	}
 
 	private static void validateBlockVisuals(DynamicBlockModel model, DynamicBlockShape shape) {
@@ -726,10 +796,7 @@ final class WorkspaceGenerationVerifier {
 	}
 
 	private static boolean hasTransparentPixel(DynamicTextureSpec texture) {
-		for (String row : texture.rows()) for (int x = 0; x < row.length(); x++) {
-			String color = texture.palette().get(Character.digit(row.charAt(x), 16));
-			if (color.regionMatches(true, 6, "00", 0, 2)) return true;
-		}
+		for (int pixel : texture.argb()) if ((pixel >>> 24) == 0) return true;
 		return false;
 	}
 
