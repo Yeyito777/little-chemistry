@@ -54,8 +54,12 @@ public final class DynamicBehaviorCompiler {
 				StandardJavaFileManager standardFiles = compiler.getStandardFileManager(
 						diagnostics, Locale.ROOT, StandardCharsets.UTF_8)) {
 			configureClassPath(standardFiles);
-			SourceFile compilationUnit = new SourceFile(normalized);
-			MemoryFileManager files = new MemoryFileManager(standardFiles, compilationUnit);
+			List<SourceFile> units = new ArrayList<>();
+			units.add(new SourceFile(GENERATED_CLASS_NAME + ".java", DynamicBehaviorSource.behaviorPart(normalized)));
+			for (DynamicBehaviorSource.HelperUnit helper : DynamicBehaviorSource.helperUnits(normalized)) {
+				units.add(new SourceFile(helper.path(), helper.source()));
+			}
+			MemoryFileManager files = new MemoryFileManager(standardFiles, units);
 			List<String> options = List.of(
 					"--release", "25",
 					"-proc:none",
@@ -68,7 +72,7 @@ public final class DynamicBehaviorCompiler {
 					diagnostics,
 					options,
 					null,
-					List.of(compilationUnit)
+					units
 			).call());
 			if (!succeeded) {
 				throw new IllegalArgumentException(compilationFailure(diagnostics.getDiagnostics(), compilerOutput));
@@ -206,6 +210,8 @@ public final class DynamicBehaviorCompiler {
 				.limit(20)
 				.forEach(diagnostic -> {
 					message.append(System.lineSeparator());
+					String unit = originatingFile(diagnostic);
+					if (unit.startsWith("helpers/")) message.append(unit).append(' ');
 					if (diagnostic.getLineNumber() >= 0) {
 						message.append("Line ").append(diagnostic.getLineNumber());
 						if (diagnostic.getColumnNumber() >= 0) {
@@ -221,6 +227,18 @@ public final class DynamicBehaviorCompiler {
 			message.append(System.lineSeparator()).append(rawOutput);
 		}
 		return message.toString();
+	}
+
+	/** ECJ gives no JavaFileObject for in-memory units, but its diagnostic keeps the unit name (helpers/x/Y.java). */
+	private static String originatingFile(Diagnostic<?> diagnostic) {
+		try {
+			java.lang.reflect.Field field = diagnostic.getClass().getDeclaredField("val$originatingFileName");
+			field.setAccessible(true);
+			char[] name = (char[]) field.get(diagnostic);
+			return name == null ? "" : new String(name);
+		} catch (ReflectiveOperationException | RuntimeException unavailable) {
+			return ""; // The line numbers are still reported.
+		}
 	}
 
 	private static void validateCapabilities(String source, Class<?> generated) {
@@ -245,9 +263,10 @@ public final class DynamicBehaviorCompiler {
 						+ capability.interfaceName());
 			}
 		}
-		if (WorkstationBehavior.class.isAssignableFrom(generated) && generated.getDeclaredFields().length != 0) {
-			throw new IllegalArgumentException(GENERATED_CLASS_NAME
-					+ " must not declare fields when implementing workstation capabilities; use DynamicWorkstationContext state");
+		if (WorkstationBehavior.class.isAssignableFrom(generated) && hasMutableFields(generated)) {
+			throw new IllegalArgumentException(GENERATED_CLASS_NAME + " may only declare static final primitive or String "
+					+ "constants when implementing workstation capabilities: one instance serves every placed workstation, so "
+					+ "keep state in DynamicWorkstationContext");
 		}
 		boolean entityBehavior = EntitySpawnedBehavior.class.isAssignableFrom(generated)
 				|| EntityTickBehavior.class.isAssignableFrom(generated)
@@ -255,10 +274,22 @@ public final class DynamicBehaviorCompiler {
 				|| EntityHurtBehavior.class.isAssignableFrom(generated)
 				|| EntityAttackBehavior.class.isAssignableFrom(generated)
 				|| EntityDeathBehavior.class.isAssignableFrom(generated);
-		if (entityBehavior && generated.getDeclaredFields().length != 0) {
-			throw new IllegalArgumentException(GENERATED_CLASS_NAME
-					+ " must not declare fields when implementing entity capabilities; use DynamicEntityState");
+		if (entityBehavior && hasMutableFields(generated)) {
+			throw new IllegalArgumentException(GENERATED_CLASS_NAME + " may only declare static final primitive or String "
+					+ "constants when implementing entity capabilities: one instance serves every entity, so keep state in "
+					+ "DynamicEntityState");
 		}
+	}
+
+	/**
+	 * Primitive and String constants are shared safely; any other field (including a static final map) would be state
+	 * shared by every block or entity of this kind.
+	 */
+	private static boolean hasMutableFields(Class<?> generated) {
+		return Arrays.stream(generated.getDeclaredFields()).anyMatch(field -> !field.isSynthetic()
+				&& !(java.lang.reflect.Modifier.isStatic(field.getModifiers())
+						&& java.lang.reflect.Modifier.isFinal(field.getModifiers())
+						&& (field.getType().isPrimitive() || field.getType() == String.class)));
 	}
 
 	private static String normalize(String source) {
@@ -271,7 +302,7 @@ public final class DynamicBehaviorCompiler {
 			throw new IllegalArgumentException("Behavior source is " + normalized.length() + " characters; the limit is "
 					+ MAX_SOURCE_CHARS);
 		}
-		Matcher declaredPackage = PACKAGE_DECLARATION.matcher(normalized);
+		Matcher declaredPackage = PACKAGE_DECLARATION.matcher(DynamicBehaviorSource.behaviorPart(normalized));
 		if (declaredPackage.find()) {
 			throw new IllegalArgumentException(GENERATED_CLASS_NAME + " must be in the default package: remove `"
 					+ declaredPackage.group().strip() + "`");
@@ -301,10 +332,12 @@ public final class DynamicBehaviorCompiler {
 	}
 
 	private static final class SourceFile extends SimpleJavaFileObject {
+		private final String path;
 		private final String source;
 
-		private SourceFile(String source) {
-			super(URI.create("string:///" + GENERATED_CLASS_NAME + Kind.SOURCE.extension), Kind.SOURCE);
+		private SourceFile(String path, String source) {
+			super(URI.create("string:///" + path), Kind.SOURCE);
+			this.path = path;
 			this.source = source;
 		}
 
@@ -315,7 +348,7 @@ public final class DynamicBehaviorCompiler {
 
 		@Override
 		public String getName() {
-			return GENERATED_CLASS_NAME + Kind.SOURCE.extension;
+			return path;
 		}
 	}
 
@@ -337,12 +370,12 @@ public final class DynamicBehaviorCompiler {
 	}
 
 	private static final class MemoryFileManager extends RuntimeClassPathFileManager {
-		private final SourceFile source;
+		private final List<SourceFile> sources;
 		private final Map<String, ClassFile> outputs = new TreeMap<>();
 
-		private MemoryFileManager(StandardJavaFileManager fileManager, SourceFile source) {
+		private MemoryFileManager(StandardJavaFileManager fileManager, List<SourceFile> sources) {
 			super(fileManager);
-			this.source = source;
+			this.sources = sources;
 		}
 
 		@Override
@@ -352,7 +385,7 @@ public final class DynamicBehaviorCompiler {
 
 		@Override
 		public boolean contains(Location location, FileObject file) throws IOException {
-			if (location == StandardLocation.SOURCE_PATH && file == source) return true;
+			if (location == StandardLocation.SOURCE_PATH && sources.contains(file)) return true;
 			return super.contains(location, file);
 		}
 
@@ -362,8 +395,10 @@ public final class DynamicBehaviorCompiler {
 			if (kind != JavaFileObject.Kind.CLASS) {
 				throw new IllegalArgumentException("Unexpected compiler output kind: " + kind);
 			}
-			ClassFile output = new ClassFile(className);
-			outputs.put(className, output);
+			// ECJ names packaged outputs with slashes (helpers/x/Name); class loading needs binary names.
+			String binaryName = className.replace('/', '.');
+			ClassFile output = new ClassFile(binaryName);
+			outputs.put(binaryName, output);
 			return output;
 		}
 

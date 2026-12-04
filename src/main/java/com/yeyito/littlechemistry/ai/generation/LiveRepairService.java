@@ -315,7 +315,8 @@ public final class LiveRepairService {
 			Path file = workspace.root().resolve(behaviorPath);
 			if (!Files.isRegularFile(file)) return ExocortexAgent.ToolOutput.error("Missing " + behaviorPath);
 			DynamicBehaviorCompiler.Compiled compiled = checkReplacement(definition,
-					workspace.compileBehavior(Files.readString(file, StandardCharsets.UTF_8)));
+					workspace.compileBehavior(workspace.bundleHelpers(
+							Files.readString(file, StandardCharsets.UTF_8), workspace.root())));
 			requireKeptCapabilities(definition.behaviorSource(), compiled.source());
 			staged.set(compiled);
 			JsonObject output = new JsonObject();

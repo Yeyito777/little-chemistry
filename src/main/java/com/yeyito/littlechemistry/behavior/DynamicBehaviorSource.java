@@ -80,7 +80,50 @@ public final class DynamicBehaviorSource {
 	/** Returns the callback capabilities explicitly selected in the generated class declaration. */
 	public static Set<DynamicBehaviorCapability> capabilities(String source) {
 		if (source == null || source.isBlank()) return Set.of();
-		return CAPABILITY_CACHE.computeIfAbsent(source, DynamicBehaviorSource::inspectCapabilities);
+		return CAPABILITY_CACHE.computeIfAbsent(behaviorPart(source), DynamicBehaviorSource::inspectCapabilities);
+	}
+
+	/**
+	 * Helper classes a behavior imports from {@code helpers/} travel inside its stored source, each after one marker line
+	 * naming its file, so every client compiles exactly what the server verified and inventions can share code.
+	 */
+	public static final String HELPER_MARKER = "//// little-chemistry helper: ";
+	private static final Pattern HELPER_PATH = Pattern.compile(
+			"helpers/[a-z0-9_]+/(?:[A-Za-z0-9_$]+/)*[A-Za-z_$][A-Za-z0-9_$]*\\.java");
+
+	public record HelperUnit(String path, String source) {
+		public HelperUnit {
+			if (path == null || !HELPER_PATH.matcher(path).matches()) {
+				throw new IllegalArgumentException("Helper path must look like helpers/<id>/Name.java: " + path);
+			}
+		}
+	}
+
+	/** The {@code GeneratedBehaviorImpl} unit alone, without bundled helpers. */
+	public static String behaviorPart(String source) {
+		if (source == null) return null;
+		int marker = source.startsWith(HELPER_MARKER) ? 0 : source.indexOf("\n" + HELPER_MARKER);
+		return marker < 0 ? source : source.substring(0, marker).strip();
+	}
+
+	public static List<HelperUnit> helperUnits(String source) {
+		List<HelperUnit> units = new ArrayList<>();
+		if (source == null) return units;
+		String[] parts = source.split("(?m)^" + Pattern.quote(HELPER_MARKER), -1);
+		for (int index = 1; index < parts.length; index++) {
+			int lineEnd = parts[index].indexOf('\n');
+			String path = (lineEnd < 0 ? parts[index] : parts[index].substring(0, lineEnd)).strip();
+			units.add(new HelperUnit(path, lineEnd < 0 ? "" : parts[index].substring(lineEnd + 1).strip()));
+		}
+		return units;
+	}
+
+	public static String bundle(String behavior, List<HelperUnit> helpers) {
+		StringBuilder bundled = new StringBuilder(behaviorPart(behavior).strip());
+		for (HelperUnit helper : helpers) {
+			bundled.append("\n\n").append(HELPER_MARKER).append(helper.path()).append('\n').append(helper.source().strip());
+		}
+		return bundled.toString();
 	}
 
 	/**

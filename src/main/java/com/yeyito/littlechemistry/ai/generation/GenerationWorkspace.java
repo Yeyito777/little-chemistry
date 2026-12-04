@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorCompiler;
+import com.yeyito.littlechemistry.behavior.DynamicBehaviorSource;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentJson;
@@ -26,6 +27,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** A real, isolated coding workspace backed by one world's persistent generated-mod source tree. */
@@ -114,12 +116,47 @@ public final class GenerationWorkspace implements AutoCloseable {
 		}
 		// The catalog's behavior source is canonical; the published file may predate a previous repair.
 		writeText(jobRoot.resolve(category).resolve(definition.name()).resolve("GeneratedBehaviorImpl.java"),
-				definition.behaviorSource() + "\n");
+				DynamicBehaviorSource.behaviorPart(definition.behaviorSource()) + "\n");
 		return new GenerationWorkspace(worldRoot, jobRoot, referenceRoot, "repair-" + UUID.randomUUID());
 	}
 
 	Path root() {
 		return jobRoot;
+	}
+
+	/**
+	 * Bundles the {@code helpers.<id>} classes a behavior imports (its own under {@code moduleRoot}, or an ingredient's
+	 * under {@code existing/}), transitively, into the behavior source that is compiled and stored.
+	 */
+	String bundleHelpers(String behavior, Path moduleRoot) throws IOException {
+		Pattern reference = Pattern.compile("\\bhelpers\\.([a-z0-9_]+)\\b");
+		Pattern declaration = Pattern.compile("(?m)^\\s*package\\s+([A-Za-z_$][A-Za-z0-9_$.]*)\\s*;");
+		List<DynamicBehaviorSource.HelperUnit> units = new ArrayList<>();
+		Set<String> seen = new java.util.HashSet<>();
+		java.util.ArrayDeque<String> texts = new java.util.ArrayDeque<>(List.of(behavior));
+		while (!texts.isEmpty()) {
+			Matcher matcher = reference.matcher(texts.removeFirst());
+			while (matcher.find()) {
+				String id = matcher.group(1);
+				if (!seen.add(id)) continue;
+				for (Path root : List.of(moduleRoot, existingRoot())) {
+					Path directory = root.resolve("helpers").resolve(id);
+					if (!Files.isDirectory(directory)) continue;
+					try (var files = Files.list(directory)) {
+						for (Path file : files.filter(path -> path.toString().endsWith(".java")).sorted().toList()) {
+							String text = Files.readString(file, StandardCharsets.UTF_8);
+							var declared = declaration.matcher(text);
+							if (!declared.find() || !declared.group(1).equals("helpers." + id)) continue;
+							units.add(new DynamicBehaviorSource.HelperUnit(
+									"helpers/" + id + "/" + file.getFileName(), text));
+							texts.add(text);
+						}
+					}
+					break;
+				}
+			}
+		}
+		return units.isEmpty() ? behavior : DynamicBehaviorSource.bundle(behavior, units);
 	}
 
 	Path worldRoot() {
@@ -474,7 +511,12 @@ public final class GenerationWorkspace implements AutoCloseable {
 			workstation.add("recipePolicy", workstation.remove("recipeSystemPrompt"));
 		}
 		writeText(content.resolve("definition.json"), GSON.toJson(canonical));
-		writeText(content.resolve("GeneratedBehaviorImpl.java"), definition.behaviorSource() + "\n");
+		writeText(content.resolve("GeneratedBehaviorImpl.java"),
+				DynamicBehaviorSource.behaviorPart(definition.behaviorSource()) + "\n");
+		for (DynamicBehaviorSource.HelperUnit helper : DynamicBehaviorSource.helperUnits(definition.behaviorSource())) {
+			Path file = worldRoot.resolve(helper.path()).normalize();
+			if (file.startsWith(worldRoot.resolve("helpers")) && !Files.exists(file)) writeText(file, helper.source() + "\n");
+		}
 
 		JsonObject textures = new JsonObject();
 		if (canonical.has("texture")) textures.add("inventory", canonical.get("texture").deepCopy());

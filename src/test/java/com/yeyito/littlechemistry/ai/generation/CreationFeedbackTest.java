@@ -120,6 +120,41 @@ final class CreationFeedbackTest {
 		assertTrue(ApiDigest.live().contains("interface Live {"));
 	}
 
+	@Test
+	void behaviorsBundleTheirOwnAndIngredientHelpersTransitively() throws Exception {
+		Path job = temporaryDirectory.resolve("job");
+		try (GenerationWorkspace workspace = GenerationWorkspace.testing(temporaryDirectory.resolve("world"), job)) {
+			Path own = job.resolve("helpers/iron_buckler");
+			Files.createDirectories(own);
+			Files.writeString(own.resolve("Guard.java"), """
+					package helpers.iron_buckler;
+					public final class Guard { public static double cut(double d) { return helpers.oak_buckler.ShieldMath.reduce(d); } }
+					""");
+			Path ingredient = workspace.existingRoot().resolve("helpers/oak_buckler");
+			Files.createDirectories(ingredient);
+			Files.writeString(ingredient.resolve("ShieldMath.java"), """
+					package helpers.oak_buckler;
+					public final class ShieldMath { public static double reduce(double d) { return d / 2; } }
+					""");
+			String behavior = """
+					import helpers.iron_buckler.Guard;
+					public final class GeneratedBehaviorImpl implements com.yeyito.littlechemistry.behavior.DynamicBehavior {
+					    public GeneratedBehaviorImpl() {}
+					    static double block(double d) { return Guard.cut(d); }
+					}
+					""";
+
+			String bundled = workspace.bundleHelpers(behavior, job);
+
+			assertEquals(List.of("helpers/iron_buckler/Guard.java", "helpers/oak_buckler/ShieldMath.java"),
+					com.yeyito.littlechemistry.behavior.DynamicBehaviorSource.helperUnits(bundled).stream()
+							.map(com.yeyito.littlechemistry.behavior.DynamicBehaviorSource.HelperUnit::path).toList());
+			workspace.compileBehavior(bundled);
+			String plain = behavior.replace("import helpers.iron_buckler.Guard;", "").replace("Guard.cut(d)", "d");
+			assertEquals(plain, workspace.bundleHelpers(plain, job));
+		}
+	}
+
 	private static String rows() {
 		return java.util.stream.IntStream.range(0, 16)
 				.mapToObj(y -> y < 2 ? "\"0111111111111110\"" : "\"0000000000000000\"")

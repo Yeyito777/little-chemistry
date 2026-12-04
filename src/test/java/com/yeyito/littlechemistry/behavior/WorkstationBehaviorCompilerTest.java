@@ -167,7 +167,7 @@ final class WorkstationBehaviorCompilerTest {
 	}
 
 	@Test
-	void compilerRejectsAllFieldsOnACompiledWorkstationClass() {
+	void compilerRejectsStateFieldsButAllowsConstantsOnAWorkstationClass() {
 		String withInstanceField = """
 				import com.yeyito.littlechemistry.behavior.*;
 				public final class GeneratedBehaviorImpl implements DynamicBehavior, WorkstationBehavior {
@@ -178,15 +178,18 @@ final class WorkstationBehaviorCompilerTest {
 				    }
 				}
 				""";
-		String withStaticField = withInstanceField.replace("private int progress;",
-				"private static final int DURATION_TICKS = 20;");
+		String withSharedMap = withInstanceField.replace("private int progress;",
+				"private static final java.util.Map<String, Integer> PROGRESS = new java.util.HashMap<>();");
+		String withConstant = withInstanceField.replace("private int progress;",
+				"private static final int DURATION_TICKS = 20; private static final String LABEL = \"Press\";");
 
 		IllegalArgumentException instanceError = assertThrows(IllegalArgumentException.class,
 				() -> DynamicBehaviorCompiler.compile(withInstanceField));
-		IllegalArgumentException staticError = assertThrows(IllegalArgumentException.class,
-				() -> DynamicBehaviorCompiler.compile(withStaticField));
+		IllegalArgumentException mapError = assertThrows(IllegalArgumentException.class,
+				() -> DynamicBehaviorCompiler.compile(withSharedMap));
 
-		assertTrue(instanceError.getMessage().contains("must not declare fields"), instanceError.getMessage());
-		assertTrue(staticError.getMessage().contains("must not declare fields"), staticError.getMessage());
+		assertTrue(instanceError.getMessage().contains("DynamicWorkstationContext"), instanceError.getMessage());
+		assertTrue(mapError.getMessage().contains("may only declare static final primitive or String"), mapError.getMessage());
+		org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> DynamicBehaviorCompiler.compile(withConstant));
 	}
 }

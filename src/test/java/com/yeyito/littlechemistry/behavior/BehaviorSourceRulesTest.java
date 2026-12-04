@@ -51,4 +51,33 @@ final class BehaviorSourceRulesTest {
 				}
 				"""));
 	}
+	@Test
+	void bundledHelperClassesCompileWithTheBehaviorAndKeepItsCapabilities() {
+		String behavior = """
+				import helpers.oak_buckler.ShieldMath;
+				public final class GeneratedBehaviorImpl implements com.yeyito.littlechemistry.behavior.DynamicBehavior {
+				    public GeneratedBehaviorImpl() {}
+				    static double block(double damage) { return ShieldMath.reduce(damage); }
+				}
+				""";
+		String helper = """
+				package helpers.oak_buckler;
+				public final class ShieldMath implements com.yeyito.littlechemistry.behavior.UseAirBehavior {
+				    public static double reduce(double damage) { return damage * 0.5; }
+				    public net.minecraft.world.InteractionResult useAir(
+				            com.yeyito.littlechemistry.behavior.DynamicItemUseContext context) { return null; }
+				}
+				""";
+		String bundled = DynamicBehaviorSource.bundle(behavior,
+				java.util.List.of(new DynamicBehaviorSource.HelperUnit("helpers/oak_buckler/ShieldMath.java", helper)));
+
+		DynamicBehaviorCompiler.Compiled compiled = DynamicBehaviorCompiler.compile(bundled);
+		assertTrue(compiled.source().contains(DynamicBehaviorSource.HELPER_MARKER));
+		assertTrue(DynamicBehaviorSource.capabilities(bundled).isEmpty(), "a helper's interfaces are not the behavior's");
+		assertTrue(DynamicBehaviorSource.behaviorPart(bundled).strip().equals(behavior.strip()));
+
+		IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+				() -> DynamicBehaviorCompiler.compile(bundled.replace("damage * 0.5", "damage * missing")));
+		assertTrue(failure.getMessage().contains("helpers/oak_buckler/ShieldMath.java Line"), failure.getMessage());
+	}
 }
