@@ -177,6 +177,10 @@ public final class DynamicContentObjects {
 				}
 				stack.set(DataComponents.CONSUMABLE, consumable.build());
 			}
+			if (properties.tool() == DynamicTool.NONE && properties.durability() > 0) {
+				stack.set(DataComponents.MAX_DAMAGE, properties.durability());
+				stack.set(DataComponents.DAMAGE, 0);
+			}
 			if (properties.tool() != DynamicTool.NONE) {
 				List<Tool.Rule> rules = new ArrayList<>();
 				rules.add(Tool.Rule.deniesDrops(BuiltInRegistries.BLOCK.getOrThrow(properties.breakingPower().incorrectBlocks())));

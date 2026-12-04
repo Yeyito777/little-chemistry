@@ -80,15 +80,21 @@ public record DynamicItemProperties(
 					+ MAX_FUEL_BURN_TICKS + " ticks");
 		}
 		if (itemType != DynamicItemType.TOOL) {
-			if (tool != DynamicTool.NONE || breakingPower != DynamicBreakingPower.NONE || durability != 0
+			if (tool != DynamicTool.NONE || breakingPower != DynamicBreakingPower.NONE
 					|| attackDamage != 0.0 || attackSpeed != 4.0 || damagePerBlock != 0 || damagePerAttack != 0) {
-				throw new IllegalArgumentException("Items and food cannot carry tool-only properties");
+				throw new IllegalArgumentException("Items and food cannot carry tool-only properties (tool, breaking "
+						+ "power, attack, per-block/attack wear); durability is allowed on maxStack-1 items");
+			}
+			// Worn implements (fans, burnishers, cutters) wear out without being mining tools.
+			if (durability != 0 && (itemType != DynamicItemType.ITEM || maxStack != 1
+					|| heldType.isNativeProjectileWeapon())) {
+				throw new IllegalArgumentException("Item durability requires an ordinary (non-bow) item with maxStack 1");
 			}
 			if (itemType == DynamicItemType.ITEM && food != null) throw new IllegalArgumentException("Ordinary items cannot carry food properties");
 			if (itemType == DynamicItemType.FOOD && food == null) throw new IllegalArgumentException("Food items require food properties");
 			if (itemType == DynamicItemType.FOOD && placement != null) throw new IllegalArgumentException("Food items cannot be placeable");
-			if (craftingUse == DynamicCraftingUse.DAMAGE) {
-				throw new IllegalArgumentException("Only tools can lose durability when used in crafting");
+			if (craftingUse == DynamicCraftingUse.DAMAGE && durability == 0) {
+				throw new IllegalArgumentException("Only items with durability can lose it when used in crafting");
 			}
 		} else {
 			if (food != null || placement != null) throw new IllegalArgumentException("Tools cannot be food or placeable");

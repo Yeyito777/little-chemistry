@@ -731,6 +731,9 @@ public final class DynamicContentJson {
 			projectile.addProperty("durability", weapon.durability());
 			encoded.add("projectileWeapon", projectile);
 		}
+		if (item.itemType() != DynamicItemType.TOOL && item.durability() > 0) {
+			encoded.addProperty("durability", item.durability());
+		}
 		if (item.itemType() == DynamicItemType.TOOL) {
 			encoded.addProperty("attackDamage", item.attackDamage());
 			encoded.addProperty("attackSpeed", item.attackSpeed());
@@ -827,7 +830,8 @@ public final class DynamicContentJson {
 						value.has("visuallyEmissive") && value.get("visuallyEmissive").getAsBoolean());
 			}
 			return new DynamicItemProperties(itemType, heldType, maxStack, rarity, foil, enchantability, reach,
-					DynamicTool.NONE, DynamicBreakingPower.NONE, 1.0F, 0.0, 4.0, 0, 0, 0,
+					DynamicTool.NONE, DynamicBreakingPower.NONE, 1.0F, 0.0, 4.0,
+					encoded.has("durability") ? encoded.get("durability").getAsInt() : 0, 0, 0,
 					food, placement, craftingUse, fuelBurnTicks, projectileWeapon);
 		}
 		return new DynamicItemProperties(
