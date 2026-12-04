@@ -83,8 +83,8 @@ final class RecipeVisualReferencesTest {
 		assertFalse(section.contains("nativeModel"), "entity geometry belongs only in focused post-selection context");
 		assertTrue(bundle.entityReferenceSection().contains("net.minecraft.client.model.object.boat.BoatModel"));
 		assertTrue(bundle.entityReferenceSection().contains("createBoatModel"));
-		assertTrue(bundle.entityReferenceSection().contains("pixelUv"));
-		assertTrue(bundle.entityReferenceSection().contains("suggestedGeneratedBounds"));
+		assertTrue(bundle.entityReferenceSection().contains("texOffs"));
+		assertTrue(bundle.entityReferenceSection().contains("rotationDegrees"));
 	}
 
 	@Test

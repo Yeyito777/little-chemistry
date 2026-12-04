@@ -262,8 +262,12 @@ public final class RecipeVisualReferences {
 		}
 		if (definition.blockModel() != null) definition.blockModel().textures().forEach(texture ->
 				addTexture(references, "generated block model texture " + texture.id(), texture.texture()));
-		if (definition.entityModel() != null) definition.entityModel().textures().forEach(texture ->
-				addTexture(references, "generated entity model texture " + texture.id(), texture.texture()));
+		if (definition.entityModel() != null) definition.entityModel().textures().forEach(texture -> {
+			JsonObject reference = addTexture(references, "generated entity model texture " + texture.id(), texture.texture());
+			if (definition.entityModel().rig() != null) {
+				reference.add("authoredRig", com.yeyito.littlechemistry.content.DynamicRigJson.encode(definition.entityModel().rig()));
+			}
+		});
 	}
 
 	private static JsonObject addTexture(JsonArray references, String role, DynamicTextureSpec texture) {

@@ -62,7 +62,7 @@ final class GeneralistGenerationTools {
 						property("offset", integerSchema(1, 1_000_000)), property("limit", integerSchema(1, 2_000)))));
 		tools.add(tool("read_texture", "Read one installed texture reference as exact textual RRGGBBAA palette entries and hexadecimal pixel-index rows. This is the same indexed format generated textures must author; no PNG or vision input is sent.",
 				objectSchema(new String[] {"path"}, property("path", stringSchema(1, 1_024)))));
-		tools.add(tool("read_entity_reference", "Pair one installed entity texture with a native model factory and translate its CubeListBuilder cuboids, inherited pivots/rotations, and exact per-face UV rectangles into Little Chemistry's 0-16 generated model/UV conventions. Texture pixels remain text-only palette/rows data.",
+		tools.add(tool("read_entity_reference", "Pair one installed entity texture with a native model factory and list its bones (parent, pivot, rotation) and boxes (texOffs, addBox, mirror, per-face skin rectangles) in the rig format DynamicRigBuilder takes 1:1. Texture pixels remain text-only palette/rows data.",
 				objectSchema(new String[] {"texture_path", "model_class", "factory_method"},
 						property("texture_path", stringSchema(1, 1_024)),
 						property("model_class", stringSchema(1, 512)),
@@ -112,7 +112,7 @@ final class GeneralistGenerationTools {
 				objectSchema(new String[] {"path"}, property("path", stringSchema(1, 1_024))), 60_000));
 		tools.add(com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent.tool("read_entity_reference",
 				"Pair one installed entity texture with a native model factory and translate its CubeListBuilder cuboids, "
-						+ "pivots/rotations, and per-face UV rectangles into Little Chemistry's 0-16 generated model/UV conventions.",
+						+ "pivots/rotations, and per-face skin rectangles in the rig format DynamicRigBuilder takes 1:1.",
 				objectSchema(new String[] {"texture_path", "model_class", "factory_method"},
 						property("texture_path", stringSchema(1, 1_024)),
 						property("model_class", stringSchema(1, 512)),

@@ -74,6 +74,9 @@ final class GenerationContracts {
 				also the live collision shape. The engine places/removes the footprint atomically; state key `geometry` selects its named
 				physical variant, independently of the texture-only `visual` state.
 				Read the three assembly record sources before authoring one; this is a general geometry option, not a door preset.
+				Custom models take up to 128 elements and 32 textures. `GeneratedContentApi.rotate(element, ox, oy, oz, x, y, z)`
+				rotates an element by any degrees about an origin like a vanilla element (collision keeps the unrotated box).
+				Texture pixels with partial alpha render translucent (glass, liquids).
 			""");
 
 	private static final Contract ARMOR = new Contract("reference/contracts/armor.md", """
@@ -87,13 +90,14 @@ final class GenerationContracts {
 			x=40..47,y=0..7; side faces right/front/left/back are x=32..39/40..47/48..55/56..63 at y=8..15. Side row y=8
 			is the top-of-head edge and y=15 is the chin/neck edge; never infer those directions from flat rows.
 
-			For an open, thin, protruding, or displaced silhouette, attach `DynamicArmorGeometry`. Each
-			`DynamicArmorGeometryPart` is a UV-wrapped cuboid with an animated `DynamicArmorAnchor`, local model-pixel
-			position/size and rotation, and a `textureU`,`textureV` corner on the same 64x32 sheet. HEAD uses the familiar
-			(-4,-8,-4) box origin; BODY uses (0,0,0); arms pivot at (+/-5,2,0), legs at (+/-1.9,12,0). A cuboid net consumes
-			`2*(depth+width)` by `depth+height` pixels; pack independently authored nets without overlap. Geometry is bounded to
-			32 slot-valid parts. It follows adult humanoid/armor-stand poses; baby humanoids fall back to the vanilla wrapped shell,
-			and fixed-shell trim overlays are omitted for arbitrary geometry.
+			For an open, thin, protruding, moving, or displaced silhouette (glider wings, jetpack, crown), attach
+			`GeneratedContentApi.armorRig(rig, skin)` built with the entity contract's `DynamicRigBuilder`. Top-level bones
+			name the anchor they follow as parent: `head`; `body`, `right_arm`, `left_arm` for chests; `body`, `right_leg`,
+			`left_leg` for leggings; legs for boots. Anchor-local pixels are vanilla's: the head box spans (-4,-8,-4)..(4,0,4),
+			the torso (-4,0,-2)..(4,12,2), arms pivot at (+/-5,2,0), legs at (+/-1.9,12,0). `skin` carries the rig's UVs (null
+			samples the 64x32 sheet). Animations may read `time`, `walk`, `walk_amount`, `idle`, `in_water`, `attack`, `hurt`,
+			`head_yaw`, `head_pitch`, `sneaking`, `gliding`. Baby humanoids fall back to the wrapped shell, and trims are
+			omitted for authored geometry.
 			""");
 
 	private static final Contract ENTITY = new Contract("reference/contracts/entity.md", """
@@ -104,14 +108,38 @@ final class GenerationContracts {
 			an ordinary held item that merely manipulates a pre-existing entity. Define dimensions, movement/disposition, a
 			complete `DynamicEntityModel`, and actual interaction/lifecycle behavior such as mounting where the concept requires it.
 
-			Plan cuboid geometry and face materials together. `DynamicBlockModel` is shared by custom block/entity geometry.
-			Every face chooses a named `DynamicBlockTexture` and optional `DynamicBlockUv` in normalized 0-16 space. Null UV uses
-			Minecraft's cuboid-coordinate crop, so a thin element samples only a thin texture region. `uniformFaces(id)` is for a
-			coordinate-authored atlas, not a concept-wide painting. Use explicit `face(id,u0,v0,u1,v1)` crops or `fullFaces(id)`
-				only for intentional stretching, and prefer separate textures/face assignments for distinct materials. Use any focused
-				native entity bundle supplied with this contract; it pairs exact texture rows with cuboids, pivots, and face UVs. For
-				additional mobs or world objects, pair a path from `TEXTURES.txt` with its model class/factory through
-				`read_entity_reference`. Native geometry is useful source material, not a restriction on custom design.
+			Build the model as a vanilla-style rig: `GeneratedContentApi.rig()` returns a `DynamicRigBuilder` shaped like
+			`PartDefinition`/`CubeListBuilder`, and `GeneratedContentApi.rigModel(rig.build(), skin)` puts it on one skin
+			(any size up to the texture limit; that size is the UV space). Units are vanilla entity-model pixels: 16 = 1 block,
+			+Y down, y=24 is the ground, the front faces -Z, +X is the model's left. The model renders at true size, so the
+			hitbox is just the physical box. `bone(id, parent)` (null parent = root) takes `pivot` and a degree `rotation`;
+			`texOffs(u,v).addBox(x,y,z,w,h,d)` unwraps vanilla box UV (`2*(d+w)` by `d+h` pixels, nets must not overlap),
+			`mirror()`/`inflate(f)` act as in vanilla, and `face(DynamicRigFace.FRONT,u0,v0,u1,v1)` overrides one face of the
+			next box. Caps: 64 bones, 256 cubes, 128 channels, 8 states. Skin pixels with partial alpha render translucent.
+
+			Animate with `rotate`/`move`/`scale(bone, x, y, z)`: each axis is an expression or null. Rotation adds degrees,
+			move adds pixels to the pivot, scale multiplies (0 hides the bone and its children). Expressions use numbers,
+			`+ - * / %`, comparisons, `&& || !`, `c ? a : b`, and `sin cos` (degrees) `abs min max clamp lerp sqrt floor ceil
+			round sign step smoothstep pulse(period,duty,x)`. Sources: `time` (s), `walk`, `walk_amount`, `idle`, `speed`,
+			`vertical_speed` (blocks/s), `on_ground`, `in_water`, `ridden`, `attack`, `hurt`, `dying`, `head_yaw`,
+			`head_pitch`, and `state.<name>` for each `rig.state(name)`; behavior sets it with `state.setBoolean/setDouble`
+			on the entity state and it syncs to clients.
+
+			```java
+			var rig = GeneratedContentApi.rig();
+			rig.bone("body", null).pivot(0, 14, 0).texOffs(0, 0).addBox(-5, -4, -9, 10, 8, 18);
+			rig.bone("head", "body").pivot(0, -3, -9).texOffs(0, 26).addBox(-3, -3, -6, 6, 6, 6);
+			rig.bone("leg_fl", null).pivot(3, 18, -6).texOffs(40, 0).addBox(-1, 0, -1, 2, 6, 2);
+			rig.bone("rotor", "body").pivot(0, -4, 0).texOffs(0, 40).addBox(-12, -1, -1, 24, 1, 2);
+			rig.rotate("leg_fl", "cos(walk*38)*40*walk_amount", null, null)
+			   .rotate("head", "head_pitch", "head_yaw", null)
+			   .rotate("rotor", null, "state.engine_on * time * 1080", null).state("engine_on");
+			DynamicEntityModel model = GeneratedContentApi.rigModel(rig.build(), skin);
+			```
+
+			`read_entity_reference` and any supplied native entity bundle list vanilla bones and boxes in exactly these terms;
+			copy, adapt, or ignore them. `DynamicEntityModel.vanilla(profile, skin)` still reskins one of the nine animated
+			vanilla profiles when that body plan fits as-is.
 			""");
 
 	private static final Contract WORKSTATION = new Contract("reference/contracts/workstation.md", """
