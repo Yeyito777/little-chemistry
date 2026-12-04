@@ -147,7 +147,9 @@ public final class RuntimeTextureStore {
 				if (decoded.image() != null && target.itemHashes().contains(hash)
 						&& !loadedTextures.containsKey(hash)) {
 					Identifier textureId = LittleChemistry.id("runtime/" + hash);
-					register(client, textureId, "Little Chemistry " + hash, decoded.takeImage(), registered);
+					NativeImage image = decoded.takeImage();
+					DynamicTranslucency.scan(hash, image);
+					register(client, textureId, "Little Chemistry " + hash, image, registered);
 					addedItems.put(hash, textureId);
 				}
 				if (decoded.opaquePixels() != null && target.extrudedItemHashes().contains(hash)
