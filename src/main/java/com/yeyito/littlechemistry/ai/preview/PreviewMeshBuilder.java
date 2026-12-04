@@ -50,6 +50,12 @@ public final class PreviewMeshBuilder {
 		return this;
 	}
 
+	/** Applies an arbitrary affine transform, row-major 3x4 like {@link #matrix}. */
+	public PreviewMeshBuilder transform(float[] rowMajor3x4) {
+		if (rowMajor3x4.length != 12) throw new IllegalArgumentException("Affine transforms need 12 values");
+		return multiply(rowMajor3x4.clone());
+	}
+
 	/** Maps Minecraft entity-model coordinates (as in {@code CubeListBuilder}) into preview space. */
 	public PreviewMeshBuilder entityModelSpace() {
 		return multiply(new float[] {-1, 0, 0, 0, 0, -1, 0, 24, 0, 0, 1, 0});

@@ -28,6 +28,8 @@ import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
+import com.yeyito.littlechemistry.content.DynamicRigSource;
 
 import java.util.EnumMap;
 import java.util.List;
@@ -74,9 +76,13 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 				&& RuntimeTextureStore.areTexturesReady(definition.entityModel().textureHashes());
 		EntityModel<? super DynamicEntityRenderState> selected = ready && state.profile.usesVanillaModel()
 				? vanillaModels.get(state.profile) : emptyModel;
+		if (ready && definition.entityModel().usesRig()) {
+			selected = DynamicRigEntityModels.find(definition.name(), definition.entityModel()).model;
+		}
 		this.model = selected == null ? emptyModel : selected;
 		super.submit(state, poseStack, nodes, camera);
-		if (!ready || state.profile.usesVanillaModel() || (state.isInvisible && !state.appearsGlowing())) return;
+		if (!ready || state.profile.usesVanillaModel() || state.profile == DynamicEntityVisualProfile.RIG
+				|| (state.isInvisible && !state.appearsGlowing())) return;
 
 		poseStack.pushPose();
 		poseStack.rotateDegrees(Axis.YP, 180.0F - state.bodyRot);
@@ -92,7 +98,7 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 				var textureLocation = RuntimeTextureStore.texture(texture.hash());
 				if (!state.isInvisible) {
 					nodes.order(order++).submitCustomGeometry(poseStack,
-							RenderTypes.entityCutout(textureLocation),
+							DynamicTranslucency.entity(texture.hash(), textureLocation),
 							(pose, vertices) -> renderGeometry(definition.entityModel().geometry(), textureId,
 									pose, vertices, state.lightCoords));
 				} else if (!state.isInvisibleToPlayer) {
@@ -140,6 +146,43 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 				? DynamicEntityVisualProfile.CUSTOM : definition.entityModel().profile();
 		state.modelTextureHash = definition == null || definition.entityModel() == null
 				? "" : definition.entityModel().primaryTexture().hash();
+		if (state.profile == DynamicEntityVisualProfile.RIG) extractRigSources(entity, state, partialTick);
+	}
+
+	/** Fills the animation inputs documented on {@link DynamicRigSource}. */
+	private static void extractRigSources(DynamicCarrierEntity entity, DynamicEntityRenderState state, float partialTick) {
+		double[] sources = state.rigSources;
+		java.util.Arrays.fill(sources, 0.0);
+		double dx = entity.getX() - entity.xo;
+		double dz = entity.getZ() - entity.zo;
+		sources[DynamicRigSource.TIME.slot()] = state.ageInTicks / 20.0;
+		sources[DynamicRigSource.WALK.slot()] = state.walkAnimationPos;
+		sources[DynamicRigSource.WALK_AMOUNT.slot()] = state.walkAnimationSpeed;
+		sources[DynamicRigSource.IDLE.slot()] = 1.0 - Math.min(1.0F, state.walkAnimationSpeed);
+		sources[DynamicRigSource.SPEED.slot()] = Math.sqrt(dx * dx + dz * dz) * 20.0;
+		sources[DynamicRigSource.VERTICAL_SPEED.slot()] = (entity.getY() - entity.yo) * 20.0;
+		sources[DynamicRigSource.ON_GROUND.slot()] = entity.onGround() ? 1 : 0;
+		sources[DynamicRigSource.IN_WATER.slot()] = entity.isInWater() ? 1 : 0;
+		sources[DynamicRigSource.RIDDEN.slot()] = entity.isVehicle() ? 1 : 0;
+		sources[DynamicRigSource.ATTACK.slot()] = state.swingAnimation;
+		sources[DynamicRigSource.HURT.slot()] = entity.hurtTime > 0
+				? Math.max(0.0, (entity.hurtTime - partialTick) / Math.max(1, entity.hurtDuration)) : 0.0;
+		sources[DynamicRigSource.DYING.slot()] = state.deathTime / 20.0;
+		sources[DynamicRigSource.HEAD_YAW.slot()] = state.yRot;
+		sources[DynamicRigSource.HEAD_PITCH.slot()] = state.xRot;
+		entity.copyRigStates(sources, DynamicRigSource.COUNT);
+	}
+
+	@Override
+	protected AABB getBoundingBoxForCulling(DynamicCarrierEntity entity, float partialTicks) {
+		AABB box = super.getBoundingBoxForCulling(entity, partialTicks);
+		var definition = entity.definition();
+		if (definition == null || definition.entityModel() == null || !definition.entityModel().usesRig()) return box;
+		var rig = DynamicRigEntityModels.find(definition.name(), definition.entityModel());
+		// Models are free of the hitbox; animation may swing parts further, so pad the rest-pose extent.
+		double radius = rig.radius * 1.25 + 0.5;
+		return box.minmax(new AABB(entity.getX() - radius, entity.getY() + Math.min(0, rig.bottom) - 0.5,
+				entity.getZ() - radius, entity.getX() + radius, entity.getY() + rig.top + 0.5, entity.getZ() + radius));
 	}
 
 	/** Vanilla-model and rig paths get the same tilt through the living-entity rotations. */

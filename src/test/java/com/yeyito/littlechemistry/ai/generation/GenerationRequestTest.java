@@ -41,7 +41,7 @@ final class GenerationRequestTest {
 
 		assertTrue(prompt.contains("already selected focused implementation contract follows"));
 		assertTrue(prompt.contains("x=40..47,y=0..7"));
-		assertTrue(prompt.contains("DynamicArmorGeometryPart"));
+		assertTrue(prompt.contains("armorRig(rig, skin)"));
 		assertTrue(prompt.contains("reference/contracts/particles.md"));
 		assertFalse(prompt.contains("DynamicWorkstationParticles"));
 		assertFalse(prompt.contains("context.firework"));
@@ -120,8 +120,8 @@ final class GenerationRequestTest {
 		assertFalse(index.contains("context.firework"));
 		assertFalse(index.contains("DynamicBlockUv"));
 		assertTrue(contract("reference/contracts/armor.md").contains("x=40..47,y=0..7"));
-		assertTrue(contract("reference/contracts/armor.md").contains("DynamicArmorGeometryPart"));
-		assertTrue(contract("reference/contracts/entity.md").contains("DynamicBlockUv"));
+		assertTrue(contract("reference/contracts/armor.md").contains("armorRig(rig, skin)"));
+		assertTrue(contract("reference/contracts/entity.md").contains("DynamicRigBuilder"));
 		assertTrue(contract("reference/contracts/workstation.md").contains("DynamicWorkstationParticles"));
 		assertTrue(contract("reference/contracts/workstation.md").contains("AI Workstation"));
 		assertTrue(contract("reference/contracts/projectile-weapon.md").contains("context.firework"));

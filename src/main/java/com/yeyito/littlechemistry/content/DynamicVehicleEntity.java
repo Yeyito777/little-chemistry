@@ -266,6 +266,7 @@ public final class DynamicVehicleEntity extends DynamicCarrierEntity {
 		DynamicContentDefinition definition = definition();
 		if (definition != null && DynamicBehaviorRegistry.supports(definition, DynamicBehaviorCapability.VEHICLE_TICK)) {
 			DynamicBehaviorRegistry.vehicleTick(definition, new DynamicVehicleContext(level, this, definition));
+			syncRigStates(definition);
 		}
 	}
 

@@ -49,6 +49,9 @@ public class DynamicCarrierEntity extends PathfinderMob {
 	private static final String SAVE_DEFINITION_SEED = "LittleChemistryDefinitionSeed";
 	private static final EntityDataAccessor<String> CONTENT_NAME = SynchedEntityData.defineId(
 			DynamicCarrierEntity.class, EntityDataSerializers.STRING);
+	/** Values of the rig's declared {@code state.<name>} animation variables, mirrored from {@link #dynamicState()}. */
+	private static final EntityDataAccessor<String> RIG_STATES = SynchedEntityData.defineId(
+			DynamicCarrierEntity.class, EntityDataSerializers.STRING);
 
 	private final DynamicEntityState dynamicState = new DynamicEntityState();
 	private boolean behaviorInitialized;
@@ -96,6 +99,7 @@ public class DynamicCarrierEntity extends PathfinderMob {
 	protected void defineSynchedData(SynchedEntityData.Builder builder) {
 		super.defineSynchedData(builder);
 		builder.define(CONTENT_NAME, "");
+		builder.define(RIG_STATES, "");
 	}
 
 	public void setDefinition(DynamicContentDefinition definition) {
@@ -166,6 +170,53 @@ public class DynamicCarrierEntity extends PathfinderMob {
 		if (!behaviorInitialized) initializeBehavior();
 		if (DynamicBehaviorSource.supports(definition.behaviorSource(), DynamicBehaviorCapability.ENTITY_TICK)) {
 			DynamicBehaviorRegistry.entityTick(definition, serverLevel, this, dynamicState);
+		}
+		syncRigStates(definition);
+	}
+
+	/**
+	 * Behaviors drive rig animations by writing the declared state keys (numbers or booleans) into the entity state;
+	 * only those keys are synchronized, and only when a value changes.
+	 */
+	protected void syncRigStates(DynamicContentDefinition definition) {
+		DynamicEntityModel model = definition.entityModel();
+		if (model == null || !model.usesRig() || model.rig().states().isEmpty()) return;
+		StringBuilder next = new StringBuilder();
+		for (String name : model.rig().states()) {
+			if (!next.isEmpty()) next.append(',');
+			float value = (float) rigStateValue(name);
+			next.append(value == (int) value ? Integer.toString((int) value) : Float.toString(value));
+		}
+		String encoded = next.toString();
+		if (!encoded.equals(entityData.get(RIG_STATES))) entityData.set(RIG_STATES, encoded);
+	}
+
+	private double rigStateValue(String name) {
+		String raw = dynamicState.getString(name, "0");
+		if (raw.equalsIgnoreCase("true")) return 1;
+		if (raw.equalsIgnoreCase("false")) return 0;
+		try {
+			double value = Double.parseDouble(raw);
+			return Double.isFinite(value) ? value : 0;
+		} catch (NumberFormatException ignored) {
+			return 0;
+		}
+	}
+
+	/** Client: writes declared rig state values into {@code target} starting at {@code offset}, in declaration order. */
+	public void copyRigStates(double[] target, int offset) {
+		DynamicContentDefinition definition = definition();
+		if (definition == null || definition.entityModel() == null || !definition.entityModel().usesRig()) return;
+		String encoded = entityData.get(RIG_STATES);
+		if (encoded.isEmpty()) return;
+		String[] values = encoded.split(",", -1);
+		int count = Math.min(values.length, definition.entityModel().rig().states().size());
+		for (int index = 0; index < count && offset + index < target.length; index++) {
+			try {
+				target[offset + index] = Float.parseFloat(values[index]);
+			} catch (NumberFormatException ignored) {
+				target[offset + index] = 0;
+			}
 		}
 	}
 

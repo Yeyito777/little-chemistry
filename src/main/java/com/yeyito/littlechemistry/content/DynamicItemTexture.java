@@ -11,6 +11,5 @@ public record DynamicItemTexture(String id, String hash, DynamicTextureSpec text
 		}
 		if (texture == null) throw new IllegalArgumentException("Item visual state texture is required");
 		texture.requireDimensions(DynamicTextureAsset.WIDTH, DynamicTextureAsset.HEIGHT);
-		texture.requireBinaryAlpha();
 	}
 }

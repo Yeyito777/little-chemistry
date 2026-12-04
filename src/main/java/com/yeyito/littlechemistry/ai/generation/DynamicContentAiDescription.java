@@ -70,7 +70,12 @@ public final class DynamicContentAiDescription {
 			model.addProperty("profile", definition.entityModel().profile().serializedName());
 			model.addProperty("animatedVanillaModel", definition.entityModel().usesVanillaModel());
 			model.addProperty("textureCount", definition.entityModel().textures().size());
-			model.addProperty("cuboidCount", definition.entityModel().elements().size());
+			var rig = definition.entityModel().rig();
+			model.addProperty("cuboidCount", rig == null ? definition.entityModel().elements().size() : rig.cubeCount());
+			if (rig != null) {
+				model.addProperty("boneCount", rig.bones().size());
+				model.addProperty("animationChannels", rig.animations().size());
+			}
 			JsonArray textures = new JsonArray();
 			for (var texture : definition.entityModel().textures()) {
 				JsonObject encoded = new JsonObject();

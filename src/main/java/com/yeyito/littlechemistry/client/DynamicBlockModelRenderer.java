@@ -27,9 +27,7 @@ final class DynamicBlockModelRenderer {
 	static void renderElements(List<DynamicBlockModelElement> elements, String textureFilter,
 			PoseStack.Pose pose, VertexConsumer vertices, int[] faceLight, int overlay) {
 		for (DynamicBlockModelElement element : elements) {
-			cuboid(pose, vertices, faceLight, 0, overlay,
-					element.fromX(), element.fromY(), element.fromZ(),
-					element.toX(), element.toY(), element.toZ(), element.faces(), textureFilter);
+			element(element, pose, vertices, faceLight, 0, overlay, textureFilter);
 		}
 	}
 
@@ -55,14 +53,25 @@ final class DynamicBlockModelRenderer {
 					7, 0, 7, 9, 10, 9, model.faces(), textureFilter);
 			case CUSTOM -> {
 				for (DynamicBlockModelElement element : model.elements()) {
-					cuboid(pose, vertices, faceLight, uniformLight, overlay,
-							element.fromX(), element.fromY(), element.fromZ(),
-							element.toX(), element.toY(), element.toZ(), element.faces(), textureFilter);
+					element(element, pose, vertices, faceLight, uniformLight, overlay, textureFilter);
 				}
 			}
 			default -> cuboid(pose, vertices, faceLight, uniformLight, overlay,
 					0, 0, 0, 16, 16, 16, model.faces(), textureFilter);
 		}
+	}
+
+	/** Rotated elements draw through a copied pose so normals and lighting rotate with them, as in vanilla bakes. */
+	private static void element(DynamicBlockModelElement element, PoseStack.Pose pose, VertexConsumer vertices,
+			int[] faceLight, int uniformLight, int overlay, String textureFilter) {
+		PoseStack.Pose elementPose = pose;
+		if (element.rotation() != null) {
+			elementPose = pose.copy();
+			elementPose.mulPose(element.rotation().transform());
+		}
+		cuboid(elementPose, vertices, faceLight, uniformLight, overlay,
+				element.fromX(), element.fromY(), element.fromZ(),
+				element.toX(), element.toY(), element.toZ(), element.faces(), textureFilter);
 	}
 
 	private static void fence(DynamicBlockModel model, String textureFilter, PoseStack.Pose pose,

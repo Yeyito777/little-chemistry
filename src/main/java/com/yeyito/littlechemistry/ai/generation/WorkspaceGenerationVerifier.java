@@ -718,7 +718,6 @@ final class WorkspaceGenerationVerifier {
 
 	private static void validateIcon(DynamicTextureSpec texture) {
 		texture.requireDimensions(16, 16);
-		texture.requireBinaryAlpha();
 	}
 
 	private static void validateModelTextures(List<DynamicBlockTexture> textures) throws IOException {
@@ -742,7 +741,6 @@ final class WorkspaceGenerationVerifier {
 	}
 
 	private static void validateBlockVisuals(DynamicBlockModel model, DynamicBlockShape shape) {
-		for (DynamicBlockTexture texture : model.textures()) validateBlockAlpha(texture.texture(), shape);
 		if (shape != DynamicBlockShape.STAR && shape != DynamicBlockShape.CROSS) return;
 		for (Direction direction : List.of(Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST)) {
 			DynamicTextureSpec texture = model.texture(model.faces().get(direction).texture()).texture();
@@ -751,15 +749,6 @@ final class WorkspaceGenerationVerifier {
 						+ " textures used on crossed planes need transparent background pixels");
 			}
 		}
-	}
-
-	private static void validateBlockAlpha(DynamicTextureSpec texture, DynamicBlockShape shape) {
-		if (shape != DynamicBlockShape.STAR && shape != DynamicBlockShape.CROSS
-				&& shape != DynamicBlockShape.TORCH && shape != DynamicBlockShape.CUSTOM) {
-			texture.requireOpaque();
-			return;
-		}
-		texture.requireBinaryAlpha();
 	}
 
 	private static boolean hasTransparentPixel(DynamicTextureSpec texture) {

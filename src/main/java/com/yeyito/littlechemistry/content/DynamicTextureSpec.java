@@ -126,6 +126,19 @@ public record DynamicTextureSpec(List<String> palette, List<String> rows) {
 		return pixels;
 	}
 
+	/**
+	 * True when some pixel is partly transparent (0 < alpha < 255). Clients then draw the texture through translucent
+	 * pipelines (glass, liquids, flames); cut-out and opaque textures keep the cutout ones. The client's
+	 * {@code DynamicTranslucency} decides from the same pixels after upload.
+	 */
+	public boolean translucent() {
+		for (int pixel : argb()) {
+			int alpha = pixel >>> 24;
+			if (alpha != 0 && alpha != 0xFF) return true;
+		}
+		return false;
+	}
+
 	public void requireDimensions(int expectedWidth, int expectedHeight) {
 		if (width() != expectedWidth || height() != expectedHeight) {
 			throw new IllegalArgumentException("Texture must be exactly " + expectedWidth + "x" + expectedHeight + " pixels");

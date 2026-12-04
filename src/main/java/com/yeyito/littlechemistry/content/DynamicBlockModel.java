@@ -16,16 +16,17 @@ public record DynamicBlockModel(
 		Map<Direction, DynamicBlockModelFace> faces,
 		List<DynamicBlockModelElement> elements
 ) {
-	public static final int MAX_TEXTURES = 12;
-	public static final int MAX_ELEMENTS = 24;
+	public static final int MAX_TEXTURES = 32;
+	/** Elements render every frame through the block-entity renderer, so this bounds per-block vertex cost. */
+	public static final int MAX_ELEMENTS = 128;
 
 	public DynamicBlockModel {
 		textures = List.copyOf(textures);
 		elements = List.copyOf(elements);
 		if (textures.isEmpty() || textures.size() > MAX_TEXTURES) {
-			throw new IllegalArgumentException("Block models require 1-12 textures");
+			throw new IllegalArgumentException("Block models require 1-" + MAX_TEXTURES + " textures");
 		}
-		if (elements.size() > MAX_ELEMENTS) throw new IllegalArgumentException("Custom block models may have at most 24 elements");
+		if (elements.size() > MAX_ELEMENTS) throw new IllegalArgumentException("Custom block models may have at most " + MAX_ELEMENTS + " elements");
 		Set<String> textureIds = new HashSet<>();
 		for (DynamicBlockTexture texture : textures) {
 			if (!textureIds.add(texture.id())) throw new IllegalArgumentException("Duplicate block model texture ID: " + texture.id());
@@ -81,14 +82,8 @@ public record DynamicBlockModel(
 		if (shape != DynamicBlockShape.CUSTOM && !elements.isEmpty()) {
 			throw new IllegalArgumentException("Cuboid elements are used only with shape=custom");
 		}
-		for (DynamicBlockTexture texture : textures) {
-			if (shape == DynamicBlockShape.STAR || shape == DynamicBlockShape.CROSS
-					|| shape == DynamicBlockShape.TORCH || shape == DynamicBlockShape.CUSTOM) {
-				texture.texture().requireBinaryAlpha();
-			} else {
-				texture.texture().requireOpaque();
-			}
-		}
+		// Every alpha is legal: blocks render through the block-entity pipeline without occlusion, and textures with
+		// semi-transparent pixels draw translucent (glass, water) while the rest stay cutout.
 	}
 
 	private static void validateTextureReference(DynamicBlockModelFace face, Set<String> textureIds) {

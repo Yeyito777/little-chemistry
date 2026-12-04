@@ -111,7 +111,7 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 				Identifier texture = RuntimeTextureStore.texture(state.textureHash);
 				nodes.order(0).submitCustomGeometry(
 						poseStack,
-						RenderTypes.entityCutout(texture),
+						DynamicTranslucency.entity(state.textureHash, texture),
 						(pose, vertices) -> renderLegacyGeometry(state, pose, vertices)
 				);
 				} else {
@@ -120,7 +120,7 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 						var texture = textureForState(state.model, textureId, state.visualState);
 						nodes.order(order++).submitCustomGeometry(
 							poseStack,
-							RenderTypes.entityCutout(RuntimeTextureStore.texture(texture.hash())),
+							DynamicTranslucency.entity(texture.hash(), RuntimeTextureStore.texture(texture.hash())),
 							(pose, vertices) -> renderModelGeometry(state, textureId, pose, vertices)
 					);
 				}

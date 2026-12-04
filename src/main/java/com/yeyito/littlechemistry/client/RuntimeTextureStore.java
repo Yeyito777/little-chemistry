@@ -147,7 +147,9 @@ public final class RuntimeTextureStore {
 				if (decoded.image() != null && target.itemHashes().contains(hash)
 						&& !loadedTextures.containsKey(hash)) {
 					Identifier textureId = LittleChemistry.id("runtime/" + hash);
-					register(client, textureId, "Little Chemistry " + hash, decoded.takeImage(), registered);
+					NativeImage image = decoded.takeImage();
+					DynamicTranslucency.scan(hash, image);
+					register(client, textureId, "Little Chemistry " + hash, image, registered);
 					addedItems.put(hash, textureId);
 				}
 				if (decoded.opaquePixels() != null && target.extrudedItemHashes().contains(hash)
@@ -391,6 +393,8 @@ public final class RuntimeTextureStore {
 		DynamicParticleTextures.clear();
 		DynamicArmorAssets.clear();
 		DynamicArmorModels.clear();
+		DynamicRigEntityModels.clear();
+		DynamicTranslucency.clear();
 		for (Identifier texture : loadedTextures.values()) safeRelease(client, texture);
 		for (List<Identifier> textures : loadedArmorTextures.values()) {
 			for (Identifier texture : textures) safeRelease(client, texture);
@@ -470,7 +474,9 @@ public final class RuntimeTextureStore {
 				List<Identifier> armorIds = null;
 				if (decoded.image() != null && !loadedTextures.containsKey(hash)) {
 					itemId = LittleChemistry.id("runtime/" + hash);
-					register(client, itemId, "Little Chemistry " + hash, decoded.takeImage(), registered);
+					NativeImage image = decoded.takeImage();
+					DynamicTranslucency.scan(hash, image);
+					register(client, itemId, "Little Chemistry " + hash, image, registered);
 				}
 				if (decoded.humanoid() != null && !loadedArmorTextures.containsKey(hash)) {
 					armorIds = armorTextureIds(hash);
@@ -697,6 +703,10 @@ public final class RuntimeTextureStore {
 			}
 			for (var state : definition.itemVisuals().states()) {
 				if (hash.equals(state.hash())) return state.texture().renderPng();
+			}
+			if (definition.armorGeometry() != null && definition.armorGeometry().skin() != null
+					&& hash.equals(definition.armorGeometry().skin().hash())) {
+				return definition.armorGeometry().skin().texture().renderPng();
 			}
 			if (hash.equals(definition.armorDisplayTextureHash()) && definition.armorDisplayTexture() != null) {
 				return definition.armorDisplayTexture().renderPng();
