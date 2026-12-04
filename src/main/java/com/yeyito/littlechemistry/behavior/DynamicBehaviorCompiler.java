@@ -51,9 +51,8 @@ public final class DynamicBehaviorCompiler {
 		StringWriter compilerOutput = new StringWriter();
 		EclipseCompiler compiler = new EclipseCompiler();
 		try (RuntimeCompilerSupport.CompilationPermit ignored = RuntimeCompilerSupport.acquireCompilationPermit();
-				StandardJavaFileManager standardFiles = compiler.getStandardFileManager(
-						diagnostics, Locale.ROOT, StandardCharsets.UTF_8)) {
-			configureClassPath(standardFiles);
+				PooledFiles pooled = PooledFiles.acquire(compiler)) {
+			StandardJavaFileManager standardFiles = pooled.files;
 			List<SourceFile> units = new ArrayList<>();
 			units.add(new SourceFile(GENERATED_CLASS_NAME + ".java", DynamicBehaviorSource.behaviorPart(normalized)));
 			for (DynamicBehaviorSource.HelperUnit helper : DynamicBehaviorSource.helperUnits(normalized)) {
@@ -98,6 +97,43 @@ public final class DynamicBehaviorCompiler {
 			throw new IllegalArgumentException("Java compiler I/O failed: " + safeMessage(error), error);
 		} catch (ReflectiveOperationException | LinkageError error) {
 			throw new IllegalArgumentException("Generated behavior class is invalid: " + safeMessage(error), error);
+		}
+	}
+
+	/**
+	 * A configured file manager reused across behavior compiles. A fresh one per compile reopened every class path
+	 * JAR and re-read its package listings, which dominated world-load compile time; ECJ only flushes it between tasks.
+	 * At most one per compilation permit exists; a changed class path (the client JAR appearing) retires old ones.
+	 */
+	private static final class PooledFiles implements AutoCloseable {
+		private static final java.util.Deque<PooledFiles> IDLE = new java.util.ArrayDeque<>();
+		private final Set<Path> classPath;
+		private final StandardJavaFileManager files;
+
+		private PooledFiles(Set<Path> classPath, StandardJavaFileManager files) {
+			this.classPath = classPath;
+			this.files = files;
+		}
+
+		static PooledFiles acquire(EclipseCompiler compiler) throws IOException {
+			Set<Path> classPath = compileClassPath().keySet();
+			PooledFiles idle;
+			synchronized (IDLE) {
+				idle = IDLE.pollFirst();
+			}
+			if (idle != null && idle.classPath.equals(classPath)) return idle;
+			if (idle != null) idle.files.close();
+			StandardJavaFileManager files = compiler.getStandardFileManager(null, Locale.ROOT, StandardCharsets.UTF_8);
+			files.setLocationFromPaths(StandardLocation.CLASS_PATH, classPath);
+			files.setLocationFromPaths(StandardLocation.SOURCE_PATH, List.of());
+			return new PooledFiles(classPath, files);
+		}
+
+		@Override
+		public void close() {
+			synchronized (IDLE) {
+				IDLE.addFirst(this);
+			}
 		}
 	}
 

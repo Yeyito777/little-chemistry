@@ -16,7 +16,7 @@ import java.util.concurrent.Semaphore;
 /** Shared, bounded support for the two runtime ECJ compilation paths. */
 final class RuntimeCompilerSupport {
 	private static final int MAX_TRANSFORMED_CLASSES = 8_192;
-	private static final int MAX_CONCURRENT_COMPILATIONS = 2;
+	static final int MAX_CONCURRENT_COMPILATIONS = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors()));
 	private static final TransformedClassCache TRANSFORMED_CLASSES =
 			new TransformedClassCache(MAX_TRANSFORMED_CLASSES);
 	private static final Semaphore COMPILATION_PERMITS =

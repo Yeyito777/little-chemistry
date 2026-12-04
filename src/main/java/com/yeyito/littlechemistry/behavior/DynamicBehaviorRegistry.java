@@ -27,10 +27,16 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 public final class DynamicBehaviorRegistry {
 	private static final Map<String, Loaded> LOADED = new HashMap<>();
@@ -39,16 +45,39 @@ public final class DynamicBehaviorRegistry {
 	}
 
 	public static synchronized void replace(Collection<DynamicContentDefinition> definitions) {
+		long started = System.nanoTime();
 		Map<String, Loaded> replacement = new HashMap<>();
-		for (DynamicContentDefinition definition : definitions) {
+		List<DynamicContentDefinition> ordered = List.copyOf(definitions);
+		// Compile on worker threads (the compiler permits bound how many run at once); instantiate here, in order.
+		ClassLoader context = Thread.currentThread().getContextClassLoader();
+		ExecutorService workers = Executors.newFixedThreadPool(
+				RuntimeCompilerSupport.MAX_CONCURRENT_COMPILATIONS, task -> {
+			Thread thread = new Thread(task, "Little Chemistry behavior compiler");
+			thread.setDaemon(true);
+			thread.setContextClassLoader(context);
+			return thread;
+		});
+		List<Future<DynamicBehaviorCompiler.Compiled>> compiles = new ArrayList<>();
+		try {
+			for (DynamicContentDefinition definition : ordered) {
+				compiles.add(workers.submit(() -> DynamicBehaviorCompiler.compile(definition.behaviorSource())));
+			}
+		} finally {
+			workers.shutdown();
+		}
+		for (int index = 0; index < ordered.size(); index++) {
+			DynamicContentDefinition definition = ordered.get(index);
 			try {
-				replacement.put(definition.name(), load(definition.behaviorSource()));
+				DynamicBehaviorCompiler.Compiled compiled = compiled(compiles.get(index));
+				replacement.put(definition.name(), new Loaded(compiled.instantiate(), compiled.classLoader()));
 			} catch (RuntimeException error) {
 				LittleChemistry.LOGGER.error("Could not load generated behavior for {}", definition.name(), error);
 				com.yeyito.littlechemistry.live.FeatureFailures.report(definition.name(),
 						"compiling GeneratedBehaviorImpl when the world loaded", error);
 			}
 		}
+		LittleChemistry.LOGGER.info("Compiled {}/{} generated behaviors in {} ms", replacement.size(), ordered.size(),
+				(System.nanoTime() - started) / 1_000_000);
 		LOADED.clear();
 		LOADED.putAll(replacement);
 		syncLiveFeatures();
@@ -435,9 +464,18 @@ public final class DynamicBehaviorRegistry {
 		return LOADED.get(name);
 	}
 
-	private static Loaded load(String source) {
-		DynamicBehaviorCompiler.Compiled compiled = DynamicBehaviorCompiler.compile(source);
-		return new Loaded(compiled.instantiate(), compiled.classLoader());
+	private static DynamicBehaviorCompiler.Compiled compiled(Future<DynamicBehaviorCompiler.Compiled> compile) {
+		try {
+			return compile.get();
+		} catch (InterruptedException interrupted) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("Interrupted while compiling generated behaviors", interrupted);
+		} catch (ExecutionException failed) {
+			Throwable cause = failed.getCause();
+			if (cause instanceof RuntimeException runtime) throw runtime;
+			if (cause instanceof Error error) throw error;
+			throw new IllegalStateException(cause);
+		}
 	}
 
 	private static void disableAfterFailure(DynamicContentDefinition definition, Loaded failed,

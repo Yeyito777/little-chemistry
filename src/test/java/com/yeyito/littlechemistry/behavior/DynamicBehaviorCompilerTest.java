@@ -4,6 +4,8 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -79,6 +81,27 @@ final class DynamicBehaviorCompilerTest {
 		DynamicBehaviorCompiler.Compiled second = DynamicBehaviorCompiler.compile(EXTENSIVE_SOURCE);
 		assertNotSame(first.classLoader(), second.classLoader());
 		assertNotSame(first.instantiate().getClass(), second.instantiate().getClass());
+	}
+
+	@Test
+	void reusedFileManagersStayCorrectAcrossConcurrentAndFailedCompiles() throws Exception {
+		// World load compiles on several threads with pooled file managers; a failed compile must not poison the next.
+		java.util.concurrent.ExecutorService workers = java.util.concurrent.Executors.newFixedThreadPool(4);
+		try {
+			List<java.util.concurrent.Future<Boolean>> results = new java.util.ArrayList<>();
+			for (int index = 0; index < 12; index++) {
+				boolean broken = index % 3 == 0;
+				results.add(workers.submit(() -> {
+					if (!broken) return DynamicBehaviorCompiler.compile(EXTENSIVE_SOURCE).instantiate() instanceof UseAirBehavior;
+					assertThrows(IllegalArgumentException.class,
+							() -> DynamicBehaviorCompiler.compile("public final class GeneratedBehaviorImpl {"));
+					return true;
+				}));
+			}
+			for (java.util.concurrent.Future<Boolean> result : results) assertTrue(result.get());
+		} finally {
+			workers.shutdownNow();
+		}
 	}
 
 	@Test

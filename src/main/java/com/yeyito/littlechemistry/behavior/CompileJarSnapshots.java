@@ -9,8 +9,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 import java.util.stream.Stream;
 
 /**
@@ -63,25 +67,30 @@ public final class CompileJarSnapshots {
 	}
 
 	/**
-	 * A directory holding the classes of a nested (jar-in-jar) mod such as each Fabric API module. Those mods have
-	 * no file of their own, so the compiler could not see them: generated code that used Fabric's transfer API or
-	 * conventional tags failed to compile although INDEX.txt listed the classes.
+	 * A JAR holding the classes of a nested (jar-in-jar) mod such as each Fabric API module. Those mods have no file
+	 * of their own, so the compiler could not see them: generated code that used Fabric's transfer API or conventional
+	 * tags failed to compile although INDEX.txt listed the classes. A JAR, not a directory: ECJ lists class directories
+	 * afresh on every package lookup, which made each world-load compile take seconds.
 	 */
 	static synchronized Path nested(net.fabricmc.loader.api.ModContainer mod) {
 		String key = mod.getMetadata().getId() + "-" + mod.getMetadata().getVersion().getFriendlyString();
 		Path existing = NESTED.get(key);
 		if (existing != null) return existing;
 		if (own == null) return null;
-		Path destination = own.resolve("nested").resolve(key.replaceAll("[^A-Za-z0-9._+-]", "_"));
+		Path destination = own.resolve("nested").resolve(key.replaceAll("[^A-Za-z0-9._+-]", "_") + ".jar");
 		try {
-			for (Path root : mod.getRootPaths()) {
-				try (Stream<Path> files = Files.walk(root)) {
-					for (Path file : files.filter(Files::isRegularFile).toList()) {
-						String relative = root.relativize(file).toString();
-						if (!relative.endsWith(".class")) continue;
-						Path target = destination.resolve(relative);
-						Files.createDirectories(target.getParent());
-						Files.copy(file, target, StandardCopyOption.REPLACE_EXISTING);
+			Files.createDirectories(destination.getParent());
+			Set<String> written = new HashSet<>();
+			try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(destination))) {
+				for (Path root : mod.getRootPaths()) {
+					try (Stream<Path> files = Files.walk(root)) {
+						for (Path file : files.filter(Files::isRegularFile).toList()) {
+							String relative = root.relativize(file).toString().replace('\\', '/');
+							if (!relative.endsWith(".class") || !written.add(relative)) continue;
+							jar.putNextEntry(new JarEntry(relative));
+							Files.copy(file, jar);
+							jar.closeEntry();
+						}
 					}
 				}
 			}
