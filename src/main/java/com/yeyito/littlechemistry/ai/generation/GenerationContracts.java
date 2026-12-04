@@ -156,11 +156,11 @@ final class GenerationContracts {
 
 			```java
 			DynamicVehicleSpec.plane(45, 14, 100, 15).withFuel(400, 2, Map.of("minecraft:blaze_powder", 100.0))
-			rig.rotate("prop", null, null, "time * state.throttle * 2400").state("throttle");
-			// afterburner on V; the prop spins with the throttle:
+			rig.rotate("prop", null, null, "state.prop").state("prop");
+			// afterburner on V; the prop angle accumulates, so throttle changes never make it jump:
 			public void vehicleTick(DynamicVehicleContext jet) {
 			    jet.setPower(jet.input().action1() && jet.useEnergy(0.4) ? 2F : 1F);
-			    jet.state().setDouble("throttle", jet.throttle());
+			    jet.state().setDouble("prop", (jet.state().getDouble("prop", 0) + jet.throttle() * 50) % 360);
 			}
 			```
 			""");
