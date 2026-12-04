@@ -87,7 +87,8 @@ final class WorkspaceGenerationVerifier {
 			}
 
 			String digestBeforeCompilation = GenerationWorkspace.sourceDigest(snapshot);
-			String behaviorSource = Files.readString(behaviorSourceFile, StandardCharsets.UTF_8);
+			String behaviorSource = workspace.bundleHelpers(
+					Files.readString(behaviorSourceFile, StandardCharsets.UTF_8), snapshot);
 			// Every independent problem is gathered and reported together, compile errors first: one verify call
 			// used to surface one problem, and jobs paid a round trip per limit.
 			List<String> compileProblems = new java.util.ArrayList<>();
@@ -619,7 +620,8 @@ final class WorkspaceGenerationVerifier {
 					+ "result-ready lifecycle particles instead of relying on the legacy crafting-table fallback");
 		}
 		if (!workstation.processDescription().toLowerCase(java.util.Locale.ROOT).contains("tick")) {
-			throw new IllegalArgumentException("Workstation process description must express timing in Minecraft ticks");
+			com.yeyito.littlechemistry.content.ValidationProblems.report("Workstation processDescription must state its "
+					+ "timing in Minecraft ticks and contain the word \"ticks\" (e.g. \"smelts each batch in 200 ticks\")");
 		}
 		String policy = workstation.recipePolicy();
 		String normalized = policy.toLowerCase(java.util.Locale.ROOT);
@@ -630,8 +632,8 @@ final class WorkspaceGenerationVerifier {
 		}
 		for (var slot : workstation.slots()) {
 			if (slot.emptySlotIcon() != null && DynamicWorkstationSlotIcon.resolve(slot.emptySlotIcon()) == null) {
-				throw new IllegalArgumentException("Workstation slot '" + slot.id() + "' uses unknown GUI sprite '"
-						+ slot.emptySlotIcon() + "'; choose an ID from reference/vanilla/GUI_SPRITES.txt or use null");
+				com.yeyito.littlechemistry.content.ValidationProblems.report("Workstation slot '" + slot.id()
+						+ "' uses unknown GUI sprite '" + slot.emptySlotIcon() + "'; choose an ID from reference/vanilla/GUI_SPRITES.txt or use null");
 			}
 		}
 	}

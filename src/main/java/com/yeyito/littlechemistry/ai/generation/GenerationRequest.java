@@ -137,10 +137,10 @@ record GenerationRequest(
 			prompt.append("For an accepted result, choose the natural output count from 1 to 64 based on the recipe and "
 					+ "result. Armor output count is always 1, and every count must fit both the destination and the "
 					+ "generated stack. `displayName` is the player-facing title: write capitalized words separated by spaces, "
-					+ "never a lowercase underscore identifier. Derive the separate lowercase underscore `<id>` from it and create "
-					+ "`<category>/<id>/C_<id>_Content.java` with package `<category>.c_<id>`, plus the sibling "
-					+ "`GeneratedBehaviorImpl.java`. The process and every ingredient must materially influence identity, "
-					+ "pixels, native properties, and behavior.\n\n")
+					+ "never a lowercase underscore identifier; `contract` derives the `<id>` and writes the source skeleton. "
+					+ "The process and every ingredient must materially influence identity, pixels, native properties, and "
+					+ "behavior; upgrading an invented ingredient (full source in `existing/`) must change the mechanic the "
+					+ "new ingredient implies, not carry its systems over unchanged.\n\n")
 					.append(SELECTION_DIRECTION).append('\n');
 		} else {
 			String kind = switch (fixedType) {

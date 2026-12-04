@@ -73,7 +73,7 @@ public record DynamicBlockProperties(
 		particles = List.copyOf(particles);
 		if (particles.size() > 2) throw new IllegalArgumentException("A block may have at most two particle emitters");
 		if (assembly != null && (shape != DynamicBlockShape.CUSTOM || !directional)) {
-			throw new IllegalArgumentException("Block assemblies require shape=custom and directional=true");
+			ValidationProblems.report("Block assemblies require shape=CUSTOM and directional=true");
 		}
 	}
 }

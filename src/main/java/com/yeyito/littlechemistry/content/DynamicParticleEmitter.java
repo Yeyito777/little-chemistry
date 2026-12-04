@@ -49,7 +49,7 @@ public record DynamicParticleEmitter(
 			}
 			return "custom:" + id;
 		}
-		DynamicParticleType.vanilla(normalized);
+		DynamicParticleType.requireVanilla(normalized);
 		return normalized;
 	}
 }

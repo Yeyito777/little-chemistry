@@ -17,21 +17,29 @@ final class GenerationContracts {
 	static final String API_INDEX = """
 			# Generated Java API index
 
-			Choose the result before studying implementation details: write `.littlechemistry/result.json`, then call the
-			`contract` tool once and follow the focused contract it returns. Do not read unrelated capability contracts.
+			Choose the result before studying implementation details: write `.littlechemistry/result.json`, then call
+			`contract` once. It writes the source skeleton and returns its paths and the signatures of the types that kind uses.
 
-			The factory contract is `com.yeyito.littlechemistry.ai.generation.GeneratedContentFactory`; implement
-			`GeneratedContentSpec create(String behaviorSource) throws Exception`. `GeneratedContentBuilder` is an optional
-			fluent helper, and `GeneratedContentApi` contains texture/model convenience methods rather than a restricted DSL.
-			Generated definitions are ordinary immutable Java values with no hidden property setters. All public Little Chemistry
-			and Minecraft constructors are available. Search `reference/classes/INDEX.txt` for class names and call the
-			`class_source` tool to decompile one into `reference/classes/`, then Read or Grep it instead of guessing signatures.
-			Minecraft 26.3 is unobfuscated: runtime class and method names are the same Mojang names you read in source.
+			The factory implements `GeneratedContentFactory.create(String behaviorSource)`, usually via `GeneratedContentBuilder`.
+			`GeneratedBehaviorImpl` has no `package` line (up to 262144 chars). Shared code goes in `helpers/<id>/` (package
+			`helpers.<id>`); import your own or an ingredient's (`existing/helpers/`) and it ships with you. Descriptions: at
+			most 200 chars, say how to use it. Texture IDs: `[a-z][a-z0-9_]{0,31}`. `verify` lists every problem at once.
+			Decompile with `class_source` (names in `reference/classes/INDEX.txt`) instead of guessing. 26.3 changes:
 
-				Common definition classes include `GeneratedContentSpec`, `DynamicTextureSpec`, `DynamicBlockProperties`,
-				`DynamicItemProperties`, `DynamicArmorProperties`, `DynamicEntityProperties`, `DynamicBlockModel`, `DynamicBlockAssembly`,
-			`DynamicParticleDefinition`, and `DynamicItemVisuals`. The vanilla `Rarity` in native properties must equal
-			`DynamicRarity.vanillaRarity()`.
+			| Older | 26.3 |
+			|---|---|
+			| `hurtMarked = true` | `needsSync = true` |
+			| `invulnerableTime` | `get/setInvulnerableTime` |
+			| `drop(stack, false)` | `drop(stack, false, Prediction.SERVER_ONLY)`, `spawnAtLocation(level, stack)` |
+			| `swing(hand[, true])` | `swing(hand, SwingAnimation.DEFAULT, true)` |
+			| `displayClientMessage` | `sendOverlayMessage` / `sendSystemMessage` |
+			| `knockback(d, x, z)` | `knockback(d, x, z, DamageSource, float)` |
+			| `WHITE_WOOL`, `RED_CARPET` | `WOOL.white()`, `CARPET.pick(DyeColor.RED)` |
+			| `COPPER_BLOCK` | `COPPER_BLOCK.weathering().oxidized()` |
+			| `CHICKEN_AMBIENT` | `CHICKEN_SOUNDS` variant map; many sounds are `Holder<SoundEvent>` |
+			| `FarmBlock`, `AxeItem` | `FarmlandBlock`; axes are plain `Item`s |
+
+			Native `Rarity` must equal `DynamicRarity.vanillaRarity()`.
 
 			Indexed textures use RRGGBBAA palettes plus hexadecimal pixel-index rows. Icons are 16x16 and equipped armor is
 			64x32. Use the hash-producing `GeneratedContentApi` helpers or
@@ -74,6 +82,7 @@ final class GenerationContracts {
 				also the live collision shape. The engine places/removes the footprint atomically; state key `geometry` selects its named
 				physical variant, independently of the texture-only `visual` state.
 				Read the three assembly record sources before authoring one; this is a general geometry option, not a door preset.
+				An assembly requires `shape` CUSTOM and `directional` true.
 			""");
 
 	private static final Contract ARMOR = new Contract("reference/contracts/armor.md", """
@@ -103,6 +112,8 @@ final class GenerationContracts {
 			in the world. Its inventory carrier is a native spawner item that creates `DynamicCarrierEntity`; do not substitute
 			an ordinary held item that merely manipulates a pre-existing entity. Define dimensions, movement/disposition, a
 			complete `DynamicEntityModel`, and actual interaction/lifecycle behavior such as mounting where the concept requires it.
+			One behavior instance serves every entity: keep per-entity state in `DynamicEntityState`, and declare only static
+			final primitive/String constants as fields.
 
 			Plan cuboid geometry and face materials together. `DynamicBlockModel` is shared by custom block/entity geometry.
 			Every face chooses a named `DynamicBlockTexture` and optional `DynamicBlockUv` in normalized 0-16 space. Null UV uses
@@ -128,15 +139,17 @@ final class GenerationContracts {
 
 			Implement deterministic capture/ingredient use in `WorkstationBehavior.createWorkstationRecipe` and placement-local
 			processing, progress, fuel, and state in `WorkstationTickBehavior.workstationTick`; the behavior entry implements both.
-			Put Minecraft-tick timing in `processDescription`, third-person declarative output character/balance in `recipePolicy`,
+			One behavior instance serves every placed workstation: keep state in the context, and declare only static final
+			primitive/String constants as fields. State timing in Minecraft ticks in `processDescription` (it must contain
+			"ticks"), third-person declarative output character/balance in `recipePolicy`,
 			and bounded recipe fields in the closed `recipeDataSchema`. Future recipe `aiContext` is descriptive and excluded from
 			cache identity: every contextual value that can affect output identity, count, recipe data, visuals, properties, or
 			behavior must be represented in deterministic `cacheDiscriminator`; the engine supplies `visualReferenceDigest` for
 			automatic ingredient artwork. Read `DynamicWorkstationSpec`, its slot/UI records, `WorkstationBehavior`,
 			`WorkstationTickBehavior`, `DynamicWorkstationContext`, and `WorkstationRecipeRequest` source.
 
-			Explicitly provide `DynamicWorkstationParticles` with separate inventing and ready-to-take effects. Each uses a supported
-			vanilla particle name or `custom:<id>` from the generated particle library; the engine emits them at native AI-table
+			Explicitly provide `DynamicWorkstationParticles` with separate inventing and ready-to-take effects. Each uses any option-free
+			vanilla particle name (`flame`, `lava`, `soul_fire_flame`, ...) or `custom:<id>` from the generated particle library; the engine emits them at native AI-table
 			cadence. `GeneratedContentApi.workstationParticle(...)` supplies the standard motion profile.
 
 			Author a visibly distinct `<baseTextureId>_active` model texture. The engine selects `active` while inventory or

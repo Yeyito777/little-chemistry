@@ -272,7 +272,7 @@ final class WorkspaceGenerationVerifierTest {
 		assertDoesNotThrow(() -> WorkspaceGenerationVerifier.validateWorkstationDesign(valid));
 		IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
 				() -> WorkspaceGenerationVerifier.validateWorkstationDesign(invalid));
-		assertTrue(failure.getMessage().contains("process description"));
+		assertTrue(failure.getMessage().contains("processDescription"), failure.getMessage());
 	}
 
 	@Test

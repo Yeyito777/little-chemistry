@@ -55,6 +55,14 @@ public enum DynamicParticleType {
 				+ "options (net.minecraft.core.particles.ParticleTypes, e.g. flame, lava, splash, cloud) or custom:<id>");
 	}
 
+	/** Validates a vanilla particle name; the nine profiles need no registry, so data records stay loadable offline. */
+	public static void requireVanilla(String value) {
+		for (DynamicParticleType type : values()) {
+			if (type.serializedName.equals(value)) return;
+		}
+		vanilla(value);
+	}
+
 	public static DynamicParticleType parse(String value) {
 		for (DynamicParticleType type : values()) {
 			if (type.serializedName.equals(value)) {

@@ -36,8 +36,8 @@ public final class ContentGenerationAgent {
 			- `request.json`: the request; `existing/`: read-only source of everything already invented in this world;
 			- `reference/`: `reference/API.md` (start here), `contracts/` (focused authoring contracts), `classes/INDEX.txt` (every
 			  runtime class; decompile one with the `class_source` tool), `vanilla/` (texture and GUI-sprite indexes);
-			- the writable category directories (`items/`, `blocks/`, `armors/`, `entities/`, `workstations/`, `textures/`,
-			  `particles/`, `helpers/`) where you author the result.
+			- writable `<category>/<id>/` (`items/`, `blocks/` also for workstations, `armors/`, `entities/`; `contract` writes
+			  the skeleton) plus `textures/`, `particles/`, `helpers/`.
 
 			Work like a capable engineer: understand the request, choose the result (write `.littlechemistry/result.json`,
 			then call `contract`), read exact source instead of guessing APIs, author ordinary Java, then call `verify` and
