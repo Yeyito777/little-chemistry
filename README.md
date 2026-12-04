@@ -96,8 +96,17 @@ see "is repairing it…" and "the fix is live". If the original conversation is 
 runs per content at a time. When a fix is followed by another failure, the same conversation hears that its fix did not
 hold and keeps going as long as the error changes; it stops only after three fixes in a row leave the same error (up
 to ten repairs per content per hour). A fix that held for 30 minutes counts as working. A remote client that cannot
-compile a feature the server already verified only logs it and tells its player; that is never sent for repair. Until
-it is fixed, a feature failing 40 times in 10 seconds is switched off.
+compile a feature the server already verified only logs it and tells its player; that is never sent for repair.
+Failures are triaged before any agent runs: a report whose compiler could not see Little Chemistry or Minecraft classes
+at all is a broken install on that machine, so its player is told and nothing is repaired. Client reports carry the hash
+of the behavior source they ran, and reports from a version that has since been replaced are dropped. The repair agent
+may end with `not_a_source_bug` (the content stays as it is, and that failure is not repaired again for an hour), and
+its `verify` refuses a fix that drops a callback or live feature the published content had. Until it is fixed, a
+feature failing 40 times in 10 seconds is switched off.
+
+`/littlechemistry live restore <name>` (or `all`) republishes behavior from `<world>/little-chemistry/restore/<name>.java`
+through the same checks and in-place publish as a repair, live on the server and every client; the server log records
+each result.
 
 Runtime compilation reads copies of the mod JARs taken at startup (`.little-chemistry/compile-jars/<pid>/`), so
 replacing a JAR in `mods/` while the game runs cannot hide the mod's own classes from the compiler.
