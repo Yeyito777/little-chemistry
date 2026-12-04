@@ -6,12 +6,16 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
 
-/** One axis-aligned cuboid in an AI-authored custom block model. Coordinates use Minecraft's 0-16 model space. */
+/**
+ * One cuboid in an AI-authored custom block model, in Minecraft's 0-16 model space, optionally rotated like a vanilla
+ * element. Collision always uses the unrotated from/to box.
+ */
 public record DynamicBlockModelElement(
 		float fromX, float fromY, float fromZ,
 		float toX, float toY, float toZ,
 		boolean collision,
-		Map<Direction, DynamicBlockModelFace> faces
+		Map<Direction, DynamicBlockModelFace> faces,
+		DynamicBlockElementRotation rotation
 ) {
 	public DynamicBlockModelElement {
 		if (!coordinate(fromX) || !coordinate(fromY) || !coordinate(fromZ)
@@ -26,6 +30,15 @@ public record DynamicBlockModelElement(
 		copied.putAll(faces);
 		if (copied.containsValue(null)) throw new IllegalArgumentException("Custom block element faces cannot be null");
 		faces = Collections.unmodifiableMap(copied);
+	}
+
+	public DynamicBlockModelElement(float fromX, float fromY, float fromZ, float toX, float toY, float toZ,
+			boolean collision, Map<Direction, DynamicBlockModelFace> faces) {
+		this(fromX, fromY, fromZ, toX, toY, toZ, collision, faces, null);
+	}
+
+	public DynamicBlockModelElement rotated(DynamicBlockElementRotation value) {
+		return new DynamicBlockModelElement(fromX, fromY, fromZ, toX, toY, toZ, collision, faces, value);
 	}
 
 	private static boolean coordinate(float value) {

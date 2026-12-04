@@ -26,7 +26,7 @@ import java.util.UUID;
 
 public final class DynamicContentJson {
 	/** Formats 20 and 21 belonged to an abandoned development schema and must be restored from a format-19 backup. */
-	public static final int CURRENT_FORMAT = 27;
+	public static final int CURRENT_FORMAT = 28;
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
 	private DynamicContentJson() {
@@ -209,6 +209,12 @@ public final class DynamicContentJson {
 
 	public static JsonObject encodeArmorGeometry(DynamicArmorGeometry geometry) {
 		JsonObject encoded = new JsonObject();
+		if (geometry.rig() != null) {
+			encoded.addProperty("modelFormat", 2);
+			encoded.add("rig", DynamicRigJson.encode(geometry.rig()));
+			if (geometry.skin() != null) encoded.add("skin", encodeBlockTexture(geometry.skin()));
+			return encoded;
+		}
 		JsonArray parts = new JsonArray();
 		for (DynamicArmorGeometryPart part : geometry.parts()) {
 			JsonObject value = new JsonObject();
@@ -229,6 +235,10 @@ public final class DynamicContentJson {
 	}
 
 	private static DynamicArmorGeometry decodeArmorGeometry(JsonObject encoded) {
+		if (encoded.has("rig")) {
+			return DynamicArmorGeometry.rig(DynamicRigJson.decode(encoded.getAsJsonObject("rig")),
+					encoded.has("skin") ? decodeBlockTexture(encoded.getAsJsonObject("skin")) : null);
+		}
 		List<DynamicArmorGeometryPart> parts = new ArrayList<>();
 		for (JsonElement element : encoded.getAsJsonArray("parts")) {
 			JsonObject value = element.getAsJsonObject();
@@ -395,13 +405,25 @@ public final class DynamicContentJson {
 		encoded.add("to", coordinates(element.toX(), element.toY(), element.toZ()));
 		encoded.addProperty("collision", element.collision());
 		encoded.add("faces", encodeBlockFaces(element.faces()));
+		DynamicBlockElementRotation rotation = element.rotation();
+		if (rotation != null) {
+			JsonObject value = new JsonObject();
+			value.add("origin", coordinates(rotation.originX(), rotation.originY(), rotation.originZ()));
+			value.add("angles", coordinates(rotation.x(), rotation.y(), rotation.z()));
+			if (rotation.rescale()) value.addProperty("rescale", true);
+			encoded.add("rotation", value);
+		}
 		return encoded;
 	}
 
 	private static JsonObject encodeEntityModel(DynamicEntityModel model) {
 		JsonObject encoded = new JsonObject();
 		encoded.addProperty("profile", model.profile().serializedName());
-		if (model.usesVanillaModel()) {
+		if (model.usesRig()) {
+			encoded.addProperty("modelFormat", 2);
+			encoded.add("texture", encodeBlockTexture(model.vanillaTexture()));
+			encoded.add("rig", DynamicRigJson.encode(model.rig()));
+		} else if (model.usesVanillaModel()) {
 			encoded.add("texture", encodeBlockTexture(model.vanillaTexture()));
 		} else {
 			encoded.add("geometry", encodeBlockModel(model.geometry()));
@@ -418,6 +440,13 @@ public final class DynamicContentJson {
 
 	private static DynamicEntityModel decodeEntityModel(JsonObject encoded) {
 		DynamicEntityVisualProfile profile = DynamicEntityVisualProfile.parse(encoded.get("profile").getAsString());
+		if (profile == DynamicEntityVisualProfile.RIG) {
+			if (!encoded.has("rig") || !encoded.has("texture") || encoded.has("geometry")) {
+				throw new IllegalArgumentException("Rig entity model data is malformed");
+			}
+			return DynamicEntityModel.rig(DynamicRigJson.decode(encoded.getAsJsonObject("rig")),
+					decodeBlockTexture(encoded.getAsJsonObject("texture")));
+		}
 		if (profile == DynamicEntityVisualProfile.CUSTOM) {
 			if (!encoded.has("geometry") || encoded.has("texture")) {
 				throw new IllegalArgumentException("Custom entity model data is malformed");
@@ -461,8 +490,16 @@ public final class DynamicContentJson {
 	private static DynamicBlockModelElement decodeBlockModelElement(JsonObject encoded) {
 		float[] from = decodeCoordinates(encoded.getAsJsonArray("from"));
 		float[] to = decodeCoordinates(encoded.getAsJsonArray("to"));
+		DynamicBlockElementRotation rotation = null;
+		if (encoded.has("rotation")) {
+			JsonObject value = encoded.getAsJsonObject("rotation");
+			float[] origin = decodeCoordinates(value.getAsJsonArray("origin"));
+			float[] angles = decodeCoordinates(value.getAsJsonArray("angles"));
+			rotation = new DynamicBlockElementRotation(origin[0], origin[1], origin[2], angles[0], angles[1], angles[2],
+					value.has("rescale") && value.get("rescale").getAsBoolean());
+		}
 		return new DynamicBlockModelElement(from[0], from[1], from[2], to[0], to[1], to[2],
-				encoded.get("collision").getAsBoolean(), decodeBlockFaces(encoded.getAsJsonObject("faces")));
+				encoded.get("collision").getAsBoolean(), decodeBlockFaces(encoded.getAsJsonObject("faces")), rotation);
 	}
 
 	private static JsonObject encodeBlockFaces(java.util.Map<net.minecraft.core.Direction, DynamicBlockModelFace> faces) {

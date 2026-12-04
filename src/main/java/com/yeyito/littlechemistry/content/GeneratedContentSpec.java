@@ -174,7 +174,6 @@ public record GeneratedContentSpec(
 		} else {
 			if (blockModel != null) throw new IllegalArgumentException("Only generated blocks may have a block model");
 			texture.requireDimensions(DynamicTextureAsset.WIDTH, DynamicTextureAsset.HEIGHT);
-			texture.requireBinaryAlpha();
 		}
 		if ((armor == null) != (armorDisplayTexture == null)) {
 			throw new IllegalArgumentException("Generated armor requires a separate 64x32 display texture");
