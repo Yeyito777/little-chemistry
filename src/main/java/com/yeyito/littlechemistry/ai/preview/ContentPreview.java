@@ -1,0 +1,150 @@
+package com.yeyito.littlechemistry.ai.preview;
+
+import com.yeyito.littlechemistry.content.DynamicBlockModel;
+import com.yeyito.littlechemistry.content.DynamicBlockTexture;
+import com.yeyito.littlechemistry.content.DynamicItemTexture;
+import com.yeyito.littlechemistry.content.DynamicParticleDefinition;
+import com.yeyito.littlechemistry.content.DynamicParticleFrame;
+import com.yeyito.littlechemistry.content.DynamicTextureSpec;
+import com.yeyito.littlechemistry.content.GeneratedContentSpec;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+/** Renders every visual of one generated content as labelled PNG contact sheets the model can Read. */
+public final class ContentPreview {
+	private static final int VIEW_CELL = 320;
+	private static final int ICON_CELL = 288;
+	private static final int SLOT_GREY = 0xFF8B8B8B;
+	private static final int INVENTORY_GREY = 0xFFC6C6C6;
+
+	private ContentPreview() {
+	}
+
+	public record Sheet(String file, String shows) {
+	}
+
+	/** Writes the sheets into {@code directory} (replacing earlier ones) and describes each. */
+	public static List<Sheet> write(GeneratedContentSpec content, Path directory) throws IOException {
+		Files.createDirectories(directory);
+		try (var old = Files.list(directory)) {
+			for (Path file : old.filter(path -> path.toString().endsWith(".png")).toList()) Files.deleteIfExists(file);
+		}
+		List<Sheet> sheets = new ArrayList<>();
+		if (content.texture() != null) {
+			item(content).writePng(directory.resolve("item.png"));
+			sheets.add(new Sheet("item.png", "inventory icon enlarged (checkerboard = transparent), at inventory "
+					+ "sizes on a slot, and any item state frames"));
+		}
+		if (content.block() != null && content.blockModel() != null) {
+			var assembly = content.block().assembly() == null ? null : content.block().assembly().initialVariant();
+			PreviewRenderer.sheet(ContentPreviewMeshes.block(content.block().shape(), content.blockModel(), assembly, null),
+					PreviewRenderer.BLOCK_VIEWS, VIEW_CELL, 2).writePng(directory.resolve("block.png"));
+			sheets.add(new Sheet("block.png", "placed block from four angles"));
+			List<String> variants = variants(content.blockModel());
+			if (!variants.isEmpty() || content.block().assembly() != null
+					&& content.block().assembly().variants().size() > 1) {
+				states(content, variants).writePng(directory.resolve("block-states.png"));
+				sheets.add(new Sheet("block-states.png", "each visual state texture variant and assembly geometry "
+						+ "variant from the north+east angle"));
+			}
+		}
+		if (content.entity() != null && content.entityModel() != null) {
+			PreviewRenderer.sheet(ContentPreviewMeshes.entity(content.entityModel(), content.entity().width(),
+					content.entity().height()), PreviewRenderer.ENTITY_VIEWS, VIEW_CELL, 2)
+					.writePng(directory.resolve("entity.png"));
+			sheets.add(new Sheet("entity.png", "entity at its real size: front (the way it walks), right side, back, "
+					+ "three-quarter"));
+		}
+		if (content.armor() != null && content.armorDisplayTexture() != null) {
+			PreviewRenderer.sheet(ContentPreviewMeshes.armor(content.armor().slot(), content.armorDisplayTexture(),
+					content.armorGeometry()), PreviewRenderer.ENTITY_VIEWS, VIEW_CELL, 2)
+					.writePng(directory.resolve("armor.png"));
+			sheets.add(new Sheet("armor.png", "armor worn by a plain player-sized mannequin: front, right side, back, "
+					+ "three-quarter"));
+		}
+		if (!content.customParticles().isEmpty()) {
+			particles(content.customParticles()).writePng(directory.resolve("particles.png"));
+			sheets.add(new Sheet("particles.png", "custom particle frames enlarged"));
+		}
+		return sheets;
+	}
+
+	private static PreviewImage item(GeneratedContentSpec content) {
+		List<PreviewImage> cells = new ArrayList<>();
+		cells.add(iconCell("icon", content.texture()));
+		PreviewImage slot = new PreviewImage(ICON_CELL, ICON_CELL, INVENTORY_GREY);
+		int y = 30;
+		for (int scale : new int[] {2, 3, 4}) {
+			int size = 16 * scale;
+			int x = (ICON_CELL - size) / 2;
+			slot.fill(x - scale, y - scale, size + 2 * scale, size + 2 * scale, SLOT_GREY);
+			slot.texture(ContentPreviewMeshes.texture("icon", content.texture()), x, y, scale, false);
+			y += size + 24;
+		}
+		slot.label("in slot 2x 3x 4x", 6, 6);
+		cells.add(slot);
+		for (DynamicItemTexture state : content.itemVisuals().states()) cells.add(iconCell(state.id(), state.texture()));
+		return PreviewImage.grid(cells, Math.min(4, cells.size()));
+	}
+
+	private static PreviewImage iconCell(String label, DynamicTextureSpec texture) {
+		PreviewImage cell = new PreviewImage(ICON_CELL, ICON_CELL, PreviewImage.BACKGROUND);
+		int texel = Math.max(1, (ICON_CELL - 32) / Math.max(texture.width(), texture.height()));
+		cell.texture(ContentPreviewMeshes.texture(label, texture), (ICON_CELL - texture.width() * texel) / 2,
+				(ICON_CELL - texture.height() * texel) / 2 + 8, texel, true);
+		cell.label(label, 6, 6);
+		return cell;
+	}
+
+	private static PreviewImage states(GeneratedContentSpec content, List<String> variants) {
+		var assembly = content.block().assembly();
+		List<PreviewRenderer.View> views = new ArrayList<>();
+		List<PreviewMesh> meshes = new ArrayList<>();
+		meshes.add(ContentPreviewMeshes.block(content.block().shape(), content.blockModel(),
+				assembly == null ? null : assembly.initialVariant(), null));
+		views.add(new PreviewRenderer.View(assembly == null ? "base" : "base " + assembly.initialVariant().id(), 45, 30));
+		for (String variant : variants) {
+			meshes.add(ContentPreviewMeshes.block(content.block().shape(), content.blockModel(),
+					assembly == null ? null : assembly.initialVariant(), variant));
+			views.add(new PreviewRenderer.View(variant, 45, 30));
+		}
+		if (assembly != null) for (int index = 1; index < assembly.variants().size(); index++) {
+			meshes.add(ContentPreviewMeshes.block(content.block().shape(), content.blockModel(),
+					assembly.variant(index), null));
+			views.add(new PreviewRenderer.View("geometry " + assembly.variant(index).id(), 45, 30));
+		}
+		List<PreviewImage> cells = new ArrayList<>();
+		for (int index = 0; index < meshes.size(); index++) {
+			cells.add(PreviewRenderer.sheet(meshes.get(index), List.of(views.get(index)), VIEW_CELL, 1));
+		}
+		return PreviewImage.grid(cells, Math.min(3, cells.size()));
+	}
+
+	/** Texture-state suffixes present in the model: {@code t_state} next to a face texture {@code t}. */
+	static List<String> variants(DynamicBlockModel model) {
+		Set<String> result = new LinkedHashSet<>();
+		for (String base : model.referencedTextureIds()) {
+			for (DynamicBlockTexture texture : model.textures()) {
+				if (texture.id().startsWith(base + "_") && !model.referencedTextureIds().contains(texture.id())) result.add(texture.id().substring(base.length() + 1));
+			}
+		}
+		return result.stream().sorted().limit(8).toList();
+	}
+
+	private static PreviewImage particles(List<DynamicParticleDefinition> particles) {
+		List<PreviewImage> cells = new ArrayList<>();
+		for (DynamicParticleDefinition particle : particles) {
+			int frame = 0;
+			for (DynamicParticleFrame texture : particle.frames()) {
+				cells.add(iconCell(particle.id() + " " + frame++, texture.texture()));
+			}
+		}
+		return PreviewImage.grid(cells, Math.min(4, cells.size()));
+	}
+}
