@@ -97,24 +97,25 @@ final class GeneralistGenerationToolsTest {
 	}
 
 	@Test
-	void recipeItemReferencesAreAutomaticallySuppliedAsExactTextIncludingEquipmentLayers() {
+	void recipeItemReferencesAreSuppliedAsPngFilesIncludingEquipmentLayers() throws Exception {
 		JsonObject recipe = JsonParser.parseString("""
 				{"grid":[{"itemId":"minecraft:leather_helmet"},
 				         {"itemId":"minecraft:golden_chestplate"}]}
 				""").getAsJsonObject();
 
 		RecipeVisualReferences.Bundle references = RecipeVisualReferences.forRequest(recipe);
+		String section = references.promptSection(temporaryDirectory);
 
-		assertTrue(references.promptSection().contains("minecraft:item/leather_helmet"));
-		assertTrue(references.promptSection().contains("minecraft:item/leather_helmet_overlay"));
-		assertTrue(references.promptSection().contains("minecraft:entity/equipment/humanoid/leather"));
-		assertTrue(references.promptSection().contains("minecraft:item/golden_chestplate"));
-		assertTrue(references.promptSection().contains("minecraft:entity/equipment/humanoid/gold"));
-		assertTrue(references.promptSection().contains("RRGGBBAA"));
-		assertTrue(references.promptSection().contains("\"palette\""));
-		assertTrue(references.promptSection().contains("\"rows\""));
-		assertFalse(references.promptSection().contains("image/png"));
-		assertFalse(references.promptSection().contains("input_image"));
+		assertTrue(section.contains("## Recipe ingredient artwork"));
+		assertTrue(section.contains("item/leather_helmet,"));
+		assertTrue(section.contains("item/leather_helmet_overlay"));
+		assertTrue(section.contains("entity/equipment/humanoid/leather"));
+		assertTrue(section.contains("item/golden_chestplate"));
+		assertTrue(section.contains("entity/equipment/humanoid/gold"));
+		assertTrue(Files.isRegularFile(temporaryDirectory.resolve("reference/vanilla/item/leather_helmet.png")));
+		assertTrue(Files.isRegularFile(temporaryDirectory.resolve("reference/vanilla/item/leather_helmet@16x.png")));
+		assertFalse(section.contains("\"rows\""));
+		assertFalse(section.contains("\"palette\""));
 		assertTrue(references.digest().matches("[a-f0-9]{64}"));
 	}
 
@@ -158,7 +159,7 @@ final class GeneralistGenerationToolsTest {
 	}
 
 	@Test
-	void largeVanillaUvSheetsRemainAvailableAsTextualIndexedTiles() throws Exception {
+	void largeVanillaUvSheetsExportAsPngsWithTextualTilesOnRequest() throws Exception {
 		Path world = temporaryDirectory.resolve("large-reference-world");
 		Path job = temporaryDirectory.resolve("large-reference-job");
 		try (GenerationWorkspace workspace = GenerationWorkspace.testing(world, job)) {
@@ -170,13 +171,21 @@ final class GeneralistGenerationToolsTest {
 			JsonObject output = tools.execute("read_texture", arguments).output();
 
 			assertTrue(output.get("ok").getAsBoolean(), output.toString());
-			assertTrue(output.has("tiles"), output.toString());
-			assertEquals(2, output.getAsJsonArray("tiles").size());
-			for (var tile : output.getAsJsonArray("tiles")) {
+			assertEquals("reference/vanilla/entity/boat/oak.png", output.get("png").getAsString());
+			assertEquals("reference/vanilla/entity/boat/oak@2x.png", output.get("view").getAsString());
+			assertTrue(Files.isRegularFile(workspace.root().resolve("reference/vanilla/entity/boat/oak@2x.png")));
+			assertFalse(output.has("indexed"));
+
+			arguments.addProperty("path", "reference/vanilla/entity/boat/oak.png");
+			arguments.addProperty("rows", true);
+			JsonObject indexed = tools.execute("read_texture", arguments).output();
+			assertTrue(indexed.get("ok").getAsBoolean(), indexed.toString());
+			JsonObject text = indexed.getAsJsonObject("indexed");
+			assertEquals(2, text.getAsJsonArray("tiles").size());
+			for (var tile : text.getAsJsonArray("tiles")) {
 				assertTrue(tile.getAsJsonObject().has("palette"));
 				assertTrue(tile.getAsJsonObject().has("rows"));
 			}
-			assertFalse(output.toString().contains("image/png"));
 		}
 	}
 

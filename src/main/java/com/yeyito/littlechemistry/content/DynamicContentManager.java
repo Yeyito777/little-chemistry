@@ -7,6 +7,7 @@ import com.yeyito.littlechemistry.behavior.DynamicBehaviorRegistry;
 import com.yeyito.littlechemistry.ai.generation.GenerationWorkspace;
 import com.yeyito.littlechemistry.crafting.AiCraftingManager;
 import com.yeyito.littlechemistry.network.DynamicAssetPayload;
+import com.yeyito.littlechemistry.network.DynamicContentDeflatedPayload;
 import com.yeyito.littlechemistry.network.DynamicContentPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.resources.Identifier;
@@ -56,6 +57,8 @@ public final class DynamicContentManager {
 	private final List<DynamicContentDefinition> definitions;
 	private final Map<String, Path> assets = new HashMap<>();
 	private DynamicContentPayload cachedPayload;
+	private DynamicContentDeflatedPayload lastDeflated;
+	private DynamicContentPayload lastDeflatedSource;
 
 	private DynamicContentManager(MinecraftServer server, Path dataFile, UUID serverId, long revision,
 			List<DynamicContentDefinition> definitions) {
@@ -533,12 +536,29 @@ public final class DynamicContentManager {
 	}
 
 	public void sendSnapshot(ServerPlayer player) {
-		if (ServerPlayNetworking.canSend(player, DynamicContentPayload.TYPE)) {
-			ServerPlayNetworking.send(player, cachedPayload);
+		DynamicContentPayload payload = cachedPayload;
+		if (ServerPlayNetworking.canSend(player, DynamicContentDeflatedPayload.TYPE)) {
+			ServerPlayNetworking.send(player, deflated(payload));
+		} else if (ServerPlayNetworking.canSend(player, DynamicContentPayload.TYPE)) {
+			if (payload.definitionsJson().length <= DynamicContentPayload.MAX_DEFINITIONS_BYTES) {
+				ServerPlayNetworking.send(player, payload);
+			} else {
+				LittleChemistry.LOGGER.warn("Player {} runs an older Little Chemistry client that cannot receive this world's "
+						+ "{}-byte catalog; it needs the current mod version", player.getGameProfile().name(),
+						payload.definitionsJson().length);
+			}
 		} else {
 			LittleChemistry.LOGGER.warn("Player {} cannot receive Little Chemistry dynamic content; is the client mod installed?",
 					player.getGameProfile().name());
 		}
+	}
+
+	private synchronized DynamicContentDeflatedPayload deflated(DynamicContentPayload payload) {
+		if (lastDeflatedSource != payload) {
+			lastDeflated = DynamicContentDeflatedPayload.of(payload);
+			lastDeflatedSource = payload;
+		}
+		return lastDeflated;
 	}
 
 	public void sendAssets(ServerPlayer player, List<String> hashes) {
@@ -672,11 +692,29 @@ public final class DynamicContentManager {
 	private DynamicContentPayload buildPayload(long payloadRevision, List<DynamicContentDefinition> payloadDefinitions)
 			throws IOException {
 		byte[] json = DynamicContentJson.encodeCompact(serverId, payloadRevision, payloadDefinitions);
-		if (json.length > DynamicContentPayload.MAX_DEFINITIONS_BYTES) {
+		if (json.length > DynamicContentDeflatedPayload.MAX_INFLATED_BYTES) {
 			throw new IOException("Dynamic content catalog exceeds the network safety limit");
 		}
-		return new DynamicContentPayload(serverId, payloadRevision, json);
+		DynamicContentPayload payload = new DynamicContentPayload(serverId, payloadRevision, json);
+		DynamicContentDeflatedPayload deflated = DynamicContentDeflatedPayload.of(payload);
+		if (deflated.deflated().length > DynamicContentDeflatedPayload.MAX_DEFLATED_BYTES) {
+			throw new IOException("Dynamic content catalog exceeds the network safety limit");
+		}
+		synchronized (this) {
+			lastDeflated = deflated;
+			lastDeflatedSource = payload;
+		}
+		return payload;
 	}
+
+	/** Compact catalog JSON size now; {@code verify} projects a new invention against {@link #MAX_CATALOG_BYTES}. */
+	public int catalogBytes() {
+		DynamicContentPayload payload = cachedPayload;
+		return payload == null ? 0 : payload.definitionsJson().length;
+	}
+
+	/** Uncompressed catalog ceiling: well inside the deflated packet limit at the catalog's ~4x compression. */
+	public static final int MAX_CATALOG_BYTES = 24 * 1024 * 1024;
 
 	public static String normalizeDisplayName(String raw) {
 		return DynamicDisplayName.normalize(raw);

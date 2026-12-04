@@ -493,6 +493,7 @@ public final class GenerationWorkspace implements AutoCloseable {
 		Path textureDirectory = worldRoot.resolve("textures").resolve(definition.name());
 		Files.createDirectories(textureDirectory);
 		writeText(textureDirectory.resolve("canonical.json"), GSON.toJson(textures));
+		exportTexturePngs(textureDirectory, definition);
 
 		Path particleDirectory = worldRoot.resolve("particles").resolve(definition.name());
 		Files.createDirectories(particleDirectory);
@@ -501,6 +502,32 @@ public final class GenerationWorkspace implements AutoCloseable {
 			Path workstation = worldRoot.resolve("workstations").resolve(definition.name());
 			Files.createDirectories(workstation);
 			writeText(workstation.resolve("canonical.json"), GSON.toJson(canonical.getAsJsonObject("workstation")));
+		}
+	}
+
+	/** The definition's textures as PNGs under {@code canonical/}, so later jobs can look at earlier inventions. */
+	private static void exportTexturePngs(Path textureDirectory, DynamicContentDefinition definition) throws IOException {
+		Path root = textureDirectory.resolve("canonical");
+		deleteTree(root);
+		if (definition.texture() != null) png(root, "inventory", definition.texture());
+		definition.itemVisuals().states().forEach(state -> png(root, "state_" + state.id(), state.texture()));
+		if (definition.armorDisplayTexture() != null) {
+			var sheet = definition.armorDisplayTexture();
+			ReferencePngs.write(root, "armor_layer", 64, 32, sheet.argb());
+		}
+		if (definition.blockModel() != null) {
+			definition.blockModel().textures().forEach(texture -> png(root, "block_" + texture.id(), texture.texture()));
+		}
+		if (definition.entityModel() != null) {
+			definition.entityModel().textures().forEach(texture -> png(root, "entity_" + texture.id(), texture.texture()));
+		}
+	}
+
+	private static void png(Path root, String name, com.yeyito.littlechemistry.content.DynamicTextureSpec texture) {
+		try {
+			ReferencePngs.write(root, name, texture.width(), texture.height(), texture.argb());
+		} catch (IOException error) {
+			throw new java.io.UncheckedIOException(error);
 		}
 	}
 

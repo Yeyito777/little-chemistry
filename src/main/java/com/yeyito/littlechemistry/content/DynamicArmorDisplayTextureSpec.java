@@ -13,13 +13,12 @@ import java.util.List;
 public record DynamicArmorDisplayTextureSpec(List<String> palette, List<String> rows) {
 	public static final int WIDTH = 64;
 	public static final int HEIGHT = 32;
-	private static final String KEYS = "0123456789ABCDEF";
 
 	public DynamicArmorDisplayTextureSpec {
 		palette = List.copyOf(palette);
 		rows = List.copyOf(rows);
-		if (palette.isEmpty() || palette.size() > 16) {
-			throw new IllegalArgumentException("Armor display texture palette must contain 1-16 colors");
+		if (palette.isEmpty() || palette.size() > DynamicTextureSpec.MAX_COLORS) {
+			throw new IllegalArgumentException("Armor display texture palette must contain 1-256 colors");
 		}
 		for (String color : palette) {
 			if (color == null || !color.matches("[0-9A-Fa-f]{8}")) {
@@ -33,12 +32,14 @@ public record DynamicArmorDisplayTextureSpec(List<String> palette, List<String> 
 		if (rows.size() != HEIGHT) {
 			throw new IllegalArgumentException("Armor display texture must contain exactly 32 rows");
 		}
+		int keyWidth = DynamicTextureSpec.keyWidth(palette.size());
 		for (String row : rows) {
-			if (row == null || row.length() != WIDTH) {
-				throw new IllegalArgumentException("Every armor display texture row must contain exactly 64 palette keys");
+			if (row == null || row.length() != WIDTH * keyWidth) {
+				throw new IllegalArgumentException("Every armor display texture row must contain exactly 64 palette keys"
+						+ (keyWidth == 2 ? " of two hexadecimal digits" : ""));
 			}
-			for (int index = 0; index < row.length(); index++) {
-				int paletteIndex = KEYS.indexOf(Character.toUpperCase(row.charAt(index)));
+			for (int x = 0; x < WIDTH; x++) {
+				int paletteIndex = DynamicTextureSpec.key(row, x, keyWidth);
 				if (paletteIndex < 0 || paletteIndex >= palette.size()) {
 					throw new IllegalArgumentException("Armor display texture row refers to an undefined palette key");
 				}
@@ -46,20 +47,24 @@ public record DynamicArmorDisplayTextureSpec(List<String> palette, List<String> 
 		}
 	}
 
+	/** Loads a 64x32 workspace PNG; see {@link DynamicTextureSpec#fromPng(String)}. */
+	public static DynamicArmorDisplayTextureSpec fromPng(String workspacePath) throws IOException {
+		return of(DynamicTextureSpec.fromPng(workspacePath));
+	}
+
+	public static DynamicArmorDisplayTextureSpec of(DynamicTextureSpec texture) {
+		texture.requireDimensions(WIDTH, HEIGHT);
+		return new DynamicArmorDisplayTextureSpec(texture.palette(), texture.rows());
+	}
+
+	/** Row-major ARGB pixels. */
+	public int[] argb() {
+		return new DynamicTextureSpec(palette, rows).argb();
+	}
+
 	public byte[] renderPng() throws IOException {
 		BufferedImage image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_ARGB);
-		for (int y = 0; y < rows.size(); y++) {
-			String row = rows.get(y);
-			for (int x = 0; x < row.length(); x++) {
-				int paletteIndex = KEYS.indexOf(Character.toUpperCase(row.charAt(x)));
-				String rgba = palette.get(paletteIndex);
-				int red = Integer.parseInt(rgba.substring(0, 2), 16);
-				int green = Integer.parseInt(rgba.substring(2, 4), 16);
-				int blue = Integer.parseInt(rgba.substring(4, 6), 16);
-				int alpha = Integer.parseInt(rgba.substring(6, 8), 16);
-				image.setRGB(x, y, alpha << 24 | red << 16 | green << 8 | blue);
-			}
-		}
+		image.setRGB(0, 0, WIDTH, HEIGHT, argb(), 0, WIDTH);
 		ByteArrayOutputStream output = new ByteArrayOutputStream();
 		if (!ImageIO.write(image, "PNG", output)) {
 			throw new IOException("The Java runtime has no PNG writer");

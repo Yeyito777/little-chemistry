@@ -10,7 +10,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -21,6 +25,25 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class RecipeVisualReferencesTest {
+	@TempDir
+	Path workspace;
+
+	private String section(RecipeVisualReferences.Bundle bundle) {
+		try {
+			return bundle.promptSection(workspace);
+		} catch (IOException failure) {
+			throw new AssertionError(failure);
+		}
+	}
+
+	private String entitySection(RecipeVisualReferences.Bundle bundle) {
+		try {
+			return bundle.entityReferenceSection(workspace);
+		} catch (IOException failure) {
+			throw new AssertionError(failure);
+		}
+	}
+
 	@BeforeAll
 	static void bootstrapMinecraftRegistries() {
 		SharedConstants.tryDetectVersion();
@@ -43,8 +66,8 @@ final class RecipeVisualReferencesTest {
 		RecipeVisualReferences.Bundle leatherReferences = RecipeVisualReferences.forRequest(leather);
 		String leatherDigest = leatherReferences.digest();
 		String stringDigest = RecipeVisualReferences.forRequest(string).digest();
-		assertFalse(leatherReferences.promptSection().contains("minecraft:item/leather_boots"));
-		assertTrue(leatherReferences.entityReferenceSection().isEmpty());
+		assertFalse(section(leatherReferences).contains("minecraft:item/leather_boots"));
+		assertTrue(entitySection(leatherReferences).isEmpty());
 		assertNotEquals(leatherDigest, stringDigest);
 
 		leather.addProperty("visualReferenceDigest", leatherDigest);
@@ -60,12 +83,11 @@ final class RecipeVisualReferencesTest {
 				          "equipmentAssetId":"minecraft:gold"}]}
 				""").getAsJsonObject();
 
-		String section = RecipeVisualReferences.forRequest(recipe).promptSection();
+		String section = section(RecipeVisualReferences.forRequest(recipe));
 
-		assertTrue(section.contains("minecraft:item/golden_nautilus_armor"));
-		assertTrue(section.contains("minecraft:entity/equipment/humanoid/gold"));
-		assertTrue(section.contains("minecraft:entity/equipment/nautilus_body/gold"));
-		assertTrue(section.contains("\"tiles\""));
+		assertTrue(section.contains("item/golden_nautilus_armor"));
+		assertTrue(section.contains("entity/equipment/humanoid/gold"));
+		assertTrue(section.contains("entity/equipment/nautilus_body/gold"));
 	}
 
 	@Test
@@ -74,17 +96,18 @@ final class RecipeVisualReferencesTest {
 				{"grid":[{"itemId":"minecraft:oak_boat"}]}
 				""").getAsJsonObject();
 
-		String section = RecipeVisualReferences.forRequest(recipe).promptSection();
+		String section = section(RecipeVisualReferences.forRequest(recipe));
 		RecipeVisualReferences.Bundle bundle = RecipeVisualReferences.forRequest(recipe);
 
-		assertTrue(section.contains("minecraft:item/oak_boat"));
-		assertTrue(section.contains("minecraft:entity/boat/oak"));
-		assertTrue(section.contains("\"tiles\""));
+		assertTrue(section.contains("item/oak_boat"));
+		assertTrue(section.contains("entity/boat/oak"));
 		assertFalse(section.contains("nativeModel"), "entity geometry belongs only in focused post-selection context");
-		assertTrue(bundle.entityReferenceSection().contains("net.minecraft.client.model.object.boat.BoatModel"));
-		assertTrue(bundle.entityReferenceSection().contains("createBoatModel"));
-		assertTrue(bundle.entityReferenceSection().contains("texOffs"));
-		assertTrue(bundle.entityReferenceSection().contains("rotationDegrees"));
+		assertTrue(entitySection(bundle).contains("net.minecraft.client.model.object.boat.BoatModel"));
+		assertTrue(entitySection(bundle).contains("createBoatModel"));
+		assertTrue(entitySection(bundle).contains("texOffs"));
+		assertTrue(entitySection(bundle).contains("\"texturePng\""));
+		assertTrue(Files.isRegularFile(workspace.resolve("reference/vanilla/entity/boat/oak.png")));
+		assertTrue(entitySection(bundle).contains("rotationDegrees"));
 	}
 
 	@Test
@@ -96,11 +119,11 @@ final class RecipeVisualReferencesTest {
 				]}
 				""").getAsJsonObject();
 
-		String section = RecipeVisualReferences.forRequest(recipe).promptSection();
+		String section = section(RecipeVisualReferences.forRequest(recipe));
 
-		assertTrue(section.contains("minecraft:entity/chest_boat/oak"));
-		assertTrue(section.contains("minecraft:entity/chest_boat/bamboo"));
-		assertFalse(section.contains("minecraft:entity/boat/oak"));
+		assertTrue(section.contains("entity/chest_boat/oak"));
+		assertTrue(section.contains("entity/chest_boat/bamboo"));
+		assertFalse(section.contains("entity/boat/oak"));
 	}
 
 	@Test
@@ -134,13 +157,12 @@ final class RecipeVisualReferencesTest {
 				]}
 				""").getAsJsonObject();
 
-		String section = RecipeVisualReferences.forRequest(recipe).promptSection();
+		String section = section(RecipeVisualReferences.forRequest(recipe));
 
-		assertTrue(section.contains("minecraft:block/furnace_front"));
-		assertTrue(section.contains("minecraft:item/fishing_rod_cast"));
-		assertTrue(section.contains("minecraft:item/bundle_open_front"));
-		assertTrue(section.contains("minecraft:item/bundle_open_back"));
-		assertTrue(section.contains("\"itemModelId\": \"minecraft:brush\""));
-		assertTrue(section.contains("minecraft:item/brush"));
+		assertTrue(section.contains("block/furnace_front"));
+		assertTrue(section.contains("item/fishing_rod_cast"));
+		assertTrue(section.contains("item/bundle_open_front"));
+		assertTrue(section.contains("item/bundle_open_back"));
+		assertTrue(section.contains("item/brush"));
 	}
 }

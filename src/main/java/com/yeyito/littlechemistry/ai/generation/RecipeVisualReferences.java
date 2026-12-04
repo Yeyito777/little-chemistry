@@ -28,11 +28,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Builds the exact textual visual source material attached to a recipe generation request.
- *
- * <p>This boundary is intentionally palette/rows-only. Installed PNG files are decoded internally by
- * {@link MinecraftReferenceExporter}, but neither those bytes nor a raster/image input are ever sent to the model. The
- * automatically supplied references therefore use the same representation that generated Java must author.</p>
+ * Collects the artwork of every recipe ingredient: written into the job workspace as PNG files the model Reads, and
+ * digested (as indexed palette/rows text, unchanged since 5.4) into the recipe's cache identity.
  */
 public final class RecipeVisualReferences {
 	private static final Gson PRETTY_GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -56,7 +53,7 @@ public final class RecipeVisualReferences {
 		return bundle;
 	}
 
-	/** Returns the cache identity of the exact textual references that the listed ingredient stacks will supply. */
+	/** Returns the cache identity of the references that the listed ingredient stacks will supply. */
 	public static String digestForStacks(List<ItemStack> stacks) {
 		return build(ingredientReferences(stacks), true, true).digest();
 	}
@@ -111,26 +108,7 @@ public final class RecipeVisualReferences {
 		// Cache identity uses declarative profile coordinates, never optional client-class decompilation output. This keeps
 		// integrated and dedicated servers bit-identical while still staging any materialized model bundle that is available.
 		if (!entityProfileIdentities.isEmpty()) canonical.add("nativeEntityProfiles", entityProfileIdentities);
-		String digest = digest(canonical.toString());
-		String section = ingredients.isEmpty() ? "" : """
-
-				## Automatically supplied recipe-item texture references
-				The following visual source data was collected from every provided recipe item before this turn. It is already in the
-				exact RRGGBBAA palette and hexadecimal-row format generated Java must submit. Start from the closest carrier rows and
-				UV layout instead of redrawing its silhouette from memory; use the other ingredient textures for material, palette,
-				and motif edits. You may search reference/vanilla/TEXTURES.txt and call read_texture for additional installed
-				textures when the intended result needs a related entity sheet, animation family, block state, or other inspiration.
-
-				""" + PRETTY_GSON.toJson(root) + "\n";
-		String entitySection = entityProfiles.isEmpty() ? "" : """
-
-				## Focused native entity texture/UV references
-				These references pair exact text-only world texture pixels with the native cuboids, inherited pivots/rotations,
-				and per-face UV rectangles that consume those pixels. Suggested generated bounds translate the native profile into
-				Little Chemistry's 0-16 model space. Treat them as faithful source material, not a requirement to clone vanilla.
-
-				""" + PRETTY_GSON.toJson(entityProfiles) + "\n";
-		return new Bundle(section, digest, entitySection);
+		return new Bundle(root, digest(canonical.toString()), entityProfiles);
 	}
 
 	private static JsonArray nativeEntityProfileIdentities(List<IngredientReference> ingredients) {
@@ -327,7 +305,86 @@ public final class RecipeVisualReferences {
 		}
 	}
 
-	static record Bundle(String promptSection, String digest, String entityReferenceSection) {
+	/**
+	 * The references of one request. {@code references} keeps the indexed text that the cache digest covers; the model
+	 * sees the same textures as PNG files written into its workspace.
+	 */
+	static record Bundle(JsonObject references, String digest, JsonArray entityProfiles) {
+		/** Writes every ingredient texture as a PNG under {@code workspace} and returns the prompt section naming them. */
+		String promptSection(java.nio.file.Path workspace) throws java.io.IOException {
+			StringBuilder lines = new StringBuilder();
+			for (JsonElement element : references.getAsJsonArray("ingredients")) {
+				JsonObject ingredient = element.getAsJsonObject();
+				String identity = ingredient.get("ingredient").getAsString();
+				for (JsonElement textureElement : ingredient.getAsJsonArray("textures")) {
+					JsonObject texture = textureElement.getAsJsonObject();
+					String written = writePng(workspace, identity, texture);
+					if (written != null) lines.append("- ").append(identity).append(": ").append(written).append('\n');
+				}
+			}
+			if (lines.isEmpty()) return "";
+			return """
+
+					## Recipe ingredient artwork
+					Read these PNG files before designing: enlarged copies, with the exact-size original beside each (same
+					name without the @Nx suffix). They show what the ingredients look like; draw the result as new artwork
+					that follows from them rather than tracing or recolouring one.
+					""" + lines + "\n";
+		}
+
+		/**
+		 * Native entity references with their texture as a PNG path instead of indexed rows; the cuboid/UV translation
+		 * stays textual. Empty when the ingredients have no paired native model.
+		 */
+		String entityReferenceSection(java.nio.file.Path workspace) throws java.io.IOException {
+			if (entityProfiles.isEmpty()) return "";
+			JsonArray profiles = new JsonArray();
+			for (JsonElement element : entityProfiles) {
+				JsonObject profile = element.getAsJsonObject().deepCopy();
+				String path = profile.get("texturePath").getAsString();
+				profile.remove("texture");
+				java.awt.image.BufferedImage image = MinecraftReferenceExporter.image(
+						path.substring("reference/vanilla/".length()));
+				profile.addProperty("texturePng", ReferencePngs.write(workspace,
+						path.substring(0, path.length() - ".json".length()), image.getWidth(), image.getHeight(),
+						ReferencePngs.argb(image)));
+				profiles.add(profile);
+			}
+			return """
+
+					## Focused native entity texture/UV references
+					Native cuboids, pivots/rotations, and per-face UV rectangles on the texture in `texturePng` (Read it), with
+					suggested bounds in Little Chemistry's 0-16 model space. Source material, not a design to clone.
+
+					""" + PRETTY_GSON.toJson(profiles) + "\n";
+		}
+
+		private static String writePng(java.nio.file.Path workspace, String identity, JsonObject texture)
+				throws java.io.IOException {
+			if (texture.has("referencePath")) {
+				String path = texture.get("referencePath").getAsString();
+				java.awt.image.BufferedImage image;
+				try {
+					image = MinecraftReferenceExporter.image(path.substring("reference/vanilla/".length()));
+				} catch (java.io.IOException | RuntimeException missing) {
+					return null;
+				}
+				String view = ReferencePngs.write(workspace, path.substring(0, path.length() - ".json".length()),
+						image.getWidth(), image.getHeight(), ReferencePngs.argb(image));
+				return view + " (" + path.substring("reference/vanilla/".length(), path.length() - ".json".length())
+						+ ", " + image.getWidth() + "x" + image.getHeight() + ")";
+			}
+			List<String> palette = new java.util.ArrayList<>();
+			texture.getAsJsonArray("palette").forEach(value -> palette.add(value.getAsString()));
+			List<String> rows = new java.util.ArrayList<>();
+			texture.getAsJsonArray("rows").forEach(value -> rows.add(value.getAsString()));
+			DynamicTextureSpec decoded = new DynamicTextureSpec(palette, rows);
+			String role = texture.get("role").getAsString();
+			String slug = role.replaceFirst("^generated ", "").replaceAll("[^a-z0-9]+", "_").replaceAll("^_|_$", "");
+			String base = "reference/recipe/" + identity.replace(':', '/') + "/" + slug;
+			String view = ReferencePngs.write(workspace, base, decoded.width(), decoded.height(), decoded.argb());
+			return view + " (" + role + ", " + decoded.width() + "x" + decoded.height() + ")";
+		}
 	}
 
 	private record IngredientReference(Identifier itemId, Identifier dynamicId, Identifier equipmentAssetId,
