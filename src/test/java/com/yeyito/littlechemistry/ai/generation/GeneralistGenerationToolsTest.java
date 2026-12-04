@@ -240,7 +240,8 @@ final class GeneralistGenerationToolsTest {
 				for (GenerationContracts.Contract contract : GenerationContracts.documents()) {
 					Path materialized = workspace.root().resolve(contract.path());
 					assertTrue(Files.isRegularFile(materialized), contract.path());
-					assertEquals(contract.content(), Files.readString(materialized));
+					// live.md also ends with the generated Live API signatures.
+					assertTrue(Files.readString(materialized).startsWith(contract.content()), contract.path());
 				}
 			}
 		}

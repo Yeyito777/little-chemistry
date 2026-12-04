@@ -144,13 +144,25 @@ final class GeneralistGenerationTools {
 			JsonObject output = success();
 			output.addProperty("contractPath", fixed.path());
 			output.addProperty("contract", fixed.content());
+			List<String> files = GenerationWorkspace.writeSkeleton(workspace.root(), request.fixedType(),
+					com.yeyito.littlechemistry.content.DynamicContentManager.normalizeIdentifier(
+							com.yeyito.littlechemistry.content.DynamicContentManager.normalizeDisplayName(
+									request.fixedDisplayName())));
+			JsonObject paths = new JsonObject();
+			paths.addProperty("factory", files.get(0));
+			paths.addProperty("behavior", files.get(1));
+			output.add("sourceFiles", paths);
+			String kind = request.fixedType() == com.yeyito.littlechemistry.content.DynamicContentType.ARMOR
+					? "armor" : "entity";
+			output.addProperty("signatures", ApiDigest.forResult(kind, kind, request.fixedType()));
 			return new ToolResult(output, null);
 		}
-		GenerationContracts.Contract contract = GenerationContracts.contractForResult(
-				request, Files.readString(selection, StandardCharsets.UTF_8));
+		String encoded = Files.readString(selection, StandardCharsets.UTF_8);
+		GenerationContracts.Contract contract = GenerationContracts.contractForResult(request, encoded);
 		JsonObject output = success();
 		output.addProperty("contractPath", contract.path());
 		output.addProperty("contract", contract.content());
+		addSkeleton(output, encoded);
 		if (contract.path().equals("reference/contracts/entity.md") && !entityReferenceSection.isBlank()) {
 			output.addProperty("entityReferences", entityReferenceSection);
 		}
@@ -161,6 +173,20 @@ final class GeneralistGenerationTools {
 					+ GenerationContracts.OPTIONAL_PARTICLES_DIRECTION);
 		}
 		return new ToolResult(output, null);
+	}
+
+	/** Writes the chosen result's factory and behavior skeleton (if absent) and names their exact paths. */
+	private void addSkeleton(JsonObject output, String encodedSelection) throws IOException {
+		WorkspaceGenerationVerifier.ContractChoice choice =
+				WorkspaceGenerationVerifier.validateContractSelection(request, encodedSelection);
+		if (choice.type() == null) return;
+		String id = com.yeyito.littlechemistry.content.DynamicContentManager.normalizeIdentifier(choice.displayName());
+		List<String> files = GenerationWorkspace.writeSkeleton(workspace.root(), choice.type(), id);
+		JsonObject paths = new JsonObject();
+		paths.addProperty("factory", files.get(0));
+		paths.addProperty("behavior", files.get(1));
+		output.add("sourceFiles", paths);
+		output.addProperty("signatures", ApiDigest.forResult(choice.kind(), choice.capability(), choice.type()));
 	}
 
 	private ToolResult classSource(JsonObject arguments) throws IOException {
@@ -225,6 +251,7 @@ final class GeneralistGenerationTools {
 			deliveredContractPath = contract.path();
 				result.output().addProperty("selectedContractPath", contract.path());
 				result.output().addProperty("selectedContract", contract.content());
+				addSkeleton(result.output(), Files.readString(selection, StandardCharsets.UTF_8));
 				if (contract.path().equals("reference/contracts/entity.md") && !entityReferenceSection.isBlank()) {
 					result.output().addProperty("selectedEntityReferences", entityReferenceSection);
 				}

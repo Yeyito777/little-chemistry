@@ -642,7 +642,9 @@ public final class GenerationWorkspace implements AutoCloseable {
 			MinecraftReferenceExporter.writeIndex(normalized.resolve("vanilla"));
 			writeText(normalized.resolve("API.md"), GenerationContracts.API_INDEX);
 			for (GenerationContracts.Contract contract : GenerationContracts.documents()) {
-				writeText(normalized.resolve(contract.path().substring("reference/".length())), contract.content());
+				String content = contract.path().equals(GenerationContracts.LIVE_CONTRACT_PATH)
+						? contract.content() + "\n" + ApiDigest.live() + "\n" : contract.content();
+				writeText(normalized.resolve(contract.path().substring("reference/".length())), content);
 			}
 			PREPARED_REFERENCE_ROOTS.add(normalized);
 		} catch (IOException | RuntimeException failure) {
@@ -654,13 +656,25 @@ public final class GenerationWorkspace implements AutoCloseable {
 	private static void writeFixedSkeleton(Path root, GenerationRequest request) throws IOException {
 		String id = DynamicContentManager.normalizeIdentifier(
 				DynamicContentManager.normalizeDisplayName(request.fixedDisplayName()));
-		String category = category(request.fixedType());
+		writeSkeleton(root, request.fixedType(), id);
+	}
+
+	/**
+	 * Writes the factory and behavior files for the chosen result where verify reads them, unless they already exist,
+	 * and returns their workspace-relative paths. Models used to guess these (workstations/, c_<id>/, a package on the
+	 * behavior), which cost a third of all "missing source" verify failures.
+	 */
+	static List<String> writeSkeleton(Path root, DynamicContentType type, String id) throws IOException {
+		String category = category(type);
 		String className = className(id);
 		Path directory = root.resolve(category).resolve(id);
 		Files.createDirectories(directory);
-		writeText(directory.resolve(className + ".java"), """
+		Path factory = directory.resolve(className + ".java");
+		Path behavior = directory.resolve("GeneratedBehaviorImpl.java");
+		if (!Files.exists(factory)) writeText(factory, """
 				package %s.%s;
 
+				import com.yeyito.littlechemistry.ai.generation.GeneratedContentBuilder;
 				import com.yeyito.littlechemistry.ai.generation.GeneratedContentFactory;
 				import com.yeyito.littlechemistry.content.GeneratedContentSpec;
 
@@ -669,11 +683,13 @@ public final class GenerationWorkspace implements AutoCloseable {
 
 				    @Override
 				    public GeneratedContentSpec create(String behaviorSource) throws Exception {
+				        // GeneratedContentBuilder.create()...build(behaviorSource): see the contract's signatures.
 				        throw new UnsupportedOperationException("Implement the complete generated definition");
 				    }
 				}
 				""".formatted(category, javaPackageSegment(id), className, className));
-		writeText(directory.resolve("GeneratedBehaviorImpl.java"), """
+		if (!Files.exists(behavior)) writeText(behavior, """
+				// Default package: GeneratedBehaviorImpl never has a package line.
 				public final class GeneratedBehaviorImpl implements
 				        com.yeyito.littlechemistry.behavior.DynamicBehavior {
 				    public GeneratedBehaviorImpl() {}
@@ -682,9 +698,7 @@ public final class GenerationWorkspace implements AutoCloseable {
 		for (String support : List.of("textures", "particles", "helpers")) {
 			Files.createDirectories(root.resolve(support).resolve(id));
 		}
-		if (request.fixedType() == DynamicContentType.BLOCK) {
-			Files.createDirectories(root.resolve("workstations").resolve(id));
-		}
+		return List.of(category + "/" + id + "/" + className + ".java", category + "/" + id + "/GeneratedBehaviorImpl.java");
 	}
 
 	private static void copyReferenceIndexes(Path source, Path destination) throws IOException {

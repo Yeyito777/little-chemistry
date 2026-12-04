@@ -258,8 +258,8 @@ final class GenerationContracts {
 			nested classes so a dedicated server never loads them. Helpers for this content: `is(stack)`, `createStack(n)`,
 			`isWearing(entity)`, `isHolding(entity)`, `isPlacedAt(level, pos)`, `name()`, `contentId()`, `log(message)`.
 
-			Read `com.yeyito.littlechemistry.live.Live`, `Hook`, `HookCall`, and `client.ClientLive` with `class_source` for
-			exact signatures, and read the exact Minecraft method you hook first: decompile its class with `class_source` and
+			Exact `Live`, `Hook`, `HookCall`, and `ClientLive` signatures end this file. Read the exact Minecraft method you
+			hook first: decompile its class with `class_source` and
 			Grep for callers to find the right body. `verify` dry-runs `enable` and resolves every hook target, so misspelled
 			classes/methods are reported before anything is attached. The item, block, or entity still has to be a real,
 			coherent result of the recipe; the live feature is how that result changes the world.
