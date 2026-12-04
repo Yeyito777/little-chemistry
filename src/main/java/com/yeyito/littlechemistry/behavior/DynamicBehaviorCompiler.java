@@ -24,15 +24,23 @@ import java.security.CodeSource;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Matcher;
 
 public final class DynamicBehaviorCompiler {
+	private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("little_chemistry/compiler");
 	public static final String GENERATED_CLASS_NAME = "GeneratedBehaviorImpl";
+	/**
+	 * Behavior source limit. 64k cut whole features from vehicles that carry their own physics (Dec 2026 audit); the
+	 * catalog payload, not this cap, bounds total size.
+	 */
+	public static final int MAX_SOURCE_CHARS = 262_144;
+	private static final java.util.regex.Pattern PACKAGE_DECLARATION = java.util.regex.Pattern.compile(
+			"(?m)^\\s*package\\s+[A-Za-z_$][A-Za-z0-9_$.]*\\s*;");
 
 	private DynamicBehaviorCompiler() {
 	}
@@ -90,51 +98,96 @@ public final class DynamicBehaviorCompiler {
 	}
 
 	static void configureClassPath(StandardJavaFileManager files) throws IOException {
-		LinkedHashSet<Path> classPath = new LinkedHashSet<>();
-		String configured = System.getProperty("java.class.path", "");
-		if (!configured.isBlank()) {
-			for (String entry : configured.split(java.io.File.pathSeparator)) {
-				if (!entry.isBlank()) addClassPath(classPath, Path.of(entry));
-			}
-		}
-		addCodeSource(classPath, DynamicBehavior.class);
-		var launcher = RuntimeCompilerSupport.fabricLauncher();
-		if (launcher != null) {
-			for (Path path : launcher.getClassPath()) addClassPath(classPath, path);
-		}
-		try {
-			FabricLoader.getInstance().getAllMods().forEach(mod -> {
-				// Nested JARs have no file paths; the "java" builtin's origin is the JDK home, not a class path.
-				if (mod.getOrigin().getKind() != net.fabricmc.loader.api.metadata.ModOrigin.Kind.PATH
-						|| mod.getMetadata().getId().equals("java")) return;
-				for (Path path : mod.getOrigin().getPaths()) addClassPath(classPath, path);
-			});
-		} catch (RuntimeException | LinkageError ignored) {
-			// Fabric Loader is not initialized in ordinary unit-test JVMs; java.class.path is sufficient there.
-		}
-		// Last, so the server's own runtime classes win for every class both JARs contain.
-		Path clientClasses = ClientCompileClassPath.get();
-		if (clientClasses != null) classPath.add(clientClasses);
-		files.setLocationFromPaths(StandardLocation.CLASS_PATH, classPath);
+		files.setLocationFromPaths(StandardLocation.CLASS_PATH, compileClassPath().keySet());
 		files.setLocationFromPaths(StandardLocation.SOURCE_PATH, List.of());
 	}
 
-	private static void addCodeSource(Set<Path> classPath, Class<?> type) {
+	/** Libraries Minecraft's own signatures use; named by class so they resolve however the launcher loaded them. */
+	private static final List<String> LIBRARY_ANCHORS = List.of(
+			"it.unimi.dsi.fastutil.ints.IntList", "com.google.gson.Gson", "org.jspecify.annotations.Nullable",
+			"com.google.common.collect.ImmutableList", "com.mojang.serialization.Codec", "com.mojang.datafixers.util.Pair",
+			"com.mojang.brigadier.Command", "org.joml.Vector3f", "io.netty.buffer.ByteBuf", "org.slf4j.Logger",
+			"org.apache.commons.lang3.StringUtils", "com.mojang.logging.LogUtils", "org.jetbrains.annotations.Nullable");
+	private static volatile Map<Path, String> baseClassPath;
+
+	/**
+	 * The exact class path generated code compiles against, each entry labelled with its mod id, "library", or
+	 * "client". {@code reference/classes/INDEX.txt} is built from this same list, so every indexed class compiles.
+	 */
+	public static Map<Path, String> compileClassPath() {
+		Map<Path, String> base = baseClassPath;
+		if (base == null) {
+			synchronized (DynamicBehaviorCompiler.class) {
+				if (baseClassPath == null) baseClassPath = buildBaseClassPath();
+				base = baseClassPath;
+			}
+		}
+		Map<Path, String> classPath = new java.util.LinkedHashMap<>(base);
+		// Last, so the server's own runtime classes win for every class both JARs contain.
+		Path clientClasses = ClientCompileClassPath.get();
+		if (clientClasses != null) classPath.putIfAbsent(clientClasses, "client");
+		return classPath;
+	}
+
+	private static Map<Path, String> buildBaseClassPath() {
+		Map<Path, String> classPath = new java.util.LinkedHashMap<>();
+		String configured = System.getProperty("java.class.path", "");
+		if (!configured.isBlank()) {
+			for (String entry : configured.split(java.io.File.pathSeparator)) {
+				if (!entry.isBlank()) addClassPath(classPath, Path.of(entry), "library");
+			}
+		}
+		boolean fabric = true;
+		try {
+			FabricLoader.getInstance().getAllMods().forEach(mod -> {
+				String id = mod.getMetadata().getId();
+				// The "java" builtin's origin is the JDK home, not a class path.
+				if (id.equals("java")) return;
+				var kind = mod.getOrigin().getKind();
+				if (kind == net.fabricmc.loader.api.metadata.ModOrigin.Kind.PATH) {
+					for (Path path : mod.getOrigin().getPaths()) addClassPath(classPath, path, id);
+				} else if (kind == net.fabricmc.loader.api.metadata.ModOrigin.Kind.NESTED) {
+					Path extracted = CompileJarSnapshots.nested(mod);
+					if (extracted != null) classPath.putIfAbsent(extracted, id);
+				}
+			});
+		} catch (RuntimeException | LinkageError notInGame) {
+			// Fabric Loader is not initialized in ordinary unit-test JVMs; java.class.path is sufficient there.
+			fabric = false;
+		}
+		addCodeSource(classPath, DynamicBehavior.class, "little_chemistry");
+		var launcher = RuntimeCompilerSupport.fabricLauncher();
+		if (launcher != null) {
+			for (Path path : launcher.getClassPath()) addClassPath(classPath, path, "library");
+		}
+		for (String anchor : LIBRARY_ANCHORS) {
+			try {
+				addCodeSource(classPath, Class.forName(anchor, false, DynamicBehavior.class.getClassLoader()), "library");
+			} catch (ClassNotFoundException | LinkageError absent) {
+				// Not every environment ships every library.
+			}
+		}
+		if (fabric) LOGGER.info("Runtime compile class path: {} entries", classPath.size());
+		return java.util.Collections.unmodifiableMap(classPath);
+	}
+
+	private static void addCodeSource(Map<Path, String> classPath, Class<?> type, String label) {
 		CodeSource source = type.getProtectionDomain().getCodeSource();
 		if (source == null || source.getLocation() == null) return;
 		try {
-			addClassPath(classPath, Path.of(source.getLocation().toURI()));
+			addClassPath(classPath, Path.of(source.getLocation().toURI()), label);
 		} catch (URISyntaxException | IllegalArgumentException ignored) {
 			// The surrounding runtime class path remains available when a non-file code source cannot be represented.
 		}
 	}
 
-	private static void addClassPath(Set<Path> classPath, Path path) {
+	private static void addClassPath(Map<Path, String> classPath, Path path, String label) {
 		try {
 			Path normalized = CompileJarSnapshots.forCompile(path).toAbsolutePath().normalize();
 			if (normalized.getFileSystem().equals(Path.of(".").toAbsolutePath().getFileSystem())
 					&& (Files.isDirectory(normalized) || Files.isRegularFile(normalized))) {
-				classPath.add(normalized);
+				String existing = classPath.get(normalized);
+				if (existing == null || existing.equals("library")) classPath.put(normalized, label);
 			}
 		} catch (RuntimeException ignored) {
 			// Ignore virtual or inaccessible mod roots that the standard compiler file manager cannot consume.
@@ -145,7 +198,10 @@ public final class DynamicBehaviorCompiler {
 			StringWriter compilerOutput) {
 		StringBuilder message = new StringBuilder("Java compilation failed");
 		diagnostics.stream()
-				.sorted(Comparator.comparingLong((Diagnostic<?> diagnostic) -> diagnostic.getLineNumber())
+				// Errors first: a warning listed first sent models chasing unused-variable noise.
+				.sorted(Comparator.comparingInt((Diagnostic<?> diagnostic) ->
+								diagnostic.getKind() == Diagnostic.Kind.ERROR ? 0 : 1)
+						.thenComparingLong(Diagnostic::getLineNumber)
 						.thenComparingLong(Diagnostic::getColumnNumber))
 				.limit(20)
 				.forEach(diagnostic -> {
@@ -210,8 +266,15 @@ public final class DynamicBehaviorCompiler {
 			throw new IllegalArgumentException("Behavior source is empty");
 		}
 		String normalized = source.strip();
-		if (normalized.length() > 65_536 || normalized.indexOf('\0') >= 0) {
-			throw new IllegalArgumentException("Behavior source must be valid text no longer than 65,536 characters");
+		if (normalized.indexOf('\0') >= 0) throw new IllegalArgumentException("Behavior source must be valid text");
+		if (normalized.length() > MAX_SOURCE_CHARS) {
+			throw new IllegalArgumentException("Behavior source is " + normalized.length() + " characters; the limit is "
+					+ MAX_SOURCE_CHARS);
+		}
+		Matcher declaredPackage = PACKAGE_DECLARATION.matcher(normalized);
+		if (declaredPackage.find()) {
+			throw new IllegalArgumentException(GENERATED_CLASS_NAME + " must be in the default package: remove `"
+					+ declaredPackage.group().strip() + "`");
 		}
 		return normalized;
 	}

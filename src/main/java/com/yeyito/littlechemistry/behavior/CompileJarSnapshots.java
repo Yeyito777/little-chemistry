@@ -21,6 +21,8 @@ import java.util.stream.Stream;
 public final class CompileJarSnapshots {
 	private static final Logger LOGGER = LoggerFactory.getLogger("little_chemistry/compiler");
 	private static final Map<Path, Path> SNAPSHOTS = new LinkedHashMap<>();
+	private static final Map<String, Path> NESTED = new LinkedHashMap<>();
+	private static Path own;
 
 	private CompileJarSnapshots() {
 	}
@@ -33,7 +35,7 @@ public final class CompileJarSnapshots {
 		Path mods = loader.getGameDir().resolve("mods").toAbsolutePath().normalize();
 		try {
 			removeStale(root);
-			Path own = root.resolve(Long.toString(ProcessHandle.current().pid()));
+			own = root.resolve(Long.toString(ProcessHandle.current().pid()));
 			Files.createDirectories(own);
 			int index = 0;
 			for (var mod : loader.getAllMods()) {
@@ -58,6 +60,37 @@ public final class CompileJarSnapshots {
 		Path source = normalized(path);
 		if (source == null) return path;
 		return SNAPSHOTS.getOrDefault(source, path);
+	}
+
+	/**
+	 * A directory holding the classes of a nested (jar-in-jar) mod such as each Fabric API module. Those mods have
+	 * no file of their own, so the compiler could not see them: generated code that used Fabric's transfer API or
+	 * conventional tags failed to compile although INDEX.txt listed the classes.
+	 */
+	static synchronized Path nested(net.fabricmc.loader.api.ModContainer mod) {
+		String key = mod.getMetadata().getId() + "-" + mod.getMetadata().getVersion().getFriendlyString();
+		Path existing = NESTED.get(key);
+		if (existing != null) return existing;
+		if (own == null) return null;
+		Path destination = own.resolve("nested").resolve(key.replaceAll("[^A-Za-z0-9._+-]", "_"));
+		try {
+			for (Path root : mod.getRootPaths()) {
+				try (Stream<Path> files = Files.walk(root)) {
+					for (Path file : files.filter(Files::isRegularFile).toList()) {
+						String relative = root.relativize(file).toString();
+						if (!relative.endsWith(".class")) continue;
+						Path target = destination.resolve(relative);
+						Files.createDirectories(target.getParent());
+						Files.copy(file, target, StandardCopyOption.REPLACE_EXISTING);
+					}
+				}
+			}
+			NESTED.put(key, destination);
+			return destination;
+		} catch (IOException | RuntimeException error) {
+			LOGGER.warn("Could not expose nested mod {} to runtime compilation: {}", key, error.toString());
+			return null;
+		}
 	}
 
 	private static Path normalized(Path path) {

@@ -46,7 +46,26 @@ final class JavaSourceDecompiler {
 	}
 
 	static DecompiledSource decompile(Class<?> requestedType) throws IOException {
-		String cacheKey = cacheKey(requestedType);
+		return decompile(cacheKey(requestedType), () -> classFamily(requestedType));
+	}
+
+	/** Decompiles a class straight from a class path JAR or directory, without loading it. */
+	static DecompiledSource decompile(String className, Path root) throws IOException {
+		String requested = className.replace('.', '/');
+		String topLevel = topLevelInternalName(requested);
+		return decompile(topLevel + "|" + root, () -> {
+			ClassFamily family = Files.isDirectory(root) ? directoryClassFamily(root, requested, topLevel)
+					: jarClassFamily(root, requested, topLevel);
+			if (family == null) throw new IOException("No bytecode for " + className + " in " + root.getFileName());
+			return family;
+		});
+	}
+
+	private interface FamilySource {
+		ClassFamily get() throws IOException;
+	}
+
+	private static DecompiledSource decompile(String cacheKey, FamilySource familySource) throws IOException {
 		DecompiledSource existing = CACHE.get(cacheKey);
 		if (existing != null) return existing;
 		CompletableFuture<DecompiledSource> pending = new CompletableFuture<>();
@@ -54,7 +73,7 @@ final class JavaSourceDecompiler {
 		if (active != null) return await(active);
 
 		try {
-			DecompiledSource result = decompileUncached(requestedType);
+			DecompiledSource result = decompileUncached(familySource);
 			CACHE.put(cacheKey, result);
 			pending.complete(result);
 			return result;
@@ -66,12 +85,12 @@ final class JavaSourceDecompiler {
 		}
 	}
 
-	private static DecompiledSource decompileUncached(Class<?> requestedType) throws IOException {
+	private static DecompiledSource decompileUncached(FamilySource familySource) throws IOException {
 		boolean acquired = false;
 		try {
 			DECOMPILERS.acquire();
 			acquired = true;
-			ClassFamily family = classFamily(requestedType);
+			ClassFamily family = familySource.get();
 			Map<String, String> outputs = new HashMap<>();
 			MemoryClassSource input = new MemoryClassSource(family.classes(), outputs);
 			DiagnosticLogger diagnostics = new DiagnosticLogger();
@@ -172,7 +191,11 @@ final class JavaSourceDecompiler {
 			return directoryClassFamily(location, requestedInternalName, topLevelInternalName);
 		}
 		if (!Files.isRegularFile(location)) return null;
+		return jarClassFamily(location, requestedInternalName, topLevelInternalName);
+	}
 
+	private static ClassFamily jarClassFamily(Path location, String requestedInternalName, String topLevelInternalName)
+			throws IOException {
 		String requestedResource = requestedInternalName + IContextSource.CLASS_SUFFIX;
 		String familyPrefix = topLevelInternalName + "$";
 		Map<String, byte[]> classes = new HashMap<>();
