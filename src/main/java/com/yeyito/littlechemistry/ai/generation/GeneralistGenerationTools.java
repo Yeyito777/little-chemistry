@@ -141,8 +141,9 @@ final class GeneralistGenerationTools {
 
 	private ToolResult contract() throws IOException {
 		Path selection = workspace.root().resolve(".littlechemistry/result.json");
-		if (!Files.isRegularFile(selection) || Files.size(selection) == 0) {
-			GenerationContracts.Contract fixed = request.flexible() ? null : GenerationContracts.fixedContract(request);
+		GenerationContracts.Contract fixed = request.flexible() ? null : GenerationContracts.fixedContract(request);
+		// Fixed armor/entity jobs have nothing to select; a result.json written out of habit must not block them.
+		if (fixed != null || !Files.isRegularFile(selection) || Files.size(selection) == 0) {
 			if (fixed == null) {
 				return failure("NO_SELECTION", "Write .littlechemistry/result.json with the selected result first");
 			}

@@ -117,6 +117,7 @@ final class CreationFeedbackTest {
 
 		String workstation = ApiDigest.forResult("workstation", "workstation", DynamicContentType.BLOCK);
 		assertTrue(workstation.contains("record DynamicWorkstationSpec("), workstation);
+		assertTrue(workstation.contains("class WorkstationRecipeRequest"), "callback return types are followed");
 		assertTrue(ApiDigest.live().contains("interface Live {"));
 	}
 

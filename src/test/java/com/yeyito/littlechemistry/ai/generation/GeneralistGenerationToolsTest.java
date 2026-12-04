@@ -449,6 +449,10 @@ final class GeneralistGenerationToolsTest {
 
 			assertFalse(written.has("selectedContract"));
 			assertFalse(written.has("selectionContractError"));
+			JsonObject contract = tools.executeApp("contract", new JsonObject()).output();
+			assertTrue(contract.get("ok").getAsBoolean(), contract.toString());
+			assertEquals("reference/contracts/armor.md", contract.get("contractPath").getAsString());
+			assertTrue(contract.get("signatures").getAsString().contains("record DynamicArmorProperties("));
 			JsonObject source = new JsonObject();
 			source.addProperty("path", "armors/known_crown/source.txt");
 			source.addProperty("content", "allowed");

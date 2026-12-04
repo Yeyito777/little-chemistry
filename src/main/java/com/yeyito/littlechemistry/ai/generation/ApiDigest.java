@@ -191,9 +191,8 @@ final class ApiDigest {
 		for (Executable executable : executables) {
 			members.add(signature(executable));
 			for (Type parameter : executable.getGenericParameterTypes()) enqueue(parameter, queue);
-			if (executable instanceof Method method && Modifier.isStatic(method.getModifiers())) {
-				enqueue(method.getGenericReturnType(), queue);
-			}
+			// Return types too: a callback's WorkstationRecipeRequest is as needed as its parameters.
+			if (executable instanceof Method method) enqueue(method.getGenericReturnType(), queue);
 		}
 		if (!members.isEmpty()) text.append(" {\n  ").append(String.join("\n  ", members)).append("\n}");
 		return text.toString();
