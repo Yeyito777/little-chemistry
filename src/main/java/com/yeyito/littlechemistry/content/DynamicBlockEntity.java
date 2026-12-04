@@ -501,7 +501,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 			DynamicParticles.spawn(serverLevel, definition, effect.customParticleId(), x, y, z, effect.count(),
 					effect.horizontalSpread(), effect.verticalSpread(), effect.horizontalSpread(), effect.speed());
 		} else {
-			serverLevel.sendParticles(effect.type().particle(), x, y, z, effect.count(),
+			serverLevel.sendParticles(effect.vanillaParticle(), x, y, z, effect.count(),
 					effect.horizontalSpread(), effect.verticalSpread(), effect.horizontalSpread(), effect.speed());
 		}
 	}

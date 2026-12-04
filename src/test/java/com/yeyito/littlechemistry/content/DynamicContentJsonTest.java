@@ -550,7 +550,7 @@ class DynamicContentJsonTest {
 		DynamicContentDefinition decoded = DynamicContentJson.decode(
 				legacy.toString().getBytes(StandardCharsets.UTF_8)).definitions().getFirst();
 
-		assertEquals(DynamicParticleType.SMOKE, decoded.block().particles().getFirst().type());
+		assertEquals("smoke", decoded.block().particles().getFirst().particle());
 		assertEquals(List.of(), decoded.customParticles());
 	}
 

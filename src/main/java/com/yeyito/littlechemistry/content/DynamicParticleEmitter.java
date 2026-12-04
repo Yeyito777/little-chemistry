@@ -34,9 +34,9 @@ public record DynamicParticleEmitter(
 		return particle.substring("custom:".length());
 	}
 
-	/** Returns the vanilla profile, or {@code null} for a generated custom particle. */
-	public DynamicParticleType type() {
-		return custom() ? null : DynamicParticleType.parse(particle);
+	/** Returns the vanilla particle, or {@code null} for a generated custom particle. */
+	public net.minecraft.core.particles.ParticleOptions vanillaParticle() {
+		return custom() ? null : DynamicParticleType.vanilla(particle);
 	}
 
 	static String normalizeParticle(String value) {
@@ -49,7 +49,7 @@ public record DynamicParticleEmitter(
 			}
 			return "custom:" + id;
 		}
-		DynamicParticleType.parse(normalized);
+		DynamicParticleType.vanilla(normalized);
 		return normalized;
 	}
 }

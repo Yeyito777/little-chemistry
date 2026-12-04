@@ -31,8 +31,8 @@ public record DynamicWorkstationParticleEffect(
 		return particle.substring("custom:".length());
 	}
 
-	/** Returns the vanilla profile, or {@code null} for a generated custom particle. */
-	public DynamicParticleType type() {
-		return custom() ? null : DynamicParticleType.parse(particle);
+	/** Returns the vanilla particle, or {@code null} for a generated custom particle. */
+	public net.minecraft.core.particles.ParticleOptions vanillaParticle() {
+		return custom() ? null : DynamicParticleType.vanilla(particle);
 	}
 }

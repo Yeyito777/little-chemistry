@@ -53,6 +53,7 @@ public final class GeneratedContentBuilder {
 	}
 	public GeneratedContentBuilder blockModel(DynamicBlockModel value) { blockModel = value; return this; }
 	public GeneratedContentBuilder rarity(DynamicRarity value) { rarity = value; return this; }
+	/** Tooltip text, at most 200 characters (wrapped in game); say how to use the content, including controls. */
 	public GeneratedContentBuilder description(String value) { description = value; return this; }
 	public GeneratedContentBuilder particles(List<DynamicParticleDefinition> value) { particles = value; return this; }
 	public GeneratedContentBuilder workstation(DynamicWorkstationSpec value) { workstation = value; return this; }

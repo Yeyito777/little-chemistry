@@ -591,7 +591,7 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 					level.addParticle(DynamicParticleOptions.of(definition, emitter.customParticleId()),
 							x, y, z, velocityX, velocity, velocityZ);
 				} else {
-					ParticleOptions particle = emitter.type().particle();
+					ParticleOptions particle = emitter.vanillaParticle();
 					level.addParticle(particle, x, y, z, velocityX, velocity, velocityZ);
 				}
 			}

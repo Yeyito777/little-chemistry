@@ -122,6 +122,11 @@ public record GeneratedContentSpec(
 	}
 
 	public GeneratedContentSpec {
+		// A block's primary texture is by definition its model's particle texture: derive it instead of rejecting a
+		// mismatch (the third most common verify failure in the Dec 2026 audit).
+		if (block != null && blockModel != null && blockModel.findTexture(blockModel.particleTexture()) != null) {
+			texture = blockModel.particleTextureAsset().texture();
+		}
 		if (texture == null) {
 			throw new IllegalArgumentException("Generated content requires a texture");
 		}
@@ -167,10 +172,6 @@ public record GeneratedContentSpec(
 			if (blockModel == null) throw new IllegalArgumentException("Generated blocks require a visual model");
 			blockModel.validateFor(block.shape());
 			if (block.assembly() != null) block.assembly().validateTextures(blockModel);
-			DynamicBlockTexture primary = blockModel.particleTextureAsset();
-			if (!primary.texture().equals(texture)) {
-				throw new IllegalArgumentException("Generated block primary texture must match its particle texture");
-			}
 		} else {
 			if (blockModel != null) throw new IllegalArgumentException("Only generated blocks may have a block model");
 			texture.requireDimensions(DynamicTextureAsset.WIDTH, DynamicTextureAsset.HEIGHT);
@@ -199,7 +200,8 @@ public record GeneratedContentSpec(
 		}
 		description = DynamicContentDefinition.normalizeDescription(description);
 		behaviorSource = behaviorSource.strip();
-		if (behaviorSource.length() > 65_536 || behaviorSource.indexOf('\0') >= 0) {
+		if (behaviorSource.length() > com.yeyito.littlechemistry.behavior.DynamicBehaviorCompiler.MAX_SOURCE_CHARS
+				|| behaviorSource.indexOf('\0') >= 0) {
 			throw new IllegalArgumentException("Generated behavior source is invalid");
 		}
 		boolean workstationBehavior = DynamicBehaviorSource.supports(

@@ -22,10 +22,14 @@ public record DynamicBlockModel(
 	public DynamicBlockModel {
 		textures = List.copyOf(textures);
 		elements = List.copyOf(elements);
-		if (textures.isEmpty() || textures.size() > MAX_TEXTURES) {
-			throw new IllegalArgumentException("Block models require 1-12 textures");
+		if (textures.isEmpty()) throw new IllegalArgumentException("Block models require 1-12 textures");
+		if (textures.size() > MAX_TEXTURES) {
+			ValidationProblems.report("Block models require 1-" + MAX_TEXTURES + " textures; this one has " + textures.size());
 		}
-		if (elements.size() > MAX_ELEMENTS) throw new IllegalArgumentException("Custom block models may have at most 24 elements");
+		if (elements.size() > MAX_ELEMENTS) {
+			ValidationProblems.report("Custom block models may have at most " + MAX_ELEMENTS + " elements; this one has "
+					+ elements.size());
+		}
 		Set<String> textureIds = new HashSet<>();
 		for (DynamicBlockTexture texture : textures) {
 			if (!textureIds.add(texture.id())) throw new IllegalArgumentException("Duplicate block model texture ID: " + texture.id());

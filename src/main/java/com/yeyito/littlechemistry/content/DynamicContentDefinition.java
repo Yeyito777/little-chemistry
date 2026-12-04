@@ -181,7 +181,8 @@ public record DynamicContentDefinition(
 			throw new IllegalArgumentException("Dynamic content requires Java behavior source");
 		}
 		behaviorSource = behaviorSource.strip();
-		if (behaviorSource.length() > 65_536 || behaviorSource.indexOf('\0') >= 0) {
+		if (behaviorSource.length() > com.yeyito.littlechemistry.behavior.DynamicBehaviorCompiler.MAX_SOURCE_CHARS
+				|| behaviorSource.indexOf('\0') >= 0) {
 			throw new IllegalArgumentException("Dynamic behavior source is invalid");
 		}
 		customParticles = DynamicParticleDefinition.validateLibrary(customParticles);
@@ -298,6 +299,9 @@ public record DynamicContentDefinition(
 		return rarityTier.vanillaRarity();
 	}
 
+	/** Tooltips and the viewer wrap descriptions, so the limit allows the controls players need (was 120). */
+	public static final int MAX_DESCRIPTION_CHARS = 200;
+
 	public static String normalizeDescription(String raw) {
 		String normalized = raw == null ? "" : raw.strip();
 		if (normalized.chars().anyMatch(character -> Character.isISOControl(character)
@@ -305,8 +309,9 @@ public record DynamicContentDefinition(
 			throw new IllegalArgumentException("Description may contain only printable characters and line breaks");
 		}
 		normalized = normalized.replaceAll("[\\s\\p{Z}]+", " ").strip();
-		if (normalized.length() > 120) {
-			throw new IllegalArgumentException("Description must contain at most 120 characters");
+		if (normalized.length() > MAX_DESCRIPTION_CHARS) {
+			ValidationProblems.report("Description is " + normalized.length() + " characters; the limit is "
+					+ MAX_DESCRIPTION_CHARS);
 		}
 		return normalized;
 	}

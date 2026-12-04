@@ -88,9 +88,24 @@ final class WorkspaceGenerationVerifier {
 
 			String digestBeforeCompilation = GenerationWorkspace.sourceDigest(snapshot);
 			String behaviorSource = Files.readString(behaviorSourceFile, StandardCharsets.UTF_8);
-			DynamicBehaviorCompiler.Compiled compiledBehavior = workspace.compileBehavior(behaviorSource);
-			validateCapabilities(selection.type(), compiledBehavior.source());
-			validateFactorySourcePolicy(snapshot, behaviorSourceFile);
+			// Every independent problem is gathered and reported together, compile errors first: one verify call
+			// used to surface one problem, and jobs paid a round trip per limit.
+			List<String> compileProblems = new java.util.ArrayList<>();
+			List<String> problems = new java.util.ArrayList<>();
+			DynamicBehaviorCompiler.Compiled compiledBehavior = null;
+			try {
+				compiledBehavior = workspace.compileBehavior(behaviorSource);
+				validateCapabilities(selection.type(), compiledBehavior.source());
+			} catch (IllegalArgumentException | LinkageError invalid) {
+				(compiledBehavior == null ? compileProblems : problems).add("Behavior: " + withHints(invalid.getMessage(),
+						behaviorSource));
+			}
+			String checkedSource = compiledBehavior != null ? compiledBehavior.source() : behaviorSource.strip();
+			try {
+				validateFactorySourcePolicy(snapshot, behaviorSourceFile);
+			} catch (IllegalArgumentException invalid) {
+				problems.add(invalid.getMessage());
+			}
 
 			List<Path> moduleSources;
 			try (var paths = Files.walk(snapshot)) {
@@ -98,17 +113,45 @@ final class WorkspaceGenerationVerifier {
 						.filter(path -> path.toString().endsWith(".java"))
 						.filter(path -> !path.equals(behaviorSourceFile)).toList();
 			}
-			WorkspaceJavaCompiler.Compiled<GeneratedContentFactory> compiledFactory = WorkspaceJavaCompiler.compile(
-					snapshot, workspace.existingRoot(), moduleSources, qualifiedClassName, GeneratedContentFactory.class);
-			GeneratedContentSpec generated;
+			WorkspaceJavaCompiler.Compiled<GeneratedContentFactory> compiledFactory = null;
 			try {
-				generated = compiledFactory.instantiate().create(compiledBehavior.source());
-			} catch (Exception error) {
-				throw new IllegalArgumentException("Generated factory failed while constructing content: "
-						+ safeMessage(error), error);
+				compiledFactory = WorkspaceJavaCompiler.compile(snapshot, workspace.existingRoot(), moduleSources,
+						qualifiedClassName, GeneratedContentFactory.class);
+			} catch (IllegalArgumentException invalid) {
+				StringBuilder factoryText = new StringBuilder();
+				for (Path source : moduleSources) factoryText.append(Files.readString(source, StandardCharsets.UTF_8));
+				compileProblems.add("Factory: " + withHints(invalid.getMessage(), factoryText.toString()));
 			}
-			validateResult(selection, generated, compiledBehavior.source());
-			validateLiveFeature(identifier, compiledBehavior);
+			GeneratedContentSpec generated = null;
+			if (compiledFactory != null) {
+				var factory = compiledFactory;
+				var built = com.yeyito.littlechemistry.content.ValidationProblems.collect(
+						() -> factory.instantiate().create(checkedSource));
+				problems.addAll(built.problems());
+				if (built.failure() != null) {
+					problems.add("Generated factory failed while constructing content: " + safeMessage(built.failure()));
+				}
+				generated = built.value();
+			}
+			if (generated != null) {
+				GeneratedContentSpec content = generated;
+				Selection chosen = selection;
+				var checked = com.yeyito.littlechemistry.content.ValidationProblems.collect(() -> {
+					validateResult(chosen, content, checkedSource);
+					return content;
+				});
+				problems.addAll(checked.problems());
+				if (checked.failure() != null) problems.add(safeMessage(checked.failure()));
+				if (compiledBehavior != null && checked.failure() == null) {
+					try {
+						validateLiveFeature(identifier, compiledBehavior);
+					} catch (IllegalArgumentException invalid) {
+						problems.add(invalid.getMessage());
+					}
+				}
+			}
+			compileProblems.addAll(problems);
+			if (!compileProblems.isEmpty()) throw new IllegalArgumentException(combine(compileProblems));
 			String digestAfterCompilation = GenerationWorkspace.sourceDigest(snapshot);
 			if (!digestBeforeCompilation.equals(digestAfterCompilation)) {
 				throw new IllegalArgumentException("Generated source changed while verification was running");
@@ -348,14 +391,15 @@ final class WorkspaceGenerationVerifier {
 		if (result.has("kind") && result.get("kind").isJsonPrimitive()
 				&& result.get("kind").getAsString().equals("rejection")) {
 			parseRejection(result, request);
-			return new ContractChoice("rejection", null);
+			return new ContractChoice("rejection", null, null, null);
 		}
 		Selection selection;
 		if (request.flexible()) selection = parseSelection(result, request);
 		else if (request.fixedType() == DynamicContentType.ITEM) selection = parseFixedItemSelection(result, request);
 		else if (request.fixedType() == DynamicContentType.BLOCK) selection = parseFixedBlockSelection(result, request);
 		else throw new IllegalArgumentException("Fixed armor/entity requests do not use a result selection file");
-		return new ContractChoice(selection.resultKind(), selection.capability());
+		return new ContractChoice(selection.resultKind(), selection.capability(), selection.type(),
+				selection.displayName());
 	}
 
 	private static void validateKindCapability(String kind, String capability) {
@@ -786,6 +830,27 @@ final class WorkspaceGenerationVerifier {
 		if (total > MAX_SOURCE_BYTES) throw new IllegalArgumentException("Generated Java source tree exceeds 4 MiB");
 	}
 
+	/** Appends the real 26.3 members for "no such method/field" compile errors. */
+	private static String withHints(String message, String source) {
+		if (message == null || !message.contains("compilation failed")) return message;
+		try {
+			List<String> hints = CompileHints.hints(message, source);
+			return hints.isEmpty() ? message : message + "\nIn this game: " + String.join("\nIn this game: ", hints);
+		} catch (RuntimeException | LinkageError unavailable) {
+			return message;
+		}
+	}
+
+	/** One problem as is; several as a numbered list so the model fixes them all before the next verify. */
+	static String combine(List<String> problems) {
+		if (problems.size() == 1) return problems.getFirst();
+		StringBuilder message = new StringBuilder(problems.size() + " problems; fix them all before verifying again:");
+		for (int index = 0; index < problems.size(); index++) {
+			message.append("\n").append(index + 1).append(". ").append(problems.get(index));
+		}
+		return message.toString();
+	}
+
 	private static String safeMessage(Throwable error) {
 		Throwable current = error;
 		while (current.getCause() != null) current = current.getCause();
@@ -819,6 +884,6 @@ final class WorkspaceGenerationVerifier {
 		@Override public JsonObject recipeData() { return recipeData.deepCopy(); }
 	}
 
-	record ContractChoice(String kind, String capability) {
+	record ContractChoice(String kind, String capability, DynamicContentType type, String displayName) {
 	}
 }

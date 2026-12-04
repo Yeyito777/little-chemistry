@@ -100,7 +100,9 @@ public final class WorkspaceJavaCompiler {
 			StringWriter compilerOutput) {
 		StringBuilder message = new StringBuilder("Generated source compilation failed");
 		diagnostics.stream()
-				.sorted(Comparator.comparingLong((Diagnostic<?> value) -> value.getLineNumber())
+				.sorted(Comparator.comparingInt((Diagnostic<?> value) ->
+								value.getKind() == Diagnostic.Kind.ERROR ? 0 : 1)
+						.thenComparingLong(Diagnostic::getLineNumber)
 						.thenComparingLong(Diagnostic::getColumnNumber))
 				.limit(40)
 				.forEach(value -> {
