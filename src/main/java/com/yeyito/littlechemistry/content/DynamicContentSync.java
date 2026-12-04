@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit;
  * delta from the revision it holds, so a new invention costs players a few kilobytes instead of the whole catalog.
  * A player that is out of step (it asked to resync, or its client predates deltas) gets the whole catalog again,
  * followed by any deltas committed since that snapshot was built. Whole snapshots are encoded off the server thread.
- * Everything here except {@link #catalogBytes()} runs on the server thread.
+ * Everything here runs on the server thread.
  */
 final class DynamicContentSync {
 	private static final Logger LOGGER = LoggerFactory.getLogger(DynamicContentSync.class);
@@ -48,17 +48,14 @@ final class DynamicContentSync {
 	});
 	private final ArrayDeque<Delta> history = new ArrayDeque<>();
 	private long historyBytes;
-	/** Sizes of the changes committed after {@link #snapshot}, for the size projection; never trimmed early. */
-	private final ArrayDeque<Growth> growth = new ArrayDeque<>();
 	private final Map<UUID, PlayerSync> players = new HashMap<>();
 	private long revision;
 	private List<DynamicContentDefinition> definitions;
 	private Snapshot snapshot;
 	private boolean building;
-	private volatile long catalogBytes;
 	private boolean closed;
 
-	/** Starts from a snapshot built synchronously at load, which also proves the catalog fits the network limits. */
+	/** Starts from a snapshot built synchronously at load. */
 	DynamicContentSync(MinecraftServer server, UUID serverId, long revision, List<DynamicContentDefinition> definitions)
 			throws IOException {
 		this.server = server;
@@ -66,24 +63,13 @@ final class DynamicContentSync {
 		this.revision = revision;
 		this.definitions = List.copyOf(definitions);
 		this.snapshot = Snapshot.build(serverId, revision, this.definitions);
-		this.catalogBytes = snapshot.compactBytes();
 	}
 
-	/**
-	 * Encodes the change from the current revision and checks that the catalog after it still fits the network
-	 * limits, before anything is persisted. The projection adds the change to the last exact snapshot size without
-	 * subtracting what it replaces, so it can only overestimate.
-	 */
+	/** Encodes the change from the current revision, before anything is persisted. */
 	Delta prepare(long revision, List<DynamicContentDefinition> upserts, Collection<String> removals)
 			throws IOException {
 		byte[] json = DynamicContentJson.encodeDelta(serverId, this.revision, revision, upserts, removals);
 		byte[] deflated = CatalogCompression.deflate(json);
-		long projectedBytes = projectedBytes() + json.length;
-		long projectedDeflated = projectedDeflatedBytes() + deflated.length;
-		if (projectedBytes > DynamicContentDeflatedPayload.MAX_INFLATED_BYTES
-				|| projectedDeflated > DynamicContentDeflatedPayload.MAX_DEFLATED_BYTES) {
-			throw new IOException("Dynamic content catalog exceeds the network safety limit");
-		}
 		return new Delta(json, new DynamicContentDeltaPayload(serverId, this.revision, revision, deflated));
 	}
 
@@ -94,13 +80,11 @@ final class DynamicContentSync {
 		}
 		revision = delta.payload().revision();
 		definitions = List.copyOf(updatedDefinitions);
-		growth.addLast(new Growth(revision, delta.json().length, delta.payload().deflated().length));
 		history.addLast(delta);
 		historyBytes += delta.payload().deflated().length;
 		while (history.size() > HISTORY_ENTRIES || historyBytes > HISTORY_BYTES && history.size() > 1) {
 			historyBytes -= history.removeFirst().payload().deflated().length;
 		}
-		catalogBytes = projectedBytes();
 		int sent = 0;
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			PlayerSync sync = players.get(player.getUUID());
@@ -152,27 +136,10 @@ final class DynamicContentSync {
 		serveWaiting();
 	}
 
-	/** Upper estimate of the compact catalog size; read by verification on generation threads. */
-	long catalogBytes() {
-		return catalogBytes;
-	}
-
 	void close() {
 		closed = true;
 		encoder.shutdownNow();
 		players.clear();
-	}
-
-	private long projectedBytes() {
-		long total = snapshot.compactBytes();
-		for (Growth change : growth) total += change.bytes();
-		return total;
-	}
-
-	private long projectedDeflatedBytes() {
-		long total = snapshot.deflated().deflated().length;
-		for (Growth change : growth) total += change.deflatedBytes();
-		return total;
 	}
 
 	/** Re-encodes the whole catalog off the server thread; while one build runs, newer commits wait for the next. */
@@ -194,8 +161,6 @@ final class DynamicContentSync {
 				LOGGER.error("Could not encode dynamic content snapshot {}", buildRevision, error);
 			} else if (built.revision() > snapshot.revision()) {
 				snapshot = built;
-				while (!growth.isEmpty() && growth.peekFirst().revision() <= built.revision()) growth.removeFirst();
-				catalogBytes = projectedBytes();
 			}
 			if (snapshot.revision() != revision && error == null) rebuildSnapshot();
 			serveWaiting();
@@ -280,14 +245,8 @@ final class DynamicContentSync {
 				throws IOException {
 			long started = System.nanoTime();
 			byte[] json = DynamicContentJson.encodeCompact(serverId, revision, definitions);
-			if (json.length > DynamicContentDeflatedPayload.MAX_INFLATED_BYTES) {
-				throw new IOException("Dynamic content catalog exceeds the network safety limit");
-			}
 			DynamicContentPayload plain = new DynamicContentPayload(serverId, revision, json);
 			DynamicContentDeflatedPayload deflated = DynamicContentDeflatedPayload.of(plain);
-			if (deflated.deflated().length > DynamicContentDeflatedPayload.MAX_DEFLATED_BYTES) {
-				throw new IOException("Dynamic content catalog exceeds the network safety limit");
-			}
 			LOGGER.debug("Encoded dynamic content snapshot {} ({} bytes, {} deflated) in {} ms", revision, json.length,
 					deflated.deflated().length, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
 			return new Snapshot(revision, json.length, deflated,
@@ -301,8 +260,5 @@ final class DynamicContentSync {
 		boolean awaitingSnapshot;
 		boolean sentSnapshot;
 		long lastSnapshotNanos;
-	}
-
-	private record Growth(long revision, int bytes, int deflatedBytes) {
 	}
 }

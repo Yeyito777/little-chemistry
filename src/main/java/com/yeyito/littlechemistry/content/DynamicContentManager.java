@@ -726,17 +726,6 @@ public final class DynamicContentManager {
 				(System.nanoTime() - startedNanos) / 1_000_000);
 	}
 
-	/**
-	 * Compact catalog JSON size now (exact after each background snapshot, an upper estimate just after a commit);
-	 * {@code verify} projects a new invention against {@link #MAX_CATALOG_BYTES}.
-	 */
-	public long catalogBytes() {
-		return sync.catalogBytes();
-	}
-
-	/** Uncompressed catalog ceiling: well inside the deflated packet limit at the catalog's ~4x compression. */
-	public static final int MAX_CATALOG_BYTES = 24 * 1024 * 1024;
-
 	public static String normalizeDisplayName(String raw) {
 		return DynamicDisplayName.normalize(raw);
 	}

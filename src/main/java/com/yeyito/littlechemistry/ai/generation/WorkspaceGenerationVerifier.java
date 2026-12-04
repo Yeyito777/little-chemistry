@@ -161,7 +161,6 @@ final class WorkspaceGenerationVerifier {
 				Selection chosen = selection;
 				var checked = com.yeyito.littlechemistry.content.ValidationProblems.collect(() -> {
 					validateResult(chosen, content, checkedSource);
-					validateCatalogRoom(content);
 					return content;
 				});
 				problems.addAll(checked.problems());
@@ -721,46 +720,6 @@ final class WorkspaceGenerationVerifier {
 					PROJECTILE_WEAPON_RELEASE, PROJECTILE_WEAPON_USE_TICK -> true;
 			default -> false;
 		};
-	}
-
-	/**
-	 * Every client receives the whole catalog, so its size is bounded. Checking here, with an upper estimate of what
-	 * this definition adds, lets the agent shrink it instead of losing a verified invention at commit.
-	 */
-	static void validateCatalogRoom(GeneratedContentSpec generated) {
-		DynamicContentManager manager = DynamicContentManager.active();
-		if (manager == null) return;
-		long current = manager.catalogBytes();
-		long added = estimatedCatalogBytes(generated);
-		if (current + added > DynamicContentManager.MAX_CATALOG_BYTES) {
-			throw new IllegalArgumentException("This content adds about " + added / 1024 + " KB to the world catalog, which "
-					+ "is " + current / 1024 + " KB of its " + DynamicContentManager.MAX_CATALOG_BYTES / 1024 + " KB limit: "
-					+ "shrink the behavior source and textures");
-		}
-	}
-
-	static long estimatedCatalogBytes(GeneratedContentSpec generated) {
-		long total = 16_384 + new com.google.gson.Gson().toJson(generated.behaviorSource()).length();
-		List<DynamicTextureSpec> textures = new java.util.ArrayList<>();
-		if (generated.texture() != null) textures.add(generated.texture());
-		generated.itemVisuals().states().forEach(state -> textures.add(state.texture()));
-		if (generated.blockModel() != null) {
-			generated.blockModel().textures().forEach(texture -> textures.add(texture.texture()));
-			total += 600L * generated.blockModel().elements().size();
-		}
-		if (generated.entityModel() != null) {
-			generated.entityModel().textures().forEach(texture -> textures.add(texture.texture()));
-			total += 600L * generated.entityModel().elements().size();
-		}
-		for (DynamicParticleDefinition particle : generated.customParticles()) {
-			particle.frames().forEach(frame -> textures.add(frame.texture()));
-		}
-		for (DynamicTextureSpec texture : textures) {
-			total += 100 + 12L * texture.palette().size();
-			for (String row : texture.rows()) total += row.length() + 3;
-		}
-		if (generated.armorDisplayTexture() != null) total += 64L * 32 * 2 + 4_096;
-		return total;
 	}
 
 	private static void validateIcon(DynamicTextureSpec texture) {

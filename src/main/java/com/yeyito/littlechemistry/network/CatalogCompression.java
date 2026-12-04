@@ -6,7 +6,7 @@ import java.util.zip.DataFormatException;
 import java.util.zip.Deflater;
 import java.util.zip.Inflater;
 
-/** Deflate/inflate for the catalog snapshot, with a bound on the inflated size. */
+/** Deflate/inflate for the catalog snapshot and deltas. */
 public final class CatalogCompression {
 	private CatalogCompression() {
 	}
@@ -29,7 +29,7 @@ public final class CatalogCompression {
 		Inflater inflater = new Inflater();
 		try {
 			inflater.setInput(deflated);
-			ByteArrayOutputStream output = new ByteArrayOutputStream(deflated.length * 4);
+			ByteArrayOutputStream output = new ByteArrayOutputStream((int) Math.min(Integer.MAX_VALUE - 8L, deflated.length * 4L));
 			byte[] buffer = new byte[64 * 1024];
 			while (!inflater.finished()) {
 				int count = inflater.inflate(buffer);

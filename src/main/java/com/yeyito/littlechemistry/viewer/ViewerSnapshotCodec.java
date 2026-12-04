@@ -22,7 +22,7 @@ import java.util.zip.Inflater;
  */
 public final class ViewerSnapshotCodec {
 	public static final int FORMAT = 2;
-	public static final int MAX_DECODED_BYTES = 64 * 1024 * 1024;
+	public static final int MAX_DECODED_BYTES = Integer.MAX_VALUE - 8;
 	private static final int MAX_LIST = 1 << 20;
 
 	private ViewerSnapshotCodec() {

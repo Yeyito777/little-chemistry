@@ -51,7 +51,7 @@ public final class RecipeViewerServer {
 
 	public static void register() {
 		PayloadTypeRegistry.clientboundPlay().registerLarge(RecipeViewerPayload.TYPE, RecipeViewerPayload.CODEC,
-				RecipeViewerPayload.MAX_SNAPSHOT_BYTES + 1024);
+				RecipeViewerPayload.MAX_SNAPSHOT_BYTES);
 		PayloadTypeRegistry.serverboundPlay().register(com.yeyito.littlechemistry.network.RecipeViewerGivePayload.TYPE,
 				com.yeyito.littlechemistry.network.RecipeViewerGivePayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(com.yeyito.littlechemistry.network.RecipeViewerGivePayload.TYPE,
@@ -170,10 +170,6 @@ public final class RecipeViewerServer {
 
 	private static boolean install(ViewerSnapshot snapshot, byte[] encoded) {
 		if (current != null && snapshot.revision() <= current.revision()) return false;
-		if (encoded.length > RecipeViewerPayload.MAX_SNAPSHOT_BYTES) {
-			LittleChemistry.LOGGER.error("Recipe viewer snapshot is too large to send ({} bytes)", encoded.length);
-			return false;
-		}
 		current = new RecipeViewerPayload(snapshot.revision(), encoded);
 		Map<String, ViewerSnapshot.Recipe> byId = new HashMap<>();
 		for (ViewerSnapshot.Recipe recipe : snapshot.recipes()) byId.putIfAbsent(recipe.id(), recipe);

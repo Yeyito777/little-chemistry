@@ -14,8 +14,9 @@ import java.util.UUID;
  */
 public record DynamicContentDeflatedPayload(UUID serverId, long revision, byte[] deflated)
 		implements CustomPacketPayload {
-	public static final int MAX_DEFLATED_BYTES = 8 * 1024 * 1024;
-	public static final int MAX_INFLATED_BYTES = 64 * 1024 * 1024;
+	/** No size cap on the catalog: the only bound left is what a Java byte array can hold. */
+	public static final int MAX_DEFLATED_BYTES = Integer.MAX_VALUE;
+	public static final int MAX_INFLATED_BYTES = Integer.MAX_VALUE;
 	public static final Type<DynamicContentDeflatedPayload> TYPE = new Type<>(LittleChemistry.id("dynamic_content_v9"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, DynamicContentDeflatedPayload> CODEC =
 			CustomPacketPayload.codec(DynamicContentDeflatedPayload::write, DynamicContentDeflatedPayload::read);
