@@ -110,7 +110,7 @@ class VehiclePhysicsTest {
 	void boatSettlesAtItsWaterline() {
 		World boat = new World(DynamicVehicleSpec.boat(8.0, 4.0, 60.0), true, SEA + 2.0);
 		boat.run(200, VehicleInput.NONE);
-		assertEquals(SEA - VehiclePhysics.FLOAT_DEPTH, boat.y, 0.02);
+		assertEquals(SEA - VehiclePhysics.draft(1.0), boat.y, 0.02);
 		assertEquals(0.0, boat.motion.vy, 0.01);
 	}
 
@@ -128,7 +128,7 @@ class VehiclePhysicsTest {
 		assertTrue(car.y < SEA - 3.0, "a car sinks: " + car.y);
 		World amphibious = new World(DynamicVehicleSpec.ground(12.0, 6.0, 90.0).withFloats(true), true, SEA - 0.2);
 		amphibious.run(100, VehicleInput.NONE);
-		assertEquals(SEA - VehiclePhysics.FLOAT_DEPTH, amphibious.y, 0.05);
+		assertEquals(SEA - VehiclePhysics.draft(1.0), amphibious.y, 0.05);
 	}
 
 	@Test
@@ -144,7 +144,7 @@ class VehiclePhysicsTest {
 		assertEquals(settled, sub.y, 1.0E-6);
 		sub.run(200, JUMP);
 		sub.run(100, VehicleInput.NONE);
-		assertEquals(SEA - VehiclePhysics.FLOAT_DEPTH, sub.y, 0.05, "back at the surface");
+		assertEquals(SEA - VehiclePhysics.draft(1.0), sub.y, 0.05, "back at the surface");
 	}
 
 	@Test

@@ -202,7 +202,7 @@ public final class VehiclePhysics {
 		if (env.inWater()) {
 			m.vx *= 0.96;
 			m.vz *= 0.96;
-			if (spec.floats()) m.vy = buoyancy(m.vy, env.waterDepth());
+			if (spec.floats()) m.vy = buoyancy(m.vy, env.waterDepth(), env.height());
 		}
 	}
 
@@ -216,7 +216,7 @@ public final class VehiclePhysics {
 			m.vz *= 0.95;
 			m.vy = (m.vy - GRAVITY) * 0.8;
 			m.pitch = approach(m.pitch, 0.0F, 2.0F);
-			if (env.inWater() && spec.floats()) m.vy = buoyancy(m.vy, env.waterDepth());
+			if (env.inWater() && spec.floats()) m.vy = buoyancy(m.vy, env.waterDepth(), env.height());
 			return;
 		}
 		double top = spec.topSpeed() / TICKS_PER_SECOND * power;
@@ -259,7 +259,7 @@ public final class VehiclePhysics {
 		if (env.inWater() && spec.floats() && !in.down()) {
 			m.vx *= 0.9;
 			m.vz *= 0.9;
-			if (!in.jump()) m.vy = buoyancy(m.vy, env.waterDepth());
+			if (!in.jump()) m.vy = buoyancy(m.vy, env.waterDepth(), env.height());
 		}
 	}
 
@@ -267,7 +267,7 @@ public final class VehiclePhysics {
 	private static void vertical(DynamicVehicleSpec spec, Environment env, Motion m) {
 		if (env.inWater()) {
 			if (spec.floats()) {
-				m.vy = buoyancy(m.vy - GRAVITY, env.waterDepth());
+				m.vy = buoyancy(m.vy - GRAVITY, env.waterDepth(), env.height());
 			} else {
 				m.vy = (m.vy - GRAVITY * 0.25) * 0.8;
 			}
@@ -276,9 +276,14 @@ public final class VehiclePhysics {
 		}
 	}
 
-	/** Upward push proportional to hull depth (equal to gravity at {@link #FLOAT_DEPTH}), heavily damped. */
-	static double buoyancy(double vy, double depth) {
-		return (vy + GRAVITY * Math.min(3.0, depth / FLOAT_DEPTH)) * 0.75;
+	/** How deep a floating hull rides: low hulls sit shallower so they keep some freeboard. */
+	static double draft(double height) {
+		return Math.max(0.1, Math.min(FLOAT_DEPTH, height * 0.3));
+	}
+
+	/** Upward push proportional to hull depth (equal to gravity at the {@link #draft}), heavily damped. */
+	static double buoyancy(double vy, double depth, double height) {
+		return (vy + GRAVITY * Math.min(3.0, depth / draft(height))) * 0.75;
 	}
 
 	/** One tick of throttle along the heading: accelerate, brake when opposing, and roll to a stop when coasting. */
