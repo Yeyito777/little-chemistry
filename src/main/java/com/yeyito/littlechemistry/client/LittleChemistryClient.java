@@ -69,6 +69,14 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		com.yeyito.littlechemistry.client.vehicle.VehicleClient.initialize();
 		ClientPlayNetworking.registerGlobalReceiver(DynamicContentPayload.TYPE,
 				(payload, context) -> apply(context.client(), payload));
+		ClientPlayNetworking.registerGlobalReceiver(
+				com.yeyito.littlechemistry.network.DynamicContentDeflatedPayload.TYPE, (payload, context) -> {
+					try {
+						apply(context.client(), payload.inflate());
+					} catch (IOException error) {
+						LittleChemistry.LOGGER.error("Could not read the Little Chemistry catalog snapshot", error);
+					}
+				});
 		ClientPlayNetworking.registerGlobalReceiver(DynamicAssetPayload.TYPE,
 					(payload, context) -> applyAsset(context.client(), payload));
 		ClientPlayNetworking.registerGlobalReceiver(OpenCreationScreenPayload.TYPE,

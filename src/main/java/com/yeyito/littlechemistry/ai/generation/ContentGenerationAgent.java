@@ -41,8 +41,9 @@ public final class ContentGenerationAgent {
 
 			Work like a capable engineer: understand the request, choose the result (write `.littlechemistry/result.json`,
 			then call `contract`), read exact source instead of guessing APIs, author ordinary Java, then call `verify` and
-			repair every diagnostic until it succeeds. Edit only inside this workspace. Textures are authored and studied as
-			text (RRGGBBAA palette plus hexadecimal rows); use `read_texture` for installed artwork.
+			repair every diagnostic until it succeeds. Edit only inside this workspace. Your Read tool shows PNG files as
+			images: paint textures as PNGs under `textures/<id>/` (e.g. with a python script) and load them with
+			`DynamicTextureSpec.fromPng`, then call `preview` and Read its renders before `verify`; fix what looks wrong.
 
 			Nothing about the game is off limits. Beyond the content's own callbacks, its behavior may implement `LiveFeature`
 			to hook any Minecraft method in the running game (reference/contracts/live.md), so implement what the concept
@@ -78,12 +79,10 @@ public final class ContentGenerationAgent {
 		try (GenerationWorkspace workspace = GenerationWorkspace.open(
 				manager.generationWorkspaceRoot(), request)) {
 			RecipeVisualReferences.Bundle visualReferences = RecipeVisualReferences.forRequest(request.recipeContext());
-			GeneralistGenerationTools toolset = new GeneralistGenerationTools(
-					workspace, request, visualReferences.entityReferenceSection());
-			String initialReferences = visualReferences.promptSection();
-			if (request.fixedType() == DynamicContentType.ENTITY) {
-				initialReferences += visualReferences.entityReferenceSection();
-			}
+			String entityReferences = visualReferences.entityReferenceSection(workspace.root());
+			GeneralistGenerationTools toolset = new GeneralistGenerationTools(workspace, request, entityReferences);
+			String initialReferences = visualReferences.promptSection(workspace.root());
+			if (request.fixedType() == DynamicContentType.ENTITY) initialReferences += entityReferences;
 			AtomicReference<WorkspaceGenerationVerifier.VerifiedGeneration> staged = new AtomicReference<>();
 			AtomicReference<WorkstationRecipeRejection> rejected = new AtomicReference<>();
 			ExocortexAgent agent = new ExocortexAgent(new ExocortexAgent.Options(

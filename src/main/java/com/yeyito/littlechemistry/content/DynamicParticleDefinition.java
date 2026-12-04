@@ -181,13 +181,7 @@ public record DynamicParticleDefinition(
 	}
 
 	private static boolean hasVisiblePixel(DynamicTextureSpec texture) {
-		for (String row : texture.rows()) {
-			for (int index = 0; index < row.length(); index++) {
-				int paletteIndex = Character.digit(row.charAt(index), 16);
-				String color = texture.palette().get(paletteIndex);
-				if (Integer.parseInt(color.substring(6, 8), 16) != 0) return true;
-			}
-		}
+		for (int pixel : texture.argb()) if ((pixel >>> 24) != 0) return true;
 		return false;
 	}
 }

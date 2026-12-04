@@ -30,11 +30,11 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * Builds a searchable, lazily materialized indexed-pixel mirror of installed artwork.
+ * Builds a searchable, lazily materialized mirror of installed artwork: PNG copies the model views with its Read tool
+ * ({@link #image(String)}), and the indexed palette/rows text of {@link #materialize(String)}.
  *
- * PNG decoding is strictly an internal import step. The generation model must receive textures only through
- * {@link #materialize(String)} as the same RRGGBBAA palette and hexadecimal rows that generated source authors; never add
- * a PNG preview or model-facing raster method here.
+ * <p>{@link #materialize(String)} also feeds recipe visual-reference digests, so its output must stay stable: change it
+ * only together with a digest migration.</p>
  */
 final class MinecraftReferenceExporter {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -53,14 +53,10 @@ final class MinecraftReferenceExporter {
 		write(vanillaRoot.resolve("README.md"), """
 				# Installed artwork mirror
 
-				Search TEXTURES.txt, then use read_texture on the matching virtual JSON path under this directory. Minecraft
-				paths retain their short `reference/vanilla/<texture>.json` spelling; other installed namespaces use
-				`reference/vanilla/<namespace>/<texture>.json`. Installed
-				source PNGs are decoded only inside the game and are never sent to the model. Item and block textures are
-					normalized to an indexed 16x16 first frame. Entity/equipment artwork keeps its installed dimensions. A source
-					larger than 64 pixels is split into coordinate-labelled 64x64-or-smaller tiles. Every complete texture or tile
-					contains an RRGGBBAA palette and rows of hexadecimal palette indices: exactly the representation generated Java
-					must author. Preserve UV island positions when reusing an entity profile or humanoid equipment sheet.
+				Search TEXTURES.txt, then call read_texture with the matching path. It writes the texture as a PNG next to
+				that path (plus an enlarged copy when small) for you to Read, and returns palette/rows text only on request.
+				Minecraft paths keep their short `reference/vanilla/<texture>.json` spelling; other installed namespaces use
+				`reference/vanilla/<namespace>/<texture>.json`. Animated item/block strips give their first frame.
 				""");
 	}
 
@@ -102,9 +98,19 @@ final class MinecraftReferenceExporter {
 		return GSON.toJson(output);
 	}
 
+	/** The installed texture as decoded pixels: the first square frame of an animated item/block strip, else whole. */
+	static BufferedImage image(String virtualPath) throws IOException {
+		TextureReference reference = parse(virtualPath);
+		BufferedImage source = read(reference);
+		boolean blockOrItem = reference.path().startsWith("item/") || reference.path().startsWith("block/");
+		if (blockOrItem && source.getHeight() > source.getWidth()) {
+			return source.getSubimage(0, 0, source.getWidth(), source.getWidth());
+		}
+		return source;
+	}
+
 	/**
 	 * Returns every conventional inventory/state texture and every equipment layer associated with an installed item.
-	 * These paths are consumed textually by {@link RecipeVisualReferences}; raster bytes never cross the model boundary.
 	 */
 	static List<String> referencesForItem(Identifier itemId) {
 		return referencesForItem(itemId, null, itemId);

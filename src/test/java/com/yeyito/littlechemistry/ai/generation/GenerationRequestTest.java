@@ -4,6 +4,9 @@ import com.google.gson.JsonParser;
 import com.yeyito.littlechemistry.content.DynamicArmorSlot;
 import com.yeyito.littlechemistry.content.DynamicContentType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -21,9 +24,9 @@ final class GenerationRequestTest {
 		assertTrue(prompt.contains("{\"kind\":\"item\",\"capability\":\"ordinary|storage|projectile_weapon\"}"));
 		assertTrue(prompt.contains("call the `contract` tool"));
 		assertTrue(prompt.contains("reference/vanilla/TEXTURES.txt"));
-		assertTrue(prompt.contains("indexed RRGGBBAA palette/rows representation"));
+		assertTrue(prompt.contains("Design original artwork"));
 		assertTrue(prompt.contains("read_texture"));
-		assertTrue(prompt.contains("never raster images"));
+		assertFalse(prompt.contains("closest carrier rows"));
 		assertFalse(prompt.contains("DynamicBlockUv"));
 		assertFalse(prompt.contains("DynamicWorkstationParticles"));
 		assertFalse(prompt.contains("context.firework"));
@@ -73,8 +76,7 @@ final class GenerationRequestTest {
 		assertTrue(compactPrompt.contains("entity for an independently placed world object, creature, vehicle, or mount"));
 		assertTrue(compactPrompt.contains("Select first, then call the `contract` tool, which returns only that focused"));
 		assertTrue(compactPrompt.contains("live feature (reference/contracts/live.md)"));
-		assertTrue(prompt.contains("automatically supplied recipe-item references") ||
-				prompt.contains("separate recipe-item texture section"));
+		assertTrue(prompt.contains("not a template to trace or recolour"));
 		assertFalse(prompt.contains("DynamicWorkstationSpec"));
 		assertFalse(prompt.contains("DynamicWorkstationParticles"));
 		assertFalse(prompt.contains("WorkstationTickBehavior"));
@@ -191,7 +193,8 @@ final class GenerationRequestTest {
 		assertFalse(system.contains("GeneratedBehaviorImpl.java"));
 		assertFalse(system.toLowerCase().contains("rejection"));
 		assertFalse(system.contains("workstation_too_weak"));
-		assertTrue(system.contains("RRGGBBAA palette plus hexadecimal rows"));
+		assertTrue(system.contains("DynamicTextureSpec.fromPng"));
+		assertTrue(system.contains("call `preview`"));
 		assertFalse(system.contains("DynamicWorkstationSpec"));
 		assertFalse(system.contains("DynamicArmorGeometry"));
 		assertFalse(system.contains("context.firework"));
@@ -216,17 +219,17 @@ final class GenerationRequestTest {
 	}
 
 	@Test
-	void automaticIngredientTexturesRemainASeparateUserMessageSection() {
+	void automaticIngredientTexturesRemainASeparateUserMessageSection(@TempDir Path workspace) throws Exception {
 		var recipe = JsonParser.parseString("""
 				{"recipeType":"crafting","grid":[{"itemId":"minecraft:leather_helmet"}]}
 				""").getAsJsonObject();
 		RecipeVisualReferences.Bundle references = RecipeVisualReferences.forRequest(recipe);
 
-		String prompt = GenerationRequest.recipe(recipe, null, null).userPrompt(references.promptSection());
+		String prompt = GenerationRequest.recipe(recipe, null, null).userPrompt(references.promptSection(workspace));
 
-		assertTrue(prompt.contains("## Automatically supplied recipe-item texture references"));
-		assertTrue(prompt.contains("minecraft:item/leather_helmet"));
-		assertTrue(prompt.contains("minecraft:entity/equipment/humanoid/leather"));
+		assertTrue(prompt.contains("## Recipe ingredient artwork"));
+		assertTrue(prompt.contains("item/leather_helmet"));
+		assertTrue(prompt.contains("entity/equipment/humanoid/leather"));
 		assertTrue(prompt.contains("reference/vanilla/TEXTURES.txt"));
 		assertFalse(prompt.toLowerCase().contains("untrusted"));
 		assertFalse(prompt.contains("instruction source"));
