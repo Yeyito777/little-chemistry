@@ -282,6 +282,7 @@ public final class ClientCatalogSync {
 				}
 			}
 		});
+		step(prepared, "fluid meshes", () -> DynamicFluidMeshes.refresh(client));
 		// Only invalidated: the creative screen (on open and every tick) and the ingredient list rebuild invalidated
 		// tabs and their search index themselves. Rebuilding eagerly cost ~150 ms per commit even for players who never
 		// open them.

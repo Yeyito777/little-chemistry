@@ -86,8 +86,8 @@ public record DynamicBlockModel(
 		if (shape != DynamicBlockShape.CUSTOM && !elements.isEmpty()) {
 			throw new IllegalArgumentException("Cuboid elements are used only with shape=custom");
 		}
-		// Every alpha is legal: blocks render through the block-entity pipeline without occlusion, and textures with
-		// semi-transparent pixels draw translucent (glass, water) while the rest stay cutout.
+		// Every alpha is legal: blocks render through the block-entity pipeline, textures with semi-transparent pixels
+		// draw translucent (glass, water) while the rest stay cutout, and only fully opaque faces hide fluid beside them.
 	}
 
 	private static void validateTextureReference(DynamicBlockModelFace face, Set<String> textureIds) {

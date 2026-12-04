@@ -982,7 +982,12 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 	@Override
 	protected void loadAdditional(ValueInput input) {
 		super.loadAdditional(input);
+		Identifier previousContent = contentId;
 		contentId = input.read("content_id", Identifier.CODEC).orElse(null);
+		// Fluid beside a generated block meshes against its content; re-mesh when the client learns a different one.
+		if (level != null && level.isClientSide() && !java.util.Objects.equals(previousContent, contentId)) {
+			level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+		}
 		assemblyOffset = new BlockPos(
 				input.read("assembly_x", Codec.INT).orElse(0),
 				input.read("assembly_y", Codec.INT).orElse(0),

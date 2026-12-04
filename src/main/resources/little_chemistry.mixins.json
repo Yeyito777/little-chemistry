@@ -38,6 +38,7 @@
   ],
   "client": [
     "LoomScreenMixin",
+    "FluidRendererMixin",
     "AbstractContainerScreenAccessor",
     "AbstractContainerScreenViewerMixin",
     "AbstractRecipeBookScreenAccessor",

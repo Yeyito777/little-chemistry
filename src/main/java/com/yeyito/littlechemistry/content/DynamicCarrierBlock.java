@@ -297,14 +297,14 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 		};
 	}
 
-	private static List<DynamicBlockModelElement> assemblyElements(DynamicContentDefinition definition,
+	static List<DynamicBlockModelElement> assemblyElements(DynamicContentDefinition definition,
 			BlockState state, BlockGetter level, BlockPos position) {
 		BlockPos offset = level.getBlockEntity(position) instanceof DynamicBlockEntity blockEntity
 				? blockEntity.assemblyOffset() : BlockPos.ZERO;
 		return DynamicBlockAssemblyRuntime.selectedElements(definition, offset, state);
 	}
 
-	private static Direction modelFacing(DynamicContentDefinition definition, BlockState state) {
+	static Direction modelFacing(DynamicContentDefinition definition, BlockState state) {
 		return definition.block().directional() ? state.getValue(FACING) : Direction.NORTH;
 	}
 
@@ -335,7 +335,7 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 		return neighbor.isFaceSturdy(level, neighborPosition, direction.getOpposite());
 	}
 
-	private static VoxelShape fenceShape(BlockGetter level, BlockPos position, double height) {
+	static VoxelShape fenceShape(BlockGetter level, BlockPos position, double height) {
 		VoxelShape shape = Shapes.box(6.0 / 16.0, 0, 6.0 / 16.0, 10.0 / 16.0, height, 10.0 / 16.0);
 		if (connectsFence(level, position, Direction.NORTH)) {
 			shape = Shapes.or(shape, Shapes.box(7.0 / 16.0, 0, 0, 9.0 / 16.0, height, 8.0 / 16.0));
@@ -642,7 +642,7 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 		return super.updateShape(state, level, ticks, position, directionToNeighbour, neighbourPosition, neighbourState, random);
 	}
 
-	private static DynamicContentDefinition definition(BlockGetter level, BlockPos position) {
+	static DynamicContentDefinition definition(BlockGetter level, BlockPos position) {
 		if (level.getBlockEntity(position) instanceof DynamicBlockEntity blockEntity
 				&& blockEntity.contentId() != null) {
 			return DynamicContentCatalog.find(blockEntity.contentId());
