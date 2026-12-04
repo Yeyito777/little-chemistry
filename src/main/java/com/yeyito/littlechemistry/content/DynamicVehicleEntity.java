@@ -139,6 +139,13 @@ public final class DynamicVehicleEntity extends DynamicCarrierEntity {
 		return observedVelocity;
 	}
 
+	/** New vehicles start full; a placed item's saved tank overrides this in {@link #restoreFrom}. */
+	@Override
+	public void setDefinition(DynamicContentDefinition definition) {
+		super.setDefinition(definition);
+		setEnergy(energyCapacity());
+	}
+
 	/** Called for the pilot's {@code VehicleControlPayload}. */
 	public void acceptControls(float throttle, boolean action1, boolean action2) {
 		this.throttle = Float.isFinite(throttle) ? Mth.clamp(throttle, 0.0F, 1.0F) : 0.0F;

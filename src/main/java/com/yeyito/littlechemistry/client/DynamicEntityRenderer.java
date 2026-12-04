@@ -80,14 +80,7 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 
 		poseStack.pushPose();
 		poseStack.rotateDegrees(Axis.YP, 180.0F - state.bodyRot);
-		if (state.vehiclePitch != 0.0F || state.vehicleRoll != 0.0F) {
-			// The model's front is -z; tilt about its center.
-			float center = state.logicalHeight * 0.5F;
-			poseStack.translate(0.0F, center, 0.0F);
-			poseStack.rotateDegrees(Axis.XP, -state.vehiclePitch);
-			poseStack.rotateDegrees(Axis.ZP, -state.vehicleRoll);
-			poseStack.translate(0.0F, -center, 0.0F);
-		}
+		tiltVehicle(state, poseStack);
 		if (state.flying) {
 			poseStack.translate(0.0F, Mth.sin(state.ageInTicks * 0.15F) * 0.05F, 0.0F);
 		}
@@ -147,6 +140,24 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 				? DynamicEntityVisualProfile.CUSTOM : definition.entityModel().profile();
 		state.modelTextureHash = definition == null || definition.entityModel() == null
 				? "" : definition.entityModel().primaryTexture().hash();
+	}
+
+	/** Vanilla-model and rig paths get the same tilt through the living-entity rotations. */
+	@Override
+	protected void setupRotations(DynamicEntityRenderState state, PoseStack poseStack, float bodyRot,
+			float entityScale) {
+		super.setupRotations(state, poseStack, bodyRot, entityScale);
+		tiltVehicle(state, poseStack);
+	}
+
+	/** Native vehicles pitch and bank the whole model about its center; the model's front is -z after the yaw. */
+	private static void tiltVehicle(DynamicEntityRenderState state, PoseStack poseStack) {
+		if (state.vehiclePitch == 0.0F && state.vehicleRoll == 0.0F) return;
+		float center = state.logicalHeight * 0.5F;
+		poseStack.translate(0.0F, center, 0.0F);
+		poseStack.rotateDegrees(Axis.XP, -state.vehiclePitch);
+		poseStack.rotateDegrees(Axis.ZP, -state.vehicleRoll);
+		poseStack.translate(0.0F, -center, 0.0F);
 	}
 
 	@Override
