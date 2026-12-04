@@ -15,6 +15,7 @@ public final class DynamicEntityObjects {
 	public static EntityType<DynamicGroundMonsterEntity> GROUND_MONSTER;
 	public static EntityType<DynamicFlyingEntity> FLYING_CREATURE;
 	public static EntityType<DynamicFlyingMonsterEntity> FLYING_MONSTER;
+	public static EntityType<DynamicVehicleEntity> VEHICLE;
 
 	private DynamicEntityObjects() {
 	}
@@ -44,6 +45,13 @@ public final class DynamicEntityObjects {
 						.sized(1.0F, 1.0F).clientTrackingRange(10).updateInterval(2)
 						.noSummon().noLootTable().notInPeaceful().build(flyingMonsterKey));
 
+		ResourceKey<EntityType<?>> vehicleKey = key("dynamic_vehicle");
+		VEHICLE = Registry.register(BuiltInRegistries.ENTITY_TYPE, vehicleKey,
+				EntityType.Builder.of(DynamicVehicleEntity::new, MobCategory.MISC)
+						.sized(1.0F, 1.0F).clientTrackingRange(10).updateInterval(1)
+						.noSummon().noLootTable().build(vehicleKey));
+
+		FabricDefaultAttributeRegistry.register(VEHICLE, DynamicCarrierEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(GROUND_CREATURE, DynamicCarrierEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(GROUND_MONSTER, DynamicCarrierEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(FLYING_CREATURE, DynamicCarrierEntity.createAttributes());
@@ -52,12 +60,17 @@ public final class DynamicEntityObjects {
 
 	public static EntityType<? extends DynamicCarrierEntity> carrier(DynamicEntityMovement movement,
 			DynamicEntityDisposition disposition) {
+		if (movement == DynamicEntityMovement.VEHICLE) return VEHICLE;
 		boolean hostile = disposition == DynamicEntityDisposition.HOSTILE;
 		if (movement == DynamicEntityMovement.FLYING) return hostile ? FLYING_MONSTER : FLYING_CREATURE;
 		return hostile ? GROUND_MONSTER : GROUND_CREATURE;
 	}
 
 	public static boolean matches(DynamicCarrierEntity carrier, DynamicEntityProperties properties) {
+		if (carrier instanceof DynamicVehicleEntity != (properties.movement() == DynamicEntityMovement.VEHICLE)) {
+			return false;
+		}
+		if (carrier instanceof DynamicVehicleEntity) return true;
 		boolean flying = carrier instanceof DynamicFlyingEntity;
 		boolean hostile = carrier instanceof net.minecraft.world.entity.monster.Enemy;
 		return flying == (properties.movement() == DynamicEntityMovement.FLYING)

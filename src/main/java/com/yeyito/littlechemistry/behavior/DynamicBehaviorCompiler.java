@@ -198,7 +198,8 @@ public final class DynamicBehaviorCompiler {
 				|| EntityInteractBehavior.class.isAssignableFrom(generated)
 				|| EntityHurtBehavior.class.isAssignableFrom(generated)
 				|| EntityAttackBehavior.class.isAssignableFrom(generated)
-				|| EntityDeathBehavior.class.isAssignableFrom(generated);
+				|| EntityDeathBehavior.class.isAssignableFrom(generated)
+				|| VehicleBehavior.class.isAssignableFrom(generated);
 		if (entityBehavior && generated.getDeclaredFields().length != 0) {
 			throw new IllegalArgumentException(GENERATED_CLASS_NAME
 					+ " must not declare fields when implementing entity capabilities; use DynamicEntityState");

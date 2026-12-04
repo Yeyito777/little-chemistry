@@ -203,12 +203,17 @@ public class DynamicCarrierEntity extends PathfinderMob {
 
 	@Override
 	public void die(DamageSource source) {
+		fireDeathCallback(source);
+		super.die(source);
+	}
+
+	/** Runs the generated death callback at most once. */
+	protected void fireDeathCallback(DamageSource source) {
 		DynamicContentDefinition definition = definition();
 		if (!deathCallbackFired && definition != null && level() instanceof ServerLevel serverLevel) {
 			deathCallbackFired = true;
 			DynamicBehaviorRegistry.entityDeath(definition, serverLevel, this, dynamicState, source);
 		}
-		super.die(source);
 	}
 
 	@Override

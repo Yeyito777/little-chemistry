@@ -923,7 +923,73 @@ public final class DynamicContentJson {
 			drops.add(value);
 		}
 		encoded.add("drops", drops);
+		if (entity.vehicle() != null) encoded.add("vehicle", encodeVehicle(entity.vehicle()));
 		return encoded;
+	}
+
+	public static JsonObject encodeVehicle(DynamicVehicleSpec vehicle) {
+		JsonObject encoded = new JsonObject();
+		encoded.addProperty("mode", vehicle.mode().serializedName());
+		encoded.addProperty("topSpeed", vehicle.topSpeed());
+		encoded.addProperty("acceleration", vehicle.acceleration());
+		encoded.addProperty("turnRate", vehicle.turnRate());
+		encoded.addProperty("climbRate", vehicle.climbRate());
+		encoded.addProperty("stallSpeed", vehicle.stallSpeed());
+		encoded.addProperty("stepHeight", vehicle.stepHeight());
+		encoded.addProperty("grip", vehicle.grip());
+		encoded.addProperty("floats", vehicle.floats());
+		encoded.addProperty("rocket", vehicle.rocket());
+		JsonArray seats = new JsonArray();
+		for (DynamicVehicleSeat seat : vehicle.seats()) {
+			JsonArray value = new JsonArray();
+			value.add(seat.x());
+			value.add(seat.y());
+			value.add(seat.z());
+			seats.add(value);
+		}
+		encoded.add("seats", seats);
+		if (vehicle.fuel() != null) {
+			JsonObject fuel = new JsonObject();
+			fuel.addProperty("capacity", vehicle.fuel().capacity());
+			fuel.addProperty("burnPerSecond", vehicle.fuel().burnPerSecond());
+			JsonObject items = new JsonObject();
+			vehicle.fuel().items().forEach((item, energy) -> items.addProperty(item.toString(), energy));
+			fuel.add("items", items);
+			encoded.add("fuel", fuel);
+		}
+		return encoded;
+	}
+
+	private static DynamicVehicleSpec decodeVehicle(JsonObject encoded) {
+		List<DynamicVehicleSeat> seats = new ArrayList<>();
+		for (JsonElement element : encoded.getAsJsonArray("seats")) {
+			JsonArray value = element.getAsJsonArray();
+			seats.add(new DynamicVehicleSeat(value.get(0).getAsDouble(), value.get(1).getAsDouble(),
+					value.get(2).getAsDouble()));
+		}
+		DynamicVehicleFuel fuel = null;
+		if (encoded.has("fuel")) {
+			JsonObject value = encoded.getAsJsonObject("fuel");
+			Map<Identifier, Double> items = new java.util.LinkedHashMap<>();
+			for (var item : value.getAsJsonObject("items").entrySet()) {
+				items.put(Identifier.parse(item.getKey()), item.getValue().getAsDouble());
+			}
+			fuel = new DynamicVehicleFuel(value.get("capacity").getAsDouble(),
+					value.get("burnPerSecond").getAsDouble(), items);
+		}
+		return new DynamicVehicleSpec(
+				DynamicVehicleMode.parse(encoded.get("mode").getAsString()),
+				encoded.get("topSpeed").getAsDouble(),
+				encoded.get("acceleration").getAsDouble(),
+				encoded.get("turnRate").getAsDouble(),
+				encoded.get("climbRate").getAsDouble(),
+				encoded.get("stallSpeed").getAsDouble(),
+				encoded.get("stepHeight").getAsFloat(),
+				encoded.get("grip").getAsDouble(),
+				encoded.get("floats").getAsBoolean(),
+				encoded.get("rocket").getAsBoolean(),
+				seats,
+				fuel);
 	}
 
 	private static DynamicEntityProperties decodeEntity(JsonObject encoded, int format) {
@@ -962,7 +1028,8 @@ public final class DynamicContentJson {
 				Identifier.parse(encoded.get("ambientSound").getAsString()),
 				Identifier.parse(encoded.get("hurtSound").getAsString()),
 				Identifier.parse(encoded.get("deathSound").getAsString()),
-				drops);
+				drops,
+				encoded.has("vehicle") ? decodeVehicle(encoded.getAsJsonObject("vehicle")) : null);
 	}
 
 	private static void validateUniqueNames(List<DynamicContentDefinition> definitions) {

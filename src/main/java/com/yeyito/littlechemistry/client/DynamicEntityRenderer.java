@@ -80,6 +80,14 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 
 		poseStack.pushPose();
 		poseStack.rotateDegrees(Axis.YP, 180.0F - state.bodyRot);
+		if (state.vehiclePitch != 0.0F || state.vehicleRoll != 0.0F) {
+			// The model's front is -z; tilt about its center.
+			float center = state.logicalHeight * 0.5F;
+			poseStack.translate(0.0F, center, 0.0F);
+			poseStack.rotateDegrees(Axis.XP, -state.vehiclePitch);
+			poseStack.rotateDegrees(Axis.ZP, -state.vehicleRoll);
+			poseStack.translate(0.0F, -center, 0.0F);
+		}
 		if (state.flying) {
 			poseStack.translate(0.0F, Mth.sin(state.ageInTicks * 0.15F) * 0.05F, 0.0F);
 		}
@@ -131,6 +139,10 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 		state.flying = definition != null && definition.entity().movement() == DynamicEntityMovement.FLYING;
 		state.logicalWidth = definition == null ? 1.0F : definition.entity().width();
 		state.logicalHeight = definition == null ? 1.0F : definition.entity().height();
+		boolean vehicle = entity instanceof com.yeyito.littlechemistry.content.DynamicVehicleEntity;
+		state.vehiclePitch = vehicle ? entity.getXRot(partialTick) : 0.0F;
+		state.vehicleRoll = vehicle ? ((com.yeyito.littlechemistry.content.DynamicVehicleEntity) entity).roll(partialTick)
+				: 0.0F;
 		state.profile = definition == null || definition.entityModel() == null
 				? DynamicEntityVisualProfile.CUSTOM : definition.entityModel().profile();
 		state.modelTextureHash = definition == null || definition.entityModel() == null

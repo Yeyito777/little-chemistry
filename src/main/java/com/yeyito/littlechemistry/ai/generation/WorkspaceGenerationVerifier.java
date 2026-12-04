@@ -593,6 +593,19 @@ final class WorkspaceGenerationVerifier {
 	}
 
 	private static void validateEntityRegistries(GeneratedContentSpec generated) {
+		boolean vehicleCallback = DynamicBehaviorSource.capabilities(generated.behaviorSource())
+				.contains(DynamicBehaviorCapability.VEHICLE_TICK);
+		if (vehicleCallback && generated.entity().vehicle() == null) {
+			throw new IllegalArgumentException("VehicleBehavior needs DynamicEntityProperties.vehicle(...)");
+		}
+		var vehicle = generated.entity().vehicle();
+		if (vehicle != null && vehicle.fuel() != null) {
+			for (var item : vehicle.fuel().items().keySet()) {
+				if (!BuiltInRegistries.ITEM.containsKey(item)) {
+					throw new IllegalArgumentException("Unknown vehicle fuel item: " + item);
+				}
+			}
+		}
 		for (var sound : List.of(generated.entity().ambientSound(), generated.entity().hurtSound(),
 				generated.entity().deathSound())) {
 			if (!BuiltInRegistries.SOUND_EVENT.containsKey(sound)) {
@@ -626,7 +639,8 @@ final class WorkspaceGenerationVerifier {
 	private static boolean allows(DynamicContentType type, DynamicBehaviorCapability capability) {
 		if (capability == DynamicBehaviorCapability.LIVE) return true;
 		boolean entity = switch (capability) {
-			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_ATTACK, ENTITY_DEATH -> true;
+			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_ATTACK, ENTITY_DEATH,
+					VEHICLE_TICK -> true;
 			default -> false;
 		};
 		if (type == DynamicContentType.ENTITY) return entity;

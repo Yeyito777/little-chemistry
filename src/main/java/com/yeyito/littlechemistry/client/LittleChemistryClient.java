@@ -65,6 +65,8 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		EntityRendererRegistry.register(DynamicEntityObjects.GROUND_MONSTER, DynamicEntityRenderer::new);
 		EntityRendererRegistry.register(DynamicEntityObjects.FLYING_CREATURE, DynamicEntityRenderer::new);
 		EntityRendererRegistry.register(DynamicEntityObjects.FLYING_MONSTER, DynamicEntityRenderer::new);
+		EntityRendererRegistry.register(DynamicEntityObjects.VEHICLE, DynamicEntityRenderer::new);
+		com.yeyito.littlechemistry.client.vehicle.VehicleClient.initialize();
 		ClientPlayNetworking.registerGlobalReceiver(DynamicContentPayload.TYPE,
 				(payload, context) -> apply(context.client(), payload));
 		ClientPlayNetworking.registerGlobalReceiver(DynamicAssetPayload.TYPE,

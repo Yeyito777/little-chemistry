@@ -285,6 +285,9 @@ public final class DynamicContentAiDescription {
 			drops.add(encoded);
 		}
 		result.add("drops", drops);
+		if (entity.vehicle() != null) {
+			result.add("vehicle", com.yeyito.littlechemistry.content.DynamicContentJson.encodeVehicle(entity.vehicle()));
+		}
 		return result;
 	}
 
