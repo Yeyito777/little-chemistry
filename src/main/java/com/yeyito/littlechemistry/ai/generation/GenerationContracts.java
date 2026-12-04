@@ -37,7 +37,8 @@ final class GenerationContracts {
 			(`DynamicArmorDisplayTextureSpec.fromPng` for armor sheets); `fromArgb` and palette/rows text also work. Up to 256
 			colours and 256x256 pixels; one model's textures share a 65,536-pixel budget. Icons are 16x16 and equipped armor
 			is 64x32. Use the hash-producing `GeneratedContentApi` helpers or `DynamicTextureAsset.sha256(texture.renderPng())`
-			so persisted hashes are exact. `preview` renders what the factory builds into PNGs to Read.
+			so persisted hashes are exact. Pixels with partial alpha (0 < a < 255) render translucent on blocks, entities, worn
+			rigs, and items (glass, liquids, flames). `preview` renders what the factory builds into PNGs to Read.
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
 			`workstation.md`, `projectile-weapon.md`, and `storage.md`. `particles.md` is an optional cross-cutting contract.
@@ -75,7 +76,6 @@ final class GenerationContracts {
 				Read the three assembly record sources before authoring one; this is a general geometry option, not a door preset.
 				Custom models take up to 128 elements and 32 textures. `GeneratedContentApi.rotate(element, ox, oy, oz, x, y, z)`
 				rotates an element by any degrees about an origin like a vanilla element (collision keeps the unrotated box).
-				Texture pixels with partial alpha render translucent (glass, liquids).
 			""");
 
 	private static final Contract ARMOR = new Contract("reference/contracts/armor.md", """
@@ -114,7 +114,7 @@ final class GenerationContracts {
 			hitbox is just the physical box. `bone(id, parent)` (null parent = root) takes `pivot` and a degree `rotation`;
 			`texOffs(u,v).addBox(x,y,z,w,h,d)` unwraps vanilla box UV (`2*(d+w)` by `d+h` pixels, nets must not overlap),
 			`mirror()`/`inflate(f)` act as in vanilla, and `face(DynamicRigFace.FRONT,u0,v0,u1,v1)` overrides one face of the
-			next box. Caps: 64 bones, 256 cubes, 128 channels, 8 states. Skin pixels with partial alpha render translucent.
+			next box. Caps: 64 bones, 256 cubes, 128 channels, 8 states.
 
 			Animate with `rotate`/`move`/`scale(bone, x, y, z)`: each axis is an expression or null. Rotation adds degrees,
 			move adds pixels to the pivot, scale multiplies (0 hides the bone and its children). Expressions use numbers,

@@ -3,6 +3,8 @@ package com.yeyito.littlechemistry.content;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.yeyito.littlechemistry.ai.generation.GeneratedContentApi;
+import com.yeyito.littlechemistry.ai.preview.ContentPreviewMeshes;
+import com.yeyito.littlechemistry.ai.preview.PreviewRenderer;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.Assumptions;
@@ -19,7 +21,8 @@ import java.util.Map;
 
 /**
  * Dev-only: writes hand-authored v2 definitions (built through the same factory API the AI uses) for in-game checks.
- * Runs only with env {@code LC_VISUAL_FIXTURES=<out.json>} and {@code LC_VISUAL_BASE=<live dynamic-content.json>},
+ * Runs only with env {@code LC_VISUAL_FIXTURES=<out.json>} and {@code LC_VISUAL_BASE=<live dynamic-content.json>}
+ * (optionally {@code LC_VISUAL_PREVIEW=<dir>} for preview sheets),
  * whose definitions donate mechanics and behavior.
  */
 final class VisualV2FixtureWriter {
@@ -33,12 +36,40 @@ final class VisualV2FixtureWriter {
 		SharedConstants.tryDetectVersion();
 		Bootstrap.bootStrap();
 		var decoded = DynamicContentJson.decode(Files.readAllBytes(Path.of(base)));
+		List<DynamicContentDefinition> fixtures = List.of(jet(find(decoded, "jet_water_bomber")),
+				ram(find(decoded, "stone_sentinel")), block(find(decoded, "oak_ramp")),
+				jetpack(find(decoded, "water_gas_jetpack")));
 		JsonArray result = new JsonArray();
-		result.add(DynamicContentJson.encodeDefinition(jet(find(decoded, "jet_water_bomber"))));
-		result.add(DynamicContentJson.encodeDefinition(ram(find(decoded, "stone_sentinel"))));
-		result.add(DynamicContentJson.encodeDefinition(block(find(decoded, "oak_ramp"))));
-		result.add(DynamicContentJson.encodeDefinition(jetpack(find(decoded, "water_gas_jetpack"))));
+		for (DynamicContentDefinition fixture : fixtures) result.add(DynamicContentJson.encodeDefinition(fixture));
+		String previews = System.getenv("LC_VISUAL_PREVIEW");
+		if (previews != null) {
+			for (DynamicContentDefinition fixture : fixtures) preview(fixture, Path.of(previews));
+		}
 		Files.writeString(Path.of(out), new GsonBuilder().setPrettyPrinting().create().toJson(result), StandardCharsets.UTF_8);
+	}
+
+	/** The same headless sheets the generation agent reads, for eyeballing the adapters against in-game shots. */
+	private static void preview(DynamicContentDefinition definition, Path directory) throws Exception {
+		Files.createDirectories(directory);
+		String name = definition.name();
+		if (definition.entityModel() != null) {
+			for (boolean moving : new boolean[] {false, true}) {
+				PreviewRenderer.sheet(ContentPreviewMeshes.entity(definition.entityModel(), definition.entity().width(),
+						definition.entity().height(), moving), PreviewRenderer.ENTITY_VIEWS, 320, 2)
+						.writePng(directory.resolve(name + (moving ? "-moving" : "") + ".png"));
+			}
+		}
+		if (definition.blockModel() != null) {
+			PreviewRenderer.sheet(ContentPreviewMeshes.block(definition.block().shape(), definition.blockModel(), null,
+					null), PreviewRenderer.BLOCK_VIEWS, 320, 2).writePng(directory.resolve(name + ".png"));
+		}
+		if (definition.armorGeometry() != null) {
+			for (boolean moving : new boolean[] {false, true}) {
+				PreviewRenderer.sheet(ContentPreviewMeshes.armor(definition.armor().slot(),
+						definition.armorDisplayTexture(), definition.armorGeometry(), moving), PreviewRenderer.ENTITY_VIEWS,
+						320, 2).writePng(directory.resolve(name + (moving ? "-moving" : "") + ".png"));
+			}
+		}
 	}
 
 	private static DynamicContentDefinition find(DynamicContentJson.Decoded decoded, String name) {

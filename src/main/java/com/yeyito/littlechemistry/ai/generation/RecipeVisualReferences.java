@@ -353,8 +353,8 @@ public final class RecipeVisualReferences {
 			return """
 
 					## Focused native entity texture/UV references
-					Native cuboids, pivots/rotations, and per-face UV rectangles on the texture in `texturePng` (Read it), with
-					suggested bounds in Little Chemistry's 0-16 model space. Source material, not a design to clone.
+					Native bones and boxes in DynamicRigBuilder's rig format (pivots, rotations, texOffs, per-face skin rectangles)
+					on the texture in `texturePng` (Read it). Source material, not a design to clone.
 
 					""" + PRETTY_GSON.toJson(profiles) + "\n";
 		}
