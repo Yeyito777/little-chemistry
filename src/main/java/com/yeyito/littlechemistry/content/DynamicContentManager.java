@@ -658,7 +658,7 @@ public final class DynamicContentManager {
 
 	private DynamicContentPayload buildPayload(long payloadRevision, List<DynamicContentDefinition> payloadDefinitions)
 			throws IOException {
-		byte[] json = DynamicContentJson.encode(serverId, payloadRevision, payloadDefinitions);
+		byte[] json = DynamicContentJson.encodeCompact(serverId, payloadRevision, payloadDefinitions);
 		if (json.length > DynamicContentPayload.MAX_DEFINITIONS_BYTES) {
 			throw new IOException("Dynamic content catalog exceeds the network safety limit");
 		}
