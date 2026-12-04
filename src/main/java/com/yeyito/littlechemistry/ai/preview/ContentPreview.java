@@ -36,7 +36,11 @@ public final class ContentPreview {
 			for (Path file : old.filter(path -> path.toString().endsWith(".png")).toList()) Files.deleteIfExists(file);
 		}
 		List<Sheet> sheets = new ArrayList<>();
-		if (content.texture() != null) {
+		if (content.block() != null && content.blockModel() != null) {
+			blockItem(content).writePng(directory.resolve("item.png"));
+			sheets.add(new Sheet("item.png", "the block item as the inventory draws it (the block model at the "
+					+ "inventory angle), enlarged and on a slot at 2x 3x 4x"));
+		} else if (content.texture() != null) {
 			item(content).writePng(directory.resolve("item.png"));
 			sheets.add(new Sheet("item.png", "inventory icon enlarged (checkerboard = transparent), at inventory "
 					+ "sizes on a slot, and any item state frames"));
@@ -91,6 +95,33 @@ public final class ContentPreview {
 		cells.add(slot);
 		for (DynamicItemTexture state : content.itemVisuals().states()) cells.add(iconCell(state.id(), state.texture()));
 		return PreviewImage.grid(cells, Math.min(4, cells.size()));
+	}
+
+	/** Block items render their block model in slots, at Minecraft's GUI angle and 0.625 scale. */
+	private static PreviewImage blockItem(GeneratedContentSpec content) {
+		var assembly = content.block().assembly() == null ? null : content.block().assembly().initialVariant();
+		PreviewMesh mesh = ContentPreviewMeshes.block(content.block().shape(), content.blockModel(), assembly, null);
+		PreviewRenderer.View view = PreviewRenderer.BLOCK_GUI_VIEW;
+		float[][] camera = PreviewRenderer.camera(view);
+		float centerX = 8 * (camera[0][0] + camera[0][1] + camera[0][2]);
+		float centerY = 8 * (camera[1][0] + camera[1][1] + camera[1][2]);
+		List<PreviewImage> cells = new ArrayList<>();
+		PreviewImage large = PreviewRenderer.render(mesh, view, ICON_CELL, ICON_CELL, 0.625F * (ICON_CELL - 32) / 16F,
+				centerX, centerY);
+		large.label("inventory icon", 6, 6);
+		cells.add(large);
+		PreviewImage slot = new PreviewImage(ICON_CELL, ICON_CELL, INVENTORY_GREY);
+		int y = 30;
+		for (int scale : new int[] {2, 3, 4}) {
+			int size = 16 * scale;
+			int x = (ICON_CELL - size) / 2;
+			slot.fill(x - scale, y - scale, size + 2 * scale, size + 2 * scale, SLOT_GREY);
+			slot.blit(PreviewRenderer.render(mesh, view, size, size, 0.625F * scale, centerX, centerY, SLOT_GREY), x, y);
+			y += size + 24;
+		}
+		slot.label("in slot 2x 3x 4x", 6, 6);
+		cells.add(slot);
+		return PreviewImage.grid(cells, 2);
 	}
 
 	private static PreviewImage iconCell(String label, DynamicTextureSpec texture) {

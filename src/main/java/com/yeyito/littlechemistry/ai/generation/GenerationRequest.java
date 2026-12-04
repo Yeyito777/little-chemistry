@@ -30,9 +30,9 @@ record GenerationRequest(
 			through a live feature (reference/contracts/live.md) when its concept naturally reaches beyond its own callbacks.
 			""";
 	private static final String TEXTURE_DIRECTION = """
-			Design original artwork for this result. Ingredient artwork is reference for materials, colours, and forms, not a
-			template to trace or recolour. Search `reference/vanilla/TEXTURES.txt` and call `read_texture` to look at any other
-			installed texture.
+			Design original artwork for this result; any ingredient artwork is reference for materials, colours, and forms,
+			not a template to trace or recolour. Search `reference/vanilla/TEXTURES.txt` and call `read_texture` to look at
+			any other installed texture.
 			""";
 
 	GenerationRequest {

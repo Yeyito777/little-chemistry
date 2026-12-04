@@ -25,6 +25,8 @@ public final class PreviewRenderer {
 
 	public static final List<View> ENTITY_VIEWS = List.of(new View("front", 0, 8), new View("right side", 90, 8),
 			new View("back", 180, 8), new View("three-quarter", 35, 25));
+	/** Minecraft's inventory angle for block items (display rotation 30, 225, 0): north face on the left. */
+	public static final View BLOCK_GUI_VIEW = new View("inventory", 315, 30);
 	public static final List<View> BLOCK_VIEWS = List.of(new View("north+east above", 45, 30),
 			new View("south+west above", 225, 30), new View("north", 0, 0), new View("below", 45, -35));
 
@@ -53,7 +55,13 @@ public final class PreviewRenderer {
 	/** Renders one view; {@code scale} is pixels per model pixel and (centerX, centerY) the projected image centre. */
 	public static PreviewImage render(PreviewMesh mesh, View view, int width, int height, float scale,
 			float centerX, float centerY) {
-		PreviewImage image = new PreviewImage(width, height, PreviewImage.BACKGROUND);
+		return render(mesh, view, width, height, scale, centerX, centerY, PreviewImage.BACKGROUND);
+	}
+
+	/** {@link #render(PreviewMesh, View, int, int, float, float, float)} over a chosen background colour. */
+	public static PreviewImage render(PreviewMesh mesh, View view, int width, int height, float scale,
+			float centerX, float centerY, int background) {
+		PreviewImage image = new PreviewImage(width, height, background);
 		float[] depth = new float[width * height];
 		java.util.Arrays.fill(depth, Float.POSITIVE_INFINITY);
 		float[][] camera = camera(view);

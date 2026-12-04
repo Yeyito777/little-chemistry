@@ -325,7 +325,7 @@ public final class RecipeVisualReferences {
 					Read these PNG files before designing: enlarged copies, with the exact-size original beside each (same
 					name without the @Nx suffix). They show what the ingredients look like; draw the result as new artwork
 					that follows from them rather than tracing or recolouring one.
-					""" + lines;
+					""" + lines + "\n";
 		}
 
 		/**

@@ -79,6 +79,38 @@ final class PreviewRendererTest {
 	}
 
 	@Test
+	void inventoryViewMatchesMinecraftsBlockItemAngle() {
+		// In-game, vanilla stairs (tall half on east) show the tall half back-left: north face left, west face right.
+		PreviewMesh mesh = ContentPreviewMeshes.block(DynamicBlockShape.FULL_CUBE, faceColoredCube(), null, null);
+		PreviewImage image = render(mesh, PreviewRenderer.BLOCK_GUI_VIEW, 200, 6);
+		assertEquals("north", dominant(image, 70, 120));
+		assertEquals("west", dominant(image, 130, 120));
+		assertEquals("up", dominant(image, 100, 62));
+	}
+
+	@Test
+	void blockPreviewSheetsShowTheBlockItemAsTheInventoryDrawsIt(@org.junit.jupiter.api.io.TempDir Path directory)
+			throws Exception {
+		DynamicBlockModel model = faceColoredCube();
+		var content = com.yeyito.littlechemistry.ai.generation.GeneratedContentBuilder.create()
+				.texture(model.texture("north").texture())
+				.block(com.yeyito.littlechemistry.content.DynamicBlockProperties.DEFAULT)
+				.blockModel(model)
+				.rarity(com.yeyito.littlechemistry.content.DynamicRarity.COMMON)
+				.description("A test cube.")
+				.build("public final class GeneratedBehaviorImpl {}");
+
+		var sheets = ContentPreview.write(content, directory);
+
+		assertEquals(List.of("item.png", "block.png"), sheets.stream().map(ContentPreview.Sheet::file).toList());
+		var item = javax.imageio.ImageIO.read(directory.resolve("item.png").toFile());
+		// Enlarged inventory icon: north (red, shade 0.8) left, west (magenta, 0.6) right, up (green) on top.
+		assertEquals(0xFFCC0000, item.getRGB(80, 170));
+		assertEquals(0xFF990099, item.getRGB(200, 170));
+		assertEquals(0xFF00FF00, item.getRGB(144, 70));
+	}
+
+	@Test
 	void entityFrontIsTheDirectionTheEntityWalks() {
 		int[] skin = new int[64 * 64];
 		java.util.Arrays.fill(skin, 0xFF808080);

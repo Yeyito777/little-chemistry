@@ -76,7 +76,7 @@ final class GenerationRequestTest {
 		assertTrue(compactPrompt.contains("entity for an independently placed world object, creature, vehicle, or mount"));
 		assertTrue(compactPrompt.contains("Select first, then call the `contract` tool, which returns only that focused"));
 		assertTrue(compactPrompt.contains("live feature (reference/contracts/live.md)"));
-		assertTrue(prompt.contains("not a\ntemplate to trace or recolour"));
+		assertTrue(prompt.contains("not a template to trace or recolour"));
 		assertFalse(prompt.contains("DynamicWorkstationSpec"));
 		assertFalse(prompt.contains("DynamicWorkstationParticles"));
 		assertFalse(prompt.contains("WorkstationTickBehavior"));
