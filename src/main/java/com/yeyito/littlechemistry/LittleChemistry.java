@@ -104,6 +104,11 @@ public final class LittleChemistry implements ModInitializer {
 				DynamicContentPayload.MAX_DEFINITIONS_BYTES + 1024
 		);
 		PayloadTypeRegistry.clientboundPlay().registerLarge(
+				com.yeyito.littlechemistry.network.DynamicContentDeflatedPayload.TYPE,
+				com.yeyito.littlechemistry.network.DynamicContentDeflatedPayload.CODEC,
+				com.yeyito.littlechemistry.network.DynamicContentDeflatedPayload.MAX_DEFLATED_BYTES + 1024
+		);
+		PayloadTypeRegistry.clientboundPlay().registerLarge(
 				DynamicAssetPayload.TYPE,
 				DynamicAssetPayload.CODEC,
 				com.yeyito.littlechemistry.content.DynamicTextureAsset.MAX_ENCODED_BYTES + 128

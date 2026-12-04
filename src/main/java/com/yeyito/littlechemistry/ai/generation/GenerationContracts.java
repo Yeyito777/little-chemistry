@@ -33,11 +33,11 @@ final class GenerationContracts {
 			`DynamicParticleDefinition`, and `DynamicItemVisuals`. The vanilla `Rarity` in native properties must equal
 			`DynamicRarity.vanillaRarity()`.
 
-			Indexed textures use RRGGBBAA palettes plus hexadecimal pixel-index rows. Icons are 16x16 and equipped armor is
-			64x32. Use the hash-producing `GeneratedContentApi` helpers or
-			`DynamicTextureAsset.sha256(texture.renderPng())` so persisted hashes are exact. Supplied recipe-item artwork is
-			already in the user message. Search `reference/vanilla/TEXTURES.txt` and call `read_texture` only for additional
-			relevant inspiration.
+			Textures: draw PNG files under `textures/<id>/` and load them with `DynamicTextureSpec.fromPng("textures/<id>/x.png")`
+			(`DynamicArmorDisplayTextureSpec.fromPng` for armor sheets); `fromArgb` and palette/rows text also work. Up to 256
+			colours and 256x256 pixels; one model's textures share a 65,536-pixel budget. Icons are 16x16 and equipped armor
+			is 64x32. Use the hash-producing `GeneratedContentApi` helpers or `DynamicTextureAsset.sha256(texture.renderPng())`
+			so persisted hashes are exact. `preview` renders what the factory builds into PNGs to Read.
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
 			`workstation.md`, `projectile-weapon.md`, and `storage.md`. `particles.md` is an optional cross-cutting contract.
@@ -49,9 +49,8 @@ final class GenerationContracts {
 			# Ordinary item contract
 
 			Implement the complete native item properties and behavior implied by the recipe. The process and each ingredient
-			must materially influence identity, pixels, properties, and gameplay. Begin the icon from the closest automatically
-			supplied item carrier: preserve its occupied silhouette and shading language, then make deliberate ingredient-specific
-			palette and motif edits rather than redrawing a familiar Minecraft item from memory.
+			must materially influence identity, pixels, properties, and gameplay. Draw an original icon whose silhouette,
+			materials, and colours come from the concept and its ingredients.
 
 			This `ordinary` capability is for an item whose primary gameplay remains in a hand or inventory without native storage
 			or bow/crossbow mechanics. Do not substitute an unrelated passive or particle effect for the interaction naturally
@@ -79,9 +78,9 @@ final class GenerationContracts {
 	private static final Contract ARMOR = new Contract("reference/contracts/armor.md", """
 			# Armor contract
 
-			Adapt the closest supplied relevant armor icon and matching equipped humanoid layer. Author both the 16x16 inventory
-			icon and 64x32 `DynamicArmorDisplayTextureSpec` using Minecraft's real armor UV layout. Choose the display route from
-			the intended spatial shape, not from concept-name rules.
+			Author both the 16x16 inventory icon and the 64x32 `DynamicArmorDisplayTextureSpec` on Minecraft's real armor UV
+			layout (`read_texture` an `entity/equipment/humanoid/` sheet to see it), designed for this armor rather than a recoloured
+			vanilla set; `preview` shows it worn. Choose the display route from the intended spatial shape, not from concept-name rules.
 
 			Leave `armorGeometry` null for close-fitting Minecraft armor. On the vanilla outer-head cube, top is
 			x=40..47,y=0..7; side faces right/front/left/back are x=32..39/40..47/48..55/56..63 at y=8..15. Side row y=8
@@ -149,8 +148,8 @@ final class GenerationContracts {
 	private static final Contract PROJECTILE = new Contract("reference/contracts/projectile-weapon.md", """
 				# Projectile-weapon contract
 
-				Use ordinary item kind with held type `BOW` or `CROSSBOW` and inspect the complete matching vanilla state family.
-				Preserve the useful carrier silhouette and animation progression while applying deliberate concept-specific pixels.
+				Use ordinary item kind with held type `BOW` or `CROSSBOW`. Look at the matching vanilla state family with `read_texture`
+				for its animation progression, then draw this weapon's own frames.
 				Attach `DynamicItemVisuals`; bows provide distinct `pulling_0..2`, and crossbows additionally provide `charged` and
 				`charged_firework` when those states can occur.
 
@@ -188,7 +187,7 @@ final class GenerationContracts {
 			art or animation materially expresses the concept.
 
 			Attach the bounded library through `GeneratedContentBuilder.particles(List<DynamicParticleDefinition>)`. Author each
-			`DynamicParticleFrame` with the same textual RRGGBBAA palette/rows representation as every generated texture;
+			`DynamicParticleFrame` from a texture like any other (e.g. `DynamicTextureSpec.fromPng`);
 			`GeneratedContentApi.particleFrame(...)` computes the exact hash. Read `DynamicParticleDefinition` and
 			`DynamicParticleFrame` source for the current limits and motion/render fields.
 

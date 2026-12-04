@@ -30,13 +30,9 @@ record GenerationRequest(
 			through a live feature (reference/contracts/live.md) when its concept naturally reaches beyond its own callbacks.
 			""";
 	private static final String TEXTURE_DIRECTION = """
-			The separate recipe-item texture section below contains exact textual artwork for every provided ingredient, including
-			conventional state frames and associated equipped layers. Start from the closest supplied carrier, preserve its occupied
-			silhouette, shading language, UV layout, and animation progression, then make deliberate ingredient-specific palette and
-			motif edits. Do not redraw familiar Minecraft carriers from memory or infer pixels from filenames. Search
-			`reference/vanilla/TEXTURES.txt` and call `read_texture` only for additional references relevant to the selected contract.
-			All model-facing texture data uses the same indexed RRGGBBAA palette/rows representation generated Java must submit; large
-			references are coordinate-labelled textual tiles, never raster images.
+			Design original artwork for this result. Ingredient artwork is reference for materials, colours, and forms, not a
+			template to trace or recolour. Search `reference/vanilla/TEXTURES.txt` and call `read_texture` to look at any other
+			installed texture.
 			""";
 
 	GenerationRequest {
