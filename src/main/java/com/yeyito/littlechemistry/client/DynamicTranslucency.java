@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Which loaded runtime textures have semi-transparent pixels. Those draw through translucent pipelines (glass, water,
  * smoke); fully opaque or cut-out textures keep the cheaper cutout pipelines, so existing content renders unchanged.
+ * Same rule as {@code DynamicTextureSpec.translucent()}, applied to the uploaded pixels so it holds for every source.
  */
 public final class DynamicTranslucency {
 	private static final Map<String, Boolean> TRANSLUCENT = new ConcurrentHashMap<>();
