@@ -31,6 +31,21 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 		return new DynamicBlockRenderState();
 	}
 
+	/**
+	 * Generated blocks are whole blocks drawn by this renderer, so they stay as long as the terrain around them: the
+	 * game only offers block entities of sections it draws (inside render distance, frustum and cave culling), and the
+	 * default 64-block cut-off made them vanish well before the chunk did.
+	 */
+	@Override
+	public boolean shouldRender(DynamicBlockEntity blockEntity, Vec3 cameraPosition) {
+		return true;
+	}
+
+	@Override
+	public int getViewDistance() {
+		return net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance() * 16;
+	}
+
 	@Override
 	public void extractRenderState(DynamicBlockEntity blockEntity, DynamicBlockRenderState state,
 			float partialTick, Vec3 cameraPosition, ModelFeatureRenderer.CrumblingOverlay breakProgress) {
