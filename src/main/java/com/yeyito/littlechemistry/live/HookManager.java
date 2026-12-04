@@ -21,6 +21,8 @@ public final class HookManager {
 	private static final HookTransformer TRANSFORMER = new HookTransformer();
 	private static final Set<String> PENDING = new LinkedHashSet<>();
 	private static boolean installed;
+	/** Classes retransformed so far; tests use it to prove a republish left bytecode alone. */
+	private static long retransformed;
 
 	private HookManager() {
 	}
@@ -120,8 +122,13 @@ public final class HookManager {
 	/** Defines or retransforms every class whose hook set changed, in one JVM safepoint where possible. */
 	static synchronized void flush() {
 		if (PENDING.isEmpty()) return;
-		List<String> owners = new ArrayList<>(PENDING);
+		List<String> owners = new ArrayList<>();
+		for (String owner : PENDING) {
+			if (!TRANSFORMER.upToDate(owner)) owners.add(owner);
+		}
 		PENDING.clear();
+		// Each retransform is a JVM safepoint of ~100 ms on a full game; skip classes it would leave unchanged.
+		if (owners.isEmpty()) return;
 		Instrumentation instrumentation = install();
 		List<Class<?>> loaded = new ArrayList<>();
 		Map<String, Class<?>> loadedByName = new LinkedHashMap<>();
@@ -141,7 +148,10 @@ public final class HookManager {
 			}
 		}
 		try {
-			if (!loaded.isEmpty()) instrumentation.retransformClasses(loaded.toArray(Class<?>[]::new));
+			if (!loaded.isEmpty()) {
+				instrumentation.retransformClasses(loaded.toArray(Class<?>[]::new));
+				retransformed += loaded.size();
+			}
 		} catch (UnmodifiableClassException | RuntimeException | LinkageError error) {
 			throw new IllegalStateException("Could not patch " + loaded + ": " + error.getMessage(), error);
 		}
@@ -152,6 +162,10 @@ public final class HookManager {
 			}
 		}
 		// Classes not yet loaded are instrumented by the transformer when the game first loads them.
+	}
+
+	static synchronized long retransformedClasses() {
+		return retransformed;
 	}
 
 	/** Flushes after removals, where a failure must not stop the remaining features from being reconciled. */

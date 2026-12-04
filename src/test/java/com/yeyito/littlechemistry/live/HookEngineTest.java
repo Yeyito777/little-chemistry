@@ -80,6 +80,26 @@ class HookEngineTest {
 	}
 
 	@Test
+	void republishingTheSameTargetsSwapsHandlersWithoutRetransforming() {
+		HookFixtures fixture = new HookFixtures();
+		TestOwner first = owner();
+		hook(first, fixture(), "add", null, true, call -> call.cancel(1));
+		assertEquals(1, fixture.add(2, 3));
+		long retransformed = HookManager.retransformedClasses();
+
+		HookManager.detach(first);
+		TestOwner second = owner();
+		hook(second, fixture(), "add", null, true, call -> call.cancel(2));
+
+		assertEquals(2, fixture.add(2, 3));
+		assertEquals(retransformed, HookManager.retransformedClasses());
+		HookManager.detach(second);
+		HookManager.flush();
+		assertEquals(5, fixture.add(2, 3));
+		assertEquals(retransformed + 1, HookManager.retransformedClasses());
+	}
+
+	@Test
 	void suspendedThreadsSkipHandlers() {
 		TestOwner owner = owner();
 		hook(owner, fixture(), "add", null, true, call -> call.cancel(-7));

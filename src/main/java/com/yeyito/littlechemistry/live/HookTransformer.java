@@ -51,6 +51,18 @@ final class HookTransformer implements ClassFileTransformer {
 		return methods != null && methods.contains(target.key());
 	}
 
+	/**
+	 * True when the class as currently defined already carries exactly the requested hooks. Slot ids are stable per
+	 * target, so a feature republished with the same targets (a repair or restore) needs no retransform at all.
+	 */
+	boolean upToDate(String internalName) {
+		if (failures.containsKey(internalName)) return false;
+		Map<String, Integer> methods = requested.get(internalName);
+		Set<String> wanted = methods == null ? Set.of() : methods.keySet();
+		Set<String> present = instrumented.getOrDefault(internalName, Set.of());
+		return present.size() == wanted.size() && present.containsAll(wanted);
+	}
+
 	String failure(String internalName) {
 		return failures.get(internalName);
 	}
