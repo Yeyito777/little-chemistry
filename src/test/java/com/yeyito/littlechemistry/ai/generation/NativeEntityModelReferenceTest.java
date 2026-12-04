@@ -39,16 +39,16 @@ final class NativeEntityModelReferenceTest {
 		assertEquals(32, translated.get("textureHeight").getAsInt());
 		assertEquals(2, translated.getAsJsonArray("parts").size());
 		JsonObject body = translated.getAsJsonArray("parts").get(0).getAsJsonObject();
-		assertEquals("root/body", body.get("path").getAsString());
+		assertEquals("body", body.get("bone").getAsString());
+		assertTrue(body.get("parent").isJsonNull());
 		JsonObject bodyCube = body.getAsJsonArray("cubes").get(0).getAsJsonObject();
 		assertEquals(6, bodyCube.getAsJsonObject("faces").size());
-		assertEquals(4.0, bodyCube.getAsJsonObject("faces").getAsJsonObject("west")
-				.getAsJsonArray("pixelUv").get(0).getAsDouble());
-		assertEquals(2.5, bodyCube.getAsJsonObject("faces").getAsJsonObject("north")
-				.getAsJsonArray("generatedUv").get(0).getAsDouble());
+		assertEquals(4.0, bodyCube.getAsJsonObject("faces").getAsJsonArray("right").get(0).getAsDouble());
+		assertEquals(10.0, bodyCube.getAsJsonObject("faces").getAsJsonArray("front").get(0).getAsDouble());
+		assertEquals(-2.0, bodyCube.getAsJsonArray("addBox").get(0).getAsDouble());
 		JsonObject wing = translated.getAsJsonArray("parts").get(1).getAsJsonObject();
-		assertEquals("root/body/wing", wing.get("path").getAsString());
-		assertTrue(wing.getAsJsonArray("cubes").get(0).getAsJsonObject().get("mirrored").getAsBoolean());
-		assertTrue(wing.getAsJsonArray("rotationRadians").get(2).getAsDouble() > 1.5);
+		assertEquals("body", wing.get("parent").getAsString());
+		assertTrue(wing.getAsJsonArray("cubes").get(0).getAsJsonObject().get("mirror").getAsBoolean());
+		assertEquals(90.0, wing.getAsJsonArray("rotationDegrees").get(2).getAsDouble(), 1e-6);
 	}
 }

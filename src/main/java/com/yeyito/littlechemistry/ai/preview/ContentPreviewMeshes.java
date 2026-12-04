@@ -14,10 +14,16 @@ import com.yeyito.littlechemistry.content.DynamicBlockTexture;
 import com.yeyito.littlechemistry.content.DynamicBlockUv;
 import com.yeyito.littlechemistry.content.DynamicEntityModel;
 import com.yeyito.littlechemistry.content.DynamicEntityVisualProfile;
+import com.yeyito.littlechemistry.content.DynamicRig;
+import com.yeyito.littlechemistry.content.DynamicRigMesh;
+import com.yeyito.littlechemistry.content.DynamicRigPose;
+import com.yeyito.littlechemistry.content.DynamicRigSource;
 import com.yeyito.littlechemistry.content.DynamicTextureSpec;
 import net.minecraft.core.Direction;
+import org.joml.Matrix4f;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 
 /**
@@ -91,10 +97,30 @@ public final class ContentPreviewMeshes {
 		return builder.build();
 	}
 
+	/**
+	 * Values every rig source takes in the {@code moving} preview: mid-stride at full walking speed, ridden, on the
+	 * ground, mid-swing, head turned, and every declared {@code state.<name>} at 1. Rest previews use the authored pose.
+	 */
+	public static final String MOVING_POSE = "time 0.6 s, walk 1 (38 deg of stride), walk_amount 1, idle 0, speed 4, "
+			+ "on_ground 1, ridden 1, attack 0.5, head_yaw 20, head_pitch 10, sneaking 0, gliding 1, every state.* 1";
+
 	/** An entity at its logical size, feet at y=0, facing -Z; {@code width}/{@code height} are in blocks. */
 	public static PreviewMesh entity(DynamicEntityModel model, float width, float height) {
+		return entity(model, width, height, false);
+	}
+
+	/**
+	 * {@code moving} poses a rig with {@link #MOVING_POSE} instead of its rest pose. Rigs render at their authored
+	 * size (not the hitbox), like {@code DynamicRigEntityModels}.
+	 */
+	public static PreviewMesh entity(DynamicEntityModel model, float width, float height, boolean moving) {
 		PreviewMeshBuilder builder = new PreviewMeshBuilder();
 		for (DynamicBlockTexture texture : model.textures()) builder.texture(texture(texture.id(), texture.texture()));
+		if (model.usesRig()) {
+			rig(builder.entityModelSpace(), model.rig(), DynamicRigSource.ENTITY, model.vanillaTexture().id(),
+					model.vanillaTexture().texture(), moving, anchor -> null);
+			return builder.build();
+		}
 		if (!model.usesVanillaModel()) {
 			// DynamicEntityRenderer: rotate to body yaw, scale the 0..16 cube to (width, height, width), centre on x/z.
 			builder.scale(width, height, width).translate(-8, 0, -8);
@@ -116,6 +142,12 @@ public final class ContentPreviewMeshes {
 	 */
 	public static PreviewMesh armor(DynamicArmorSlot slot, DynamicArmorDisplayTextureSpec sheet,
 			DynamicArmorGeometry geometry) {
+		return armor(slot, sheet, geometry, false);
+	}
+
+	/** {@code moving} poses an armor rig's channels with {@link #MOVING_POSE} on the still mannequin. */
+	public static PreviewMesh armor(DynamicArmorSlot slot, DynamicArmorDisplayTextureSpec sheet,
+			DynamicArmorGeometry geometry, boolean moving) {
 		PreviewMeshBuilder builder = new PreviewMeshBuilder().entityModelSpace();
 		builder.texture(mannequinTexture());
 		humanoid(builder, MANNEQUIN, 0, false);
@@ -123,6 +155,24 @@ public final class ContentPreviewMeshes {
 				DynamicArmorDisplayTextureSpec.HEIGHT, sheet.argb()));
 		if (geometry == null) {
 			vanillaArmor(builder, slot);
+			return builder.build();
+		}
+		if (geometry.rig() != null) {
+			String skin = "armor";
+			DynamicTextureSpec skinTexture = null;
+			if (geometry.skin() != null) {
+				skin = geometry.skin().id();
+				skinTexture = geometry.skin().texture();
+				builder.texture(texture(skin, skinTexture));
+			}
+			// The anchors' rest offsets from HumanoidModel, as DynamicArmorModels builds them.
+			rig(builder, geometry.rig(), DynamicRigSource.ARMOR, skin, skinTexture, moving, anchor -> switch (anchor) {
+				case "right_arm" -> new Matrix4f().translation(-5, 2, 0);
+				case "left_arm" -> new Matrix4f().translation(5, 2, 0);
+				case "right_leg" -> new Matrix4f().translation(-1.9F, 12, 0);
+				case "left_leg" -> new Matrix4f().translation(1.9F, 12, 0);
+				default -> null;
+			});
 			return builder.build();
 		}
 		for (DynamicArmorGeometryPart part : geometry.parts()) {
@@ -280,10 +330,54 @@ public final class ContentPreviewMeshes {
 				.boxUv(texture, u, v, x, y, z, width, height, depth, grow, grow, grow, mirror).pop();
 	}
 
+	/**
+	 * A rig baked by {@link DynamicRigMesh}, the side-independent twin of the client's ModelParts, into the builder's
+	 * current entity-model space. A null {@code skinTexture} means the 64x32 armor sheet.
+	 */
+	private static void rig(PreviewMeshBuilder builder, DynamicRig rig, Set<DynamicRigSource> allowed, String skin,
+			DynamicTextureSpec skinTexture, boolean moving, java.util.function.Function<String, Matrix4f> anchors) {
+		int width = skinTexture == null ? DynamicArmorDisplayTextureSpec.WIDTH : skinTexture.width();
+		int height = skinTexture == null ? DynamicArmorDisplayTextureSpec.HEIGHT : skinTexture.height();
+		DynamicRigPose compiled = DynamicRigPose.compile(rig, allowed);
+		float[] pose = compiled.newPose();
+		compiled.evaluate(moving ? movingSources(compiled) : null, pose);
+		for (DynamicRigMesh.Quad quad : DynamicRigMesh.bake(compiled, pose, width, height, anchors)) {
+			float[] uv = quad.uvs().clone();
+			for (int index = 0; index < 8; index += 2) {
+				uv[index] *= width;
+				uv[index + 1] *= height;
+			}
+			builder.quad(quad.positions(), uv, skin, true);
+		}
+	}
+
+	static double[] movingSources(DynamicRigPose compiled) {
+		double[] sources = compiled.newSources();
+		sources[DynamicRigSource.TIME.slot()] = 0.6;
+		sources[DynamicRigSource.WALK.slot()] = 1;
+		sources[DynamicRigSource.WALK_AMOUNT.slot()] = 1;
+		sources[DynamicRigSource.SPEED.slot()] = 4;
+		sources[DynamicRigSource.ON_GROUND.slot()] = 1;
+		sources[DynamicRigSource.RIDDEN.slot()] = 1;
+		sources[DynamicRigSource.ATTACK.slot()] = 0.5;
+		sources[DynamicRigSource.HEAD_YAW.slot()] = 20;
+		sources[DynamicRigSource.HEAD_PITCH.slot()] = 10;
+		sources[DynamicRigSource.GLIDING.slot()] = 1;
+		for (int index = DynamicRigSource.COUNT; index < sources.length; index++) sources[index] = 1;
+		return sources;
+	}
+
 	private static void element(PreviewMeshBuilder builder, DynamicBlockModel model, DynamicBlockModelElement element,
 			UnaryOperator<String> select) {
+		if (element.rotation() != null) {
+			// DynamicBlockModelRenderer applies the vanilla element rotation in block units; same matrix in pixels.
+			Matrix4f m = element.rotation().transform();
+			builder.push().transform(new float[] {m.m00(), m.m10(), m.m20(), m.m30() * 16,
+					m.m01(), m.m11(), m.m21(), m.m31() * 16, m.m02(), m.m12(), m.m22(), m.m32() * 16});
+		}
 		cuboid(builder, model, element.faces(), select, element.fromX(), element.fromY(), element.fromZ(),
 				element.toX(), element.toY(), element.toZ());
+		if (element.rotation() != null) builder.pop();
 	}
 
 	/** {@code DynamicBlockModelRenderer.cuboid}: same corners, same default cuboid-coordinate UV crops. */

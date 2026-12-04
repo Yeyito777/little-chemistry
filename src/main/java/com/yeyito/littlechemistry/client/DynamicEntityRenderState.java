@@ -1,6 +1,8 @@
 package com.yeyito.littlechemistry.client;
 
 import com.yeyito.littlechemistry.content.DynamicEntityVisualProfile;
+import com.yeyito.littlechemistry.content.DynamicRig;
+import com.yeyito.littlechemistry.content.DynamicRigSource;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 
 /** Render-thread snapshot for a logical generated carrier entity. */
@@ -11,4 +13,6 @@ public final class DynamicEntityRenderState extends HumanoidRenderState {
 	public boolean flying;
 	public float logicalWidth = 1.0F;
 	public float logicalHeight = 1.0F;
+	/** Animation inputs for rig models, indexed by {@link DynamicRigSource} slot then declared state. */
+	public final double[] rigSources = new double[DynamicRigSource.COUNT + DynamicRig.MAX_STATES];
 }

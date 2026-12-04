@@ -43,14 +43,21 @@ public final class DynamicSpecialItemRenderer implements SpecialModelRenderer<Dy
 			for (var texture : argument.blockModel().textures()) {
 				String textureId = texture.id();
 				Identifier location = RuntimeTextureStore.texture(texture.hash());
+				boolean translucent = DynamicTranslucency.isTranslucent(texture.hash());
 				nodes.order(order++).submitCustomGeometry(poseStack,
-						hasFoil ? RenderTypes.itemCutoutGlintSpecial(location) : RenderTypes.entityCutout(location),
+						translucent ? (hasFoil ? RenderTypes.itemTranslucentGlintSpecial(location)
+								: RenderTypes.entityTranslucent(location))
+								: hasFoil ? RenderTypes.itemCutoutGlintSpecial(location) : RenderTypes.entityCutout(location),
 						(pose, vertices) -> renderBlockModel(argument, textureId, pose, vertices, light, overlay));
 			}
 		} else {
 			Identifier texture = RuntimeTextureStore.texture(argument.textureHash());
-			var baseRenderType = hasFoil ? RenderTypes.itemCutoutGlintSpecial(texture)
-					: argument.block() ? RenderTypes.entityCutout(texture) : RenderTypes.entityCutoutCull(texture);
+			// Semi-transparent pixels (glass, liquids) need a blended pipeline; everything else keeps cutout.
+			var baseRenderType = DynamicTranslucency.isTranslucent(argument.textureHash())
+					? hasFoil ? RenderTypes.itemTranslucentGlintSpecial(texture)
+							: argument.block() ? RenderTypes.entityTranslucent(texture) : RenderTypes.entityTranslucentCull(texture)
+					: hasFoil ? RenderTypes.itemCutoutGlintSpecial(texture)
+							: argument.block() ? RenderTypes.entityCutout(texture) : RenderTypes.entityCutoutCull(texture);
 			nodes.order(0).submitCustomGeometry(poseStack, baseRenderType, (pose, vertices) -> {
 				if (argument.block()) renderBlock(argument.blockShape(), pose, vertices, light, overlay);
 				else DynamicGeometry.item(pose, vertices, light, overlay, opaquePixels);

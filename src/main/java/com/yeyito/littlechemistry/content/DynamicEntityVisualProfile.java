@@ -8,7 +8,10 @@ import java.util.Locale;
  * renderer fit that model to the generated entity's logical dimensions.
  */
 public enum DynamicEntityVisualProfile {
+	/** Legacy (model format 1): block-style cuboids stretched over the hitbox. */
 	CUSTOM("custom", 1.0F, 1.0F, 0, 0),
+	/** Model format 2: an animated {@link DynamicRig} on one skin, at true pixel scale. */
+	RIG("rig", 1.0F, 1.0F, 0, 0),
 	ZOMBIE("zombie", 0.6F, 1.95F, 64, 64),
 	SKELETON("skeleton", 0.6F, 1.99F, 64, 32),
 	ENDERMAN("enderman", 0.6F, 2.9F, 64, 32),
@@ -55,7 +58,7 @@ public enum DynamicEntityVisualProfile {
 	}
 
 	public boolean usesVanillaModel() {
-		return this != CUSTOM;
+		return this != CUSTOM && this != RIG;
 	}
 
 	public static DynamicEntityVisualProfile parse(String raw) {

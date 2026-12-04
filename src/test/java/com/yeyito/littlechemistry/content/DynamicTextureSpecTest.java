@@ -15,6 +15,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 final class DynamicTextureSpecTest {
 	@Test
+	void translucentMeansSomePixelIsPartlyTransparent() {
+		assertFalse(DynamicTextureSpec.fromArgb(2, 1, new int[] {0xFF112233, 0x00000000}).translucent(), "cutout");
+		assertTrue(DynamicTextureSpec.fromArgb(2, 1, new int[] {0xFF112233, 0x80AACCFF}).translucent(), "glass");
+		assertFalse(new DynamicTextureSpec(List.of("FFFFFFFF", "FFFFFF80"), List.of("00")).translucent(),
+				"an unused translucent palette entry draws nothing");
+	}
+
+	@Test
 	void legacySixteenColorTexturesRenderByteIdentically() throws Exception {
 		List<String> palette = List.of("00000000", "a0c0e0ff", "112233FF");
 		List<String> rows = List.of("0120", "1a01".replace('a', '2'), "2210", "0000");

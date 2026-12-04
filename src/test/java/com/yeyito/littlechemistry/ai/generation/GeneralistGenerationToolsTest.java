@@ -386,7 +386,7 @@ final class GeneralistGenerationToolsTest {
 			JsonObject selected = tools.execute("write", selection).output();
 
 			assertEquals("reference/contracts/armor.md", selected.get("selectedContractPath").getAsString());
-			assertTrue(selected.get("selectedContract").getAsString().contains("DynamicArmorGeometryPart"));
+			assertTrue(selected.get("selectedContract").getAsString().contains("armorRig(rig, skin)"));
 			assertFalse(selected.get("selectedContract").getAsString().contains("DynamicWorkstationParticles"));
 			assertFalse(selected.get("selectedContract").getAsString().contains("context.firework"));
 			JsonObject source = new JsonObject();

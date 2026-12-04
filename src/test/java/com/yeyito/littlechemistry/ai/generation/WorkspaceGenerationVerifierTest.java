@@ -212,17 +212,15 @@ final class WorkspaceGenerationVerifierTest {
 	}
 
 	@Test
-	void finalBuildRejectsPartiallyTransparentInventoryIcons() throws Exception {
+	void finalBuildAcceptsTranslucentInventoryIcons() throws Exception {
+		// Semi-transparent pixels render through translucent pipelines (glass, liquids) instead of being rejected.
 		try (GenerationWorkspace workspace = itemWorkspace(64)) {
 			Path factory = workspace.root().resolve("items/prismatic_dust/C_prismatic_dust_Content.java");
 			Files.writeString(factory, Files.readString(factory).replace("202040FF", "20204080"));
 			GenerationRequest request = GenerationRequest.fixed(
 					DynamicContentType.ITEM, null, "Prismatic Dust", 1, null);
 
-			IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
-					() -> WorkspaceGenerationVerifier.verify(workspace, request));
-
-			assertTrue(failure.getMessage().contains("fully transparent or fully opaque"));
+			WorkspaceGenerationVerifier.verify(workspace, request);
 		}
 	}
 

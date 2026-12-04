@@ -66,37 +66,33 @@ final class NativeEntityModelReference {
 		}
 
 		List<ResolvedCube> cubes = resolve(parts);
-		Bounds complete = Bounds.of(cubes);
 		JsonObject model = new JsonObject();
 		model.addProperty("modelClass", modelClass);
 		model.addProperty("factoryMethod", factoryMethod);
 		model.addProperty("textureWidth", textureSize[0]);
 		model.addProperty("textureHeight", textureSize[1]);
-		model.addProperty("sourceCoordinates", "Minecraft ModelPart pixels: +X right, +Y down, +Z toward the model's south; "
-				+ "PartPose offsets/rotations are inherited by children");
-		model.addProperty("generatedCoordinates", "Suggested bounds are normalized into Little Chemistry 0..16 model space: "
-				+ "+X right, +Y up, +Z south. They are a starting profile, not a requirement to preserve native geometry.");
-		model.addProperty("uvContract", "pixelUv is the exact native cuboid-net rectangle; generatedUv is that rectangle "
-				+ "normalized independently to 0..16 by the complete texture width/height for DynamicBlockUv");
+		model.addProperty("conventions", "Vanilla ModelPart values in entity pixels (+Y down, y=24 ground, front -Z). "
+				+ "They map 1:1 onto DynamicRigBuilder: bone(bone, parent).pivot(pivot).rotation(rotationDegrees)"
+				+ ".texOffs(texOffs).mirror(mirror).addBox(addBox) on a skin of textureWidth x textureHeight. faces lists "
+				+ "each box face's skin rectangle [u0,v0,u1,v1]; restBounds is the cube after inherited transforms.");
 		JsonArray encodedParts = new JsonArray();
 		for (Part part : parts) {
-			if (part == root || part.cubes().isEmpty()) continue;
+			if (part == root) continue;
 			JsonObject encodedPart = new JsonObject();
-			encodedPart.addProperty("path", part.path());
-			encodedPart.addProperty("parent", part.parent() == null ? null : part.parent().path());
+			encodedPart.addProperty("bone", part.name());
+			encodedPart.addProperty("parent", part.parent() == null || part.parent() == root ? null : part.parent().name());
 			encodedPart.add("pivot", vector(part.pose().x(), part.pose().y(), part.pose().z()));
-			encodedPart.add("rotationRadians", vector(part.pose().xRot(), part.pose().yRot(), part.pose().zRot()));
+			encodedPart.add("rotationDegrees", vector(Math.toDegrees(part.pose().xRot()),
+					Math.toDegrees(part.pose().yRot()), Math.toDegrees(part.pose().zRot())));
 			JsonArray encodedCubes = new JsonArray();
 			for (Cube cube : part.cubes()) {
 				ResolvedCube resolved = cubes.stream().filter(candidate -> candidate.cube() == cube).findFirst().orElseThrow();
 				JsonObject encodedCube = new JsonObject();
-				encodedCube.add("sourceLocalBounds", bounds(cube.x(), cube.y(), cube.z(),
-						cube.x() + cube.width(), cube.y() + cube.height(), cube.z() + cube.depth()));
-				encodedCube.add("sourceTransformedBounds", resolved.bounds().json());
-				encodedCube.add("suggestedGeneratedBounds", complete.normalized(resolved.bounds()));
-				encodedCube.addProperty("mirrored", cube.mirrored());
-				encodedCube.add("textureOrigin", vector(cube.u(), cube.v()));
-				encodedCube.add("faces", faces(cube, textureSize[0], textureSize[1]));
+				encodedCube.add("addBox", vector(cube.x(), cube.y(), cube.z(), cube.width(), cube.height(), cube.depth()));
+				encodedCube.add("texOffs", vector(cube.u(), cube.v()));
+				if (cube.mirrored()) encodedCube.addProperty("mirror", true);
+				encodedCube.add("restBounds", resolved.bounds().json());
+				encodedCube.add("faces", faces(cube));
 				encodedCubes.add(encodedCube);
 			}
 			encodedPart.add("cubes", encodedCubes);
@@ -214,7 +210,8 @@ final class NativeEntityModelReference {
 		throw new IllegalArgumentException("Unsupported PartPose expression");
 	}
 
-	private static JsonObject faces(Cube cube, int textureWidth, int textureHeight) {
+	/** Box-UV rectangles per face, named as rig faces (vanilla's DOWN polygon is the visual top in Y-down space). */
+	private static JsonObject faces(Cube cube) {
 		double x = cube.u();
 		double z = cube.depth();
 		double width = cube.width();
@@ -229,22 +226,13 @@ final class NativeEntityModelReference {
 		double v0 = y;
 		double v1 = y + z;
 		double v2 = y + z + height;
-		Map<String, double[]> rectangles = new LinkedHashMap<>();
-		rectangles.put("down", new double[] {u1, v0, u2, v1});
-		rectangles.put("up", new double[] {u2, v1, u3, v0});
-		rectangles.put("west", new double[] {u0, v1, u1, v2});
-		rectangles.put("north", new double[] {u1, v1, u2, v2});
-		rectangles.put("east", new double[] {u2, v1, u4, v2});
-		rectangles.put("south", new double[] {u4, v1, u5, v2});
 		JsonObject result = new JsonObject();
-		for (var entry : rectangles.entrySet()) {
-			JsonObject face = new JsonObject();
-			face.add("pixelUv", vector(entry.getValue()));
-			face.add("generatedUv", vector(
-					entry.getValue()[0] * 16.0 / textureWidth, entry.getValue()[1] * 16.0 / textureHeight,
-					entry.getValue()[2] * 16.0 / textureWidth, entry.getValue()[3] * 16.0 / textureHeight));
-			result.add(entry.getKey(), face);
-		}
+		result.add("top", vector(u1, v0, u2, v1));
+		result.add("bottom", vector(u2, v1, u3, v0));
+		result.add("right", vector(u0, v1, u1, v2));
+		result.add("front", vector(u1, v1, u2, v2));
+		result.add("left", vector(u2, v1, u4, v2));
+		result.add("back", vector(u4, v1, u5, v2));
 		return result;
 	}
 
@@ -428,22 +416,6 @@ final class NativeEntityModelReference {
 		}
 
 		JsonObject json() { return bounds(minX, minY, minZ, maxX, maxY, maxZ); }
-
-		JsonObject normalized(Bounds value) {
-			double horizontal = Math.max(maxX - minX, maxZ - minZ);
-			double vertical = maxY - minY;
-			if (!Double.isFinite(horizontal) || horizontal <= 0) horizontal = 1;
-			if (!Double.isFinite(vertical) || vertical <= 0) vertical = 1;
-			double centerX = (minX + maxX) / 2.0;
-			double centerZ = (minZ + maxZ) / 2.0;
-			return bounds(
-					8 + (value.minX - centerX) * 16 / horizontal,
-					(maxY - value.maxY) * 16 / vertical,
-					8 + (value.minZ - centerZ) * 16 / horizontal,
-					8 + (value.maxX - centerX) * 16 / horizontal,
-					(maxY - value.minY) * 16 / vertical,
-					8 + (value.maxZ - centerZ) * 16 / horizontal);
-		}
 	}
 
 	private record Matrix(double[] values) {

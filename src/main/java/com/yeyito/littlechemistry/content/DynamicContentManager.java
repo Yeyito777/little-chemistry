@@ -282,6 +282,13 @@ public final class DynamicContentManager {
 				textureAssets.put(actualHash, bytes);
 			}
 		}
+		if (generated.armorGeometry() != null && generated.armorGeometry().skin() != null) {
+			DynamicBlockTexture skin = generated.armorGeometry().skin();
+			byte[] bytes = skin.texture().renderPng();
+			String actualHash = DynamicTextureAsset.sha256(bytes);
+			if (!actualHash.equals(skin.hash())) throw new IOException("Generated armor rig skin hash mismatch");
+			textureAssets.put(actualHash, bytes);
+		}
 		for (DynamicParticleDefinition particle : generated.customParticles()) {
 			for (DynamicParticleFrame frame : particle.frames()) {
 				byte[] bytes = frame.texture().renderPng();
@@ -617,6 +624,12 @@ public final class DynamicContentManager {
 				if (texture.hash().equals(definition.textureHash())) continue;
 				ensureAsset(texture.hash(), texture.texture().renderPng(),
 						definition.name() + " entity model texture " + texture.id());
+			}
+		}
+		if (definition.armorGeometry() != null && definition.armorGeometry().skin() != null) {
+			DynamicBlockTexture skin = definition.armorGeometry().skin();
+			if (!skin.hash().equals(definition.textureHash())) {
+				ensureAsset(skin.hash(), skin.texture().renderPng(), definition.name() + " armor rig skin");
 			}
 		}
 		for (DynamicItemTexture state : definition.itemVisuals().states()) {

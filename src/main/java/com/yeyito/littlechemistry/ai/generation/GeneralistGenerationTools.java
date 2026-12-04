@@ -58,7 +58,7 @@ final class GeneralistGenerationTools {
 						property("offset", integerSchema(1, 1_000_000)), property("limit", integerSchema(1, 2_000)))));
 		tools.add(tool("read_texture", "Export one installed texture as a PNG (plus an enlarged copy) to Read; rows=true also returns palette/rows text.",
 				objectSchema(new String[] {"path"}, property("path", stringSchema(1, 1_024)), property("rows", booleanSchema()))));
-		tools.add(tool("read_entity_reference", "Pair one installed entity texture with a native model factory and translate its CubeListBuilder cuboids, inherited pivots/rotations, and exact per-face UV rectangles into Little Chemistry's 0-16 generated model/UV conventions. The texture is exported as a PNG to Read.",
+		tools.add(tool("read_entity_reference", "Pair one installed entity texture with a native model factory and list its bones (parent, pivot, rotation) and boxes (texOffs, addBox, mirror, per-face skin rectangles) in the rig format DynamicRigBuilder takes 1:1. The texture is exported as a PNG to Read.",
 				objectSchema(new String[] {"texture_path", "model_class", "factory_method"},
 						property("texture_path", stringSchema(1, 1_024)),
 						property("model_class", stringSchema(1, 512)),
@@ -115,7 +115,7 @@ final class GeneralistGenerationTools {
 						property("rows", booleanSchema())), 60_000));
 		tools.add(com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent.tool("read_entity_reference",
 				"Pair one installed entity texture with a native model factory and translate its CubeListBuilder cuboids, "
-						+ "pivots/rotations, and per-face UV rectangles into Little Chemistry's 0-16 generated model/UV conventions. "
+						+ "pivots/rotations, and per-face skin rectangles in the rig format DynamicRigBuilder takes 1:1. "
 						+ "The texture is exported as a PNG to Read; rows=true also returns its palette/rows text.",
 				objectSchema(new String[] {"texture_path", "model_class", "factory_method"},
 						property("texture_path", stringSchema(1, 1_024)),

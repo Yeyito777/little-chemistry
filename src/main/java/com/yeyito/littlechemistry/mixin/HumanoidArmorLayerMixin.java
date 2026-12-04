@@ -42,6 +42,19 @@ abstract class HumanoidArmorLayerMixin {
 					renderedStack = stack.copy();
 					renderedStack.remove(DataComponents.TRIM);
 				}
+				String skinHash = DynamicArmorModels.skinHash(stack);
+				if (skinHash != null) {
+					// A rig with its own skin bypasses the equipment asset's 64x32 sheet; dye and trims do not apply.
+					if (!com.yeyito.littlechemistry.client.RuntimeTextureStore.areTexturesReady(java.util.Set.of(skinHash))) return;
+					var texture = com.yeyito.littlechemistry.client.RuntimeTextureStore.texture(skinHash);
+					boolean translucent = com.yeyito.littlechemistry.client.DynamicTranslucency.isTranslucent(skinHash);
+					var renderType = translucent ? net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(texture)
+							: stack.hasFoil() ? net.minecraft.client.renderer.rendertype.RenderTypes.armorCutoutNoCullGlint(texture)
+							: net.minecraft.client.renderer.rendertype.RenderTypes.armorCutoutNoCull(texture);
+					nodes.order(1).submitModel(replacement, state, poseStack, renderType, light,
+							net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, -1, null, outlineColor);
+					return;
+				}
 				renderer.renderLayers(layerType, asset, replacement, state, renderedStack,
 						poseStack, nodes, light, outlineColor);
 				return;

@@ -240,8 +240,12 @@ public final class RecipeVisualReferences {
 		}
 		if (definition.blockModel() != null) definition.blockModel().textures().forEach(texture ->
 				addTexture(references, "generated block model texture " + texture.id(), texture.texture()));
-		if (definition.entityModel() != null) definition.entityModel().textures().forEach(texture ->
-				addTexture(references, "generated entity model texture " + texture.id(), texture.texture()));
+		if (definition.entityModel() != null) definition.entityModel().textures().forEach(texture -> {
+			JsonObject reference = addTexture(references, "generated entity model texture " + texture.id(), texture.texture());
+			if (definition.entityModel().rig() != null) {
+				reference.add("authoredRig", com.yeyito.littlechemistry.content.DynamicRigJson.encode(definition.entityModel().rig()));
+			}
+		});
 	}
 
 	private static JsonObject addTexture(JsonArray references, String role, DynamicTextureSpec texture) {
@@ -349,8 +353,8 @@ public final class RecipeVisualReferences {
 			return """
 
 					## Focused native entity texture/UV references
-					Native cuboids, pivots/rotations, and per-face UV rectangles on the texture in `texturePng` (Read it), with
-					suggested bounds in Little Chemistry's 0-16 model space. Source material, not a design to clone.
+					Native bones and boxes in DynamicRigBuilder's rig format (pivots, rotations, texOffs, per-face skin rectangles)
+					on the texture in `texturePng` (Read it). Source material, not a design to clone.
 
 					""" + PRETTY_GSON.toJson(profiles) + "\n";
 		}

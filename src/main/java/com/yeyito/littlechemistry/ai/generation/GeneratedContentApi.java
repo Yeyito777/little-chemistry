@@ -2,7 +2,13 @@ package com.yeyito.littlechemistry.ai.generation;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.yeyito.littlechemistry.content.DynamicArmorGeometry;
 import com.yeyito.littlechemistry.content.DynamicBlockDrops;
+import com.yeyito.littlechemistry.content.DynamicBlockElementRotation;
+import com.yeyito.littlechemistry.content.DynamicBlockModelElement;
+import com.yeyito.littlechemistry.content.DynamicEntityModel;
+import com.yeyito.littlechemistry.content.DynamicRig;
+import com.yeyito.littlechemistry.content.DynamicRigBuilder;
 import com.yeyito.littlechemistry.content.DynamicBlockModel;
 import com.yeyito.littlechemistry.content.DynamicBlockModelFace;
 import com.yeyito.littlechemistry.content.DynamicBlockTexture;
@@ -75,6 +81,27 @@ public final class GeneratedContentApi {
 
 	public static DynamicBlockModel presetModel(DynamicBlockTexture texture) {
 		return new DynamicBlockModel(List.of(texture), texture.id(), uniformFaces(texture.id()), List.of());
+	}
+
+	/** Starts a vanilla-style bone rig (entity models, armor rigs); see {@link DynamicRigBuilder}. */
+	public static DynamicRigBuilder rig() {
+		return new DynamicRigBuilder();
+	}
+
+	/** Format-2 entity model: a rig on one skin whose size sets the box-UV texture size. */
+	public static DynamicEntityModel rigModel(DynamicRig rig, DynamicTextureSpec skin) throws IOException {
+		return DynamicEntityModel.rig(rig, modelTexture("skin", skin));
+	}
+
+	/** Format-2 armor geometry on its own skin; pass a null skin to sample the 64x32 equipped sheet. */
+	public static DynamicArmorGeometry armorRig(DynamicRig rig, DynamicTextureSpec skin) throws IOException {
+		return DynamicArmorGeometry.rig(rig, skin == null ? null : modelTexture("skin", skin));
+	}
+
+	/** Block element rotated like a vanilla element: Euler degrees (X, then Y, then Z) about an origin in 0-16 space. */
+	public static DynamicBlockModelElement rotate(DynamicBlockModelElement element, float originX, float originY,
+			float originZ, float x, float y, float z) {
+		return element.rotated(new DynamicBlockElementRotation(originX, originY, originZ, x, y, z, false));
 	}
 
 	public static DynamicBlockDrops selfDrops() {

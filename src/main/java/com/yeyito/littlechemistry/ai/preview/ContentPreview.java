@@ -64,6 +64,13 @@ public final class ContentPreview {
 					.writePng(directory.resolve("entity.png"));
 			sheets.add(new Sheet("entity.png", "entity at its real size: front (the way it walks), right side, back, "
 					+ "three-quarter"));
+			if (content.entityModel().usesRig() && !content.entityModel().rig().animations().isEmpty()) {
+				PreviewRenderer.sheet(ContentPreviewMeshes.entity(content.entityModel(), content.entity().width(),
+						content.entity().height(), true), PreviewRenderer.ENTITY_VIEWS, VIEW_CELL, 2)
+						.writePng(directory.resolve("entity-moving.png"));
+				sheets.add(new Sheet("entity-moving.png", "the same views with every animation channel evaluated at "
+						+ ContentPreviewMeshes.MOVING_POSE));
+			}
 		}
 		if (content.armor() != null && content.armorDisplayTexture() != null) {
 			PreviewRenderer.sheet(ContentPreviewMeshes.armor(content.armor().slot(), content.armorDisplayTexture(),
@@ -71,6 +78,14 @@ public final class ContentPreview {
 					.writePng(directory.resolve("armor.png"));
 			sheets.add(new Sheet("armor.png", "armor worn by a plain player-sized mannequin: front, right side, back, "
 					+ "three-quarter"));
+			if (content.armorGeometry() != null && content.armorGeometry().rig() != null
+					&& !content.armorGeometry().rig().animations().isEmpty()) {
+				PreviewRenderer.sheet(ContentPreviewMeshes.armor(content.armor().slot(), content.armorDisplayTexture(),
+						content.armorGeometry(), true), PreviewRenderer.ENTITY_VIEWS, VIEW_CELL, 2)
+						.writePng(directory.resolve("armor-moving.png"));
+				sheets.add(new Sheet("armor-moving.png", "the same views with the rig's channels evaluated at "
+						+ ContentPreviewMeshes.MOVING_POSE + " (the mannequin itself stays still)"));
+			}
 		}
 		if (!content.customParticles().isEmpty()) {
 			particles(content.customParticles()).writePng(directory.resolve("particles.png"));

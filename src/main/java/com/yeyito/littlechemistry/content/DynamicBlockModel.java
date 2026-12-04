@@ -16,13 +16,14 @@ public record DynamicBlockModel(
 		Map<Direction, DynamicBlockModelFace> faces,
 		List<DynamicBlockModelElement> elements
 ) {
-	public static final int MAX_TEXTURES = 12;
-	public static final int MAX_ELEMENTS = 24;
+	public static final int MAX_TEXTURES = 32;
+	/** Elements render every frame through the block-entity renderer, so this bounds per-block vertex cost. */
+	public static final int MAX_ELEMENTS = 128;
 
 	public DynamicBlockModel {
 		textures = List.copyOf(textures);
 		elements = List.copyOf(elements);
-		if (textures.isEmpty()) throw new IllegalArgumentException("Block models require 1-12 textures");
+		if (textures.isEmpty()) throw new IllegalArgumentException("Block models require 1-" + MAX_TEXTURES + " textures");
 		if (textures.size() > MAX_TEXTURES) {
 			ValidationProblems.report("Block models require 1-" + MAX_TEXTURES + " textures; this one has " + textures.size());
 		}
@@ -85,14 +86,8 @@ public record DynamicBlockModel(
 		if (shape != DynamicBlockShape.CUSTOM && !elements.isEmpty()) {
 			throw new IllegalArgumentException("Cuboid elements are used only with shape=custom");
 		}
-		for (DynamicBlockTexture texture : textures) {
-			if (shape == DynamicBlockShape.STAR || shape == DynamicBlockShape.CROSS
-					|| shape == DynamicBlockShape.TORCH || shape == DynamicBlockShape.CUSTOM) {
-				texture.texture().requireBinaryAlpha();
-			} else {
-				texture.texture().requireOpaque();
-			}
-		}
+		// Every alpha is legal: blocks render through the block-entity pipeline without occlusion, and textures with
+		// semi-transparent pixels draw translucent (glass, water) while the rest stay cutout.
 	}
 
 	private static void validateTextureReference(DynamicBlockModelFace face, Set<String> textureIds) {

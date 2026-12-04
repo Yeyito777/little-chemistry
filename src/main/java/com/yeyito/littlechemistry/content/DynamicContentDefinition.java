@@ -229,9 +229,6 @@ public record DynamicContentDefinition(
 				} else if (block.shape() == DynamicBlockShape.CUSTOM
 						|| block.shape() == DynamicBlockShape.CROSS || block.shape() == DynamicBlockShape.TORCH) {
 					throw new IllegalArgumentException("This block shape requires a runtime visual model");
-				} else if (texture != null) {
-					if (block.shape() == DynamicBlockShape.STAR) texture.requireBinaryAlpha();
-					else texture.requireOpaque();
 				}
 			}
 			case ITEM -> {
@@ -239,10 +236,7 @@ public record DynamicContentDefinition(
 						|| armorDisplayTexture != null || blockModel != null || entityModel != null) {
 					throw new IllegalArgumentException("Item content must have item properties only");
 				}
-				if (texture != null) {
-					texture.requireDimensions(DynamicTextureAsset.WIDTH, DynamicTextureAsset.HEIGHT);
-					texture.requireBinaryAlpha();
-				}
+				if (texture != null) texture.requireDimensions(DynamicTextureAsset.WIDTH, DynamicTextureAsset.HEIGHT);
 				itemVisuals.validateFor(item.heldType());
 			}
 			case ARMOR -> {
@@ -250,10 +244,7 @@ public record DynamicContentDefinition(
 						|| blockModel != null || entityModel != null) {
 					throw new IllegalArgumentException("Armor content must have armor properties only");
 				}
-				if (texture != null) {
-					texture.requireDimensions(DynamicTextureAsset.WIDTH, DynamicTextureAsset.HEIGHT);
-					texture.requireBinaryAlpha();
-				}
+				if (texture != null) texture.requireDimensions(DynamicTextureAsset.WIDTH, DynamicTextureAsset.HEIGHT);
 			}
 			case ENTITY -> {
 				if (entity == null || block != null || item != null || armor != null
@@ -262,7 +253,6 @@ public record DynamicContentDefinition(
 				}
 				if (texture == null) throw new IllegalArgumentException("Entity content requires a spawner icon texture");
 				texture.requireDimensions(DynamicTextureAsset.WIDTH, DynamicTextureAsset.HEIGHT);
-				texture.requireBinaryAlpha();
 			}
 		}
 		if (entity == null
@@ -330,6 +320,10 @@ public record DynamicContentDefinition(
 	/** All ordinary textures needed to render this definition, excluding the separate worn-armor sheet. */
 	public java.util.Set<String> renderTextureHashes() {
 		if (blockModel != null) return blockModel.textureHashes();
+		if (armorGeometry != null && armorGeometry.skin() != null) {
+			return java.util.stream.Stream.of(textureHash, armorGeometry.skin().hash())
+					.collect(java.util.stream.Collectors.toUnmodifiableSet());
+		}
 		if (entityModel == null) {
 			if (itemVisuals.isEmpty()) return java.util.Set.of(textureHash);
 			Set<String> hashes = new HashSet<>(itemVisuals.textureHashes());
