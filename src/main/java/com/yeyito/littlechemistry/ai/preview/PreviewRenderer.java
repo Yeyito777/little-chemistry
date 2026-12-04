@@ -23,8 +23,8 @@ public final class PreviewRenderer {
 	public record View(String label, float yaw, float pitch) {
 	}
 
-	public static final List<View> ENTITY_VIEWS = List.of(new View("front", 0, 8), new View("right side", 90, 8),
-			new View("back", 180, 8), new View("three-quarter", 35, 25));
+	public static final List<View> ENTITY_VIEWS = List.of(new View("front", 0, 8),
+			new View("right side - front at right", 90, 8), new View("back", 180, 8), new View("three-quarter", 35, 25));
 	/** Minecraft's inventory angle for block items (display rotation 30, 225, 0): north face on the left. */
 	public static final View BLOCK_GUI_VIEW = new View("inventory", 315, 30);
 	public static final List<View> BLOCK_VIEWS = List.of(new View("north+east above", 45, 30),
