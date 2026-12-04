@@ -106,8 +106,12 @@ final class ApiDigest {
 			Class<?> type0 = queue.removeFirst();
 			if (KIND_SPECS.contains(type0.getSimpleName()) && !roots.contains(type0.getName())) continue;
 			if (!seen.add(type0)) continue;
-			String entry = describe(type0, queue);
-			if (entry != null) digest.append('\n').append(entry);
+			try {
+				String entry = describe(type0, queue);
+				if (entry != null) digest.append('\n').append(entry);
+			} catch (RuntimeException | LinkageError unloadable) {
+				// A dedicated server refuses client classes (ClientLive's Minecraft parameters): leave that type out.
+			}
 		}
 		if (digest.length() > MAX_CHARS) {
 			digest.setLength(MAX_CHARS);
