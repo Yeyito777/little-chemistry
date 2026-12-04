@@ -109,12 +109,12 @@ class DynamicContentAiDescriptionTest {
 		assertEquals(8, properties.getAsJsonObject("food").get("hunger").getAsInt());
 		assertEquals("useAir", behavior.getAsJsonArray("implementedCallbacks").get(0).getAsString());
 		assertEquals(1, behavior.getAsJsonArray("implementedCallbacks").size());
-		assertEquals(source.strip(), behavior.get("javaSource").getAsString());
-		assertFalse(behavior.has("javaSourceTruncated"));
+		assertFalse(behavior.has("javaSource"));
+		assertEquals("existing/items/" + definition.name() + "/", behavior.get("sourcePath").getAsString());
 	}
 
 	@Test
-	void neverTruncatesGeneratedBehaviorSource() {
+	void ingredientSourceStaysOutOfThePrompt() {
 		String source = """
 				public final class GeneratedBehaviorImpl implements
 				        com.yeyito.littlechemistry.behavior.DynamicBehavior {
@@ -126,9 +126,9 @@ class DynamicContentAiDescriptionTest {
 				DynamicContentType.ITEM, "long_source", "Long Source", 0L, TEXTURE_HASH,
 				null, null, DynamicItemProperties.DEFAULT, source);
 
-		JsonObject behavior = DynamicContentAiDescription.describe(definition).getAsJsonObject("behavior");
+		JsonObject described = DynamicContentAiDescription.describe(definition);
 
-		assertTrue(source.length() > 12_000);
-		assertEquals(source, behavior.get("javaSource").getAsString());
+		assertTrue(described.toString().length() < 2_000, described.toString());
+		assertEquals("existing/items/long_source/", described.getAsJsonObject("behavior").get("sourcePath").getAsString());
 	}
 }

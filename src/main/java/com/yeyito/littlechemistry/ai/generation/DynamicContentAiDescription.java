@@ -22,9 +22,15 @@ public final class DynamicContentAiDescription {
 	private DynamicContentAiDescription() {
 	}
 
+	/**
+	 * The recipe-prompt view of an invented ingredient. Its Java is not pasted (it made prompts up to 191k characters
+	 * and pushed upgrades into near-copies); the summary names the callbacks, and {@code sourcePath} points at the
+	 * full source the job already has under {@code existing/}.
+	 */
 	public static JsonObject describe(DynamicContentDefinition definition) {
 		JsonObject result = summarize(definition);
-		result.getAsJsonObject("behavior").addProperty("javaSource", definition.behaviorSource());
+		result.getAsJsonObject("behavior").addProperty("sourcePath", "existing/"
+				+ GenerationWorkspace.category(definition.type()) + "/" + definition.name() + "/");
 		if (definition.workstation() != null) {
 			JsonObject workstation = DynamicWorkstationJson.encode(definition.workstation());
 			workstation.addProperty("recipePolicy", definition.workstation().recipePolicy());
@@ -205,6 +211,9 @@ public final class DynamicContentAiDescription {
 			tool.addProperty("damagePerBlock", item.damagePerBlock());
 			tool.addProperty("damagePerAttack", item.damagePerAttack());
 			result.add("tool", tool);
+		}
+		if (item.itemType() != DynamicItemType.TOOL && item.durability() > 0) {
+			result.addProperty("durability", item.durability());
 		}
 		if (item.food() != null) result.add("food", describeFood(item.food()));
 		if (item.placement() != null) result.add("placement", describePlacement(item.placement()));
