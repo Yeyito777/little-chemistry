@@ -21,6 +21,8 @@ The mod provides:
   generated Java mechanics, and server-wide runtime recipe cache.
 - Image-generated chemistry artwork for the mod and Prism instance branding.
 - Server-owned dynamic items, blocks, armor, and entities, including synchronized generated textures, cuboid models, and animated vanilla entity-model profiles.
+- Native vehicles: cars, boats, submarines, planes, and hovercraft whose handling, seats, and fuel are data, driven
+  smoothly by the pilot's client, with V/B action keys for behavior-defined extras.
 - A server-wide recipe book: every data-pack recipe is unlocked for every player, and invented Little Chemistry recipes appear for everyone with their exact runtime ingredients and outputs.
 - A built-in JEI-style recipe viewer covering vanilla recipes, every generated item, and every AI crafting, smelting, and workstation recipe (see below).
 - Live features: generated behavior may implement `LiveFeature` and hook any method of the running game (see below).
