@@ -359,6 +359,7 @@ public final class RuntimeTextureStore {
 	}
 
 	public static Identifier texture(String hash) {
+		RenderFxClient.drawn(hash);
 		return loadedTextures.getOrDefault(hash, MissingTextureAtlasSprite.getLocation());
 	}
 

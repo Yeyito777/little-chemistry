@@ -204,7 +204,10 @@ public final class RenderFxBeams {
 
 	/** Level rendering: sample trails at this frame's positions and submit every visible effect. */
 	public static void render(LevelRenderContext context) {
-		if (BEAMS.isEmpty() && TRAILS.isEmpty()) return;
+		if (BEAMS.isEmpty() && TRAILS.isEmpty()) {
+			RenderFxStats.frame(0, 0);
+			return;
+		}
 		long started = System.nanoTime();
 		Minecraft client = Minecraft.getInstance();
 		ClientLevel level = client.level;
@@ -253,6 +256,15 @@ public final class RenderFxBeams {
 		RenderFxStats.frame(lastFrameNanos, quads);
 	}
 
+	/** Unit direction from point {@code from} to point {@code to} (zero when they coincide). */
+	private static double[] direction(double[] points, int from, int to) {
+		double dx = points[to * 3] - points[from * 3];
+		double dy = points[to * 3 + 1] - points[from * 3 + 1];
+		double dz = points[to * 3 + 2] - points[from * 3 + 2];
+		double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+		return length < 1e-9 ? new double[3] : new double[] {dx / length, dy / length, dz / length};
+	}
+
 	/** A camera-facing band along a polyline: color and width run from start to end. */
 	private static int ribbon(SubmitNodeCollector nodes, PoseStack poseStack, DynamicBeamStyle style,
 			BeamGeometry.Strand strand, Vec3 camera, float alpha, float widthScale, int light, double seconds,
@@ -263,11 +275,19 @@ public final class RenderFxBeams {
 		float[] side = new float[count * 3];
 		double[] distance = new double[count];
 		for (int index = 0; index < count; index++) {
-			int previous = Math.max(0, index - 1);
-			int next = Math.min(count - 1, index + 1);
-			double tx = points[next * 3] - points[previous * 3];
-			double ty = points[next * 3 + 1] - points[previous * 3 + 1];
-			double tz = points[next * 3 + 2] - points[previous * 3 + 2];
+			// Tangent: the sum of the unit directions in and out, so a sharp jag (arcs) cannot collapse it; at a
+			// full reversal it falls back to the incoming direction.
+			double[] in = direction(points, Math.max(0, index - 1), index);
+			double[] out = direction(points, index, Math.min(count - 1, index + 1));
+			double tx = in[0] + out[0];
+			double ty = in[1] + out[1];
+			double tz = in[2] + out[2];
+			if (tx * tx + ty * ty + tz * tz < 0.04) {
+				boolean incoming = index > 0;
+				tx = incoming ? in[0] : out[0];
+				ty = incoming ? in[1] : out[1];
+				tz = incoming ? in[2] : out[2];
+			}
 			double cx = camera.x - points[index * 3];
 			double cy = camera.y - points[index * 3 + 1];
 			double cz = camera.z - points[index * 3 + 2];
@@ -281,6 +301,8 @@ public final class RenderFxBeams {
 				sz = 0;
 				length = 1;
 			}
+			// Keep the side on the same hand as the previous point so no quad twists into a bow tie.
+			if (index > 0 && sx * side[index * 3 - 3] + sy * side[index * 3 - 2] + sz * side[index * 3 - 1] < 0) length = -length;
 			side[index * 3] = (float) (sx / length);
 			side[index * 3 + 1] = (float) (sy / length);
 			side[index * 3 + 2] = (float) (sz / length);

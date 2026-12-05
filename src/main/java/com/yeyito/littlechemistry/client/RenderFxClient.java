@@ -31,6 +31,13 @@ import java.util.function.ToDoubleFunction;
  */
 public final class RenderFxClient {
 	private static final Map<String, Entry> ENTRIES = new HashMap<>();
+	/**
+	 * Client tick at which each animated texture (by hash) was last drawn. Animations of textures nobody drew in the
+	 * last {@link #IDLE_TICKS} ticks skip their uploads; worn-armor sheets are drawn by name, so they always animate.
+	 */
+	private static final Map<String, long[]> DRAWN = new HashMap<>();
+	private static final int IDLE_TICKS = 40;
+	private static long ticks;
 	private static List<DynamicContentDefinition> seenCatalog = List.of();
 	private static int nextTextureId;
 	/** Frame uploads during the last tick, for {@code /littlechemistry renderfx} style diagnostics and tests. */
@@ -61,10 +68,16 @@ public final class RenderFxClient {
 		}
 		uploadsLastTick = 0;
 		long started = RenderFxStats.ENABLED ? System.nanoTime() : 0;
+		ticks++;
 		if (!ENTRIES.isEmpty()) {
 			long time = client.level == null ? 0 : client.level.getGameTime();
 			for (Entry entry : ENTRIES.values()) {
-				for (Animation animation : entry.animations) uploadsLastTick += animation.advance(client, time) ? 1 : 0;
+				for (Animation animation : entry.animations) {
+					long[] drawn = DRAWN.get(animation.spec.target());
+					if (drawn != null && ticks - drawn[0] > IDLE_TICKS
+							&& RuntimeTextureStore.loadedArmorTextures(animation.spec.target()) == null) continue;
+					uploadsLastTick += animation.advance(client, time) ? 1 : 0;
+				}
 			}
 		}
 		if (RenderFxStats.ENABLED) RenderFxStats.tick(client, uploadsLastTick, System.nanoTime() - started);
@@ -73,6 +86,7 @@ public final class RenderFxClient {
 	public static void clear(Minecraft client) {
 		for (Entry entry : ENTRIES.values()) entry.close(client, false);
 		ENTRIES.clear();
+		DRAWN.clear();
 		seenCatalog = List.of();
 	}
 
@@ -96,6 +110,12 @@ public final class RenderFxClient {
 		for (Entry removed : ENTRIES.values()) removed.close(client, true);
 		ENTRIES.clear();
 		ENTRIES.putAll(next);
+		DRAWN.clear();
+		for (Entry entry : ENTRIES.values()) {
+			for (Animation animation : entry.animations) {
+				DRAWN.put(animation.spec.target(), new long[] {Long.MIN_VALUE / 2});
+			}
+		}
 	}
 
 	static @Nullable Entry entry(@Nullable DynamicContentDefinition definition) {
@@ -107,7 +127,16 @@ public final class RenderFxClient {
 	/** The glow layer over {@code textureHash} of this content, ready to draw, or null. */
 	public static @Nullable Glow glow(@Nullable DynamicContentDefinition definition, @Nullable String textureHash) {
 		Entry entry = entry(definition);
-		return entry == null || textureHash == null ? null : entry.glows.get(textureHash);
+		Glow glow = entry == null || textureHash == null ? null : entry.glows.get(textureHash);
+		if (glow != null) drawn(glow.hash);
+		return glow;
+	}
+
+	/** Called whenever a renderer looks a content texture up; keeps that texture's animation running. */
+	static void drawn(String hash) {
+		if (DRAWN.isEmpty()) return;
+		long[] drawn = DRAWN.get(hash);
+		if (drawn != null) drawn[0] = ticks;
 	}
 
 	/** True when this content's look changes over time by itself, so cached GUI icons must redraw each frame. */
