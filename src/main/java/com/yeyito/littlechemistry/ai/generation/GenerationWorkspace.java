@@ -46,14 +46,18 @@ public final class GenerationWorkspace implements AutoCloseable {
 	private final Path jobRoot;
 	private final Path referenceRoot;
 	private final String jobId;
+	/** The shared read-only snapshot behind {@code existing/}; null for test workspaces, which have their own. */
+	private final ExistingSnapshot.Lease existing;
 	private DynamicBehaviorCompiler.Compiled cachedBehavior;
 	private boolean staged;
 
-	private GenerationWorkspace(Path worldRoot, Path jobRoot, Path referenceRoot, String jobId) {
+	private GenerationWorkspace(Path worldRoot, Path jobRoot, Path referenceRoot, String jobId,
+			ExistingSnapshot.Lease existing) {
 		this.worldRoot = worldRoot;
 		this.jobRoot = jobRoot;
 		this.referenceRoot = referenceRoot;
 		this.jobId = jobId;
+		this.existing = existing;
 	}
 
 	static GenerationWorkspace testing(Path requestedWorldRoot, Path requestedJobRoot) throws IOException {
@@ -66,7 +70,7 @@ public final class GenerationWorkspace implements AutoCloseable {
 			Files.createDirectories(jobRoot.resolve(directory));
 		}
 		return new GenerationWorkspace(worldRoot, jobRoot, worldRoot.resolve("reference"),
-				"test-" + UUID.randomUUID());
+				"test-" + UUID.randomUUID(), null);
 	}
 
 	static GenerationWorkspace open(Path requestedWorldRoot, GenerationRequest request) throws IOException {
@@ -78,15 +82,38 @@ public final class GenerationWorkspace implements AutoCloseable {
 
 		String jobId = UUID.randomUUID().toString();
 		Path jobRoot = worldRoot.resolve(".jobs").resolve(jobId);
-		Files.createDirectories(jobRoot);
-		Files.createDirectories(jobRoot.resolve(".littlechemistry"));
-		for (String directory : SOURCE_DIRECTORIES) Files.createDirectories(jobRoot.resolve(directory));
-		copyExistingSnapshot(worldRoot, jobRoot.resolve("existing"));
-		buildExistingSourcePath(jobRoot.resolve("existing"), jobRoot.resolve(".existing-sourcepath"));
-		copyReferenceIndexes(referenceRoot, jobRoot.resolve("reference"));
-		writeText(jobRoot.resolve("request.json"), GSON.toJson(encodeRequest(request)));
-		if (!request.flexible()) writeFixedSkeleton(jobRoot, request);
-		return new GenerationWorkspace(worldRoot, jobRoot, referenceRoot, jobId);
+		ExistingSnapshot.Lease existing = ExistingSnapshot.acquire(worldRoot);
+		try {
+			Files.createDirectories(jobRoot);
+			Files.createDirectories(jobRoot.resolve(".littlechemistry"));
+			for (String directory : SOURCE_DIRECTORIES) Files.createDirectories(jobRoot.resolve(directory));
+			linkExisting(jobRoot, existing);
+			copyReferenceIndexes(referenceRoot, jobRoot.resolve("reference"));
+			writeText(jobRoot.resolve("request.json"), GSON.toJson(encodeRequest(request)));
+			if (!request.flexible()) writeFixedSkeleton(jobRoot, request);
+			return new GenerationWorkspace(worldRoot, jobRoot, referenceRoot, jobId, existing);
+		} catch (IOException | RuntimeException failure) {
+			existing.close();
+			deleteTree(jobRoot);
+			throw failure;
+		}
+	}
+
+	/**
+	 * {@code existing/} and {@code .existing-sourcepath} in a job are links to the world's shared read-only snapshot:
+	 * the model reads them like directories, and the app sandbox (which resolves links) keeps them read-only.
+	 */
+	private static void linkExisting(Path jobRoot, ExistingSnapshot.Lease existing) throws IOException {
+		try {
+			Files.createSymbolicLink(jobRoot.resolve("existing"), existing.existing());
+			Files.createSymbolicLink(jobRoot.resolve(".existing-sourcepath"), existing.sourcePath());
+		} catch (IOException | UnsupportedOperationException noLinks) {
+			// A file system without symbolic links (Windows without the privilege): copy, as jobs did before.
+			Files.deleteIfExists(jobRoot.resolve("existing"));
+			Files.deleteIfExists(jobRoot.resolve(".existing-sourcepath"));
+			copyTree(existing.existing(), jobRoot.resolve("existing"), 200_000, 2L << 30);
+			copyTree(existing.sourcePath(), jobRoot.resolve(".existing-sourcepath"), 200_000, 2L << 30);
+		}
 	}
 
 	/**
@@ -100,24 +127,29 @@ public final class GenerationWorkspace implements AutoCloseable {
 		Path jobRoot = requestedJobRoot.toAbsolutePath().normalize();
 		Path referenceRoot = worldRoot.resolve("reference");
 		prepareReference(referenceRoot);
-		if (Files.exists(jobRoot)) deleteTree(jobRoot);
-		Files.createDirectories(jobRoot.resolve(".littlechemistry"));
-		for (String directory : SOURCE_DIRECTORIES) Files.createDirectories(jobRoot.resolve(directory));
-		copyExistingSnapshot(worldRoot, jobRoot.resolve("existing"));
-		buildExistingSourcePath(jobRoot.resolve("existing"), jobRoot.resolve(".existing-sourcepath"));
-		copyReferenceIndexes(referenceRoot, jobRoot.resolve("reference"));
-		String category = category(definition.type());
-		for (String directory : SOURCE_DIRECTORIES) {
-			Path published = worldRoot.resolve(directory).resolve(definition.name());
-			if (Files.isDirectory(published)) {
-				copyTree(published, jobRoot.resolve(directory).resolve(definition.name()), MAX_PUBLISHED_FILES,
-						MAX_PUBLISHED_BYTES);
+		if (Files.exists(jobRoot, java.nio.file.LinkOption.NOFOLLOW_LINKS)) deleteTree(jobRoot);
+		ExistingSnapshot.Lease existing = ExistingSnapshot.acquire(worldRoot);
+		try {
+			Files.createDirectories(jobRoot.resolve(".littlechemistry"));
+			for (String directory : SOURCE_DIRECTORIES) Files.createDirectories(jobRoot.resolve(directory));
+			linkExisting(jobRoot, existing);
+			copyReferenceIndexes(referenceRoot, jobRoot.resolve("reference"));
+			String category = category(definition.type());
+			for (String directory : SOURCE_DIRECTORIES) {
+				Path published = worldRoot.resolve(directory).resolve(definition.name());
+				if (Files.isDirectory(published)) {
+					copyTree(published, jobRoot.resolve(directory).resolve(definition.name()), MAX_PUBLISHED_FILES,
+							MAX_PUBLISHED_BYTES);
+				}
 			}
+			// The catalog's behavior source is canonical; the published file may predate a previous repair.
+			writeText(jobRoot.resolve(category).resolve(definition.name()).resolve("GeneratedBehaviorImpl.java"),
+					DynamicBehaviorSource.behaviorPart(definition.behaviorSource()) + "\n");
+			return new GenerationWorkspace(worldRoot, jobRoot, referenceRoot, "repair-" + UUID.randomUUID(), existing);
+		} catch (IOException | RuntimeException failure) {
+			existing.close();
+			throw failure;
 		}
-		// The catalog's behavior source is canonical; the published file may predate a previous repair.
-		writeText(jobRoot.resolve(category).resolve(definition.name()).resolve("GeneratedBehaviorImpl.java"),
-				DynamicBehaviorSource.behaviorPart(definition.behaviorSource()) + "\n");
-		return new GenerationWorkspace(worldRoot, jobRoot, referenceRoot, "repair-" + UUID.randomUUID());
 	}
 
 	Path root() {
@@ -183,8 +215,17 @@ public final class GenerationWorkspace implements AutoCloseable {
 		if (relative == null || relative.isBlank()) return jobRoot;
 		Path path = jobRoot.resolve(relative).normalize();
 		if (!path.startsWith(jobRoot)) throw new IllegalArgumentException("Path escapes the generation workspace");
-		Path current = jobRoot;
-		for (Path segment : jobRoot.relativize(path)) {
+		Path base = jobRoot;
+		Path inside = jobRoot.relativize(path);
+		// existing/ and .existing-sourcepath are the engine's own links to the shared snapshot.
+		if (inside.getNameCount() > 0 && Set.of("existing", ".existing-sourcepath").contains(inside.getName(0).toString())) {
+			base = inside.getName(0).toString().equals("existing") ? existingDirectory() : existingRoot();
+			if (inside.getNameCount() == 1) return base;
+			inside = inside.subpath(1, inside.getNameCount());
+			path = base.resolve(inside);
+		}
+		Path current = base;
+		for (Path segment : inside) {
 			current = current.resolve(segment);
 			if (Files.isSymbolicLink(current)) {
 				throw new IllegalArgumentException("Symbolic links are not allowed in the generation workspace: "
@@ -192,20 +233,6 @@ public final class GenerationWorkspace implements AutoCloseable {
 			}
 		}
 		return path;
-	}
-
-	void requireWritable(String relative) {
-		Path normalized = Path.of(relative == null ? "" : relative).normalize();
-		if (normalized.isAbsolute() || normalized.startsWith("..")) {
-			throw new IllegalArgumentException("Path escapes the generation workspace");
-		}
-		if (normalized.getNameCount() > 0) {
-			String first = normalized.getName(0).toString();
-			if (first.equals("existing") || first.equals("reference") || first.equals("request.json")
-					|| first.equals(".verification") || first.equals(".existing-sourcepath")) {
-				throw new IllegalArgumentException(first + " is read-only");
-			}
-		}
 	}
 
 	void materializeReference(String relative) throws IOException {
@@ -250,8 +277,14 @@ public final class GenerationWorkspace implements AutoCloseable {
 		}
 	}
 
+	/** The compiler's source path of the world's other content (factories and helpers by package). */
 	Path existingRoot() {
-		return jobRoot.resolve(".existing-sourcepath");
+		return existing != null ? existing.sourcePath() : jobRoot.resolve(".existing-sourcepath");
+	}
+
+	/** The world's other content as the job's {@code existing/} shows it. */
+	Path existingDirectory() {
+		return existing != null ? existing.existing() : jobRoot.resolve("existing");
 	}
 
 	void deleteSnapshot(Path snapshot) {
@@ -440,6 +473,8 @@ public final class GenerationWorkspace implements AutoCloseable {
 		try {
 			deleteTree(jobRoot);
 		} catch (IOException ignored) {
+		} finally {
+			if (existing != null) existing.close();
 		}
 	}
 
@@ -453,6 +488,7 @@ public final class GenerationWorkspace implements AutoCloseable {
 		Path worldRoot = requestedWorldRoot.toAbsolutePath().normalize();
 		Files.createDirectories(worldRoot);
 		deleteTree(worldRoot.resolve(".jobs"));
+		ExistingSnapshot.reset(worldRoot);
 		for (String directory : SOURCE_DIRECTORIES) Files.createDirectories(worldRoot.resolve(directory));
 		recoverPending(worldRoot, definitions, recoveryDefinitionDigests);
 		// Unchanged textures keep their PNGs: re-rendering every definition's PNGs at each start took ~10 s of the
@@ -833,33 +869,6 @@ public final class GenerationWorkspace implements AutoCloseable {
 			Path output = destination.resolve(relative);
 			Files.createDirectories(output.getParent());
 			Files.copy(input, output, StandardCopyOption.REPLACE_EXISTING);
-		}
-	}
-
-	private static void buildExistingSourcePath(Path existing, Path sourcePath) throws IOException {
-		Files.createDirectories(sourcePath);
-		Pattern packageDeclaration = Pattern.compile("(?m)^\\s*package\\s+([A-Za-z_$][A-Za-z0-9_$.]*)\\s*;");
-		try (var paths = Files.walk(existing)) {
-			for (Path source : paths.filter(Files::isRegularFile)
-					.filter(path -> path.toString().endsWith(".java"))
-					.filter(path -> !path.getFileName().toString().equals("GeneratedBehaviorImpl.java")).toList()) {
-				String content = Files.readString(source, StandardCharsets.UTF_8);
-				var declaration = packageDeclaration.matcher(content);
-				if (!declaration.find()) continue;
-				Path destination = sourcePath.resolve(declaration.group(1).replace('.', '/'))
-						.resolve(source.getFileName().toString());
-				Files.createDirectories(destination.getParent());
-				Files.copy(source, destination, StandardCopyOption.REPLACE_EXISTING);
-			}
-		}
-	}
-
-	private static void copyExistingSnapshot(Path worldRoot, Path destination) throws IOException {
-		Files.createDirectories(destination);
-		for (String directory : SOURCE_DIRECTORIES) {
-			Path source = worldRoot.resolve(directory);
-			if (Files.isDirectory(source)) copyTree(source, destination.resolve(directory), 50_000,
-					128L * 1024L * 1024L);
 		}
 	}
 
