@@ -134,8 +134,9 @@ public final class WorldgenPreview {
 					});
 				}
 			}
-			lines.add(String.format(Locale.ROOT, "rule %d: y %d to %d  size %d  avg %.2f veins  %.1f blocks per chunk",
-					index + 1, ore.minY(), ore.maxY(), ore.size(), veins / (double) SIMULATED_CHUNKS,
+			lines.add(String.format(Locale.ROOT, "rule %d: y %d to %d  size %d%s", index + 1, ore.minY(), ore.maxY(),
+					ore.size(), ore.triangle() ? "  triangle" : ""));
+			lines.add(String.format(Locale.ROOT, "  %.2f veins  %.1f blocks per chunk", veins / (double) SIMULATED_CHUNKS,
 					blocks / (double) SIMULATED_CHUNKS));
 		}
 		for (int y = (int) Math.ceil(bottom / 32.0) * 32; y < top; y += 32) {
@@ -143,14 +144,16 @@ public final class WorldgenPreview {
 			slice.fill(40, 30 + (top - 1 - y) * scale, 6, 1, 0xFFFFFFFF);
 		}
 		slice.label("vertical slice 128 blocks wide", 48, 8);
-		List<PreviewImage> cells = new ArrayList<>();
-		cells.add(slice);
-		PreviewImage legend = new PreviewImage(slice.width(), Math.max(ICON_CELL, 30 + 18 * lines.size()), 0xFF303030);
-		for (int line = 0; line < lines.size(); line++) legend.label(lines.get(line), 6, 6 + line * 18);
-		legend.texture(new PreviewTexture("side", 16, 16, faces[1]), 6, 14 + 18 * lines.size(), 6, false);
-		legend.texture(new PreviewTexture("deep", 16, 16, faces[3]), 120, 14 + 18 * lines.size(), 6, false);
-		cells.add(legend);
-		return PreviewImage.grid(cells, 1);
+		int legendTop = slice.height() + 4;
+		PreviewImage sheet = new PreviewImage(slice.width(), legendTop + 18 * lines.size() + 120, 0xFF303030);
+		sheet.blit(slice, 0, 0);
+		for (int line = 0; line < lines.size(); line++) sheet.label(lines.get(line), 6, legendTop + line * 18);
+		int texturesTop = legendTop + 18 * lines.size() + 8;
+		sheet.texture(new PreviewTexture("side", 16, 16, faces[1]), 6, texturesTop, 6, false);
+		sheet.texture(new PreviewTexture("deep", 16, 16, faces[3]), 120, texturesTop, 6, false);
+		sheet.label("stone", 6, texturesTop + 100);
+		sheet.label("deepslate", 120, texturesTop + 100);
+		return sheet;
 	}
 
 	/** Whether the simulated world holds a replaceable host block at y: stone and deepslate below the surface at 64. */
@@ -164,14 +167,14 @@ public final class WorldgenPreview {
 	private static PreviewImage patches(DynamicWorldgenSpec spec, GeneratedContentSpec content) {
 		DynamicBlockModel model = content.blockModel();
 		boolean plant = content.block().shape() == DynamicBlockShape.CROSS;
-		int color = plant ? average(NaturalArt.plant(model, spec)[NaturalPlantBlock.STAGES - 1])
-				: average(NaturalArt.cube(model, spec)[0]);
+		int color = plant ? accent(NaturalArt.plant(model, spec)[NaturalPlantBlock.STAGES - 1])
+				: accent(NaturalArt.cube(model, spec)[0]);
 		List<PreviewImage> cells = new ArrayList<>();
 		for (int index = 0; index < spec.patches().size(); index++) {
 			DynamicPlantPatch patch = spec.patches().get(index);
 			int scale = 4;
 			PreviewImage map = new PreviewImage(64 * scale + 12, 64 * scale + 40, 0xFF303030);
-			int ground = patch.placement() == DynamicNaturalPlacement.SURFACE ? 0xFF5E9E3A
+			int ground = patch.placement() == DynamicNaturalPlacement.SURFACE ? 0xFF6B5A45
 					: patch.placement() == DynamicNaturalPlacement.UNDERWATER ? 0xFF2E5C9A : STONE;
 			map.fill(6, 34, 64 * scale, 64 * scale, ground);
 			for (int line = 1; line < 4; line++) {
@@ -199,7 +202,7 @@ public final class WorldgenPreview {
 			}
 			map.label(String.format(Locale.ROOT, "%s %.1f per chunk", patch.placement().name().toLowerCase(Locale.ROOT)
 					.replace('_', ' '), placed / (double) SIMULATED_CHUNKS), 6, 6);
-			map.label("4x4 chunks from above", 6, 20);
+			map.label("4x4 chunks from above on dirt", 6, 20);
 			cells.add(map);
 		}
 		return PreviewImage.grid(cells, Math.min(2, cells.size()));
@@ -215,14 +218,13 @@ public final class WorldgenPreview {
 		builder.texture(new PreviewTexture("soil", 16, 16, flat(0xFF6B4A2E)));
 		for (int stage = 0; stage < count; stage++) {
 			builder.texture(new PreviewTexture("stage" + stage, 16, 16, stages[stage]));
-			float x = stage * 20;
+			float x = (count - 1 - stage) * 20;
 			builder.quad(new float[] {x, 0, 0, x + 16, 0, 0, x + 16, 0, 16, x, 0, 16}, new float[] {0, 0, 16, 0, 16, 16, 0, 16},
 					"soil", true);
 			cross(builder, "stage" + stage, x, 0, 0);
 		}
-		List<PreviewImage> cells = new ArrayList<>();
-		cells.add(PreviewRenderer.sheet(builder.build(), List.of(new PreviewRenderer.View("stages left to right", 20, 20)),
-				Math.max(VIEW_CELL, count * 90), 1));
+		PreviewImage render = PreviewRenderer.sheet(builder.build(),
+				List.of(new PreviewRenderer.View("stages left to right", 20, 20)), Math.max(VIEW_CELL, count * 110), 1);
 		List<PreviewImage> icons = new ArrayList<>();
 		for (int stage = 0; stage < count; stage++) {
 			PreviewImage icon = new PreviewImage(ICON_CELL, ICON_CELL, PreviewImage.BACKGROUND);
@@ -230,13 +232,16 @@ public final class WorldgenPreview {
 			icon.label(stage == count - 1 ? "mature" : "stage " + stage, 6, 6);
 			icons.add(icon);
 		}
-		cells.add(PreviewImage.grid(icons, Math.min(4, icons.size())));
-		PreviewImage note = new PreviewImage(cells.getFirst().width(), 40, 0xFF303030);
-		note.label(String.format(Locale.ROOT, "%.1f min per stage  light %d+%s", growth.minutesPerStage(), growth.minLight(),
-				growth.bonemeal() ? "  bone meal" : ""), 6, 6);
-		if (growth.matureStructure() != null) note.label("grows into " + growth.matureStructure(), 6, 22);
-		cells.add(note);
-		return PreviewImage.grid(cells, 1);
+		PreviewImage strip = PreviewImage.grid(icons, Math.min(4, icons.size()));
+		PreviewImage sheet = new PreviewImage(Math.max(render.width(), strip.width()), render.height() + strip.height() + 48,
+				0xFF303030);
+		sheet.blit(render, 0, 0);
+		sheet.blit(strip, 0, render.height() + 4);
+		int notes = render.height() + strip.height() + 10;
+		sheet.label(String.format(Locale.ROOT, "%.1f min per stage  light %d+%s", growth.minutesPerStage(), growth.minLight(),
+				growth.bonemeal() ? "  bone meal" : ""), 6, notes);
+		if (growth.matureStructure() != null) sheet.label("grows into " + growth.matureStructure(), 6, notes + 18);
+		return sheet;
 	}
 
 	private static void cross(PreviewMeshBuilder builder, String texture, float x, float y, float z) {
@@ -425,21 +430,20 @@ public final class WorldgenPreview {
 		return pixels;
 	}
 
-	/** Mean colour of the most saturated quarter of a face: an ore's speckles rather than its stone. */
+	/** Mean colour of a face's most saturated pixels: an ore's speckles rather than its stone. */
 	private static int accent(int[] argb) {
 		int[] chroma = new int[argb.length];
+		int strongest = 0;
 		for (int index = 0; index < argb.length; index++) {
 			int pixel = argb[index];
 			int r = pixel >> 16 & 0xFF, g = pixel >> 8 & 0xFF, b = pixel & 0xFF;
 			chroma[index] = Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b));
+			strongest = Math.max(strongest, chroma[index]);
 		}
-		int[] sorted = chroma.clone();
-		java.util.Arrays.sort(sorted);
-		int threshold = sorted[sorted.length * 3 / 4];
-		if (threshold < 24) return average(argb);
+		if (strongest < 24) return average(argb);
 		long r = 0, g = 0, b = 0, n = 0;
 		for (int index = 0; index < argb.length; index++) {
-			if (chroma[index] < threshold) continue;
+			if (chroma[index] * 10 < strongest * 6) continue;
 			r += argb[index] >> 16 & 0xFF;
 			g += argb[index] >> 8 & 0xFF;
 			b += argb[index] & 0xFF;
