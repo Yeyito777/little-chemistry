@@ -59,6 +59,9 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 				? DynamicBlockAssemblyRuntime.selectedElements(definition, blockEntity.assemblyOffset(), blockEntity.getBlockState())
 				: null;
 		state.visualState = blockEntity.visualState();
+		state.definition = definition;
+		state.glows = RenderFxDraw.intensities(definition, RenderFxDraw.seed(blockEntity.getBlockPos().asLong()),
+				name -> blockStateValue(blockEntity, name));
 		if (state.visualState == null && assembled) {
 			state.visualState = DynamicBlockAssemblyRuntime.selectedVariantId(definition, blockEntity.getBlockState());
 		}
@@ -129,6 +132,9 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 						DynamicTranslucency.entity(state.textureHash, texture),
 						(pose, vertices) -> renderLegacyGeometry(state, pose, vertices)
 				);
+				RenderFxClient.Glow glow = state.glows == null ? null : RenderFxClient.glow(state.definition, state.textureHash);
+				if (glow != null) RenderFxDraw.submit(nodes, 1, poseStack, glow, state.glows.get(state.textureHash),
+						(pose, vertices) -> renderLegacyGeometry(state, pose, vertices));
 				} else {
 						int order = 0;
 						for (String textureId : renderedTextureIds(state)) {
@@ -138,11 +144,18 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 							DynamicTranslucency.entity(texture.hash(), RuntimeTextureStore.texture(texture.hash())),
 							(pose, vertices) -> renderModelGeometry(state, textureId, pose, vertices)
 					);
+					Float intensity = state.glows == null ? null : state.glows.get(texture.hash());
+					if (intensity != null) {
+						RenderFxClient.Glow glow = RenderFxClient.glow(state.definition, texture.hash());
+						if (glow != null) RenderFxDraw.submit(nodes, order++, poseStack, glow, intensity,
+								(pose, vertices) -> renderModelGeometry(state, textureId, pose, vertices));
+					}
 				}
 			}
 			if (state.breakProgress != null) {
 				int progress = Math.clamp(state.breakProgress.progress(), 0, ModelBakery.DESTROY_TYPES.size() - 1);
-						int breakOrder = state.model == null ? 1 : renderedTextureIds(state).size();
+						int breakOrder = (state.model == null ? 1 : renderedTextureIds(state).size())
+								+ (state.glows == null ? 0 : state.glows.size());
 				nodes.order(breakOrder).submitCustomGeometry(
 						poseStack,
 						ModelBakery.DESTROY_TYPES.get(progress),
@@ -156,6 +169,24 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 			}
 		} finally {
 			if (rotated) poseStack.popPose();
+		}
+	}
+
+	/** {@code state.<name>} of a placed block for glow layers: numbers, or true/false. */
+	private static double blockStateValue(DynamicBlockEntity blockEntity, String name) {
+		String value;
+		try {
+			value = blockEntity.generatedState(name);
+		} catch (IllegalArgumentException invalid) {
+			return 0;
+		}
+		if (value == null) return 0;
+		if (value.equalsIgnoreCase("true")) return 1;
+		try {
+			double parsed = Double.parseDouble(value);
+			return Double.isFinite(parsed) ? parsed : 0;
+		} catch (NumberFormatException notNumber) {
+			return 0;
 		}
 	}
 

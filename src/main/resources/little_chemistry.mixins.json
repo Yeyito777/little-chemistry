@@ -72,7 +72,8 @@
     "ItemTooltipInfoMixin",
     "ItemModelsAccessor",
     "FogRendererAccessor",
-    "TextureAtlasReloadMixin"
+    "TextureAtlasReloadMixin",
+    "RenderFxAnimatedIconMixin"
   ],
   "injectors": {
     "defaultRequire": 1

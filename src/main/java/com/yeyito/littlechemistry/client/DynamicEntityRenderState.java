@@ -17,5 +17,7 @@ public final class DynamicEntityRenderState extends HumanoidRenderState {
 	public float vehiclePitch;
 	public float vehicleRoll;
 	/** Animation inputs for rig models, indexed by {@link DynamicRigSource} slot then declared state. */
+	/** Glow intensity by texture hash this frame (render effects), or null. */
+	public java.util.Map<String, Float> glows;
 	public final double[] rigSources = new double[DynamicRigSource.COUNT + DynamicRig.MAX_STATES];
 }

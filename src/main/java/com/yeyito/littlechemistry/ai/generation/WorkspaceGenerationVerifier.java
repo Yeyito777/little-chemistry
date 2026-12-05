@@ -533,6 +533,7 @@ final class WorkspaceGenerationVerifier {
 		if (generated.storage() != null && generated.block() != null) {
 			requireVisualVariant(generated.blockModel(), "open", "Generated storage blocks");
 		}
+		validateRenderFx(generated, behaviorSource);
 		if (generated.fluid() != null) validateFluid(generated, selection, behaviorSource);
 		else if (usesFluidCallbacks(behaviorSource)) {
 			throw new IllegalArgumentException("Fluid callbacks apply only to a bucket with a DynamicFluidSpec");
@@ -540,6 +541,25 @@ final class WorkspaceGenerationVerifier {
 		List<String> componentProblems = com.yeyito.littlechemistry.content.DynamicItemComponentsCheck.problems(
 				selection.type(), generated);
 		if (!componentProblems.isEmpty()) throw new IllegalArgumentException(String.join("; ", componentProblems));
+	}
+
+	private static final java.util.regex.Pattern BEAM_CALL = java.util.regex.Pattern.compile(
+			"DynamicBeams\\s*\\.\\s*(?:beam|trail)\\s*\\(\\s*[^,;\"]+,\\s*[^,;\"]+,\\s*\"([^\"]*)\"");
+
+	/** Glow and animation targets must be this content's own textures; started beam styles must be declared. */
+	static void validateRenderFx(GeneratedContentSpec generated, String behaviorSource) {
+		var fx = generated.renderFx();
+		String kind = generated.block() != null ? "block" : generated.armor() != null ? "armor piece"
+				: generated.entity() != null ? "entity" : "item";
+		if (!fx.isEmpty()) fx.validateTargets(com.yeyito.littlechemistry.content.DynamicRenderFx.textureSizes(generated), kind);
+		java.util.regex.Matcher matcher = BEAM_CALL.matcher(behaviorSource);
+		while (matcher.find()) {
+			if (fx.beam(matcher.group(1)) == null) {
+				com.yeyito.littlechemistry.content.ValidationProblems.report("Behavior starts beam style '" + matcher.group(1)
+						+ "' but renderFx declares " + fx.beams().stream()
+						.map(com.yeyito.littlechemistry.content.DynamicBeamStyle::id).toList());
+			}
+		}
 	}
 
 	private static boolean usesFluidCallbacks(String behaviorSource) {

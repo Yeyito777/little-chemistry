@@ -13,6 +13,7 @@ import com.yeyito.littlechemistry.content.DynamicItemProperties;
 import com.yeyito.littlechemistry.content.DynamicItemVisuals;
 import com.yeyito.littlechemistry.content.DynamicParticleDefinition;
 import com.yeyito.littlechemistry.content.DynamicRarity;
+import com.yeyito.littlechemistry.content.DynamicRenderFx;
 import com.yeyito.littlechemistry.content.DynamicStorageSpec;
 import com.yeyito.littlechemistry.content.DynamicTextureSpec;
 import com.yeyito.littlechemistry.content.DynamicWorkstationSpec;
@@ -40,6 +41,7 @@ public final class GeneratedContentBuilder {
 	private DynamicHeldModel heldModel;
 	private DynamicFluidSpec fluid;
 	private net.minecraft.core.component.DataComponentPatch.Builder components;
+	private DynamicRenderFx renderFx = DynamicRenderFx.NONE;
 
 	private GeneratedContentBuilder() {
 	}
@@ -91,12 +93,16 @@ public final class GeneratedContentBuilder {
 		return this;
 	}
 
+	/** Glow layers, texture animations, and beam/arc/rope/trail styles (see the renderfx contract). */
+	public GeneratedContentBuilder renderFx(DynamicRenderFx value) { renderFx = value; return this; }
+
 	public GeneratedContentSpec build(String behaviorSource) {
 		DynamicItemVisuals visuals = heldModel == null ? itemVisuals : itemVisuals.withHeldModel(heldModel);
 		return new GeneratedContentSpec(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel,
 				rarity, description, particles, workstation, entity, entityModel, visuals, storage, armorGeometry, fluid,
 				components == null ? com.yeyito.littlechemistry.content.DynamicItemComponents.NONE
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
-								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()));
+								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
+				renderFx);
 	}
 }

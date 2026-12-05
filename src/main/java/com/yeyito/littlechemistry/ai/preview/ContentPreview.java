@@ -120,6 +120,7 @@ public final class ContentPreview {
 			particles(content.customParticles()).writePng(directory.resolve("particles.png"));
 			sheets.add(new Sheet("particles.png", "custom particle frames enlarged"));
 		}
+		sheets.addAll(RenderFxPreview.write(content, directory));
 		return sheets;
 	}
 

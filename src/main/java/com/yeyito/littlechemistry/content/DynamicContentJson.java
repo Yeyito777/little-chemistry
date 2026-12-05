@@ -86,6 +86,7 @@ public final class DynamicContentJson {
 		}
 		if (definition.fluid() != null) entry.add("fluid", encodeFluid(definition.fluid()));
 		if (!definition.components().isEmpty()) entry.add("components", definition.components().json());
+		if (!definition.renderFx().isEmpty()) entry.add("renderFx", DynamicRenderFxJson.encode(definition.renderFx()));
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -215,6 +216,8 @@ public final class DynamicContentJson {
 		DynamicFluidSpec fluid = format >= 29 && entry.has("fluid") ? decodeFluid(entry.getAsJsonObject("fluid")) : null;
 		DynamicItemComponents components = format >= 30 && entry.has("components")
 				? DynamicItemComponents.fromJson(entry.getAsJsonObject("components")) : DynamicItemComponents.NONE;
+		DynamicRenderFx renderFx = format >= 30 && entry.has("renderFx")
+				? DynamicRenderFxJson.decode(entry.getAsJsonObject("renderFx")) : null;
 		String behaviorSource;
 		if (format >= 9) {
 			if (!entry.has("behaviorSource")) {
@@ -236,7 +239,8 @@ public final class DynamicContentJson {
 				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
-					components
+					components,
+					renderFx
 			);
 	}
 

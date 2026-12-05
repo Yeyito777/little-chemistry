@@ -748,7 +748,9 @@ public final class GenerationWorkspace implements AutoCloseable {
 			writeText(normalized.resolve("API.md"), GenerationContracts.API_INDEX);
 			for (GenerationContracts.Contract contract : GenerationContracts.documents()) {
 				String content = contract.path().equals(GenerationContracts.LIVE_CONTRACT_PATH)
-						? contract.content() + "\n" + ApiDigest.live() + "\n" : contract.content();
+						? contract.content() + "\n" + ApiDigest.live() + "\n"
+						: contract.path().equals(RenderFxContract.PATH)
+						? contract.content() + "\n" + ApiDigest.renderFx() + "\n" : contract.content();
 				writeText(normalized.resolve(contract.path().substring("reference/".length())), content);
 			}
 			PREPARED_REFERENCE_ROOTS.add(normalized);

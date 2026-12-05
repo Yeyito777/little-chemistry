@@ -21,4 +21,7 @@ public final class DynamicBlockRenderState extends BlockEntityRenderState {
 	boolean fenceSouth;
 	boolean fenceWest;
 	final int[] faceLightCoords = new int[Direction.values().length];
+	/** Glow intensity by texture hash this frame (render effects), or null. */
+	java.util.Map<String, Float> glows;
+	com.yeyito.littlechemistry.content.DynamicContentDefinition definition;
 }

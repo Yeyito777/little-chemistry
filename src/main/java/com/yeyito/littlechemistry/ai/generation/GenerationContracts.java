@@ -51,7 +51,8 @@ final class GenerationContracts {
 			armor, and items (glass, liquids, flames). `preview` renders what the factory builds into PNGs to Read.
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
-			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` is an optional cross-cutting contract.
+			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` and `renderfx.md` (glow layers,
+			animated textures, beams, arcs, ropes, trails) are optional cross-cutting contracts.
 			`live.md` is the cross-cutting contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
 			""";
@@ -466,6 +467,8 @@ final class GenerationContracts {
 			coherent result of the recipe; the live feature is how that result changes the world.
 			""");
 
+	private static final Contract RENDER_FX = new Contract(RenderFxContract.PATH, RenderFxContract.CONTENT);
+
 	private static final Contract REJECTION = new Contract("reference/contracts/rejection.md", """
 			# Workstation recipe rejection
 
@@ -481,7 +484,7 @@ final class GenerationContracts {
 
 	static List<Contract> documents() {
 		return List.of(ITEM, HELD_MODEL, BLOCK, ARMOR, ENTITY, WORKSTATION, PROJECTILE, STORAGE, FLUID, PARTICLES, LIVE,
-				REJECTION);
+				REJECTION, RENDER_FX);
 	}
 
 	static Contract contractForResult(GenerationRequest request, String encoded) {

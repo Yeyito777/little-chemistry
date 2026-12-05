@@ -362,6 +362,21 @@ public final class RuntimeTextureStore {
 		return loadedTextures.getOrDefault(hash, MissingTextureAtlasSprite.getLocation());
 	}
 
+	/** The registered texture of a hash, or null before it loads (render effects write animation frames into it). */
+	static Identifier loadedTexture(String hash) {
+		return loadedTextures.get(hash);
+	}
+
+	/** A worn armor sheet's derived textures (humanoid, leggings, baby), or null before they load. */
+	static List<Identifier> loadedArmorTextures(String hash) {
+		return loadedArmorTextures.get(hash);
+	}
+
+	/** The baby-model remap of a 64x32 worn armor sheet, for animation frames. */
+	static NativeImage babyArmor(NativeImage adult) {
+		return babyArmorTexture(adult);
+	}
+
 	public static boolean[] opaquePixels(String hash) {
 		return opaquePixels.get(hash);
 	}
@@ -392,6 +407,7 @@ public final class RuntimeTextureStore {
 			return;
 		}
 		DynamicParticleTextures.clear();
+		RenderFxClient.clear(client);
 		DynamicArmorAssets.clear();
 		DynamicArmorModels.clear();
 		DynamicRigEntityModels.clear();

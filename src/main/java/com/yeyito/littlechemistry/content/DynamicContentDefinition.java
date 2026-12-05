@@ -31,8 +31,24 @@ public record DynamicContentDefinition(
 		DynamicStorageSpec storage,
 		DynamicArmorGeometry armorGeometry,
 		DynamicFluidSpec fluid,
-		DynamicItemComponents components
+		DynamicItemComponents components,
+		DynamicRenderFx renderFx
 ) {
+	/** Compatibility constructor for definitions persisted before render effects. */
+	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
+			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
+			String armorDisplayTextureHash, DynamicArmorDisplayTextureSpec armorDisplayTexture,
+			DynamicBlockProperties block, DynamicItemProperties item, DynamicArmorProperties armor,
+			String behaviorSource, DynamicBlockModel blockModel, List<DynamicParticleDefinition> customParticles,
+			DynamicWorkstationSpec workstation, DynamicEntityProperties entity, DynamicEntityModel entityModel,
+			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry,
+			DynamicFluidSpec fluid, DynamicItemComponents components) {
+		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
+				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, components,
+				null);
+	}
+
 	/** Compatibility constructor for definitions persisted before native item components. */
 	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
 			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
@@ -192,6 +208,11 @@ public record DynamicContentDefinition(
 		description = normalizeDescription(description);
 		itemVisuals = itemVisuals == null ? DynamicItemVisuals.NONE : itemVisuals;
 		components = components == null ? DynamicItemComponents.NONE : components;
+		renderFx = renderFx == null ? DynamicRenderFx.NONE : renderFx;
+		if (!renderFx.isEmpty()) {
+			renderFx.validateTargets(DynamicRenderFx.textureSizes(textureHash, texture, armorDisplayTextureHash,
+					blockModel, entityModel, itemVisuals, armorGeometry), type.serializedName());
+		}
 		if (rarityTier == null) throw new IllegalArgumentException("Dynamic content rarity is required");
 		if (textureHash == null || !textureHash.matches("[a-f0-9]{64}")) {
 			throw new IllegalArgumentException("Dynamic content texture hash is invalid");
@@ -314,7 +335,8 @@ public record DynamicContentDefinition(
 	public DynamicContentDefinition withBehaviorSource(String source) {
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, source, blockModel,
-				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, components);
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, components,
+				renderFx);
 	}
 
 	/** The same content with its fluid bound to a carrier slot. */
@@ -323,7 +345,7 @@ public record DynamicContentDefinition(
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry,
-				fluid.withSlot(slot), components);
+				fluid.withSlot(slot), components, renderFx);
 	}
 
 	/** A fluid's carrier is its bucket: an ordinary regular-held item that stacks to one. */
