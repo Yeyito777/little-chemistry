@@ -14,7 +14,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -55,6 +54,8 @@ public final class LiveClientRuntime {
 	/** Content name -> hash of the behavior source this client runs, sent with failure reports. */
 	private static final Map<String, String> RUNNING_HASHES = new ConcurrentHashMap<>();
 	private static long catalogGeneration;
+	/** Messages for the local player that arrived before the player existed. */
+	private static final List<net.minecraft.network.chat.Component> PENDING_MESSAGES = new CopyOnWriteArrayList<>();
 
 	private LiveClientRuntime() {
 	}
@@ -79,6 +80,17 @@ public final class LiveClientRuntime {
 			@Override
 			public void disable(Object clientPart) {
 				((Part) clientPart).clear();
+			}
+
+			@Override
+			public void tellPlayer(String message) {
+				Minecraft client = Minecraft.getInstance();
+				net.minecraft.network.chat.Component text = net.minecraft.network.chat.Component.literal(
+						"[Little Chemistry] " + message).withStyle(net.minecraft.ChatFormatting.RED);
+				client.execute(() -> {
+					if (client.player != null) client.player.sendSystemMessage(text);
+					else PENDING_MESSAGES.add(text);
+				});
 			}
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(LiveClientRuntime::tick);
@@ -158,8 +170,8 @@ public final class LiveClientRuntime {
 					// failure here is this client's environment, and "repairing" correct code only churns it.
 					LittleChemistry.LOGGER.error("Could not compile live feature {} on this client", name, error);
 					failed.add(name);
-					if (com.yeyito.littlechemistry.live.LiveFailureTriage.classify(String.valueOf(error.getMessage()))
-							== com.yeyito.littlechemistry.live.LiveFailureTriage.Verdict.BROKEN_CLASSPATH) {
+					if (com.yeyito.littlechemistry.live.LiveFailureTriage.isEnvironmentFault(
+							com.yeyito.littlechemistry.live.LiveFailureTriage.classify(String.valueOf(error.getMessage())))) {
 						brokenClasspath[0] = true;
 					}
 				}
@@ -209,28 +221,8 @@ public final class LiveClientRuntime {
 		return cache;
 	}
 
-	/**
-	 * Everything cached class files were compiled against: every loaded mod and version (the game, Fabric API and
-	 * this mod among them), this mod's own JAR, and the Java release. A change to any of them compiles afresh.
-	 */
 	static String environment(FabricLoader loader) {
-		List<String> lines = new java.util.ArrayList<>();
-		for (ModContainer mod : loader.getAllMods()) {
-			lines.add(mod.getMetadata().getId() + "@" + mod.getMetadata().getVersion().getFriendlyString());
-		}
-		java.util.Collections.sort(lines);
-		loader.getModContainer(LittleChemistry.MOD_ID).ifPresent(own -> {
-			for (java.nio.file.Path origin : own.getOrigin().getPaths()) {
-				try {
-					lines.add("origin " + origin.getFileName() + " " + java.nio.file.Files.size(origin) + " "
-							+ java.nio.file.Files.getLastModifiedTime(origin).toMillis());
-				} catch (java.io.IOException | RuntimeException unknown) {
-					lines.add("origin " + origin);
-				}
-			}
-		});
-		lines.add("java " + Runtime.version().feature());
-		return String.join("\n", lines);
+		return CompiledBehaviorCache.environment(loader);
 	}
 
 	private static Object clientPart(LiveFeatureContext context) {
@@ -242,6 +234,10 @@ public final class LiveClientRuntime {
 	}
 
 	private static void tick(Minecraft client) {
+		if (client.player != null && !PENDING_MESSAGES.isEmpty()) {
+			PENDING_MESSAGES.forEach(client.player::sendSystemMessage);
+			PENDING_MESSAGES.clear();
+		}
 		if (!client.hasSingleplayerServer()) LiveRuntime.processDisableRequests();
 		boolean inWorld = client.player != null && client.gui.screen() == null;
 		for (LiveFeatureContext context : LiveRuntime.enabledContexts()) {

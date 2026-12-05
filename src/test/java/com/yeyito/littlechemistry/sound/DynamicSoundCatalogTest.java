@@ -5,6 +5,7 @@ import com.yeyito.littlechemistry.content.DynamicBlockShape;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentJson;
 import com.yeyito.littlechemistry.content.DynamicContentType;
+import com.yeyito.littlechemistry.content.DynamicItemComponents;
 import com.yeyito.littlechemistry.content.DynamicMaterial;
 import com.yeyito.littlechemistry.content.DynamicRarity;
 import com.yeyito.littlechemistry.content.DynamicTool;
@@ -39,7 +40,7 @@ class DynamicSoundCatalogTest {
 				false, DynamicBlockShape.FULL_CUBE, 0, 0, 0, false, List.of());
 		return new DynamicContentDefinition(DynamicContentType.BLOCK, "steam_engine", "Steam Engine", "Chugs.",
 				DynamicRarity.COMMON, 0L, "0".repeat(64), null, null, null, block, null, null, BEHAVIOR, null, List.of(),
-				null, null, null, null, null, null, null, sounds);
+				null, null, null, null, null, null, null, DynamicItemComponents.NONE, null, sounds);
 	}
 
 	@Test
