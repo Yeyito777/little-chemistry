@@ -47,40 +47,62 @@ public final class DynamicBehaviorCompiler {
 
 	public static Compiled compile(String source) {
 		String normalized = normalize(source);
-		DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
-		StringWriter compilerOutput = new StringWriter();
 		EclipseCompiler compiler = new EclipseCompiler();
 		try (RuntimeCompilerSupport.CompilationPermit ignored = RuntimeCompilerSupport.acquireCompilationPermit();
 				PooledFiles pooled = PooledFiles.acquire(compiler)) {
-			StandardJavaFileManager standardFiles = pooled.files;
 			List<SourceFile> units = new ArrayList<>();
 			units.add(new SourceFile(GENERATED_CLASS_NAME + ".java", DynamicBehaviorSource.behaviorPart(normalized)));
 			for (DynamicBehaviorSource.HelperUnit helper : DynamicBehaviorSource.helperUnits(normalized)) {
 				units.add(new SourceFile(helper.path(), helper.source()));
 			}
-			MemoryFileManager files = new MemoryFileManager(standardFiles, units);
-			List<String> options = List.of(
-					"--release", "25",
-					"-proc:none",
-					"-encoding", StandardCharsets.UTF_8.name(),
-					"-g:source,lines"
-			);
-			boolean succeeded = Boolean.TRUE.equals(compiler.getTask(
-					compilerOutput,
-					files,
-					diagnostics,
-					options,
-					null,
-					units
-			).call());
-			if (!succeeded) {
-				throw new IllegalArgumentException(compilationFailure(diagnostics.getDiagnostics(), compilerOutput));
+			Pass plain = pass(compiler, pooled.files, units, PrivateAccess.Level.NONE);
+			if (plain.classFiles != null) return define(normalized, plain.classFiles);
+			// Only private/protected members stood in the way: compile against a widened view and bind those
+			// accesses at run time (PrivateAccess). A pass that adds errors of its own (a protected override now
+			// "reduces visibility") falls back to the narrower view, then to the plain errors.
+			if (PrivateAccess.visibilityFailure(plain.diagnostics)) {
+				Set<String> plainErrors = PrivateAccess.errorKeys(plain.diagnostics);
+				for (PrivateAccess.Level level : List.of(PrivateAccess.Level.ALL, PrivateAccess.Level.PRIVATE)) {
+					Pass widened = pass(compiler, pooled.files, units, level);
+					if (widened.classFiles != null) {
+						return define(normalized, PrivateAccess.rewrite(widened.classFiles,
+								DynamicBehavior.class.getClassLoader()));
+					}
+					if (plainErrors.containsAll(PrivateAccess.errorKeys(widened.diagnostics))) {
+						throw new IllegalArgumentException(compilationFailure(widened.diagnostics, widened.output));
+					}
+				}
 			}
-
-			return define(normalized, files.classFiles());
+			throw new IllegalArgumentException(compilationFailure(plain.diagnostics, plain.output));
 		} catch (IOException error) {
 			throw new IllegalArgumentException("Java compiler I/O failed: " + safeMessage(error), error);
 		}
+	}
+
+	private record Pass(Map<String, byte[]> classFiles, List<Diagnostic<? extends JavaFileObject>> diagnostics,
+			StringWriter output) {
+	}
+
+	private static Pass pass(EclipseCompiler compiler, StandardJavaFileManager standardFiles, List<SourceFile> units,
+			PrivateAccess.Level access) {
+		DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+		StringWriter compilerOutput = new StringWriter();
+		MemoryFileManager files = new MemoryFileManager(standardFiles, units, access);
+		List<String> options = List.of(
+				"--release", "25",
+				"-proc:none",
+				"-encoding", StandardCharsets.UTF_8.name(),
+				"-g:source,lines"
+		);
+		boolean succeeded = Boolean.TRUE.equals(compiler.getTask(
+				compilerOutput,
+				files,
+				diagnostics,
+				options,
+				null,
+				units
+		).call());
+		return new Pass(succeeded ? files.classFiles() : null, diagnostics.getDiagnostics(), compilerOutput);
 	}
 
 	/**
@@ -426,8 +448,9 @@ public final class DynamicBehaviorCompiler {
 		private final List<SourceFile> sources;
 		private final Map<String, ClassFile> outputs = new TreeMap<>();
 
-		private MemoryFileManager(StandardJavaFileManager fileManager, List<SourceFile> sources) {
-			super(fileManager);
+		private MemoryFileManager(StandardJavaFileManager fileManager, List<SourceFile> sources,
+				PrivateAccess.Level access) {
+			super(fileManager, access);
 			this.sources = sources;
 		}
 
