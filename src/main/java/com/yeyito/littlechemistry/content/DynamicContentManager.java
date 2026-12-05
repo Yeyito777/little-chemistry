@@ -449,7 +449,9 @@ public final class DynamicContentManager {
 					com.yeyito.littlechemistry.worldgen.NaturalSlots.assign(generated.worldgen(), type, generated.block(),
 							generated.workstation() != null || generated.storage() != null, definitions,
 							dataFile.resolveSibling("natural-slots.txt")),
-					generated.renderFx()
+					generated.renderFx(),
+					generated.connections(),
+					generated.transport()
 				);
 		if (definition.fluid() == null && generated.fluid() != null) {
 			throw new IllegalStateException("Generated fluid was not carried into its definition");

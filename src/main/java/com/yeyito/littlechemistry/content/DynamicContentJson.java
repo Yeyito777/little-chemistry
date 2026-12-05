@@ -90,6 +90,12 @@ public final class DynamicContentJson {
 		}
 		if (!definition.components().isEmpty()) entry.add("components", definition.components().json());
 		if (definition.alchemy() != null) entry.add("alchemy", DynamicAlchemyJson.encode(definition.alchemy()));
+		if (definition.connections() != null) {
+			entry.add("connections", com.yeyito.littlechemistry.transport.TransportJson.encodeConnections(definition.connections()));
+		}
+		if (definition.transport() != null) {
+			entry.add("transport", com.yeyito.littlechemistry.transport.TransportJson.encodeTransport(definition.transport()));
+		}
 		if (!definition.sounds().isEmpty()) {
 			JsonArray sounds = new JsonArray();
 			definition.sounds().forEach(sound -> sounds.add(sound.encode()));
@@ -239,6 +245,10 @@ public final class DynamicContentJson {
 				? DynamicItemComponents.fromJson(entry.getAsJsonObject("components")) : DynamicItemComponents.NONE;
 		DynamicAlchemy alchemy = format >= 30 && entry.has("alchemy")
 				? DynamicAlchemyJson.decode(entry.getAsJsonObject("alchemy")) : null;
+		var connections = format >= 30 && entry.has("connections")
+				? com.yeyito.littlechemistry.transport.TransportJson.decodeConnections(entry.getAsJsonObject("connections")) : null;
+		var transport = format >= 30 && entry.has("transport")
+				? com.yeyito.littlechemistry.transport.TransportJson.decodeTransport(entry.getAsJsonObject("transport")) : null;
 		List<com.yeyito.littlechemistry.sound.DynamicSound> sounds = new ArrayList<>();
 		if (format >= 30 && entry.has("sounds")) {
 			for (JsonElement sound : entry.getAsJsonArray("sounds")) {
@@ -275,7 +285,7 @@ public final class DynamicContentJson {
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
 					components, alchemy, sounds, playerForm, abilities, enchantment, worldgen,
-					renderFx
+					renderFx, connections, transport
 			);
 	}
 
@@ -718,7 +728,7 @@ public final class DynamicContentJson {
 		return new DynamicBlockRig(DynamicRigJson.decode(encoded.getAsJsonObject("rig")), skin, ease, glowing);
 	}
 
-	private static JsonObject encodeBlockModelElement(DynamicBlockModelElement element) {
+	public static JsonObject encodeBlockModelElement(DynamicBlockModelElement element) {
 		JsonObject encoded = new JsonObject();
 		encoded.add("from", coordinates(element.fromX(), element.fromY(), element.fromZ()));
 		encoded.add("to", coordinates(element.toX(), element.toY(), element.toZ()));
@@ -807,7 +817,7 @@ public final class DynamicContentJson {
 				decodeBlockFaces(encoded.getAsJsonObject("faces")), elements, rig);
 	}
 
-	private static DynamicBlockModelElement decodeBlockModelElement(JsonObject encoded) {
+	public static DynamicBlockModelElement decodeBlockModelElement(JsonObject encoded) {
 		float[] from = decodeCoordinates(encoded.getAsJsonArray("from"));
 		float[] to = decodeCoordinates(encoded.getAsJsonArray("to"));
 		DynamicBlockElementRotation rotation = null;

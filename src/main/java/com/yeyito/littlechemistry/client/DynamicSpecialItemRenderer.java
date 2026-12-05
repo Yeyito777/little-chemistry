@@ -116,7 +116,8 @@ public final class DynamicSpecialItemRenderer implements SpecialModelRenderer<Dy
 		boolean glows = !definition.renderFx().glows().isEmpty();
 		return new Argument(textureHash, block,
 				block && definition.block() != null ? definition.block().shape() : DynamicBlockShape.FULL_CUBE,
-				block ? definition.blockModel() : null, glows ? definition : null,
+				block ? com.yeyito.littlechemistry.transport.ConnectionGeometry.itemModel(definition) : null,
+				glows ? definition : null,
 				glows ? stack.get(com.yeyito.littlechemistry.content.DynamicContentObjects.HELD_STATE) : null);
 	}
 

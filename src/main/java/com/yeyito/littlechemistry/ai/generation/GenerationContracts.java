@@ -185,6 +185,103 @@ final class GenerationContracts {
 			waterlogged like stairs or chests. `BlockTickBehavior.blockTick` runs every server tick
 			per placed block, like a hopper or furnace (return early when idle); scheduled and random ticks remain for slower work.
 			A natural material, plant, or ruin may also generate in the world: `reference/contracts/worldgen.md`.
+
+			A block that joins its neighbours (fence, wall, pane, rail, hedge, pipe) reads `reference/contracts/connections.md`;
+			one that generates, stores, carries, or uses energy, fluids, or items reads `reference/contracts/transport.md`.
+			""");
+
+	private static final Contract CONNECTIONS = new Contract("reference/contracts/connections.md", """
+			# Optional block connections contract
+
+			`GeneratedContentBuilder.connections(DynamicBlockConnections)` makes a `shape` CUSTOM block join its neighbours.
+			Its `blockModel` elements are the core (a post, a pipe joint); for each connected face the engine adds the `arm`
+			elements, authored on the NORTH face (z = 0 side) and turned to east/south/west/up/down. Connected faces are
+			recomputed on the server when a neighbour changes and synced, and element `collision` flags make the live
+			collision shape, so a fence arm blocks and a rail does not. Directional blocks turn the whole result.
+
+			```java
+			var post = new DynamicBlockModelElement(6, 0, 6, 10, 16, 10, true, GeneratedContentApi.uniformFaces("wood"));
+			var rail = new DynamicBlockModelElement(7, 12, 0, 9, 15, 6, true, GeneratedContentApi.uniformFaces("wood"));
+			var low = new DynamicBlockModelElement(7, 6, 0, 9, 9, 6, true, GeneratedContentApi.uniformFaces("wood"));
+			builder.blockModel(new DynamicBlockModel(textures, "wood", GeneratedContentApi.uniformFaces("wood"), List.of(post)))
+			       .connections(DynamicBlockConnections.to("same", "tag:minecraft:fences", "solid").traits("wooden_fence")
+			               .arm(rail, low));
+			```
+
+			Rules (`to(...)`, any match connects): `same` (this block), `trait:<id>` (a generated block declaring that trait
+			with `.traits(...)`, so your hedge joins another invention's hedge), `solid` (a sturdy neighbour face),
+			`tag:<namespace:path>` (vanilla block tags such as `minecraft:fences`, `minecraft:walls`, `minecraft:logs`),
+			`block:<namespace:path>`, and `energy`/`fluid`/`item`/`port` (a conduit or port of that medium facing this block; for
+			fluid/item also any vanilla tank or inventory). `.sides(DynamicConnectionSides.HORIZONTAL | ALL | VERTICAL)` picks the
+			faces that may join (default horizontal; pipes use ALL).
+
+			Optional parts: `.armUp(...)`/`.armDown(...)` replace the turned arm vertically; `.straight(...)` replaces the core
+			when exactly two opposite faces join (authored north-south: a wall loses its post, a pipe its joint; turned for
+			east-west and up-down); `.cap(...)` is drawn on each allowed face that does NOT join (authored north: pipe flanges,
+			fence end knobs); `.mergeFaces(true)` hides element faces lying on a joined side of the block, so glass, hedges,
+			and pipes read as one continuous piece. Parts are unrotated cuboids (up to 16 elements each, 32 for `straight`)
+			using the model's textures; a face without an explicit UV takes the UV of its position. `preview` draws the block
+			alone, in a straight run, and at a junction. Connections cannot be combined with an assembly. Do not animate here.
+			""");
+
+	private static final Contract TRANSPORT = new Contract("reference/contracts/transport.md", """
+			# Optional transport contract (energy, fluids, items)
+
+			Inventions from different recipes work together through one shared transport system:
+			`GeneratedContentBuilder.transport(DynamicTransportSpec)`. Energy is one unit, **charge**; fluids are counted in
+			millibuckets (1000 = a bucket); items are real stacks. Any cable joins any other cable, any fluid pipe any fluid
+			pipe, any item pipe any item pipe, whoever invented them, and networks reach every block whose port faces them.
+
+			A block is either a **conduit segment** or a **machine**:
+			- Conduits: `DynamicTransportSpec.conduit(DynamicConduit.cable(chargePerTick))`,
+			  `DynamicConduit.fluidPipe(mbPerTick, extract)`, `DynamicConduit.itemPipe(itemsPerSecond, extract)`,
+			  `DynamicConduit.belt(blocksPerSecond)`. The slowest segment limits a network. A cable or pipe needs `connections`
+			  (see `connections.md`; it always joins its own medium, so `.sides(ALL)` plus an `arm` is enough). An `extract`
+			  pipe also pulls from adjacent tanks/inventories that declare no ports (vanilla chests, furnaces, hoppers, cauldrons,
+			  generated storage); every pipe pushes into such neighbours. A belt is a low `directional` CUSTOM block (about 2-5
+			  pixels high): whatever lies or stands on it (dropped items, mobs, players) rides toward its front, items hop onto the
+			  next belt, and the last belt hands items into the inventory ahead; pipes and hoppers drop items onto it.
+			- Machines: `DynamicTransportSpec.machine(energyOrNull, tankOrNull, ports...)` with
+			  `DynamicEnergyBuffer.of(capacity, maxInput, maxOutput)` (per tick, through ports) and/or
+			  `DynamicFluidTank.of(capacityMb)` (`.accepting("water", "molten_iron")` limits fluids by name: `water`, `lava`,
+			  a generated fluid's bucket content name, or a registry id; `.contentsBox(...)` sets where the contents render,
+			  `.hiddenContents()` hides them), and ports
+			  `DynamicTransportPort.of(DynamicTransportMedium.ENERGY|FLUID|ITEM, DynamicPortSide.FRONT|BACK|LEFT|RIGHT|UP|DOWN|SIDES|ALL,
+			  DynamicPortMode.IN|OUT|BOTH)`. FRONT is the model's north face (z = 0), LEFT x = 0, RIGHT x = 16; sides turn with a
+			  directional block. OUT = generator/producer, IN = consumer, BOTH = storage (battery, tank). Networks feed IN from OUT
+			  first, put surplus into BOTH, and draw BOTH for IN; nothing flows between two storages. ITEM ports expose the block's
+			  storage or workstation inventory on those faces only (workstation slot rules still apply).
+
+			Behavior: implement `TransportTickBehavior.transportTick(DynamicTransportContext ctx)`, called every server tick:
+			`ctx.energy()` (`stored`, `capacity`, `add(n)` generates, `use(n)` takes exactly n or nothing, `take`, `set`,
+			`fraction`), `ctx.tank()` (`fluid()`, `amountMb`, `capacityMb`, `fill(name, mb)`, `drain(mb)`, `use(name, mb)`),
+			`ctx.setLightLevel(0-15)`, `ctx.persistentState()` (`visual` selects `<texture>_<visual>` variants),
+			`ctx.inventory()`, `ctx.facing()`, `ctx.level()`, `ctx.position()`. Any other callback (a workstation tick, a use)
+			reaches the same buffers with `DynamicTransportContext.at(level, pos)`. Buckets (water, lava, generated fluids) empty
+			into and fill from tanks by right-click.
+
+			Conduits have no `transportTick`, but any of their behaviors (use, scheduled or random tick, placed) can call
+			`Transport.network(level, pos, medium)` for a `NetworkInfo` (`conduits`, `sources`, `consumers`, `stores`, `rate`,
+			`lastMoved`, `active` = something moved in the last second), `Transport.conduits(...)` for its segment positions,
+			and `Transport.setExtracting(level, pos, open)` / `isExtracting` for a per-segment valve: an open segment drains
+			whatever it touches, two-way tanks included, into the rest of the network (a pump or valve). Changing only a
+			block's look, light, or contents never rebuilds a network; do not reach into engine internals by reflection.
+
+			```java
+			// generator: makes charge while water flows beside it
+			builder.transport(DynamicTransportSpec.machine(DynamicEnergyBuffer.of(4000, 0, 40), null,
+			        DynamicTransportPort.of(DynamicTransportMedium.ENERGY, DynamicPortSide.ALL, DynamicPortMode.OUT)));
+			public void transportTick(DynamicTransportContext ctx) { if (waterBeside(ctx)) ctx.energy().add(20); }
+			// lamp: glows while it can draw 4 charge per tick
+			... DynamicEnergyBuffer.of(200, 20, 0), null, DynamicTransportPort.of(ENERGY, ALL, IN)
+			public void transportTick(DynamicTransportContext ctx) { ctx.setLightLevel(ctx.energy().use(4) ? 15 : 0); }
+			```
+
+			Pick rates and capacities that fit the concept and each other (a hand-cranked dynamo makes ~5 charge/tick, a big
+			turbine ~200; a copper wire carries ~64/tick). `preview` draws conduits joined and tanks part full; `verify` checks
+			that ports have buffers, item ports have an inventory, cables/pipes have connections, belts are directional, and
+			`TransportTickBehavior` has a buffer. A block's transport and connections show in later recipes' ingredient data, so
+			new inventions can be built to plug into old ones.
 			""");
 
 	private static final Contract BLOCK_RIG = new Contract("reference/contracts/block-rig.md", """
@@ -376,6 +473,8 @@ final class GenerationContracts {
 			fullness; `context.state()` drives redstone like any block (`reference/contracts/block.md`). A workstation whose
 			footprint or collision truly changes may also use the general `DynamicBlockAssembly`; inspect its three record sources.
 			Moving parts: `reference/contracts/block-rig.md`.
+			A workstation that runs on charge, takes or outputs fluids, or is fed by pipes and belts reads
+			`reference/contracts/transport.md`.
 			""");
 
 	private static final Contract PROJECTILE = new Contract("reference/contracts/projectile-weapon.md", """
@@ -951,6 +1050,8 @@ final class GenerationContracts {
 				HELD_MODEL,
 				BLOCK,
 				BLOCK_RIG,
+				CONNECTIONS,
+				TRANSPORT,
 				ARMOR,
 				ENTITY,
 				WORKSTATION,

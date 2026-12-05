@@ -30,8 +30,27 @@ public record GeneratedContentSpec(
 		com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities,
 		DynamicEnchantmentSpec enchantment,
 		com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen,
-		DynamicRenderFx renderFx
+		DynamicRenderFx renderFx,
+		com.yeyito.littlechemistry.transport.DynamicBlockConnections connections,
+		com.yeyito.littlechemistry.transport.DynamicTransportSpec transport
 ) {
+	/** Compatibility constructor for generated source written before block connections and transport. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid,
+			DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<com.yeyito.littlechemistry.sound.DynamicSound> sounds, DynamicPlayerForm playerForm,
+			com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities, DynamicEnchantmentSpec enchantment,
+			com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen, DynamicRenderFx renderFx) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, playerForm, abilities, enchantment, worldgen, renderFx, null, null);
+	}
+
 	/** Compatibility constructor for generated source written before render effects. */
 	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
 			DynamicItemProperties item, DynamicArmorProperties armor,
@@ -311,6 +330,9 @@ public record GeneratedContentSpec(
 				throw new IllegalArgumentException(
 						"Portable storage must be an ordinary regular-held, non-food, non-placeable item with maxStack 1");
 			}
+		}
+		if ((connections != null || transport != null) && block == null) {
+			throw new IllegalArgumentException("Only a generated block may declare connections or transport");
 		}
 		if (fluid != null) {
 			if (item == null) throw new IllegalArgumentException("Only a generated item (the bucket) may carry a fluid");
