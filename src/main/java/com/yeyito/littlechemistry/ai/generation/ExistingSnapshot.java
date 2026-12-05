@@ -128,15 +128,16 @@ final class ExistingSnapshot {
 		synchronized (ExistingSnapshot.class) {
 			World world = WORLDS.computeIfAbsent(worldRoot, World::new);
 			Map<String, Stamp> current = scan(worldRoot);
-			String fingerprint = fingerprint(current);
+			String traits = com.yeyito.littlechemistry.trait.TraitWorkspace.document();
+			String fingerprint = fingerprint(current, traits);
 			Snapshot snapshot = world.newest != null && world.newest.fingerprint.equals(fingerprint)
 					? world.newest : null;
 			if (snapshot == null) {
-				snapshot = build(world, current, fingerprint);
+				snapshot = build(world, current, fingerprint, traits);
 				world.all.add(snapshot);
 				// A source file that changed while it was copied leaves the snapshot under a fingerprint it no longer
 				// matches; it still serves this job, and the next job builds a fresh one.
-				world.newest = fingerprint.equals(fingerprint(scan(worldRoot))) ? snapshot : null;
+				world.newest = fingerprint.equals(fingerprint(scan(worldRoot), traits)) ? snapshot : null;
 			}
 			snapshot.users++;
 			Lease lease = new Lease(world, snapshot);
@@ -145,7 +146,8 @@ final class ExistingSnapshot {
 		}
 	}
 
-	private static Snapshot build(World world, Map<String, Stamp> current, String fingerprint) throws IOException {
+	private static Snapshot build(World world, Map<String, Stamp> current, String fingerprint, String traits)
+			throws IOException {
 		Path root = world.root.resolve(DIRECTORY).resolve(fingerprint.substring(0, 16) + "-" + UUID.randomUUID());
 		Snapshot previous = world.newest;
 		if (previous == null) {
@@ -200,6 +202,10 @@ final class ExistingSnapshot {
 					}
 				}
 			}
+			// The world's shared trait vocabulary (catalog data, not a source file; part of the fingerprint).
+			Path traitsFile = existing.resolve(com.yeyito.littlechemistry.trait.TraitWorkspace.FILE);
+			Files.writeString(traitsFile, traits, StandardCharsets.UTF_8);
+			traitsFile.toFile().setWritable(false, false);
 			return new Snapshot(root, fingerprint, copied, packages);
 		} catch (IOException | RuntimeException failure) {
 			deleteQuietly(root);
@@ -241,7 +247,7 @@ final class ExistingSnapshot {
 		return files;
 	}
 
-	private static String fingerprint(Map<String, Stamp> files) {
+	private static String fingerprint(Map<String, Stamp> files, String traits) {
 		try {
 			MessageDigest digest = MessageDigest.getInstance("SHA-256");
 			for (Map.Entry<String, Stamp> entry : files.entrySet()) {
@@ -254,6 +260,7 @@ final class ExistingSnapshot {
 				digest.update(entry.getValue().fileKey().getBytes(StandardCharsets.UTF_8));
 				digest.update((byte) 0);
 			}
+			digest.update(traits.getBytes(StandardCharsets.UTF_8));
 			return HexFormat.of().formatHex(digest.digest());
 		} catch (NoSuchAlgorithmException impossible) {
 			throw new AssertionError(impossible);
