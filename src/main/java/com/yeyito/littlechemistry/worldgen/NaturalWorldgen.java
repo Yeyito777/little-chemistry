@@ -51,6 +51,8 @@ public final class NaturalWorldgen {
 	/** True once the server's own catalog is bound: before that every natural block merely looks unbound. */
 	private static volatile boolean catalogReady;
 	private static final Set<Block> pendingSweep = new HashSet<>();
+	/** Guarded by {@link #pendingSweep}. */
+	private static boolean sweepRequested;
 	private static final Deque<PendingChunk> pendingChunks = new ArrayDeque<>();
 
 	private NaturalWorldgen() {
@@ -92,6 +94,7 @@ public final class NaturalWorldgen {
 			synchronized (pendingSweep) {
 				pendingSweep.clear();
 				pendingChunks.clear();
+				sweepRequested = false;
 			}
 		});
 		ServerChunkEvents.CHUNK_LOAD.register(NaturalWorldgen::chunkLoaded);
@@ -120,16 +123,18 @@ public final class NaturalWorldgen {
 		WorldgenIndex index = CUBES[0] == null ? WorldgenIndex.EMPTY : WorldgenIndex.build(definitions);
 		binding = new Binding(cubes, plants, index);
 		if (server == null) return;
-		if (!catalogReady) {
-			catalogReady = true;
-			sweepAll();
-			return;
-		}
 		synchronized (pendingSweep) {
+			if (!catalogReady) {
+				// First catalog of this server: sweep loaded chunks for blocks of inventions deleted while it was down.
+				catalogReady = true;
+				sweepRequested = true;
+				return;
+			}
 			for (int slot = 0; slot < DynamicWorldgenSpec.SLOTS; slot++) {
 				if (changed(previous.cubes()[slot], cubes[slot])) pendingSweep.add(CUBES[slot]);
 				if (changed(previous.plants()[slot], plants[slot])) pendingSweep.add(PLANTS[slot]);
 			}
+			if (!pendingSweep.isEmpty()) sweepRequested = true;
 		}
 	}
 
@@ -220,44 +225,58 @@ public final class NaturalWorldgen {
 
 	private static void serverTick(MinecraftServer running) {
 		List<PendingChunk> chunks;
+		Set<Block> rebound;
 		boolean sweep;
 		synchronized (pendingSweep) {
-			sweep = !pendingSweep.isEmpty();
+			sweep = sweepRequested;
+			sweepRequested = false;
+			rebound = Set.copyOf(pendingSweep);
 			pendingSweep.clear();
 			chunks = new ArrayList<>(pendingChunks);
 			pendingChunks.clear();
 		}
-		if (sweep) sweepAll();
+		if (sweep) sweepAll(rebound);
 		for (PendingChunk pending : chunks) {
 			LevelChunk chunk = pending.level().getChunkSource().getChunkNow(pending.chunk().x(), pending.chunk().z());
-			if (chunk != null) revertUnbound(pending.level(), chunk);
+			if (chunk != null) revertUnbound(pending.level(), chunk, Set.of());
 		}
 	}
 
-	private static void sweepAll() {
+	/** Reverts unbound natural blocks, and every block of {@code rebound} slots, in all loaded chunks. */
+	private static void sweepAll(Set<Block> rebound) {
 		MinecraftServer running = server;
 		if (running == null) return;
+		long started = System.nanoTime();
 		int reverted = 0;
+		int scanned = 0;
 		for (ServerLevel level : running.getAllLevels()) {
 			List<LevelChunk> chunks = new ArrayList<>();
 			level.getChunkSource().chunkMap.forEachReadyToSendChunk(chunks::add);
-			for (LevelChunk chunk : chunks) reverted += revertUnbound(level, chunk);
+			for (LevelChunk chunk : chunks) reverted += revertUnbound(level, chunk, rebound);
+			scanned += chunks.size();
 		}
-		if (reverted > 0) LittleChemistry.LOGGER.info("Reverted {} natural blocks of deleted inventions", reverted);
+		if (reverted > 0) {
+			LittleChemistry.LOGGER.info("Reverted {} natural blocks of deleted inventions in {} loaded chunks ({} ms)",
+					reverted, scanned, (System.nanoTime() - started) / 1_000_000);
+		}
 	}
 
-	/** Turns unbound natural blocks back into what they replaced (cubes) or air/water (plants). */
-	static int revertUnbound(ServerLevel level, LevelChunk chunk) {
+	/**
+	 * Turns unbound natural blocks (and blocks of {@code rebound} slots, whose invention changed) back into what they
+	 * replaced (cubes) or air/water (plants).
+	 */
+	static int revertUnbound(ServerLevel level, LevelChunk chunk, Set<Block> rebound) {
 		int reverted = 0;
 		LevelChunkSection[] sections = chunk.getSections();
 		BlockPos.MutableBlockPos position = new BlockPos.MutableBlockPos();
+		Predicate<BlockState> stale = state -> unbound(state) || rebound.contains(state.getBlock());
 		for (int index = 0; index < sections.length; index++) {
 			LevelChunkSection section = sections[index];
-			if (section == null || section.hasOnlyAir() || !section.maybeHas(NaturalWorldgen::unbound)) continue;
+			if (section == null || section.hasOnlyAir() || !section.maybeHas(stale)) continue;
 			int baseY = chunk.getSectionYFromSectionIndex(index) << 4;
 			for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
 				BlockState state = section.getBlockState(x, y, z);
-				if (!unbound(state)) continue;
+				if (!stale.test(state)) continue;
 				BlockState replacement = state.getBlock() instanceof NaturalCubeBlock
 						? state.getValue(NaturalCubeBlock.BASE).revert()
 						: state.getValue(NaturalPlantBlock.WATERLOGGED) ? net.minecraft.world.level.block.Blocks.WATER.defaultBlockState()
