@@ -200,6 +200,9 @@ public final class DynamicDimensions {
 			configureClock(running, definition);
 			if (!LOADED.containsKey(definition.name())) {
 				try {
+					boolean fresh = !Files.isDirectory(((RealmServerAccessor) running).littlechemistry$storageSource()
+							.getDimensionPath(RealmDefinitions.levelKey(definition.name())));
+					if (fresh) startMorning(running, definition);
 					create(running, definition);
 				} catch (RuntimeException failure) {
 					LittleChemistry.LOGGER.error("Could not create realm {}", definition.name(), failure);
@@ -228,6 +231,13 @@ public final class DynamicDimensions {
 			clocks.setPaused(clock, false);
 			clocks.setRate(clock, 20F / sky.dayMinutes());
 		}
+	}
+
+	/** A newly invented realm with a day cycle starts in the morning (its carrier's clock may be anywhere). */
+	private static void startMorning(MinecraftServer running, DynamicContentDefinition definition) {
+		if (definition.dimension().sky().fixedTime() >= 0) return;
+		running.registryAccess().lookupOrThrow(Registries.WORLD_CLOCK).get(RealmBuilder.clockKey(definition.dimension().slot()))
+				.ifPresent(clock -> running.clockManager().setTotalTicks(clock, 1000));
 	}
 
 	/** Seed of a realm: the world's seed mixed with its id, so the same realm regenerates identically. */

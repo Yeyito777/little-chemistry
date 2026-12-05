@@ -170,10 +170,18 @@ public final class RealmPortals {
 			DynamicRealmPortal portal = realm.dimension().portal();
 			if (portal == null || !activates(stack, portal.activation(), realm)) continue;
 			if (!isFrame(level, hit.getBlockPos(), portal.frame(), realm)) continue;
-			BlockPos start = hit.getBlockPos().relative(hit.getDirection());
+			// The clicked face's neighbour (like flint and steel), else any in-plane neighbour of the clicked frame
+			// block, so clicking a frame's front face works too.
+			BlockPos clicked = hit.getBlockPos();
+			BlockPos start = clicked.relative(hit.getDirection());
 			Lit shape = null;
 			for (Direction.Axis axis : List.of(Direction.Axis.X, Direction.Axis.Z)) {
-				shape = shape(level, start, axis, position -> isFrame(level, position, portal.frame(), realm));
+				Direction along = axis == Direction.Axis.X ? Direction.EAST : Direction.SOUTH;
+				for (BlockPos candidate : List.of(start, clicked.above(), clicked.below(), clicked.relative(along),
+						clicked.relative(along.getOpposite()))) {
+					shape = shape(level, candidate, axis, position -> isFrame(level, position, portal.frame(), realm));
+					if (shape != null) break;
+				}
 				if (shape != null) break;
 			}
 			if (shape == null) continue;
@@ -308,9 +316,11 @@ public final class RealmPortals {
 		BlockPos bottom = position;
 		while (level.getBlockState(bottom.below()).getBlock() instanceof RealmPortalBlock) bottom = bottom.below();
 		Direction outward = axis == Direction.Axis.X ? Direction.SOUTH : Direction.EAST;
-		for (Direction side : List.of(outward, outward.getOpposite())) {
-			BlockPos feet = bottom.relative(side);
-			if (RealmArrival.fits(level, feet)) return Vec3.atBottomCenterOf(feet);
+		for (int down = 0; down <= 2; down++) {
+			for (Direction side : List.of(outward, outward.getOpposite())) {
+				BlockPos feet = bottom.relative(side).below(down);
+				if (RealmArrival.fits(level, feet)) return Vec3.atBottomCenterOf(feet);
+			}
 		}
 		return Vec3.atBottomCenterOf(bottom.relative(outward));
 	}
