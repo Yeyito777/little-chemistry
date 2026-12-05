@@ -72,6 +72,8 @@ public final class LiveHooks {
 		final HookTarget target;
 		volatile Registration[] before = new Registration[0];
 		volatile Registration[] after = new Registration[0];
+		/** Argument types then the return type (null = unknown, not checked); resolved on first need. */
+		private volatile Class<?>[] types;
 
 		Slot(HookTarget target) {
 			this.target = target;
@@ -79,6 +81,55 @@ public final class LiveHooks {
 
 		boolean empty() {
 			return before.length == 0 && after.length == 0;
+		}
+
+		private Class<?>[] types() {
+			Class<?>[] resolved = types;
+			if (resolved != null) return resolved;
+			org.objectweb.asm.Type[] arguments = org.objectweb.asm.Type.getArgumentTypes(target.descriptor());
+			resolved = new Class<?>[arguments.length + 1];
+			for (int index = 0; index < arguments.length; index++) resolved[index] = resolve(arguments[index]);
+			resolved[arguments.length] = resolve(org.objectweb.asm.Type.getReturnType(target.descriptor()));
+			types = resolved;
+			return resolved;
+		}
+
+		private static Class<?> resolve(org.objectweb.asm.Type type) {
+			return switch (type.getSort()) {
+				case org.objectweb.asm.Type.VOID -> void.class;
+				case org.objectweb.asm.Type.BOOLEAN -> boolean.class;
+				case org.objectweb.asm.Type.BYTE -> byte.class;
+				case org.objectweb.asm.Type.CHAR -> char.class;
+				case org.objectweb.asm.Type.SHORT -> short.class;
+				case org.objectweb.asm.Type.INT -> int.class;
+				case org.objectweb.asm.Type.LONG -> long.class;
+				case org.objectweb.asm.Type.FLOAT -> float.class;
+				case org.objectweb.asm.Type.DOUBLE -> double.class;
+				default -> {
+					String name = type.getSort() == org.objectweb.asm.Type.ARRAY
+							? type.getDescriptor().replace('/', '.') : type.getClassName();
+					try {
+						yield Class.forName(name, false, HookManager.gameLoader());
+					} catch (ClassNotFoundException | LinkageError unknown) {
+						yield null;
+					}
+				}
+			};
+		}
+
+		/** Why {@code value} cannot be argument {@code index} (or the result when index is -1), or null when it can. */
+		String mismatch(int index, Object value) {
+			Class<?>[] resolved = types();
+			Class<?> expected = index < 0 ? resolved[resolved.length - 1] : resolved[index];
+			if (expected == null || expected == void.class || value == null) return null;
+			if (expected.isPrimitive()) {
+				if (value instanceof Number || value instanceof Boolean || value instanceof Character) return null;
+			} else if (expected.isInstance(value)) {
+				return null;
+			}
+			return "hook handler on " + target + (index < 0 ? " returned " : " set argument " + index + " to ")
+					+ value.getClass().getName() + " where " + expected.getName() + " is expected; the game kept "
+					+ (index < 0 ? "the original result" : "the original argument") + " instead of crashing";
 		}
 	}
 
@@ -137,15 +188,33 @@ public final class LiveHooks {
 		Registration[] before = slot.before;
 		if (before.length == 0) return CONTINUE;
 		HookCall call = new HookCall(slot.target, self, arguments, null);
+		Object[] original = null;
 		for (Registration registration : before) {
 			if (!registration.owner.enabled() || !runs(registration)) continue;
+			if (original == null) original = arguments.clone();
 			try {
 				registration.handler.handle(call);
 			} catch (Throwable failure) {
 				registration.owner.reportFailure(slot.target, failure);
+				call.uncancel();
 				continue;
 			}
-			if (call.cancelled()) return call.returnValue();
+			// A value of the wrong type would throw ClassCastException inside the game's own method (a server or
+			// client crash); keep the original and report the handler instead.
+			for (int index = 0; index < arguments.length; index++) {
+				if (arguments[index] == original[index]) continue;
+				String problem = slot.mismatch(index, arguments[index]);
+				if (problem != null) {
+					arguments[index] = original[index];
+					registration.owner.reportFailure(slot.target, new ClassCastException(problem));
+				}
+			}
+			if (call.cancelled()) {
+				String problem = slot.mismatch(-1, call.returnValue());
+				if (problem == null) return call.returnValue();
+				call.uncancel();
+				registration.owner.reportFailure(slot.target, new ClassCastException(problem));
+			}
 		}
 		return CONTINUE;
 	}
@@ -164,6 +233,15 @@ public final class LiveHooks {
 			} catch (Throwable failure) {
 				call.setReturnValue(before);
 				registration.owner.reportFailure(slot.target, failure);
+				continue;
+			}
+			Object result = call.returnValue();
+			if (result != before) {
+				String problem = slot.mismatch(-1, result);
+				if (problem != null) {
+					call.setReturnValue(before);
+					registration.owner.reportFailure(slot.target, new ClassCastException(problem));
+				}
 			}
 		}
 		return call.returnValue();
