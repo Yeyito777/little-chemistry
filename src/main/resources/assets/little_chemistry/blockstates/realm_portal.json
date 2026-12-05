@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "little_chemistry:block/realm_portal_ns"
+    },
+    "axis=z": {
+      "model": "little_chemistry:block/realm_portal_ew"
+    }
+  }
+}

@@ -59,7 +59,7 @@ final class GenerationContracts {
 			and `screens.md` (GUIs, world text and images, books).
 			`renderfx.md` (glow layers, animated textures, beams, arcs, ropes, trails) is another.
 			`screen-fx.md` (light carried content casts; camera and screen effects) is too.
-			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning.
+			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning; `dimension.md` opens a new dimension.
 			`progression.md` (optional): read it when the result is a trade good or treasure (villager trades, chest, fishing,
 			or mob loot), a job site (its own villager profession), a milestone (advancement), or a quest giver.
 			`weather.md` (optional) invents weather events and sky objects.
@@ -1258,6 +1258,7 @@ final class GenerationContracts {
 				WorldgenContract.document(),
 				TraitsContract.document(),
 				CreaturesContract.document(),
+				DimensionContract.document(),
 				RENDER_FX,
 				ProgressionContract.document(),
 				WeatherContract.document(),

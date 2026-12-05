@@ -35,6 +35,12 @@ public final class WeatherValidation {
 	}
 
 	public static void validate(GeneratedContentSpec generated, String behaviorSource, @Nullable MinecraftServer server) {
+		validate(generated, behaviorSource, server, null);
+	}
+
+	/** {@code ownRealm}: the dimension id of the realm this same content opens (not live yet), or null. */
+	public static void validate(GeneratedContentSpec generated, String behaviorSource, @Nullable MinecraftServer server,
+			@Nullable String ownRealm) {
 		DynamicWeatherSpec spec = generated.weather();
 		boolean callbacks = false;
 		for (DynamicBehaviorCapability capability : CALLBACKS) {
@@ -56,7 +62,7 @@ public final class WeatherValidation {
 				particle(generated, precipitation.particle(), what + " particle");
 				particle(generated, precipitation.ground(), what + " ground particle");
 			}
-			where(event.where(), what, server);
+			where(event.where(), what, server, ownRealm);
 			boolean visible = precipitation != null || event.sky() != null || !event.skyObjects().isEmpty()
 					|| event.loopSound() != null || event.randomSound() != null
 					|| event.vanilla() != DynamicWeatherEvent.Vanilla.KEEP;
@@ -69,7 +75,7 @@ public final class WeatherValidation {
 						+ "or leave the time ANY");
 			}
 		}
-		for (String dimension : spec.skyDimensions()) dimension(dimension, "Permanent sky", server);
+		for (String dimension : spec.skyDimensions()) dimension(dimension, "Permanent sky", server, ownRealm);
 	}
 
 	private static void sound(GeneratedContentSpec generated, String reference, boolean loop, String what) {
@@ -106,9 +112,10 @@ public final class WeatherValidation {
 		ValidationProblems.report(what + ": no custom particle \"" + id + "\" in this content");
 	}
 
-	private static void where(DynamicBiomeFilter filter, String what, @Nullable MinecraftServer server) {
+	private static void where(DynamicBiomeFilter filter, String what, @Nullable MinecraftServer server,
+			@Nullable String ownRealm) {
 		if (server == null) return;
-		if (!filter.anyDimension()) for (String dimension : filter.dimensions()) dimension(dimension, what, server);
+		if (!filter.anyDimension()) for (String dimension : filter.dimensions()) dimension(dimension, what, server, ownRealm);
 		Registry<Biome> registry = server.registryAccess().lookupOrThrow(Registries.BIOME);
 		for (List<String> list : List.of(filter.biomes(), filter.excluded())) {
 			for (String reference : list) {
@@ -122,9 +129,9 @@ public final class WeatherValidation {
 		}
 	}
 
-	private static void dimension(String dimension, String what, @Nullable MinecraftServer server) {
+	private static void dimension(String dimension, String what, @Nullable MinecraftServer server, @Nullable String ownRealm) {
 		if (server == null) return;
-		boolean exists = false;
+		boolean exists = dimension.equals(ownRealm) || com.yeyito.littlechemistry.dimension.RealmDefinitions.knownRealm(dimension);
 		for (var level : server.getAllLevels()) exists |= level.dimension().identifier().toString().equals(dimension);
 		if (!exists) ValidationProblems.report(what + ": unknown dimension " + dimension);
 	}

@@ -35,6 +35,11 @@ public record DynamicBiomeFilter(List<String> dimensions, List<String> biomes, L
 		return new DynamicBiomeFilter(List.of("the_end"), List.of(), List.of());
 	}
 
+	/** One dimension by id, e.g. an invented realm's {@code little_chemistry:<result id>}. */
+	public static DynamicBiomeFilter dimension(String id) {
+		return new DynamicBiomeFilter(List.of(id), List.of(), List.of());
+	}
+
 	/** Every dimension and biome. */
 	public static DynamicBiomeFilter anywhere() {
 		return new DynamicBiomeFilter(List.of("*"), List.of(), List.of());

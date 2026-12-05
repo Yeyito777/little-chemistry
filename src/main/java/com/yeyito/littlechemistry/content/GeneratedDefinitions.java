@@ -36,6 +36,12 @@ public final class GeneratedDefinitions {
 
 		DynamicWorldgenSpec worldgen(DynamicWorldgenSpec worldgen, DynamicContentType type, DynamicBlockProperties block,
 				boolean workstationOrStorage) throws IOException;
+
+		/** Binds a realm to a free dimension carrier (open-sky or enclosed pool). */
+		default com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension(
+				com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension) throws IOException {
+			return dimension;
+		}
 	}
 
 	/** Rendered texture assets of a generated spec, checked against their declared hashes. */
@@ -191,7 +197,8 @@ public final class GeneratedDefinitions {
 				generated.fx(),
 				generated.weather(),
 				generated.screens(),
-				generated.progression()
+				generated.progression(),
+				slots.dimension(generated.dimension())
 		);
 		if (definition.fluid() == null && generated.fluid() != null) {
 			throw new IllegalStateException("Generated fluid was not carried into its definition");
@@ -267,6 +274,15 @@ public final class GeneratedDefinitions {
 				}
 				throw new IllegalArgumentException("This world already has " + DynamicWorldgenSpec.SLOTS + " natural "
 						+ (pool == NaturalPool.CUBE ? "full-cube" : "plant") + " blocks; delete one before inventing another");
+			}
+
+			@Override
+			public com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension(
+					com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension) {
+				if (dimension == null) return null;
+				int slot = com.yeyito.littlechemistry.dimension.RealmSlots.choose(catalog, dimension.openSky(), List.of());
+				if (slot < 0) throw new IllegalArgumentException(com.yeyito.littlechemistry.dimension.RealmSlots.full(dimension.openSky()));
+				return dimension.withSlot(slot);
 			}
 		};
 	}

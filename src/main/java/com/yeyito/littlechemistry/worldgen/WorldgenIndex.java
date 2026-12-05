@@ -96,6 +96,7 @@ public record WorldgenIndex(List<Ore> ores, List<Patch> surfacePatches, List<Pat
 				LittleChemistry.LOGGER.warn("Natural occurrence of {} is not placed: {}", definition.name(), unresolved.getMessage());
 			}
 		}
+		com.yeyito.littlechemistry.dimension.RealmWorldgen.add(definitions, byName, ores, surface, underground, spawns);
 		return new WorldgenIndex(List.copyOf(ores), List.copyOf(surface), List.copyOf(underground),
 				List.copyOf(surfaceStructures), List.copyOf(undergroundStructures), List.copyOf(spawns), Map.copyOf(byKey),
 				Map.copyOf(plantSupport));

@@ -43,7 +43,7 @@ final class ApiDigest {
 			"DynamicScreenEffect", "DynamicFxTrigger", "DynamicFxOverlay",
 			"DynamicCreatureSpec", "DynamicBossSpec", "DynamicBossPhase", "DynamicMinions", "DynamicTamingSpec",
 			"DynamicBreedingSpec", "DynamicMountSpec", "DynamicItemMatcher",
-			"DynamicWeatherSpec", "DynamicScreenSpec", "DynamicProgressionSpec");
+			"DynamicWeatherSpec", "DynamicScreenSpec", "DynamicProgressionSpec", "DynamicDimensionSpec");
 
 	private ApiDigest() {
 	}
@@ -136,6 +136,13 @@ final class ApiDigest {
 	static String worldgen() {
 		return CACHE.computeIfAbsent("worldgen", ignored -> digest("Worldgen API signatures", List.of(
 				"com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec")));
+	}
+
+	/** The invented-dimension API, appended to dimension.md. */
+	static String dimension() {
+		return CACHE.computeIfAbsent("dimension", ignored -> digest("Dimension API signatures", List.of(
+				"com.yeyito.littlechemistry.dimension.DynamicDimensionSpec",
+				"com.yeyito.littlechemistry.dimension.DynamicDimensions")));
 	}
 
 	/** The progression API (trades, professions, loot, advancements, quests), appended to progression.md. */
