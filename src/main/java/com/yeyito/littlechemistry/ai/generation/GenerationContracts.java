@@ -334,6 +334,7 @@ final class GenerationContracts {
 			```
 
 			A creature that belongs in the wild may spawn naturally or come with a lair: `reference/contracts/worldgen.md`.
+			Swimming and flying styles, bosses, pets, breeding, and mounts (rideable creatures): `reference/contracts/creatures.md`.
 			""");
 
 	private static final Contract WORKSTATION = new Contract("reference/contracts/workstation.md", """
@@ -944,6 +945,7 @@ final class GenerationContracts {
 				PLAYERS,
 				ABILITIES,
 				WorldgenContract.document(),
+				CreaturesContract.document(),
 				LIVE,
 				REJECTION);
 	}

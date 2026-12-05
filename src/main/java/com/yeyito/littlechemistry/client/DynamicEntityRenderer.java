@@ -91,7 +91,8 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 		if (state.flying) {
 			poseStack.translate(0.0F, Mth.sin(state.ageInTicks * 0.15F) * 0.05F, 0.0F);
 		}
-		poseStack.scale(state.logicalWidth, state.logicalHeight, state.logicalWidth);
+		poseStack.scale(state.logicalWidth * state.ageScale, state.logicalHeight * state.ageScale,
+				state.logicalWidth * state.ageScale);
 		poseStack.translate(-0.5F, 0.0F, -0.5F);
 		int order = 0;
 			for (var texture : definition.entityModel().textures()) {
@@ -148,6 +149,7 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 		state.modelTextureHash = definition == null || definition.entityModel() == null
 				? "" : definition.entityModel().primaryTexture().hash();
 		if (state.profile == DynamicEntityVisualProfile.RIG) extractRigSources(entity, state, partialTick);
+		if (!vehicle) CreaturePose.extractTilt(entity, state, partialTick);
 	}
 
 	/** Fills the animation inputs documented on {@link DynamicRigSource}. */
@@ -172,6 +174,7 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 		sources[DynamicRigSource.HEAD_YAW.slot()] = state.yRot;
 		sources[DynamicRigSource.HEAD_PITCH.slot()] = state.xRot;
 		sources[DynamicRigSource.AGGRESSIVE.slot()] = entity.isAggressive() ? 1 : 0;
+		CreaturePose.extractSources(entity, sources);
 		try {
 			Float angle = entity.level().environmentAttributes().getValue(EnvironmentAttributes.SUN_ANGLE,
 					entity.position());
@@ -214,6 +217,7 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 
 	@Override
 	protected void scale(DynamicEntityRenderState state, PoseStack poseStack) {
+		if (state.ageScale != 1.0F) poseStack.scale(state.ageScale, state.ageScale, state.ageScale);
 		if (!state.profile.usesVanillaModel()) return;
 		float horizontal = state.logicalWidth / state.profile.nativeWidth();
 		float vertical = state.logicalHeight / state.profile.nativeHeight();
@@ -222,7 +226,7 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 
 	@Override
 	protected float getShadowRadius(DynamicEntityRenderState state) {
-		return Math.min(4.0F, state.logicalWidth * 0.5F);
+		return Math.min(4.0F, state.logicalWidth * 0.5F * state.ageScale);
 	}
 
 	private static EntityModel<DynamicEntityRenderState> emptyModel() {

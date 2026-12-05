@@ -60,6 +60,8 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		EntityRendererRegistry.register(DynamicEntityObjects.GROUND_MONSTER, DynamicEntityRenderer::new);
 		EntityRendererRegistry.register(DynamicEntityObjects.FLYING_CREATURE, DynamicEntityRenderer::new);
 		EntityRendererRegistry.register(DynamicEntityObjects.FLYING_MONSTER, DynamicEntityRenderer::new);
+		EntityRendererRegistry.register(DynamicEntityObjects.SWIMMING_CREATURE, DynamicEntityRenderer::new);
+		EntityRendererRegistry.register(DynamicEntityObjects.SWIMMING_MONSTER, DynamicEntityRenderer::new);
 		EntityRendererRegistry.register(DynamicEntityObjects.VEHICLE, DynamicEntityRenderer::new);
 		com.yeyito.littlechemistry.client.vehicle.VehicleClient.initialize();
 		com.yeyito.littlechemistry.client.ability.AbilityClient.initialize();

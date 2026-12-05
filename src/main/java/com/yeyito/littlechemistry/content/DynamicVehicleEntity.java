@@ -103,6 +103,12 @@ public final class DynamicVehicleEntity extends DynamicCarrierEntity {
 		localControls = controls;
 	}
 
+	/** The local player's driving keys on their client (mounts steer with them too); NONE elsewhere. */
+	public static VehicleInput localInput(Player pilot) {
+		LocalControls local = localControls;
+		return local == null ? VehicleInput.NONE : local.input(pilot);
+	}
+
 	@Override
 	protected void registerGoals() {
 	}
@@ -345,7 +351,7 @@ public final class DynamicVehicleEntity extends DynamicCarrierEntity {
 	}
 
 	@Override
-	protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+	public InteractionResult mobInteract(Player player, InteractionHand hand) {
 		InteractionResult generated = super.mobInteract(player, hand);
 		DynamicVehicleSpec spec = spec();
 		if (generated != InteractionResult.PASS || spec == null) return generated;
