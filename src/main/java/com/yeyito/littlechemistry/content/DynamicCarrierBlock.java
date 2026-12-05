@@ -45,6 +45,8 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import com.mojang.math.OctahedralGroup;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.MenuType;
@@ -67,6 +69,8 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 	/** Fully covered by opaque faces: blocks light like stone. Otherwise light passes like glass. */
 	public static final BooleanProperty OPAQUE = BooleanProperty.create("opaque");
 	public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
+	/** Floor, wall, or ceiling attachment of blocks with placement rules; wall blocks face out of the wall. */
+	public static final EnumProperty<AttachFace> ATTACH_FACE = BlockStateProperties.ATTACH_FACE;
 
 	public DynamicCarrierBlock(Properties properties) {
 		super(properties);
@@ -76,12 +80,13 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 				.setValue(MATERIAL, DynamicMaterial.STONE)
 				.setValue(FACING, Direction.NORTH)
 				.setValue(OPAQUE, false)
-				.setValue(WATERLOGGED, false));
+				.setValue(WATERLOGGED, false)
+				.setValue(ATTACH_FACE, AttachFace.FLOOR));
 	}
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(LIGHT_LEVEL, ASSEMBLY_VARIANT, MATERIAL, FACING, OPAQUE, WATERLOGGED);
+		builder.add(LIGHT_LEVEL, ASSEMBLY_VARIANT, MATERIAL, FACING, OPAQUE, WATERLOGGED, ATTACH_FACE);
 	}
 
 	/** Water fills the rest of a waterlogged generated block's cell, like stairs, fences, or chests underwater. */
@@ -160,6 +165,9 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 			state = target.getBlockState();
 		}
 		DynamicContentDefinition definition = definition(level, position);
+		InteractionResult bucket = com.yeyito.littlechemistry.transport.TankBuckets.use(
+				definition, level, position, player, hand, heldStack);
+		if (bucket != null) return bucket;
 		// Use behavior goes first, then the native inventory: storage that waxes, scrapes, or steps a dial on use returns
 		// a result, and PASS opens the inventory as usual.
 		if (definition != null && DynamicBehaviorSource.supports(
@@ -254,13 +262,16 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 			return customShape(assemblyElements(definition, state, level, position), false,
 					modelFacing(definition, state));
 		}
+		if (definition.connections() != null && definition.blockModel() != null) {
+			return customShape(connectionElements(definition, level, position), false, modelFacing(definition, state));
+		}
 		return switch (definition.block().shape()) {
 			case FULL_CUBE, NO_COLLISION -> Shapes.block();
-			case SLAB -> Shapes.box(0, 0, 0, 1, 0.5, 1);
-			case STAR, CROSS -> Shapes.box(1.0 / 16.0, 0, 1.0 / 16.0, 15.0 / 16.0, 1, 15.0 / 16.0);
-			case TORCH -> Shapes.box(7.0 / 16.0, 0, 7.0 / 16.0, 9.0 / 16.0, 10.0 / 16.0, 9.0 / 16.0);
+			case SLAB -> Shapes.rotate(SLAB_SHAPE, modelOrientation(definition, state));
+			case STAR, CROSS -> Shapes.rotate(PLANT_SHAPE, modelOrientation(definition, state));
+			case TORCH -> Shapes.rotate(TORCH_SHAPE, modelOrientation(definition, state));
 			case FENCE -> fenceShape(level, position, 1.0);
-			case CUSTOM -> customShape(definition.blockModel(), false, modelFacing(definition, state));
+			case CUSTOM -> customShape(definition.blockModel(), false, modelOrientation(definition, state));
 		};
 	}
 
@@ -278,18 +289,29 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 			return customShape(assemblyElements(definition, state, level, position), true,
 					modelFacing(definition, state));
 		}
+		if (definition.connections() != null && definition.blockModel() != null) {
+			return customShape(connectionElements(definition, level, position), true, modelFacing(definition, state));
+		}
 		return switch (definition.block().shape()) {
 			case FULL_CUBE -> Shapes.block();
-			case SLAB -> Shapes.box(0, 0, 0, 1, 0.5, 1);
+			case SLAB -> Shapes.rotate(SLAB_SHAPE, modelOrientation(definition, state));
 			case NO_COLLISION, STAR, CROSS, TORCH -> Shapes.empty();
 			case FENCE -> fenceShape(level, position, 1.5);
-			case CUSTOM -> customShape(definition.blockModel(), true, modelFacing(definition, state));
+			case CUSTOM -> customShape(definition.blockModel(), true, modelOrientation(definition, state));
 		};
 	}
 
+	private static final VoxelShape SLAB_SHAPE = Shapes.box(0, 0, 0, 1, 0.5, 1);
+	private static final VoxelShape PLANT_SHAPE = Shapes.box(1.0 / 16.0, 0, 1.0 / 16.0, 15.0 / 16.0, 1, 15.0 / 16.0);
+	private static final VoxelShape TORCH_SHAPE = Shapes.box(7.0 / 16.0, 0, 7.0 / 16.0, 9.0 / 16.0, 10.0 / 16.0, 9.0 / 16.0);
+
 	static VoxelShape customShape(DynamicBlockModel model, boolean collisionOnly, Direction facing) {
+		return customShape(model, collisionOnly, DynamicBlockOrientation.yaw(facing));
+	}
+
+	static VoxelShape customShape(DynamicBlockModel model, boolean collisionOnly, OctahedralGroup orientation) {
 		if (model == null) return collisionOnly ? Shapes.empty() : Shapes.block();
-		return customShape(model.elements(), collisionOnly, facing);
+		return customShape(model.elements(), collisionOnly, orientation);
 	}
 
 	/**
@@ -301,7 +323,7 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 			new java.util.concurrent.ConcurrentHashMap<>();
 	private static final int MAX_CACHED_SHAPES = 4096;
 
-	private record ShapeKey(IdentityList elements, boolean collisionOnly, Direction facing) {
+	private record ShapeKey(IdentityList elements, boolean collisionOnly, OctahedralGroup orientation) {
 	}
 
 	private record IdentityList(List<DynamicBlockModelElement> list) {
@@ -315,17 +337,22 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 	}
 
 	static VoxelShape customShape(List<DynamicBlockModelElement> elements, boolean collisionOnly, Direction facing) {
-		ShapeKey key = new ShapeKey(new IdentityList(elements), collisionOnly, facing);
+		return customShape(elements, collisionOnly, DynamicBlockOrientation.yaw(facing));
+	}
+
+	static VoxelShape customShape(List<DynamicBlockModelElement> elements, boolean collisionOnly,
+			OctahedralGroup orientation) {
+		ShapeKey key = new ShapeKey(new IdentityList(elements), collisionOnly, orientation);
 		VoxelShape cached = SHAPES.get(key);
 		if (cached != null) return cached;
-		VoxelShape built = buildCustomShape(elements, collisionOnly, facing);
+		VoxelShape built = buildCustomShape(elements, collisionOnly, orientation);
 		if (SHAPES.size() >= MAX_CACHED_SHAPES) SHAPES.clear();
 		SHAPES.put(key, built);
 		return built;
 	}
 
 	private static VoxelShape buildCustomShape(List<DynamicBlockModelElement> elements, boolean collisionOnly,
-			Direction facing) {
+			OctahedralGroup orientation) {
 		VoxelShape result = Shapes.empty();
 		for (DynamicBlockModelElement element : elements) {
 			if (collisionOnly && !element.collision()) continue;
@@ -333,13 +360,16 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 					element.fromX() / 16.0, element.fromY() / 16.0, element.fromZ() / 16.0,
 					element.toX() / 16.0, element.toY() / 16.0, element.toZ() / 16.0), BooleanOp.OR);
 		}
-		result = result.optimize();
-		return switch (facing) {
-			case EAST -> Shapes.rotate(result, Rotation.CLOCKWISE_90.rotation());
-			case SOUTH -> Shapes.rotate(result, Rotation.CLOCKWISE_180.rotation());
-			case WEST -> Shapes.rotate(result, Rotation.COUNTERCLOCKWISE_90.rotation());
-			default -> result;
-		};
+		return Shapes.rotate(result.optimize(), orientation);
+	}
+
+	/** The core plus the connection parts of the faces this placed block joins (model space). */
+	public static List<DynamicBlockModelElement> connectionElements(DynamicContentDefinition definition,
+			BlockGetter level, BlockPos position) {
+		int links = level.getBlockEntity(position) instanceof DynamicBlockEntity blockEntity
+				? com.yeyito.littlechemistry.transport.TransportRuntime.localLinks(blockEntity, definition) : 0;
+		return com.yeyito.littlechemistry.transport.ConnectionGeometry.elements(
+				definition.blockModel().elements(), definition.connections(), links);
 	}
 
 	static List<DynamicBlockModelElement> assemblyElements(DynamicContentDefinition definition,
@@ -349,8 +379,17 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 		return DynamicBlockAssemblyRuntime.selectedElements(definition, offset, state);
 	}
 
-	static Direction modelFacing(DynamicContentDefinition definition, BlockState state) {
-		return definition.block().directional() ? state.getValue(FACING) : Direction.NORTH;
+	/**
+	 * The yaw of a placed block: its {@code facing} when its model turns with it (directional blocks, assemblies,
+	 * placement rotations), else north. Assemblies lay out their cells with it.
+	 */
+	public static Direction modelFacing(DynamicContentDefinition definition, BlockState state) {
+		return definition.block().rotation() != DynamicBlockRotation.NONE ? state.getValue(FACING) : Direction.NORTH;
+	}
+
+	/** The full model rotation of a placed block, tilts included; see {@link DynamicBlockOrientation}. */
+	public static OctahedralGroup modelOrientation(DynamicContentDefinition definition, BlockState state) {
+		return DynamicBlockOrientation.of(definition, state);
 	}
 
 	/** Maps a model-local direction to the world direction when its north face points toward {@code facing}. */
@@ -466,8 +505,9 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 			return super.getDestroyProgress(state, player, level, position);
 		}
 		DynamicBlockProperties properties = definition.block();
-		boolean correctTool = properties.preferredTool().matches(player.getMainHandItem());
-		float speed = correctTool ? player.getDestroySpeed(state) : 1.0F;
+		boolean correctTool = DynamicBlockMining.correctTool(properties, player.getMainHandItem());
+		// Like vanilla, a tool of the right kind digs at its own speed even below the mining tier (it just drops nothing).
+		float speed = properties.preferredTool().matches(player.getMainHandItem()) ? player.getDestroySpeed(state) : 1.0F;
 		int divisor = !properties.requiresCorrectTool() || correctTool ? 30 : 100;
 		return speed / properties.hardness() / divisor;
 	}
@@ -504,7 +544,7 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 		DynamicContentDefinition definition = blockEntity instanceof DynamicBlockEntity dynamic
 				? DynamicContentCatalog.find(dynamic.contentId()) : null;
 		if (definition == null || definition.block() == null || !definition.block().requiresCorrectTool()
-				|| definition.block().preferredTool().matches(destroyedWith)) {
+				|| DynamicBlockMining.correctTool(definition.block(), destroyedWith)) {
 			super.playerDestroy(level, player, position, state, blockEntity, destroyedWith);
 		} else {
 			player.awardStat(Stats.BLOCK_MINED.get(this));
@@ -560,6 +600,9 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 			state = target.getBlockState();
 		}
 		DynamicContentDefinition definition = definition(level, position);
+		if (com.yeyito.littlechemistry.transport.ConveyorBelts.isBelt(definition)) {
+			com.yeyito.littlechemistry.transport.ConveyorBelts.carry(level, position, state, entity, definition);
+		}
 		if (definition != null && level instanceof ServerLevel serverLevel) {
 			DynamicBehaviorRegistry.stepOnBlock(definition, serverLevel, position, state, entity);
 		}
@@ -719,10 +762,16 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 		DynamicContentDefinition definition = definition(level, position);
 		DynamicPlacementProperties placement = definition == null || definition.item() == null
 				? null : definition.item().placement();
-		if (placement == null) return true;
+		if (placement == null) return DynamicBlockPlacementRules.canSurvive(definition, state, level, position);
 		BlockPos below = position.below();
 		BlockState support = level.getBlockState(below);
 		return placement.canPlaceOn(support, level, below);
+	}
+
+	/** Placement rules may let other placements replace the block, like grass. */
+	@Override
+	protected boolean canBeReplaced(BlockState state, net.minecraft.world.item.context.BlockPlaceContext context) {
+		return DynamicBlockPlacementRules.replaceable(context);
 	}
 
 	@Override
@@ -732,8 +781,14 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 		if (state.getValue(WATERLOGGED)) {
 			ticks.scheduleTick(position, Fluids.WATER, Fluids.WATER.getTickDelay(level));
 		}
-		if (directionToNeighbour == Direction.DOWN && !canSurvive(state, level, position)) {
+		if (DynamicBlockPlacementRules.supportChanged(state, level, position, directionToNeighbour)
+				&& !canSurvive(state, level, position)) {
 			return Blocks.AIR.defaultBlockState();
+		}
+		if (level instanceof Level world && !world.isClientSide()
+				&& level.getBlockEntity(position) instanceof DynamicBlockEntity generated) {
+			com.yeyito.littlechemistry.transport.TransportRuntime.neighborChanged(world, position, generated,
+					directionToNeighbour, neighbourPosition, neighbourState);
 		}
 		return super.updateShape(state, level, ticks, position, directionToNeighbour, neighbourPosition, neighbourState, random);
 	}

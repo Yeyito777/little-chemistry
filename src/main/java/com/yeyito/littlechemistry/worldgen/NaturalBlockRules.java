@@ -1,6 +1,7 @@
 package com.yeyito.littlechemistry.worldgen;
 
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorRegistry;
+import com.yeyito.littlechemistry.content.DynamicBlockMining;
 import com.yeyito.littlechemistry.content.DynamicBlockProperties;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import net.minecraft.core.BlockPos;
@@ -24,8 +25,9 @@ final class NaturalBlockRules {
 		DynamicBlockProperties properties = definition.block();
 		if (properties.hardness() < 0) return 0.0F;
 		if (properties.hardness() == 0) return 1.0F;
-		boolean correctTool = properties.preferredTool().matches(player.getMainHandItem());
-		float speed = correctTool ? player.getDestroySpeed(toolProxy(properties, state)) : 1.0F;
+		boolean rightKind = properties.preferredTool().matches(player.getMainHandItem());
+		boolean correctTool = DynamicBlockMining.correctTool(properties, player.getMainHandItem());
+		float speed = rightKind ? player.getDestroySpeed(toolProxy(properties, state)) : 1.0F;
 		int divisor = !properties.requiresCorrectTool() || correctTool ? 30 : 100;
 		return speed / properties.hardness() / divisor;
 	}
@@ -49,7 +51,7 @@ final class NaturalBlockRules {
 	/** True when the tool may harvest the block (no drops otherwise, like an ore mined by hand). */
 	static boolean harvests(@Nullable DynamicContentDefinition definition, ItemStack tool) {
 		return definition == null || definition.block() == null || !definition.block().requiresCorrectTool()
-				|| definition.block().preferredTool().matches(tool);
+				|| DynamicBlockMining.correctTool(definition.block(), tool);
 	}
 
 	static void broken(@Nullable DynamicContentDefinition definition, ServerLevel level, ServerPlayer player, BlockPos position,

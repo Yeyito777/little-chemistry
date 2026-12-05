@@ -57,16 +57,16 @@ public final class DynamicElementPlates {
 		};
 	}
 
-	/** Vanilla-style UV crop of a face from the element's own coordinates. */
+	/** Vanilla-style UV crop of a face from the element's own coordinates ({@link DynamicBlockUv#auto} past the cell). */
 	public static DynamicBlockUv autoUv(Direction direction, float minX, float minY, float minZ,
 			float maxX, float maxY, float maxZ) {
 		return switch (direction) {
-			case SOUTH -> new DynamicBlockUv(minX, 16 - maxY, maxX, 16 - minY);
-			case NORTH -> new DynamicBlockUv(16 - maxX, 16 - maxY, 16 - minX, 16 - minY);
-			case EAST -> new DynamicBlockUv(16 - maxZ, 16 - maxY, 16 - minZ, 16 - minY);
-			case WEST -> new DynamicBlockUv(minZ, 16 - maxY, maxZ, 16 - minY);
-			case UP -> new DynamicBlockUv(minX, minZ, maxX, maxZ);
-			case DOWN -> new DynamicBlockUv(minX, 16 - maxZ, maxX, 16 - minZ);
+			case SOUTH -> DynamicBlockUv.auto(minX, 16 - maxY, maxX, 16 - minY);
+			case NORTH -> DynamicBlockUv.auto(16 - maxX, 16 - maxY, 16 - minX, 16 - minY);
+			case EAST -> DynamicBlockUv.auto(16 - maxZ, 16 - maxY, 16 - minZ, 16 - minY);
+			case WEST -> DynamicBlockUv.auto(minZ, 16 - maxY, maxZ, 16 - minY);
+			case UP -> DynamicBlockUv.auto(minX, minZ, maxX, maxZ);
+			case DOWN -> DynamicBlockUv.auto(minX, 16 - maxZ, maxX, 16 - minZ);
 		};
 	}
 }

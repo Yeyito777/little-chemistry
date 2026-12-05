@@ -473,7 +473,7 @@ public final class ContentPreviewMeshes {
 		return sources;
 	}
 
-	private static void element(PreviewMeshBuilder builder, DynamicBlockModel model, DynamicBlockModelElement element,
+	static void element(PreviewMeshBuilder builder, DynamicBlockModel model, DynamicBlockModelElement element,
 			UnaryOperator<String> select) {
 		if (element.rotation() != null) {
 			// DynamicBlockModelRenderer applies the vanilla element rotation in block units; same matrix in pixels.
@@ -542,7 +542,7 @@ public final class ContentPreviewMeshes {
 		if (face == null) return;
 		String id = select.apply(face.texture());
 		DynamicTextureSpec texture = model.texture(id).texture();
-		DynamicBlockUv uv = face.uv() == null ? new DynamicBlockUv(autoU0, autoV0, autoU1, autoV1) : face.uv();
+		DynamicBlockUv uv = face.uv() == null ? DynamicBlockUv.auto(autoU0, autoV0, autoU1, autoV1) : face.uv();
 		float su = texture.width() / 16F, sv = texture.height() / 16F;
 		float u0 = uv.u0() * su, v0 = uv.v0() * sv, u1 = uv.u1() * su, v1 = uv.v1() * sv;
 		builder.quad(xyz, new float[] {u0, v1, u1, v1, u1, v0, u0, v0}, id, true);

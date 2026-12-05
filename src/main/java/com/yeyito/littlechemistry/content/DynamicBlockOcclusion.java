@@ -1,5 +1,6 @@
 package com.yeyito.littlechemistry.content;
 
+import com.mojang.math.OctahedralGroup;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
@@ -69,30 +70,35 @@ public final class DynamicBlockOcclusion {
 	static VoxelShape occluder(BlockGetter level, BlockPos position, BlockState state, Direction side) {
 		DynamicContentDefinition definition = DynamicCarrierBlock.definition(level, position);
 		if (!isBlock(definition)) return Shapes.empty();
-		Direction facing = DynamicCarrierBlock.modelFacing(definition, state);
+		OctahedralGroup orientation = DynamicCarrierBlock.modelOrientation(definition, state);
 		DynamicBlockModel model = definition.blockModel();
 		if (definition.block().assembly() != null) {
 			return model == null ? Shapes.empty() : elementOccluder(model,
 					DynamicCarrierBlock.assemblyElements(definition, state, level, position),
-					modelDirection(side, facing), facing);
+					DynamicBlockOrientation.toModel(orientation, side), orientation);
 		}
 		if (definition.block().shape() == DynamicBlockShape.FENCE) {
-			return opaqueFace(definition, model, modelDirection(side, facing))
+			return opaqueFace(definition, model, DynamicBlockOrientation.toModel(orientation, side))
 					? DynamicCarrierBlock.fenceShape(level, position, 1.0) : Shapes.empty();
 		}
-		return occluder(definition, facing, side);
+		return occluder(definition, orientation, side);
+	}
+
+	/** {@link #occluder(DynamicContentDefinition, OctahedralGroup, Direction)} for a block turned only to {@code facing}. */
+	static VoxelShape occluder(DynamicContentDefinition definition, Direction facing, Direction side) {
+		return occluder(definition, DynamicBlockOrientation.yaw(facing), side);
 	}
 
 	/** {@link #occluder(BlockGetter, BlockPos, BlockState, Direction)} for shapes that do not depend on neighbours. */
-	static VoxelShape occluder(DynamicContentDefinition definition, Direction facing, Direction side) {
+	static VoxelShape occluder(DynamicContentDefinition definition, OctahedralGroup orientation, Direction side) {
 		if (!isBlock(definition)) return Shapes.empty();
 		DynamicBlockModel model = definition.blockModel();
-		Direction modelSide = modelDirection(side, facing);
+		Direction modelSide = DynamicBlockOrientation.toModel(orientation, side);
 		return switch (definition.block().shape()) {
 			case STAR, CROSS, TORCH, FENCE -> Shapes.empty();
-			case CUSTOM -> model == null ? Shapes.empty() : elementOccluder(model, model.elements(), modelSide, facing);
+			case CUSTOM -> model == null ? Shapes.empty() : elementOccluder(model, model.elements(), modelSide, orientation);
 			case FULL_CUBE, NO_COLLISION -> opaqueFace(definition, model, modelSide) ? Shapes.block() : Shapes.empty();
-			case SLAB -> opaqueFace(definition, model, modelSide) ? SLAB : Shapes.empty();
+			case SLAB -> opaqueFace(definition, model, modelSide) ? Shapes.rotate(SLAB, orientation) : Shapes.empty();
 		};
 	}
 
@@ -117,8 +123,8 @@ public final class DynamicBlockOcclusion {
 
 	/** Unrotated elements whose face toward {@code modelSide} is drawn with an opaque texture, in world space. */
 	private static VoxelShape elementOccluder(DynamicBlockModel model, List<DynamicBlockModelElement> elements,
-			Direction modelSide, Direction facing) {
-		ElementKey key = new ElementKey(elements, modelSide, facing);
+			Direction modelSide, OctahedralGroup orientation) {
+		ElementKey key = new ElementKey(elements, modelSide, orientation);
 		VoxelShape cached = ELEMENT_OCCLUDERS.get(key);
 		if (cached != null) return cached;
 		VoxelShape result = Shapes.empty();
@@ -130,13 +136,8 @@ public final class DynamicBlockOcclusion {
 					element.fromX() / 16.0, element.fromY() / 16.0, element.fromZ() / 16.0,
 					element.toX() / 16.0, element.toY() / 16.0, element.toZ() / 16.0), BooleanOp.OR);
 		}
-		result = result.optimize();
-		result = switch (facing) {
-			case EAST -> Shapes.rotate(result, Rotation.CLOCKWISE_90.rotation());
-			case SOUTH -> Shapes.rotate(result, Rotation.CLOCKWISE_180.rotation());
-			case WEST -> Shapes.rotate(result, Rotation.COUNTERCLOCKWISE_90.rotation());
-			default -> result;
-		};
+		// Only what lies in the block's own cell hides anything; parts reaching into neighbours do not.
+		result = Shapes.rotate(Shapes.join(result, Shapes.block(), BooleanOp.AND), orientation);
 		if (ELEMENT_OCCLUDERS.size() >= MAX_CACHED) ELEMENT_OCCLUDERS.clear();
 		ELEMENT_OCCLUDERS.put(key, result);
 		return result;
@@ -173,14 +174,14 @@ public final class DynamicBlockOcclusion {
 	}
 
 	/** Element lists are immutable and owned by one catalog revision's model, so identity is the right key. */
-	private record ElementKey(List<DynamicBlockModelElement> elements, Direction side, Direction facing) {
+	private record ElementKey(List<DynamicBlockModelElement> elements, Direction side, OctahedralGroup orientation) {
 		@Override public boolean equals(Object other) {
 			return other instanceof ElementKey key && key.elements == elements && key.side == side
-					&& key.facing == facing;
+					&& key.orientation == orientation;
 		}
 
 		@Override public int hashCode() {
-			return (System.identityHashCode(elements) * 31 + side.ordinal()) * 31 + facing.ordinal();
+			return (System.identityHashCode(elements) * 31 + side.ordinal()) * 31 + orientation.ordinal();
 		}
 	}
 }

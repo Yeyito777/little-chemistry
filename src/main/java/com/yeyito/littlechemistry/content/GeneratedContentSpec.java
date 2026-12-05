@@ -31,6 +31,9 @@ public record GeneratedContentSpec(
 		DynamicEnchantmentSpec enchantment,
 		com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen,
 		DynamicRenderFx renderFx,
+		com.yeyito.littlechemistry.transport.DynamicBlockConnections connections,
+		com.yeyito.littlechemistry.transport.DynamicTransportSpec transport,
+		com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx,
 		com.yeyito.littlechemistry.progression.DynamicProgressionSpec progression
 ) {
 	/** Compatibility constructor for generated source written before trades, loot, advancements, and quests. */
@@ -44,10 +47,48 @@ public record GeneratedContentSpec(
 			DynamicItemComponents components, DynamicAlchemy alchemy,
 			List<com.yeyito.littlechemistry.sound.DynamicSound> sounds, DynamicPlayerForm playerForm,
 			com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities, DynamicEnchantmentSpec enchantment,
+			com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen, DynamicRenderFx renderFx,
+			com.yeyito.littlechemistry.transport.DynamicBlockConnections connections, com.yeyito.littlechemistry.transport.DynamicTransportSpec transport,
+			com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, playerForm, abilities, enchantment, worldgen, renderFx, connections, transport, fx, null);
+	}
+
+	/** Compatibility constructor for generated source written before screen effects and carried light. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid,
+			DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<com.yeyito.littlechemistry.sound.DynamicSound> sounds, DynamicPlayerForm playerForm,
+			com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities, DynamicEnchantmentSpec enchantment,
+			com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen, DynamicRenderFx renderFx,
+			com.yeyito.littlechemistry.transport.DynamicBlockConnections connections, com.yeyito.littlechemistry.transport.DynamicTransportSpec transport) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, playerForm, abilities, enchantment, worldgen, renderFx, connections, transport,
+				null);
+	}
+
+	/** Compatibility constructor for generated source written before block connections and transport. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid,
+			DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<com.yeyito.littlechemistry.sound.DynamicSound> sounds, DynamicPlayerForm playerForm,
+			com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities, DynamicEnchantmentSpec enchantment,
 			com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen, DynamicRenderFx renderFx) {
 		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
-				components, alchemy, sounds, playerForm, abilities, enchantment, worldgen, renderFx, null);
+				components, alchemy, sounds, playerForm, abilities, enchantment, worldgen, renderFx, null, null, null);
 	}
 
 	/** Compatibility constructor for generated source written before render effects. */
@@ -299,6 +340,9 @@ public record GeneratedContentSpec(
 		itemVisuals = itemVisuals == null ? DynamicItemVisuals.NONE : itemVisuals;
 		components = components == null ? DynamicItemComponents.NONE : components;
 		renderFx = renderFx == null ? DynamicRenderFx.NONE : renderFx;
+		fx = fx == null ? com.yeyito.littlechemistry.screenfx.DynamicFxSpec.NONE : fx;
+		fx.validateFor(block != null ? DynamicContentType.BLOCK : entity != null ? DynamicContentType.ENTITY
+				: armor != null ? DynamicContentType.ARMOR : DynamicContentType.ITEM, fluid != null);
 		if (item == null) {
 			if (!itemVisuals.isEmpty()) throw new IllegalArgumentException("Only generated items may have item visual states");
 		} else {
@@ -329,6 +373,9 @@ public record GeneratedContentSpec(
 				throw new IllegalArgumentException(
 						"Portable storage must be an ordinary regular-held, non-food, non-placeable item with maxStack 1");
 			}
+		}
+		if ((connections != null || transport != null) && block == null) {
+			throw new IllegalArgumentException("Only a generated block may declare connections or transport");
 		}
 		if (fluid != null) {
 			if (item == null) throw new IllegalArgumentException("Only a generated item (the bucket) may carry a fluid");

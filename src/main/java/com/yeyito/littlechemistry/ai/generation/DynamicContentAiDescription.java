@@ -156,6 +156,23 @@ public final class DynamicContentAiDescription {
 			fluid.add("contacts", contacts);
 			result.add("fluid", fluid);
 		}
+		if (definition.connections() != null) {
+			JsonObject connections = new JsonObject();
+			JsonArray rules = new JsonArray();
+			definition.connections().connectTo().forEach(rules::add);
+			connections.add("connectTo", rules);
+			JsonArray traits = new JsonArray();
+			definition.connections().traits().forEach(traits::add);
+			connections.add("traits", traits);
+			connections.addProperty("sides", definition.connections().sides().name());
+			result.add("connections", connections);
+		}
+		if (definition.transport() != null) {
+			result.add("transport", com.yeyito.littlechemistry.transport.TransportJson.encodeTransport(definition.transport()));
+		}
+		if (!definition.fx().isEmpty()) {
+			result.add("screenFx", com.yeyito.littlechemistry.screenfx.DynamicFxJson.describe(definition.fx()));
+		}
 		if (definition.progression() != null) {
 			JsonArray progression = new JsonArray();
 			com.yeyito.littlechemistry.progression.ProgressionDescriptions.summary(definition.progression(), definition.name())
@@ -226,6 +243,7 @@ public final class DynamicContentAiDescription {
 			result.add("assemblyVariants", variants);
 		}
 		result.addProperty("visuallyEmissive", block.visuallyEmissive());
+		com.yeyito.littlechemistry.content.DynamicBlockRulesDescription.describe(result, block);
 		JsonObject drops = new JsonObject();
 		JsonArray dropEntries = new JsonArray();
 		for (DynamicDropEntry entry : block.drops().entries()) {
