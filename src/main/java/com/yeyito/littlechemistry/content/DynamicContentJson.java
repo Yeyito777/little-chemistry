@@ -112,6 +112,9 @@ public final class DynamicContentJson {
 		if (!definition.fx().isEmpty()) {
 			entry.add("fx", com.yeyito.littlechemistry.screenfx.DynamicFxJson.encode(definition.fx()));
 		}
+		if (definition.progression() != null) {
+			entry.add("progression", com.yeyito.littlechemistry.progression.ProgressionJson.encode(definition.progression()));
+		}
 		if (definition.weather() != null) {
 			entry.add("weather", com.yeyito.littlechemistry.weather.DynamicWeatherJson.encode(definition.weather()));
 		}
@@ -250,6 +253,8 @@ public final class DynamicContentJson {
 		DynamicFluidSpec fluid = format >= 29 && entry.has("fluid") ? decodeFluid(entry.getAsJsonObject("fluid")) : null;
 		com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen = format >= 30 && entry.has("worldgen")
 				? com.yeyito.littlechemistry.worldgen.DynamicWorldgenJson.decode(entry.getAsJsonObject("worldgen")) : null;
+		com.yeyito.littlechemistry.progression.DynamicProgressionSpec progression = format >= 30 && entry.has("progression")
+				? com.yeyito.littlechemistry.progression.ProgressionJson.decode(entry.getAsJsonObject("progression")) : null;
 		com.yeyito.littlechemistry.weather.DynamicWeatherSpec weather = format >= 30 && entry.has("weather")
 				? com.yeyito.littlechemistry.weather.DynamicWeatherJson.decode(entry.getAsJsonObject("weather")) : null;
 		DynamicItemComponents components = format >= 30 && entry.has("components")
@@ -300,7 +305,8 @@ public final class DynamicContentJson {
 					components, alchemy, sounds, playerForm, abilities, enchantment, worldgen,
 					renderFx, connections, transport, fx, weather,
 					format >= 30 && entry.has("screens")
-							? com.yeyito.littlechemistry.screen.ScreenJson.decode(entry.getAsJsonObject("screens")) : null
+							? com.yeyito.littlechemistry.screen.ScreenJson.decode(entry.getAsJsonObject("screens")) : null,
+					progression
 			);
 	}
 

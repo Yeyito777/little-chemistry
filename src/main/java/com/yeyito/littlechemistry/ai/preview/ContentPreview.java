@@ -167,6 +167,7 @@ public final class ContentPreview {
 		sheets.addAll(ScreenPreview.write(content, directory));
 		if (content.enchantment() != null) sheets.addAll(EnchantmentPreview.write(content, directory));
 		sheets.addAll(WorldgenPreview.write(content, directory));
+		sheets.addAll(ProgressionPreview.write(content, directory));
 		String[] traits = com.yeyito.littlechemistry.trait.TraitPreview.write(content, directory);
 		if (traits != null) sheets.add(new Sheet(traits[0], traits[1]));
 		sheets.addAll(CreaturePreview.write(content, directory));

@@ -43,7 +43,7 @@ final class ApiDigest {
 			"DynamicScreenEffect", "DynamicFxTrigger", "DynamicFxOverlay",
 			"DynamicCreatureSpec", "DynamicBossSpec", "DynamicBossPhase", "DynamicMinions", "DynamicTamingSpec",
 			"DynamicBreedingSpec", "DynamicMountSpec", "DynamicItemMatcher",
-			"DynamicWeatherSpec", "DynamicScreenSpec");
+			"DynamicWeatherSpec", "DynamicScreenSpec", "DynamicProgressionSpec");
 
 	private ApiDigest() {
 	}
@@ -136,6 +136,15 @@ final class ApiDigest {
 	static String worldgen() {
 		return CACHE.computeIfAbsent("worldgen", ignored -> digest("Worldgen API signatures", List.of(
 				"com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec")));
+	}
+
+	/** The progression API (trades, professions, loot, advancements, quests), appended to progression.md. */
+	static String progression() {
+		return CACHE.computeIfAbsent("progression", ignored -> digest("Progression API signatures", List.of(
+				"com.yeyito.littlechemistry.progression.DynamicProgressionSpec", "com.yeyito.littlechemistry.progression.DynamicTrade",
+				"com.yeyito.littlechemistry.progression.DynamicProfession", "com.yeyito.littlechemistry.progression.DynamicLoot",
+				"com.yeyito.littlechemistry.progression.DynamicAdvancement", "com.yeyito.littlechemistry.progression.DynamicObjective",
+				"com.yeyito.littlechemistry.progression.DynamicQuest", "com.yeyito.littlechemistry.progression.Progression")));
 	}
 
 	/** Invented weather and sky objects, appended to weather.md. */

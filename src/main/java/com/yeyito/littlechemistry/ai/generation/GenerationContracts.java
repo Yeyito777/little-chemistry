@@ -60,6 +60,8 @@ final class GenerationContracts {
 			`renderfx.md` (glow layers, animated textures, beams, arcs, ropes, trails) is another.
 			`screen-fx.md` (light carried content casts; camera and screen effects) is too.
 			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning.
+			`progression.md` (optional): read it when the result is a trade good or treasure (villager trades, chest, fishing,
+			or mob loot), a job site (its own villager profession), a milestone (advancement), or a quest giver.
 			`weather.md` (optional) invents weather events and sky objects.
 			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
 			`live.md` is the contract for changing the game itself: any result's behavior may also implement
@@ -111,6 +113,7 @@ final class GenerationContracts {
 			`DynamicHeldState` value is non-zero (lit, full, charged); behavior sets it on the server.
 
 			Light it casts while carried, and effects on the player's view: `reference/contracts/screen-fx.md`.
+			Villager trades, chest/fishing/mob loot, advancements, and quests for it: `reference/contracts/progression.md`.
 			""");
 
 	private static final Contract SCREEN_FX = new Contract("reference/contracts/screen-fx.md", """
@@ -274,6 +277,7 @@ final class GenerationContracts {
 			waterlogged like stairs or chests. `BlockTickBehavior.blockTick` runs every server tick
 			per placed block, like a hopper or furnace (return early when idle); scheduled and random ticks remain for slower work.
 			A natural material, plant, or ruin may also generate in the world: `reference/contracts/worldgen.md`.
+			A job site for its own villager profession, trades, loot, advancements, quests: `reference/contracts/progression.md`.
 			Shared traits other inventions react to, wireless channels, sensors, logic, observers, pulses, and timers:
 			`reference/contracts/traits.md`.
 
@@ -550,6 +554,8 @@ final class GenerationContracts {
 			Use `DynamicWorkstationSlot`'s shorter constructor for ordinary slots: input/fuel/catalyst items remain extractable,
 			outputs reject insertion, and the engine's temporary invention lock still freezes the relevant recipe slots. Choose the
 			full boolean constructor only for an intentional permanent slot rule, never to imitate processing lock behavior.
+			A station that suggests a trade (a gem-cutting table and its Gemcutter) can also be a villager job site with its own
+			profession and trades (`progression.md`).
 
 			Implement deterministic capture/ingredient use in `WorkstationBehavior.createWorkstationRecipe` and placement-local
 			processing, progress, fuel, and state in `WorkstationTickBehavior.workstationTick`; the behavior entry implements both.
@@ -1253,6 +1259,7 @@ final class GenerationContracts {
 				TraitsContract.document(),
 				CreaturesContract.document(),
 				RENDER_FX,
+				ProgressionContract.document(),
 				WeatherContract.document(),
 				LIVE,
 				REJECTION);
