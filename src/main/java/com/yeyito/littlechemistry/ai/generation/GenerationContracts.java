@@ -397,7 +397,8 @@ final class GenerationContracts {
 
 			`new DynamicStorageSpec(rows)` gently rejects container-bearing items at the slot boundary. Use the explicit immutable
 				constructor `new DynamicStorageSpec(rows, true)` only when intentional nesting is coherent and safe. A storage block that
-				keeps its items when mined (shulker box) implements `KeepContentsBehavior`. A storage block must
+				keeps its items when mined (shulker box) implements `KeepContentsBehavior`; the engine also drops it packed when a
+				creative player breaks it and keeps packed ones out of shulker boxes and bundles. A storage block must
 				author a distinct `<baseTextureId>_open` model texture; the engine selects `open` while viewed. Do not fake opening with
 				sounds. A `UsePlacedBlockBehavior` runs before the inventory opens (waxing, dials, sneak actions); PASS opens it.
 				If opening changes physical geometry or the object spans cells, block storage may use the general

@@ -68,11 +68,17 @@ public final class KeptBlockContents {
 		}
 	}
 
-	private record Pending(ServerLevel level, BlockPos position, Kept kept) {
+	private record Pending(ServerLevel level, BlockPos position, Kept kept, DynamicContentDefinition definition,
+			boolean creative) {
+	}
+
+	private record Place(ServerLevel level, BlockPos position) {
 	}
 
 	/** Server thread only: blocks removed this tick whose contents wait for their drop. */
 	private static final Map<DynamicBlockEntity, Pending> PENDING = new IdentityHashMap<>();
+	/** Server thread only: blocks a creative player is breaking this tick (no drops are rolled for them). */
+	private static final java.util.Set<Place> CREATIVE = new java.util.HashSet<>();
 
 	private KeptBlockContents() {
 	}
@@ -90,9 +96,26 @@ public final class KeptBlockContents {
 				&& DynamicBehaviorRegistry.keepContentsWhenMined(definition, level, position, state);
 	}
 
-	static void park(DynamicBlockEntity entity, ServerLevel level, BlockPos position, Kept kept) {
+	static void park(DynamicBlockEntity entity, ServerLevel level, BlockPos position, Kept kept,
+			DynamicContentDefinition definition) {
 		if (kept.isEmpty()) return;
-		PENDING.put(entity, new Pending(level, position.immutable(), kept));
+		boolean creative = CREATIVE.remove(new Place(level, position.immutable()));
+		PENDING.put(entity, new Pending(level, position.immutable(), kept, definition, creative));
+	}
+
+	/**
+	 * A creative player is about to break this block: like a shulker box, a block that keeps its contents then drops
+	 * itself holding them (only when it holds items), since creative breaking rolls no drops.
+	 */
+	static void creativeBreak(ServerLevel level, BlockPos position) {
+		CREATIVE.add(new Place(level, position.immutable()));
+	}
+
+	/** Whether this stack is a block item holding kept items (it may not go inside shulker boxes or bundles). */
+	public static boolean isPacked(ItemStack stack) {
+		if (STATE == null || stack.isEmpty() || !stack.has(STATE)) return false;
+		ItemContainerContents contents = stack.get(DataComponents.CONTAINER);
+		return contents != null && contents.nonEmptyItems().iterator().hasNext();
 	}
 
 	/**
@@ -128,11 +151,22 @@ public final class KeptBlockContents {
 	}
 
 	static void spillUnclaimed() {
+		CREATIVE.clear();
 		if (PENDING.isEmpty()) return;
 		Map<DynamicBlockEntity, Pending> left = new IdentityHashMap<>(PENDING);
 		PENDING.clear();
 		for (Pending pending : left.values()) {
 			BlockPos at = pending.position;
+			if (pending.creative && pending.kept.items.stream().anyMatch(stack -> !stack.isEmpty())) {
+				ItemStack packed = DynamicContentObjects.createStack(pending.definition);
+				packed.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(pending.kept.items));
+				packed.set(STATE, new State(pending.kept.generated, pending.kept.persistent));
+				net.minecraft.world.entity.item.ItemEntity entity = new net.minecraft.world.entity.item.ItemEntity(
+						pending.level, at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, packed);
+				entity.setDefaultPickUpDelay();
+				pending.level.addFreshEntity(entity);
+				continue;
+			}
 			for (ItemStack stack : pending.kept.items) {
 				if (!stack.isEmpty()) {
 					Containers.dropItemStack(pending.level, at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, stack);

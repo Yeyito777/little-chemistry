@@ -1157,7 +1157,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		int last = items.size();
 		while (last > 0 && items.get(last - 1).isEmpty()) last--;
 		KeptBlockContents.park(this, server, position, new KeptBlockContents.Kept(List.copyOf(items.subList(0, last)),
-				Map.copyOf(generatedState), Map.copyOf(persistentState)));
+				Map.copyOf(generatedState), Map.copyOf(persistentState)), definition);
 	}
 
 	@Override

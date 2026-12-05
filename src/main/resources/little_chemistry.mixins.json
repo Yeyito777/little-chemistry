@@ -3,6 +3,9 @@
   "package": "com.yeyito.littlechemistry.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "KeptContentsShulkerSlotMixin",
+    "KeptContentsShulkerFaceMixin",
+    "KeptContentsBundleMixin",
     "LocalTimeServerLevelMixin",
     "LocalTimeBlockEntityMixin",
     "LocalTimeRandomTickMixin",

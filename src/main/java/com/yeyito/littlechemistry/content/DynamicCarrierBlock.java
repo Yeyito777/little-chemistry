@@ -474,6 +474,9 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 
 	@Override
 	public BlockState playerWillDestroy(Level level, BlockPos position, BlockState state, Player player) {
+		if (player.preventsBlockDrops() && level instanceof net.minecraft.server.level.ServerLevel server) {
+			KeptBlockContents.creativeBreak(server, position);
+		}
 		if (!DynamicBlockAssemblyRuntime.removing()
 				&& level.getBlockEntity(position) instanceof DynamicBlockEntity member) {
 			DynamicContentDefinition definition = DynamicContentCatalog.find(member.contentId());
