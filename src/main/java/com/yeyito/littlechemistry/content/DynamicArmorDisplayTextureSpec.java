@@ -24,10 +24,6 @@ public record DynamicArmorDisplayTextureSpec(List<String> palette, List<String> 
 			if (color == null || !color.matches("[0-9A-Fa-f]{8}")) {
 				throw new IllegalArgumentException("Armor display texture colors must use RRGGBBAA hexadecimal notation");
 			}
-			String alpha = color.substring(6, 8);
-			if (!alpha.equalsIgnoreCase("00") && !alpha.equalsIgnoreCase("FF")) {
-				throw new IllegalArgumentException("Armor display textures may use only fully transparent or fully opaque pixels");
-			}
 		}
 		if (rows.size() != HEIGHT) {
 			throw new IllegalArgumentException("Armor display texture must contain exactly 32 rows");

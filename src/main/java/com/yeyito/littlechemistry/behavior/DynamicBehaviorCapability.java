@@ -13,6 +13,8 @@ public enum DynamicBehaviorCapability {
 	POST_HURT_ENEMY("postHurtEnemy", PostHurtEnemyBehavior.class),
 	MINE_BLOCK("mineBlock", MineBlockBehavior.class),
 	FINISH_USING("finishUsing", FinishUsingBehavior.class),
+	ITEM_USE_TICK("itemUseTick", ItemUseTickBehavior.class),
+	ITEM_RELEASE("itemReleased", ItemReleaseBehavior.class),
 	CRAFTED("crafted", CraftedBehavior.class),
 	USE_PLACED_BLOCK("usePlacedBlock", UsePlacedBlockBehavior.class),
 	ATTACK_PLACED_BLOCK("attackPlacedBlock", AttackPlacedBlockBehavior.class),

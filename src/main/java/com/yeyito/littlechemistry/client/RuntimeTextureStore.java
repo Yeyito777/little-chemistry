@@ -159,6 +159,7 @@ public final class RuntimeTextureStore {
 				if (decoded.humanoid() != null && target.armorHashes().contains(hash)
 						&& !loadedArmorTextures.containsKey(hash)) {
 					List<Identifier> ids = armorTextureIds(hash);
+					DynamicTranslucency.scanArmor(hash, decoded.humanoid());
 					register(client, ids.get(0), "Little Chemistry armor " + hash,
 							decoded.takeHumanoid(), registered);
 					register(client, ids.get(1), "Little Chemistry armor leggings " + hash,
@@ -482,6 +483,7 @@ public final class RuntimeTextureStore {
 				}
 				if (decoded.humanoid() != null && !loadedArmorTextures.containsKey(hash)) {
 					armorIds = armorTextureIds(hash);
+					DynamicTranslucency.scanArmor(hash, decoded.humanoid());
 					register(client, armorIds.get(0), "Little Chemistry armor " + hash,
 							decoded.takeHumanoid(), registered);
 					register(client, armorIds.get(1), "Little Chemistry armor leggings " + hash,
