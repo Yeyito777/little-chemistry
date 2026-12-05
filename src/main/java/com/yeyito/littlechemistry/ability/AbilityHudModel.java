@@ -32,9 +32,16 @@ public final class AbilityHudModel {
 	/** Every usable ability, in key order (key-less ones last), with cooldown and affordability. */
 	public static List<HudPainter.AbilitySlot> slots(AbilityIndex index, AbilityPresence presence,
 			AbilityPlayerState state, long now, IntFunction<String> keyLabel) {
-		List<HudPainter.AbilitySlot> slots = new ArrayList<>();
+		List<AbilityIndex.AbilityEntry> active = new ArrayList<>();
 		for (AbilityIndex.AbilityEntry entry : index.abilities()) {
-			if (!AbilityServer.active(entry, presence, state, now)) continue;
+			if (AbilityServer.active(entry, presence, state, now)) active.add(entry);
+		}
+		// By key, and on a shared key in the order the server tries them, so the one a press fires comes first.
+		active.sort(java.util.Comparator.<AbilityIndex.AbilityEntry>comparingInt(
+						entry -> entry.ability().key() == 0 ? 99 : entry.ability().key())
+				.thenComparingInt(entry -> AbilityServer.priority(entry, presence)));
+		List<HudPainter.AbilitySlot> slots = new ArrayList<>(active.size());
+		for (AbilityIndex.AbilityEntry entry : active) {
 			DynamicAbility ability = entry.ability();
 			int total = state.cooldownTotal(entry.key());
 			int remaining = state.cooldownRemaining(entry.key(), now);
@@ -45,10 +52,9 @@ public final class AbilityHudModel {
 				AbilityIndex.MeterEntry meter = index.meter(meterKey);
 				if (meter == null || state.meter(meterKey, meter.meter()) + 1.0E-9 < cost.getValue()) affordable = false;
 			}
-			String label = ability.key() > 0 ? keyLabel.apply(ability.key()) : ability.onUse() ? "" : "";
+			String label = ability.key() > 0 ? keyLabel.apply(ability.key()) : "";
 			slots.add(new HudPainter.AbilitySlot(entry.owner().name(), ability, label, cooldown, affordable));
 		}
-		slots.sort(java.util.Comparator.comparingInt(slot -> slot.ability().key() == 0 ? 99 : slot.ability().key()));
 		return slots;
 	}
 
