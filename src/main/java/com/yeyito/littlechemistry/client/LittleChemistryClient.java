@@ -51,6 +51,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 				DynamicHeldItemModel.Unbaked.MAP_CODEC
 		);
 		DynamicBlockRigs.initialize();
+		BakedBlocks.initialize();
 		SpecialModelRenderers.ID_MAPPER.put(
 				LittleChemistry.id("dynamic"),
 				DynamicSpecialItemRenderer.Unbaked.MAP_CODEC

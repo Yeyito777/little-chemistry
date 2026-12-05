@@ -67,11 +67,13 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 		state.tank = TransportTankRenderer.extract(blockEntity, definition);
 		state.visualState = blockEntity.visualState();
 		state.definition = definition;
+		state.plan = BakedBlocks.plan(definition);
 		state.glows = RenderFxDraw.intensities(definition, RenderFxDraw.seed(blockEntity.getBlockPos().asLong()),
 				name -> blockStateValue(blockEntity, name));
 		if (state.visualState == null && assembled) {
 			state.visualState = DynamicBlockAssemblyRuntime.selectedVariantId(definition, blockEntity.getBlockState());
 		}
+		BakedBlocks.BakeStats.rendererCellsThisFrame++;
 		var placement = definition == null || definition.item() == null ? null : definition.item().placement();
 		state.placedShape = placement == null ? null : placement.shape();
 		state.visuallyEmissive = definition != null && definition.block() != null && definition.block().visuallyEmissive()
@@ -157,6 +159,8 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 						int order = base;
 						for (String textureId : renderedTextureIds(state)) {
 						var texture = textureForState(state.model, textureId, state.visualState);
+						// Baked textures are in the chunk mesh; textures under a glow layer stay here with their glow.
+						if (state.plan.bakesTexture(texture.hash())) continue;
 						nodes.order(order++).submitCustomGeometry(
 							poseStack,
 							DynamicTranslucency.entity(texture.hash(), RuntimeTextureStore.texture(texture.hash())),
@@ -175,7 +179,8 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 			if (state.rig != null) breakOrder = submitRig(state, poseStack, nodes, breakOrder);
 			if (state.breakProgress != null) {
 				int progress = Math.clamp(state.breakProgress.progress(), 0, ModelBakery.DESTROY_TYPES.size() - 1);
-				nodes.order(breakOrder).submitCustomGeometry(
+				// The chunk model draws a baked block's crack overlay, like any vanilla block's.
+				if (!state.plan.baked()) nodes.order(breakOrder).submitCustomGeometry(
 						poseStack,
 						ModelBakery.DESTROY_TYPES.get(progress),
 						(pose, vertices) -> {

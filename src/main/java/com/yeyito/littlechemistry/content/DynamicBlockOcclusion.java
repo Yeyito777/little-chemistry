@@ -67,7 +67,7 @@ public final class DynamicBlockOcclusion {
 	}
 
 	/** The parts of the block at {@code position} that hide what lies past its world-space {@code side}. */
-	static VoxelShape occluder(BlockGetter level, BlockPos position, BlockState state, Direction side) {
+	public static VoxelShape occluder(BlockGetter level, BlockPos position, BlockState state, Direction side) {
 		DynamicContentDefinition definition = DynamicCarrierBlock.definition(level, position);
 		if (!isBlock(definition)) return Shapes.empty();
 		OctahedralGroup orientation = DynamicCarrierBlock.modelOrientation(definition, state);

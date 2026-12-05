@@ -640,6 +640,26 @@
       "type": "minecraft:single",
       "resource": "little_chemistry:fluid_slot/flow",
       "sprite": "little_chemistry:fluid_slot/63_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:bake/page",
+      "sprite": "little_chemistry:bake/page_0"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:bake/page",
+      "sprite": "little_chemistry:bake/page_1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:bake/page",
+      "sprite": "little_chemistry:bake/page_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:bake/page",
+      "sprite": "little_chemistry:bake/page_3"
     }
   ]
 }
