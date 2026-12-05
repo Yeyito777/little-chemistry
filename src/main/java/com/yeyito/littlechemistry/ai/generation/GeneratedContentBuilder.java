@@ -52,6 +52,7 @@ public final class GeneratedContentBuilder {
 	private com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx;
 	private com.yeyito.littlechemistry.content.DynamicPlayerForm playerForm;
 	private com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen;
+	private com.yeyito.littlechemistry.weather.DynamicWeatherSpec weather;
 
 	private GeneratedContentBuilder() {
 	}
@@ -156,6 +157,8 @@ public final class GeneratedContentBuilder {
 	public GeneratedContentBuilder renderFx(DynamicRenderFx value) { renderFx = value; return this; }
 	/** Camera/screen effects and carried light (see the screen-fx contract). */
 	public GeneratedContentBuilder fx(com.yeyito.littlechemistry.screenfx.DynamicFxSpec value) { fx = value; return this; }
+	/** Invented weather events and sky objects (see the weather contract). */
+	public GeneratedContentBuilder weather(com.yeyito.littlechemistry.weather.DynamicWeatherSpec value) { weather = value; return this; }
 
 	/** Screens, world text/image displays, and a written book (see the screens contract). */
 	public GeneratedContentBuilder screens(com.yeyito.littlechemistry.screen.DynamicScreenSpec value) { screens = value; return this; }
@@ -168,6 +171,6 @@ public final class GeneratedContentBuilder {
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
 								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
 				alchemy, sounds, playerForm,
-				abilities, enchantment, worldgen, renderFx, connections, transport, fx, screens);
+				abilities, enchantment, worldgen, renderFx, connections, transport, fx, weather, screens);
 	}
 }

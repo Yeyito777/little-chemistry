@@ -181,6 +181,11 @@ public final class DynamicContentAiDescription {
 			com.yeyito.littlechemistry.worldgen.WorldgenDescription.lines(definition.worldgen()).forEach(natural::add);
 			result.add("naturalOccurrence", natural);
 		}
+		if (definition.weather() != null) {
+			JsonArray weather = new JsonArray();
+			com.yeyito.littlechemistry.weather.WeatherDescription.lines(definition.weather()).forEach(weather::add);
+			result.add("weather", weather);
+		}
 		if (definition.enchantment() != null) {
 			var spec = definition.enchantment();
 			JsonObject enchantment = new JsonObject();
