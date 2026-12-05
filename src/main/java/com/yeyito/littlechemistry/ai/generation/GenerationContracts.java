@@ -24,7 +24,9 @@ final class GenerationContracts {
 			`GeneratedBehaviorImpl` has no `package` line (up to 262144 chars). Shared code goes in `helpers/<id>/` (package
 			`helpers.<id>`); import your own or an ingredient's (`existing/helpers/`) and it ships with you. Descriptions: at
 			most 200 chars, say how to use it. Texture IDs: `[a-z][a-z0-9_]{0,31}`. `verify` lists every problem at once.
-			Decompile with `class_source` (names in `reference/classes/INDEX.txt`) instead of guessing. 26.3 changes:
+			Decompile with `class_source` (names in `reference/classes/INDEX.txt`) instead of guessing. Private and protected
+			fields and methods of game and mod classes may be used directly (`display.setTransformation(t)`,
+			`itemEntity.target`); no reflection needed except for private constructors. 26.3 changes:
 
 			| Older | 26.3 |
 			|---|---|
@@ -121,7 +123,10 @@ final class GenerationContracts {
 			Do not describe a machine or crafting bench as functional unless the result kind is `workstation` and that contract
 			is implemented.
 
-				Placed callbacks may use `DynamicPlacedBlockUseContext.persistentState()`. Setting state key `visual` to `foo`
+				Placed callbacks may use `DynamicPlacedBlockUseContext.persistentState()` (up to 256 keys, 8192 characters per
+				value, 32768 in all; a write past that throws with the numbers). `BlockDropsBehavior.blockDrops` edits the drop list
+				from the block's state when it breaks, and `KeepContentsBehavior` keeps its items and state in the dropped block
+				item, shulker-box style. Setting state key `visual` to `foo`
 				selects an authored model texture named `<baseTextureId>_foo`, with base fallback. Do not promise opening, processing,
 				or a visual transition unless native capability, state mutation, and matching model variants implement it. When the
 				intended object occupies multiple cells or changes physical shape, use an optional `DynamicBlockAssembly`: every named
@@ -163,7 +168,8 @@ final class GenerationContracts {
 			an ordinary held item that merely manipulates a pre-existing entity. Define dimensions, movement/disposition, a
 			complete `DynamicEntityModel`, and actual interaction/lifecycle behavior such as mounting where the concept requires it.
 			One behavior instance serves every entity: keep per-entity state in `DynamicEntityState`, and declare only static
-			final primitive/String constants as fields.
+			final primitive/String constants as fields. `EntityDamageBehavior.entityDamage` returns the damage actually taken:
+			resist, amplify, or return 0 to ignore a hit (or handle it yourself, e.g. drop parts, `discard()`, return 0).
 
 			Build the model as a vanilla-style rig: `GeneratedContentApi.rig()` returns a `DynamicRigBuilder` shaped like
 			`PartDefinition`/`CubeListBuilder`, and `GeneratedContentApi.rigModel(rig.build(), skin)` puts it on one skin
@@ -286,7 +292,8 @@ final class GenerationContracts {
 			nesting protection, drops, presentation, and a storage tooltip, so generated behavior must not hand-roll a menu.
 
 			`new DynamicStorageSpec(rows)` gently rejects container-bearing items at the slot boundary. Use the explicit immutable
-				constructor `new DynamicStorageSpec(rows, true)` only when intentional nesting is coherent and safe. A storage block must
+				constructor `new DynamicStorageSpec(rows, true)` only when intentional nesting is coherent and safe. A storage block that
+				keeps its items when mined (shulker box) implements `KeepContentsBehavior`. A storage block must
 				author a distinct `<baseTextureId>_open` model texture; the engine selects `open` while viewed. Do not fake opening with
 				sounds. If opening changes physical geometry or the object spans cells, block storage may use the general
 				`DynamicBlockAssembly`; inspect its three record sources. A storage item may add a 3D model in hand:
@@ -391,7 +398,7 @@ final class GenerationContracts {
 			`level().isClientSide()` (or `self instanceof ServerPlayer`) to act on the right side. Keep handlers on hot paths
 			(ticks, rendering, movement) cheap and return early when they do not apply. Handlers run only on the server
 			thread and the client render thread; calls from background threads (chunk generation, saving, lighting,
-			networking) skip them, because world access there deadlocks the server. Add `.anyThread()` before
+			networking) skip them, because world access there deadlocks the server; so do calls made while chunks unload or save. Add `.anyThread()` before
 			registering only for handlers that never touch the world, or that must change world generation itself. Handler exceptions are caught and
 			logged; a feature that keeps failing is switched off, so write defensive code instead of relying on that. A value
 			whose type does not fit the method (`cancel`, `setReturnValue`, `setArg`) is dropped and reported the same way.
@@ -402,6 +409,10 @@ final class GenerationContracts {
 			`client().sendToServer(channel, tag)` with `live.onClientMessage(channel, (player, tag) -> …)` for client-detected
 			input that needs server authority, and `sendToClient`/`sendToAllClients` with `client().onServerMessage` for the
 			reverse.
+
+			For this content's own stacks use `live.onStackCreated(stack -> stack.set(…))` (every new stack, both sides) and
+			`live.tooltip((stack, lines, advanced) -> lines.accept(…))` (tooltip lines computed from the stack each time it
+			shows) rather than hooking Little Chemistry's classes. Private and protected game members can be used directly.
 
 			Other registrations: `live.onServerTick(server -> …)`, `live.schedule(ticks, task)`, `live.command(Commands.literal(…))`,
 			`live.onDisable(cleanup)`, `live.data()` + `live.markDirty()` for persistent world state, and on clients

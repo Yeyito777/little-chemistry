@@ -234,12 +234,24 @@ public class DynamicCarrierEntity extends PathfinderMob {
 
 	@Override
 	public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+		amount = incomingDamage(level, source, amount);
+		if (!(amount > 0)) return false;
 		boolean accepted = super.hurtServer(level, source, amount);
 		DynamicContentDefinition definition = definition();
 		if (accepted && definition != null) {
 			DynamicBehaviorRegistry.entityHurt(definition, level, this, dynamicState, source, amount);
 		}
 		return accepted;
+	}
+
+	/** The damage after the behavior's {@code EntityDamageBehavior}; 0 or less means none is taken. */
+	protected float incomingDamage(ServerLevel level, DamageSource source, float amount) {
+		DynamicContentDefinition definition = definition();
+		if (definition == null || isRemoved()
+				|| !DynamicBehaviorRegistry.supports(definition, DynamicBehaviorCapability.ENTITY_DAMAGE)) {
+			return amount;
+		}
+		return DynamicBehaviorRegistry.entityDamage(definition, level, this, dynamicState, source, amount);
 	}
 
 	@Override

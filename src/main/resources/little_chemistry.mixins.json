@@ -43,7 +43,13 @@
     "EntityFluidInteractionMixin",
     "EntityDynamicFluidMixin",
     "LivingEntityDynamicFluidMixin",
-    "BlockStateLightMixin"
+    "BlockStateLightMixin",
+    "BlockEntitySaveGuardMixin",
+    "ChunkUnloadHookGuardMixin",
+    "EntityUnloadHookGuardMixin",
+    "LevelUnloadHookGuardMixin",
+    "LiveDataSaveMixin",
+    "LiveTooltipMixin"
   ],
   "client": [
     "LoomScreenMixin",

@@ -432,6 +432,32 @@ public final class DynamicBehaviorRegistry {
 				});
 	}
 
+	/** The damage a generated entity takes after its {@link EntityDamageBehavior}; {@code amount} when it has none or fails. */
+	public static float entityDamage(DynamicContentDefinition definition, ServerLevel level,
+			DynamicCarrierEntity entity, DynamicEntityState state, DamageSource source, float amount) {
+		Float result = invoke(definition, source.getEntity() instanceof ServerPlayer player ? player : null,
+				EntityDamageBehavior.class, amount, amount,
+				behavior -> behavior.entityDamage(entityContext(definition, level, entity, state), source, amount));
+		return result == null || Float.isNaN(result) ? amount : result;
+	}
+
+	/** Lets the behavior edit a placed block's drop list in place. */
+	public static void blockDrops(DynamicContentDefinition definition, DynamicBlockDrops drops) {
+		invoke(definition, drops.breaker() instanceof ServerPlayer player ? player : null,
+				BlockDropsBehavior.class, null, null, behavior -> {
+					behavior.blockDrops(drops);
+					return null;
+				});
+	}
+
+	/** Whether a placed block about to be removed keeps its contents in its drop; false when it has no opinion or fails. */
+	public static boolean keepContentsWhenMined(DynamicContentDefinition definition, ServerLevel level, BlockPos position,
+			Map<String, String> state) {
+		Boolean keep = invoke(definition, null, KeepContentsBehavior.class, false, false,
+				behavior -> behavior.keepContentsWhenMined(level, position, Map.copyOf(state)));
+		return Boolean.TRUE.equals(keep);
+	}
+
 	public static void entityAttack(DynamicContentDefinition definition, ServerLevel level,
 			DynamicCarrierEntity entity, DynamicEntityState state, Entity target) {
 		invoke(definition, target instanceof ServerPlayer player ? player : null,
