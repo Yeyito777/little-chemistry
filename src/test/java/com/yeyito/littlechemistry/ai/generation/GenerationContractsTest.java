@@ -7,6 +7,15 @@ import static org.junit.jupiter.api.Assertions.*;
 
 final class GenerationContractsTest {
 	@Test
+	void deliveredContractsHaveNoStrayLeadingTabs() {
+		for (GenerationContracts.Contract contract : GenerationContracts.documents()) {
+			contract.content().lines().forEach(line -> assertFalse(line.startsWith("\t"),
+					contract.path() + " has a tab-indented line: " + line));
+		}
+		GenerationContracts.API_INDEX.lines().forEach(line -> assertFalse(line.startsWith("\t"), line));
+	}
+
+	@Test
 	void generalBlockAssemblyGuidanceIsDeliveredOnlyByTheFocusedBlockContract() {
 		String block = contract("reference/contracts/block.md");
 		assertTrue(block.contains("DynamicBlockAssembly"));
