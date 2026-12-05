@@ -13,6 +13,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
@@ -109,6 +110,11 @@ public final class NaturalWorldgen {
 			sweepQueue.clear();
 		});
 		ServerChunkEvents.CHUNK_LOAD.register(NaturalWorldgen::chunkLoaded);
+		// A deletion sweeps only chunks ready to send; a border chunk that was already loaded then gets no load event
+		// when a player later walks up to it, so check it again when it starts ticking.
+		ServerChunkEvents.FULL_CHUNK_STATUS_CHANGE.register((level, chunk, before, after) -> {
+			if (startsTicking(before, after)) chunkLoaded(level, chunk, false);
+		});
 		ServerTickEvents.END_SERVER_TICK.register(NaturalWorldgen::serverTick);
 		NaturalSpawning.register();
 		WorldgenCommands.register();
@@ -220,6 +226,11 @@ public final class NaturalWorldgen {
 		if (block instanceof NaturalCubeBlock cube) return cube.definition() == null;
 		if (block instanceof NaturalPlantBlock plant) return plant.definition() == null;
 		return false;
+	}
+
+	/** Whether a chunk just became visible to players (block ticking), the point it must hold no unbound blocks. */
+	static boolean startsTicking(FullChunkStatus before, FullChunkStatus after) {
+		return !before.isOrAfter(FullChunkStatus.BLOCK_TICKING) && after.isOrAfter(FullChunkStatus.BLOCK_TICKING);
 	}
 
 	private static void chunkLoaded(ServerLevel level, LevelChunk chunk, boolean generated) {
