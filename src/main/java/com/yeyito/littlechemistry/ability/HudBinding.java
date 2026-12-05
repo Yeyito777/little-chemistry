@@ -29,8 +29,20 @@ public record HudBinding(Source source, String argument) {
 	static final Pattern REFERENCE = Pattern.compile("(?:[a-z0-9_]{1,64}:)?" + LOCAL);
 	private static final Pattern PLACEHOLDER = Pattern.compile("\\{([a-z_]+:[a-z0-9_:]+)(?:\\|([0-3]))?}");
 
+	private static final java.util.Map<String, HudBinding> PARSED = new java.util.concurrent.ConcurrentHashMap<>();
+	private static final java.util.Map<String, List<Placeholder>> TEMPLATES = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/** Parses a binding; valid results are cached, since the HUD resolves them every frame. */
 	public static HudBinding parse(String text) {
 		if (text == null) throw new IllegalArgumentException("A HUD binding is required");
+		HudBinding cached = PARSED.get(text);
+		if (cached != null) return cached;
+		HudBinding parsed = parseUncached(text);
+		if (PARSED.size() < 4096) PARSED.put(text, parsed);
+		return parsed;
+	}
+
+	private static HudBinding parseUncached(String text) {
 		int colon = text.indexOf(':');
 		if (colon <= 0) throw new IllegalArgumentException("HUD binding '" + text + "' must look like source:argument");
 		Source source;
@@ -73,14 +85,22 @@ public record HudBinding(Source source, String argument) {
 
 	/** Parses every placeholder; literal text between them is kept by position. Malformed bindings throw. */
 	public static List<Placeholder> placeholders(String template) {
+		if (template == null || template.indexOf('{') < 0) return List.of();
+		List<Placeholder> cached = TEMPLATES.get(template);
+		if (cached != null) return cached;
+		List<Placeholder> found = parsePlaceholders(template);
+		if (TEMPLATES.size() < 4096) TEMPLATES.put(template, found);
+		return found;
+	}
+
+	private static List<Placeholder> parsePlaceholders(String template) {
 		List<Placeholder> found = new ArrayList<>();
-		if (template == null || template.indexOf('{') < 0) return found;
 		Matcher matcher = PLACEHOLDER.matcher(template);
 		while (matcher.find()) {
 			int decimals = matcher.group(2) == null ? -1 : Integer.parseInt(matcher.group(2));
 			found.add(new Placeholder(matcher.start(), matcher.end(), parse(matcher.group(1)), decimals));
 		}
-		return found;
+		return List.copyOf(found);
 	}
 
 	/** Formats a number for a readout: whole numbers plainly, small fractions with one decimal, or fixed decimals. */

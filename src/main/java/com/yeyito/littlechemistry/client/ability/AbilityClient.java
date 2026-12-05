@@ -29,10 +29,10 @@ import java.util.List;
 public final class AbilityClient {
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(LittleChemistry.id("abilities"));
 	public static final KeyMapping[] KEYS = {
-			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.ability_1", InputConstants.KEY_G, CATEGORY)),
-			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.ability_2", InputConstants.KEY_Z, CATEGORY)),
-			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.ability_3", InputConstants.KEY_H, CATEGORY)),
-			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.ability_4", InputConstants.KEY_J, CATEGORY))};
+			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.ability_1", InputConstants.KEY_Z, CATEGORY)),
+			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.ability_2", InputConstants.KEY_H, CATEGORY)),
+			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.ability_3", InputConstants.KEY_J, CATEGORY)),
+			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.ability_4", InputConstants.KEY_K, CATEGORY))};
 	private static final boolean[] SENT = new boolean[KEYS.length];
 	private static List<HudPainter.Piece> pieces = List.of();
 	private static List<HudPainter.AbilitySlot> slots = List.of();

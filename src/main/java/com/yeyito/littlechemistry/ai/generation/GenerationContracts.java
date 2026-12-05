@@ -444,7 +444,7 @@ final class GenerationContracts {
 			```
 
 			Abilities (`DynamicAbility.of(id, name)`; ids `[a-z][a-z0-9_]{0,31}`): `withKey(1..4)` binds one of the four
-			rebindable *Little Chemistry Abilities* keys (defaults G, Z, H, J; players see the letter in the ability bar);
+			rebindable *Little Chemistry Abilities* keys (defaults Z, H, J, K; players see the letter in the ability bar);
 			`withUse()` fires on right-click (ordinary items only, then no `UseAirBehavior`); with neither, behavior fires it
 			with `Abilities.activate(player, definition, id)`. `withCooldown(ticks)`, `withCost(meter, amount)` (all costs
 			must be affordable; paid only when the callback returns true), `withDescription`, `withIcon(texture <= 32x32)`

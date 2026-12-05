@@ -23,7 +23,7 @@ public final class AbilityHudPreview {
 	public static final int GUI_HEIGHT = 240;
 	public static final int SCALE = 2;
 	static final String SAMPLE_OWNER = "this";
-	private static final String[] KEYS = {"", "G", "Z", "H", "J"};
+	private static final String[] KEYS = {"", "Z", "H", "J", "K"};
 
 	private AbilityHudPreview() {
 	}
