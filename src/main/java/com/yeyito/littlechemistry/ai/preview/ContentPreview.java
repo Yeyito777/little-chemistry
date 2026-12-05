@@ -99,6 +99,8 @@ public final class ContentPreview {
 						+ "variant from the north+east angle"));
 			}
 		}
+		sheets.addAll(BlockRulesPreview.write(content, directory));
+		TransportPreview.write(content, directory, sheets);
 		if (content.entity() != null && content.entityModel() != null) {
 			PreviewRenderer.sheet(ContentPreviewMeshes.entity(content.entityModel(), content.entity().width(),
 					content.entity().height()), PreviewRenderer.ENTITY_VIEWS, VIEW_CELL, 2)
@@ -146,6 +148,7 @@ public final class ContentPreview {
 					+ "its exact liquid colour (bottle shapes approximate), effects, and brewing recipes"));
 		}
 		if (content.playerForm() != null) sheets.addAll(PlayerFormPreview.write(content.playerForm(), directory, VIEW_CELL));
+		if (!content.fx().isEmpty()) sheets.addAll(ScreenFxPreview.write(content.fx(), directory));
 		if (content.abilities() != null) {
 			AbilityHudPreview.sheet(content.abilities(), content.texture()).writePng(directory.resolve("hud.png"));
 			sheets.add(new Sheet("hud.png", "the HUD on a 427x240 game screen at 2x (hotbar, hearts, food, crosshair for "

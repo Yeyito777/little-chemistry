@@ -135,6 +135,14 @@ class DynamicScreenSpecTest {
 	}
 
 	@Test
+	void generatedDefinitionsCarryScreensIntoTheCommittedDefinition() throws Exception {
+		DynamicScreenSpec spec = terminal();
+		DynamicContentDefinition definition = com.yeyito.littlechemistry.content.GeneratedDefinitions.check(
+				DynamicContentType.BLOCK, null, "Reactor Terminal", block(spec, SCREEN_BEHAVIOR), List.of());
+		assertEquals(spec, definition.screens());
+	}
+
+	@Test
 	void entityDisplayStateDecodes() {
 		String encoded = "heat\u0002412\u0001mode\u0002idle";
 		assertEquals("412", ScreenServer.decodeState(encoded, "heat"));
@@ -229,7 +237,7 @@ class DynamicScreenSpecTest {
 				DynamicBehaviorSource.completeLegacySource(null), null, List.of(), null, null, null,
 				DynamicItemVisuals.NONE, null, null, null,
 				com.yeyito.littlechemistry.content.DynamicItemComponents.NONE, null, List.of(), null, null, null, null,
-				null, screens);
+				null, null, null, null, screens);
 	}
 
 	private static DynamicWorkstationSpec workstation(DynamicWidget... widgets) {

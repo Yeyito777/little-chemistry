@@ -54,7 +54,22 @@ public final class ContentGenerationAgent {
 			The job is not finished: `verify` has not succeeded yet (or you stopped before calling it). Continue the same \
 			job in this workspace, repair whatever remains, and call `verify` until it succeeds.""";
 
+	/** Times a result that passed {@code verify} but would not commit goes back to the model before the job fails. */
+	static final int MAX_COMMIT_REPAIRS = 2;
+	static final String COMMIT_REJECTED = """
+			`verify` succeeded, but the game could not add the staged result to the world: %s
+			Nothing was added. Fix this in the same workspace and call `verify` again until it succeeds.""";
+
+	private final java.util.function.Consumer<String> notice;
+
 	public ContentGenerationAgent() {
+		this(null);
+	}
+
+	/** {@code notice} hears plain-language progress meant for the requesting players (any thread). */
+	public ContentGenerationAgent(java.util.function.Consumer<String> notice) {
+		this.notice = notice == null ? message -> {
+		} : notice;
 	}
 
 	public GeneratedContentSpec generate(DynamicContentType type, DynamicArmorSlot requestedArmorSlot,
@@ -114,9 +129,29 @@ public final class ContentGenerationAgent {
 						return new ExocortexAgent.ToolOutput(PRETTY.toJson(result.output()), !ok);
 					}).timeLimit(ExocortexAgent.jobTimeLimit());
 			try {
-				ExocortexAgent.Result result = agent.run(request.userPrompt(initialReferences),
-						() -> staged.get() != null || rejected.get() != null, FOLLOW_UP, MAX_FOLLOW_UPS);
+				java.util.function.BooleanSupplier finished = () -> staged.get() != null || rejected.get() != null;
+				ExocortexAgent.Result result = agent.run(request.userPrompt(initialReferences), finished, FOLLOW_UP,
+						MAX_FOLLOW_UPS);
 				LOGGER.info("Generation conversation {} finished after {} turn(s)", result.conversationId(), result.turns());
+				// Safety net: verify builds what commit builds, but the live catalog may have moved since (slots taken).
+				// A result the game would refuse goes back to the same conversation instead of ending the job empty.
+				for (int repair = 1; ; repair++) {
+					WorkspaceGenerationVerifier.VerifiedGeneration candidate = staged.get();
+					if (candidate == null) break;
+					String problem = commitProblem(candidate);
+					if (problem == null) break;
+					synchronized (staged) {
+						if (staged.compareAndSet(candidate, null)) GenerationWorkspace.discardPending(candidate.content());
+					}
+					LOGGER.warn("Generation conversation {}: verified result would not commit ({}): {}",
+							result.conversationId(), repair <= MAX_COMMIT_REPAIRS ? "sent back" : "giving up", problem);
+					if (repair > MAX_COMMIT_REPAIRS) {
+						throw new IOException("The result passed verification but the game could not add it: " + problem);
+					}
+					notice.accept("The result failed a final check (" + problem + "); the AI is fixing it.");
+					result = agent.resume(result.conversationId(), COMMIT_REJECTED.formatted(problem), finished,
+							FOLLOW_UP, MAX_FOLLOW_UPS);
+				}
 				WorkspaceGenerationVerifier.VerifiedGeneration verified = staged.get();
 				if (verified != null) {
 					ConversationLedger.record(workspace.worldRoot(), DynamicContentManager.normalizeIdentifier(
@@ -134,6 +169,34 @@ public final class ContentGenerationAgent {
 			return staged.get();
 		}
 	}
+
+	/**
+	 * What the server-thread commit would reject in this verified result right now, or null. Runs the commit's own check
+	 * on the server thread against the live catalog; when no server answers it defers to the commit.
+	 */
+	private static String commitProblem(WorkspaceGenerationVerifier.VerifiedGeneration verified)
+			throws InterruptedException {
+		DynamicContentManager manager = DynamicContentManager.active();
+		if (manager == null || manager.server() == null) return null;
+		java.util.concurrent.CompletableFuture<String> answer = new java.util.concurrent.CompletableFuture<>();
+		try {
+			manager.server().execute(() -> {
+				try {
+					answer.complete(manager.commitProblem(verified.type(), verified.armorSlot(), verified.displayName(),
+							verified.content()));
+				} catch (Throwable failure) {
+					answer.completeExceptionally(failure);
+				}
+			});
+			return answer.get(COMMIT_CHECK_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
+		} catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException
+				| java.util.concurrent.RejectedExecutionException unavailable) {
+			LOGGER.warn("Could not pre-check the commit of {}: {}", verified.displayName(), unavailable.toString());
+			return null;
+		}
+	}
+
+	private static final long COMMIT_CHECK_SECONDS = 60;
 
 	private static String title(GenerationRequest request) {
 		if (!request.flexible()) return "Create " + request.fixedDisplayName();
