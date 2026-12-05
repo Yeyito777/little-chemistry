@@ -51,7 +51,10 @@ conversation runs in the job's workspace directory with Claude Code's own `Bash`
 written into the workspace as PNGs (with enlarged copies), the model may paint its own textures as PNGs, and `preview`
 renders the content headlessly (icon, block from four angles, entity and worn armor from front/side/back/three-quarter)
 into `preview/*.png` for it to look at before `verify`. A dropped connection or daemon restart is resumed through the
-app session.
+app session. The conversation's tools run in Exocortex's app sandbox: writes only inside the job workspace (`reference/`,
+`existing/` and `request.json` stay read-only), no network, and `~/.ssh`-style secrets hidden, because prompts carry
+player-chosen text such as renamed ingredients. Exocortex older than Dec 3 2026 ignores the sandbox;
+`-Dlittlechemistry.generationSandbox=false` turns it off on a host that cannot run one (no `bwrap`).
 
 ## Live features
 

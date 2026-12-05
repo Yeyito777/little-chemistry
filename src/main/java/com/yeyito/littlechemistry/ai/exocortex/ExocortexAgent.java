@@ -166,12 +166,39 @@ public final class ExocortexAgent {
 		tools.add("builtin", builtin);
 		tools.add("app", options.appTools() == null ? new JsonArray() : options.appTools());
 		create.add("tools", tools);
+		// -Dlittlechemistry.generationSandbox=false runs the tools unconfined (a host without bubblewrap/Seatbelt).
+		if (options.workingDirectory() != null && options.builtinTools().contains("bash")
+				&& !"false".equalsIgnoreCase(System.getProperty("littlechemistry.generationSandbox"))) {
+			create.add("sandbox", jobSandbox());
+		}
 		JsonObject answer = await(connection.request(create), 30);
 		if (!"conversation_created".equals(ExocortexConnection.string(answer, "type"))) {
 			throw new IOException("Exocortex could not create the conversation: "
 					+ ExocortexConnection.string(answer, "message"));
 		}
 		return ExocortexConnection.string(answer, "convId");
+	}
+
+	/**
+	 * Exocortex's tool sandbox for a job workspace: the model's shell and file tools write only inside it, the engine's
+	 * inputs stay read-only, and there is no network. Prompts carry player-chosen text (anvil names reach recipe
+	 * context), so the model's tools must not be able to change or exfiltrate anything on the host.
+	 */
+	static JsonObject jobSandbox() {
+		JsonObject sandbox = new JsonObject();
+		JsonArray readOnly = new JsonArray();
+		for (String path : List.of("reference", "existing", ".existing-sourcepath", "request.json")) readOnly.add(path);
+		sandbox.add("readOnly", readOnly);
+		JsonArray hidden = new JsonArray();
+		String home = System.getProperty("user.home");
+		if (home != null && !home.isBlank()) {
+			for (String secret : List.of(".ssh", ".gnupg", ".aws", ".config/gcloud", ".netrc")) {
+				hidden.add(Path.of(home, secret).toString());
+			}
+		}
+		sandbox.add("hidden", hidden);
+		sandbox.addProperty("network", false);
+		return sandbox;
 	}
 
 	/** Sends one prompt and waits for its turn result, reconnecting and re-sending (idempotently) if the link drops. */

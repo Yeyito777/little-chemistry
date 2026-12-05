@@ -24,7 +24,8 @@ final class GenerationContracts {
 			`GeneratedBehaviorImpl` has no `package` line (up to 262144 chars). Shared code goes in `helpers/<id>/` (package
 			`helpers.<id>`); import your own or an ingredient's (`existing/helpers/`) and it ships with you. Descriptions: at
 			most 200 chars, say how to use it. Texture IDs: `[a-z][a-z0-9_]{0,31}`. `verify` lists every problem at once.
-			Decompile with `class_source` (names in `reference/classes/INDEX.txt`) instead of guessing. 26.3 changes:
+			Decompile with `class_source` (names in `reference/classes/INDEX.txt`) instead of guessing. Keep scratch files in
+			`.littlechemistry/`: tools may write only inside this workspace. 26.3 changes:
 
 			| Older | 26.3 |
 			|---|---|
@@ -422,8 +423,9 @@ final class GenerationContracts {
 			`live.client()`: `onTick`, `onKeyPress(key, …)`/`isKeyDown(key)` with SDL scancodes from
 			`com.mojang.blaze3d.platform.InputConstants.KEY_*` (26.3 uses SDL, never GLFW codes), and
 			`hud((GuiGraphicsExtractor graphics, DeltaTracker delta) -> …)`. Guard client registrations with
-			`if (live.isClient())` and keep client-only types (`net.minecraft.client.*`) inside those branches or in separate
-			nested classes so a dedicated server never loads them. Helpers for this content: `is(stack)`, `createStack(n)`,
+			`if (live.isClient())`. A dedicated server has no client classes (`net.minecraft.client.*`, `com.mojang.blaze3d.*`)
+			yet loads `GeneratedBehaviorImpl`, so call client code from that branch into a nested class (`static final class
+			Client { static void register(Live live) {…} }`); its code, signatures, and lambdas may use client types freely. Helpers for this content: `is(stack)`, `createStack(n)`,
 			`isWearing(entity)`, `isHolding(entity)`, `isPlacedAt(level, pos)`, `name()`, `contentId()`, `log(message)`.
 
 			Exact `Live`, `Hook`, `HookCall`, and `ClientLive` signatures end this file. Read the exact Minecraft method you
