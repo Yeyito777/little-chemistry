@@ -20,9 +20,13 @@ public record DynamicBlockModel(
 		List<DynamicBlockModelElement> elements,
 		DynamicBlockRig rig
 ) {
-	public static final int MAX_TEXTURES = 32;
-	/** Elements render every frame through the block-entity renderer, so this bounds per-block vertex cost. */
-	public static final int MAX_ELEMENTS = 128;
+	/** State variants ({@code <id>_active}, {@code _open}, ...) are textures too; the shared pixel budget is the real bound. */
+	public static final int MAX_TEXTURES = 64;
+	/**
+	 * Elements render every frame through the block-entity renderer from a mesh cached per model, so this bounds
+	 * per-block vertex cost: 256 replayed elements cost about what 64 did before the cache.
+	 */
+	public static final int MAX_ELEMENTS = 256;
 
 	public DynamicBlockModel {
 		textures = List.copyOf(textures);

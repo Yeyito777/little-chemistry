@@ -17,6 +17,7 @@ import com.yeyito.littlechemistry.content.DynamicContentManager;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
 import com.yeyito.littlechemistry.content.DynamicContentType;
 import com.yeyito.littlechemistry.content.DynamicEntityDrop;
+import com.yeyito.littlechemistry.content.DynamicVehicleFuel;
 import com.yeyito.littlechemistry.content.DynamicParticleDefinition;
 import com.yeyito.littlechemistry.content.DynamicParticleFrame;
 import com.yeyito.littlechemistry.content.DynamicTextureAsset;
@@ -507,7 +508,9 @@ final class WorkspaceGenerationVerifier {
 		if (generated.itemVisuals().heldModel() != null) {
 			validateModelTextures(List.of(generated.itemVisuals().heldModel().skin()));
 		}
-		if (generated.entity() != null) validateEntityRegistries(generated);
+		if (generated.entity() != null) {
+			validateEntityRegistries(generated, DynamicContentManager.normalizeIdentifier(selection.displayName()));
+		}
 		for (DynamicParticleDefinition particle : generated.customParticles()) {
 			for (DynamicParticleFrame frame : particle.frames()) {
 				String actual = DynamicTextureAsset.sha256(frame.texture().renderPng());
@@ -534,6 +537,9 @@ final class WorkspaceGenerationVerifier {
 		else if (usesFluidCallbacks(behaviorSource)) {
 			throw new IllegalArgumentException("Fluid callbacks apply only to a bucket with a DynamicFluidSpec");
 		}
+		List<String> componentProblems = com.yeyito.littlechemistry.content.DynamicItemComponentsCheck.problems(
+				selection.type(), generated);
+		if (!componentProblems.isEmpty()) throw new IllegalArgumentException(String.join("; ", componentProblems));
 	}
 
 	private static boolean usesFluidCallbacks(String behaviorSource) {
@@ -712,7 +718,7 @@ final class WorkspaceGenerationVerifier {
 		}
 	}
 
-	private static void validateEntityRegistries(GeneratedContentSpec generated) {
+	private static void validateEntityRegistries(GeneratedContentSpec generated, String ownName) {
 		boolean vehicleCallback = DynamicBehaviorSource.capabilities(generated.behaviorSource())
 				.contains(DynamicBehaviorCapability.VEHICLE_TICK);
 		if (vehicleCallback && generated.entity().vehicle() == null) {
@@ -721,7 +727,13 @@ final class WorkspaceGenerationVerifier {
 		var vehicle = generated.entity().vehicle();
 		if (vehicle != null && vehicle.fuel() != null) {
 			for (var item : vehicle.fuel().items().keySet()) {
-				if (!BuiltInRegistries.ITEM.containsKey(item)) {
+				if (DynamicVehicleFuel.generated(item)) {
+					if (!item.getPath().equals(ownName) && DynamicContentCatalog.find(item) == null) {
+						throw new IllegalArgumentException("Unknown generated vehicle fuel: " + item
+								+ " (use little_chemistry:<name> of existing generated content)");
+					}
+				} else if (!BuiltInRegistries.ITEM.containsKey(item)
+						|| DynamicContentObjects.isCarrierItem(BuiltInRegistries.ITEM.getValue(item))) {
 					throw new IllegalArgumentException("Unknown vehicle fuel item: " + item);
 				}
 			}
@@ -733,8 +745,15 @@ final class WorkspaceGenerationVerifier {
 			}
 		}
 		for (DynamicEntityDrop drop : generated.entity().drops()) {
+			if (drop.generated()) {
+				if (!drop.item().getPath().equals(ownName) && DynamicContentCatalog.find(drop.item()) == null) {
+					throw new IllegalArgumentException("Unknown generated entity drop: " + drop.item()
+							+ " (use little_chemistry:<name> of existing generated content, or this entity's own id)");
+				}
+				continue;
+			}
 			var item = BuiltInRegistries.ITEM.getOptional(drop.item()).orElse(null);
-			if (item == null) {
+			if (item == null || item == net.minecraft.world.item.Items.AIR) {
 				throw new IllegalArgumentException("Unknown generated entity drop item: " + drop.item());
 			}
 			if (DynamicContentObjects.isCarrierItem(item)) {
@@ -759,7 +778,7 @@ final class WorkspaceGenerationVerifier {
 	private static boolean allows(DynamicContentType type, DynamicBehaviorCapability capability) {
 		if (capability == DynamicBehaviorCapability.LIVE) return true;
 		boolean entity = switch (capability) {
-			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_ATTACK, ENTITY_DEATH,
+			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_ATTACK, ENTITY_DEATH, ENTITY_GOALS,
 					VEHICLE_TICK -> true;
 			default -> false;
 		};
@@ -773,7 +792,7 @@ final class WorkspaceGenerationVerifier {
 		if (type == DynamicContentType.BLOCK) return true;
 		return switch (capability) {
 			case USE_AIR, USE_ON_BLOCK, INTERACT_LIVING_ENTITY, INVENTORY_TICK, POST_HURT_ENEMY,
-					MINE_BLOCK, FINISH_USING, CRAFTED, PROJECTILE_CREATED, PROJECTILE_IMPACT,
+					MINE_BLOCK, FINISH_USING, ITEM_USE_TICK, ITEM_RELEASE, CRAFTED, PROJECTILE_CREATED, PROJECTILE_IMPACT,
 					PROJECTILE_WEAPON_RELEASE, PROJECTILE_WEAPON_USE_TICK -> true;
 			default -> false;
 		};

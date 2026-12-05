@@ -9,12 +9,17 @@ import java.util.PriorityQueue;
  * Reservations represent the maximum possible live lifetime rather than just one tick's burst.
  */
 final class DynamicParticleEmissionBudget {
-	static final int MAX_LIVE_PER_DEFINITION = 64;
-	static final int MAX_LIVE_PER_LEVEL = 512;
-	static final int MAX_PARTICLES_PER_TICK_PER_DEFINITION = 32;
-	static final int MAX_PARTICLES_PER_TICK_PER_LEVEL = 128;
-	static final int MAX_CALLS_PER_TICK_PER_DEFINITION = 8;
-	static final int MAX_CALLS_PER_TICK_PER_LEVEL = 32;
+	/*
+	 * One definition is shared by every copy of it (a herd of mobs, a fleet of vehicles), so its budget must cover
+	 * many emitters at once. Each call is one packet per nearby player whatever its count; the live caps bound what
+	 * clients draw, far below the particle engine's own per-type limit of 16384.
+	 */
+	static final int MAX_LIVE_PER_DEFINITION = 512;
+	static final int MAX_LIVE_PER_LEVEL = 2048;
+	static final int MAX_PARTICLES_PER_TICK_PER_DEFINITION = 64;
+	static final int MAX_PARTICLES_PER_TICK_PER_LEVEL = 256;
+	static final int MAX_CALLS_PER_TICK_PER_DEFINITION = 32;
+	static final int MAX_CALLS_PER_TICK_PER_LEVEL = 128;
 
 	private final PriorityQueue<Reservation> reservations = new PriorityQueue<>(
 			java.util.Comparator.comparingLong(Reservation::expiresAt));

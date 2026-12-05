@@ -20,6 +20,9 @@ public final class DynamicBlockRenderState extends BlockEntityRenderState {
 	boolean fenceEast;
 	boolean fenceSouth;
 	boolean fenceWest;
+	DynamicBlockMeshes.Mesh mesh;
+	/** Model-space sides hidden behind solid neighbours, a bit per face ordinal. */
+	int hiddenSides;
 	final int[] faceLightCoords = new int[Direction.values().length];
 	/** Set when this cell draws its block's (or assembly's) moving parts this frame. */
 	DynamicBlockRigs.Model rig;

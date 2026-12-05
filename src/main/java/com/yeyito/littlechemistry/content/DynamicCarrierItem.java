@@ -137,6 +137,11 @@ public final class DynamicCarrierItem extends Item implements DynamicItemCarrier
 				return InteractionResult.CONSUME;
 			}
 		}
+		if (definition != null && stack.has(DynamicContentObjects.USE)) {
+			// Hold-to-use: both sides start using so the animation, slowdown, and release reach the server.
+			player.startUsingItem(hand);
+			return InteractionResult.CONSUME;
+		}
 		if (definition != null && DynamicBehaviorSource.supports(
 				definition.behaviorSource(), DynamicBehaviorCapability.USE_AIR)) {
 			if (level.isClientSide()) return InteractionResult.SUCCESS;
@@ -222,6 +227,61 @@ public final class DynamicCarrierItem extends Item implements DynamicItemCarrier
 			return DynamicBehaviorRegistry.finishUsing(definition, serverLevel, consumer, original, result);
 		}
 		return result;
+	}
+
+	@Override
+	public net.minecraft.world.item.ItemUseAnimation getUseAnimation(ItemStack stack) {
+		DynamicItemUse use = stack.get(DynamicContentObjects.USE);
+		return use != null ? use.animation() : super.getUseAnimation(stack);
+	}
+
+	@Override
+	public int getUseDuration(ItemStack stack, LivingEntity user) {
+		DynamicItemUse use = stack.get(DynamicContentObjects.USE);
+		return use != null ? use.ticks() : super.getUseDuration(stack, user);
+	}
+
+	@Override
+	public void onUseTick(Level level, LivingEntity user, ItemStack stack, int ticksRemaining) {
+		super.onUseTick(level, user, stack, ticksRemaining);
+		DynamicItemUse use = stack.get(DynamicContentObjects.USE);
+		if (use == null || !(level instanceof ServerLevel serverLevel)) return;
+		DynamicContentDefinition definition = DynamicContentObjects.definition(stack);
+		if (definition == null) return;
+		com.yeyito.littlechemistry.behavior.DynamicBehaviorRegistry.itemUseTick(definition,
+				new com.yeyito.littlechemistry.behavior.DynamicItemUsingContext(serverLevel, user, stack, definition,
+						Math.max(0, use.ticks() - ticksRemaining)));
+	}
+
+	@Override
+	public boolean releaseUsing(ItemStack stack, Level level, LivingEntity user, int ticksRemaining) {
+		DynamicItemUse use = stack.get(DynamicContentObjects.USE);
+		if (use == null) return super.releaseUsing(stack, level, user, ticksRemaining);
+		DynamicContentDefinition definition = DynamicContentObjects.definition(stack);
+		if (definition != null && level instanceof ServerLevel serverLevel) {
+			com.yeyito.littlechemistry.behavior.DynamicBehaviorRegistry.itemReleased(definition,
+					new com.yeyito.littlechemistry.behavior.DynamicItemUsingContext(serverLevel, user, stack, definition,
+							Math.max(0, use.ticks() - ticksRemaining)));
+		}
+		return true;
+	}
+
+	@Override
+	public boolean isBarVisible(ItemStack stack) {
+		DynamicItemBar bar = stack.get(DynamicContentObjects.ITEM_BAR);
+		return bar != null ? bar.visible(stack) : super.isBarVisible(stack);
+	}
+
+	@Override
+	public int getBarWidth(ItemStack stack) {
+		DynamicItemBar bar = stack.get(DynamicContentObjects.ITEM_BAR);
+		return bar != null ? bar.width(stack) : super.getBarWidth(stack);
+	}
+
+	@Override
+	public int getBarColor(ItemStack stack) {
+		DynamicItemBar bar = stack.get(DynamicContentObjects.ITEM_BAR);
+		return bar != null ? bar.color(stack) : super.getBarColor(stack);
 	}
 
 	@Override

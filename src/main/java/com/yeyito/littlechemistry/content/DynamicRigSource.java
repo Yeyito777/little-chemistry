@@ -62,10 +62,12 @@ public enum DynamicRigSource {
 	/** Placed block: a fixed 0..1 value from its position, to desynchronize identical blocks. */
 	SEED,
 	/** Placed block: 1 while its visual state is {@code open} (a storage block someone is viewing). */
-	OPENED;
+	OPENED,
+	/** Entity: 1 while the mob is fighting (vanilla's aggressive flag, set while chasing a target), else 0. */
+	AGGRESSIVE;
 
 	public static final int COUNT = values().length;
-	public static final Set<DynamicRigSource> ENTITY = EnumSet.range(TIME, HEAD_PITCH);
+	public static final Set<DynamicRigSource> ENTITY = entitySources();
 	/** What a worn piece can see from the wearer's render state. */
 	public static final Set<DynamicRigSource> ARMOR = EnumSet.of(TIME, WALK, WALK_AMOUNT, IDLE, IN_WATER, ATTACK, HURT,
 			HEAD_YAW, HEAD_PITCH, SNEAKING, GLIDING);
@@ -82,6 +84,13 @@ public enum DynamicRigSource {
 	/** Block rigs, the only source sets with {@link #POWERED}, additionally expose {@code spin.<state>} slots. */
 	public static boolean integrates(Set<DynamicRigSource> allowed) {
 		return allowed.contains(POWERED);
+	}
+
+	private static Set<DynamicRigSource> entitySources() {
+		EnumSet<DynamicRigSource> sources = EnumSet.range(TIME, HEAD_PITCH);
+		sources.add(DAY_TIME);
+		sources.add(AGGRESSIVE);
+		return sources;
 	}
 
 	public String serializedName() {
