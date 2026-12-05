@@ -141,7 +141,8 @@ final class GenerationContracts {
 			with `level.setBlock(pos, state.setValue(DynamicCarrierBlock.LIGHT_LEVEL, n), 3)`. A block whose every side is fully
 			covered by opaque faces blocks light and casts shadows like stone; see-through pixels or gaps let light through.
 			`blastResistance` -1 means stone's 6 (wood 3, glass 0.3, obsidian 1200); `climbable` makes it a ladder, vine, or
-			scaffold for bodies inside it, so give it a non-full collision. `BlockTickBehavior.blockTick` runs every server tick
+			scaffold for bodies inside it, so give it a non-full collision. Blocks with a non-full collision placed in water stay
+			waterlogged like stairs or chests. `BlockTickBehavior.blockTick` runs every server tick
 			per placed block, like a hopper or furnace (return early when idle); scheduled and random ticks remain for slower work.
 			""");
 

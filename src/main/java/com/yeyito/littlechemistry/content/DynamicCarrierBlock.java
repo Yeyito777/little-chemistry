@@ -37,7 +37,11 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -54,7 +58,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.List;
 
-public final class DynamicCarrierBlock extends Block implements EntityBlock {
+public final class DynamicCarrierBlock extends Block implements EntityBlock, SimpleWaterloggedBlock {
 	public static final IntegerProperty LIGHT_LEVEL = IntegerProperty.create("light_level", 0, 15);
 	public static final IntegerProperty ASSEMBLY_VARIANT = IntegerProperty.create(
 			"assembly_variant", 0, DynamicBlockAssembly.MAX_VARIANTS - 1);
@@ -62,6 +66,7 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 	public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 	/** Fully covered by opaque faces: blocks light like stone. Otherwise light passes like glass. */
 	public static final BooleanProperty OPAQUE = BooleanProperty.create("opaque");
+	public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
 
 	public DynamicCarrierBlock(Properties properties) {
 		super(properties);
@@ -70,12 +75,32 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 				.setValue(ASSEMBLY_VARIANT, 0)
 				.setValue(MATERIAL, DynamicMaterial.STONE)
 				.setValue(FACING, Direction.NORTH)
-				.setValue(OPAQUE, false));
+				.setValue(OPAQUE, false)
+				.setValue(WATERLOGGED, false));
 	}
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(LIGHT_LEVEL, ASSEMBLY_VARIANT, MATERIAL, FACING, OPAQUE);
+		builder.add(LIGHT_LEVEL, ASSEMBLY_VARIANT, MATERIAL, FACING, OPAQUE, WATERLOGGED);
+	}
+
+	/** Water fills the rest of a waterlogged generated block's cell, like stairs, fences, or chests underwater. */
+	@Override
+	protected FluidState getFluidState(BlockState state) {
+		return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(state);
+	}
+
+	/** Blocks whose collision is not a full cube hold water; full cubes displace it like stone or glass. */
+	@Override
+	public boolean canPlaceLiquid(LivingEntity user, BlockGetter level, BlockPos position, BlockState state, Fluid fluid) {
+		return waterloggable(definition(level, position), state, level, position)
+				&& SimpleWaterloggedBlock.super.canPlaceLiquid(user, level, position, state, fluid);
+	}
+
+	static boolean waterloggable(DynamicContentDefinition definition, BlockState state, BlockGetter level,
+			BlockPos position) {
+		if (definition == null || definition.block() == null || state.getValue(OPAQUE)) return false;
+		return !Block.isShapeFullBlock(collisionShape(definition, state, level, position));
 	}
 
 	/**
@@ -84,7 +109,7 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 	 */
 	@Override
 	protected int getLightDampening(BlockState state) {
-		return state.getValue(OPAQUE) ? 15 : 0;
+		return state.getValue(OPAQUE) ? 15 : state.getValue(WATERLOGGED) ? 1 : 0;
 	}
 
 	@Override
@@ -686,6 +711,9 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 	protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks,
 			BlockPos position, Direction directionToNeighbour, BlockPos neighbourPosition,
 			BlockState neighbourState, RandomSource random) {
+		if (state.getValue(WATERLOGGED)) {
+			ticks.scheduleTick(position, Fluids.WATER, Fluids.WATER.getTickDelay(level));
+		}
 		if (directionToNeighbour == Direction.DOWN && !canSurvive(state, level, position)) {
 			return Blocks.AIR.defaultBlockState();
 		}
