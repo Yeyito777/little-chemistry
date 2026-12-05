@@ -1232,12 +1232,8 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 	@Override
 	protected void loadAdditional(ValueInput input) {
 		super.loadAdditional(input);
-		Identifier previousContent = contentId;
+		RenderData previousLook = level != null && level.isClientSide() ? renderData() : null;
 		contentId = input.read("content_id", Identifier.CODEC).orElse(null);
-		// Fluid beside a generated block meshes against its content; re-mesh when the client learns a different one.
-		if (level != null && level.isClientSide() && !java.util.Objects.equals(previousContent, contentId)) {
-			level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-		}
 		assemblyOffset = new BlockPos(
 				input.read("assembly_x", Codec.INT).orElse(0),
 				input.read("assembly_y", Codec.INT).orElse(0),
@@ -1276,6 +1272,28 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		currentRecipe = null;
 		recipeStatus = WorkstationRecipeStatus.NONE;
 		recipeDirty = true;
+		// The chunk mesh holds this block's look (and fluid beside it meshes against its content): re-mesh when the
+		// client learns a different content, visual state, assembly cell or set of connected faces.
+		if (previousLook != null && !previousLook.equals(renderData())) {
+			level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+		}
+	}
+
+	/**
+	 * What the chunk mesher needs to draw this cell, captured on the client thread when a section is queued for
+	 * meshing (Fabric's block-getter render data): meshing threads must not read the live maps.
+	 */
+	public record RenderData(@Nullable Identifier contentId, @Nullable String visualState, BlockPos assemblyOffset,
+			int links) {
+	}
+
+	public RenderData renderData() {
+		return new RenderData(contentId, visualState(), assemblyOffset, transport.links());
+	}
+
+	@Override
+	public @Nullable Object getRenderData() {
+		return renderData();
 	}
 
 	@Override

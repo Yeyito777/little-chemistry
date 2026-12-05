@@ -153,7 +153,6 @@ public final class DynamicContentObjects {
 						.setId(blockKey)
 						.strength(1.5F, 6.0F)
 						.randomTicks()
-						.noOcclusion()
 						.dynamicShape()
 						.lightLevel(state -> state.getValue(DynamicCarrierBlock.LIGHT_LEVEL)))
 		);
