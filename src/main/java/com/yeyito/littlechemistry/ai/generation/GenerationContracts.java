@@ -27,7 +27,8 @@ final class GenerationContracts {
 			`helpers.<id>`); import your own or an ingredient's (`existing/helpers/`) and it ships with you. Descriptions: at
 			most 200 chars, say how to use it. Texture IDs: `[a-z][a-z0-9_]{0,31}`. `verify` lists every problem at once.
 			Decompile with `class_source` (names in `reference/classes/INDEX.txt`) instead of guessing. Keep scratch files in
-			`.littlechemistry/`: tools may write only inside this workspace. 26.3 changes:
+			`.littlechemistry/`: tools may write only inside this workspace. Use private game members directly. 26.3
+			changes:
 
 			| Older | 26.3 |
 			|---|---|
@@ -156,18 +157,21 @@ final class GenerationContracts {
 			Do not describe a machine or crafting bench as functional unless the result kind is `workstation` and that contract
 			is implemented.
 
-				Placed callbacks may use `DynamicPlacedBlockUseContext.persistentState()`. Setting state key `visual` to `foo`
-				selects an authored model texture named `<baseTextureId>_foo`, with base fallback. Do not promise opening, processing,
-				or a visual transition unless native capability, state mutation, and matching model variants implement it. When the
-				intended object occupies multiple cells or changes physical shape, use an optional `DynamicBlockAssembly`: every named
-				variant reserves the same face-connected footprint and supplies cell-local rendered cuboids whose `collision` flags are
-				also the live collision shape. The engine places/removes the footprint atomically; state key `geometry` selects its named
-				physical variant, independently of the texture-only `visual` state.
-				Read the three assembly record sources before authoring one; this is a general geometry option, not a door preset.
-				An assembly requires `shape` CUSTOM and `directional` true.
-				Custom models take up to 256 elements and 64 textures. `GeneratedContentApi.rotate(element, ox, oy, oz, x, y, z)`
-				rotates an element by any degrees about an origin like a vanilla element (collision keeps the unrotated box).
-				Parts that move (spin, open, sway, bob, slide): `reference/contracts/block-rig.md`.
+			Placed callbacks may use `DynamicPlacedBlockUseContext.persistentState()` (up to 256 keys, 8192 characters per
+			value, 32768 in all; a write past that throws with the numbers). `BlockDropsBehavior.blockDrops` edits the drop list
+			from the block's state when it breaks, and `KeepContentsBehavior` keeps its items and state in the dropped block
+			item, shulker-box style. Setting state key `visual` to `foo`
+			selects an authored model texture named `<baseTextureId>_foo`, with base fallback. Do not promise opening, processing,
+			or a visual transition unless native capability, state mutation, and matching model variants implement it. When the
+			intended object occupies multiple cells or changes physical shape, use an optional `DynamicBlockAssembly`: every named
+			variant reserves the same face-connected footprint and supplies cell-local rendered cuboids whose `collision` flags are
+			also the live collision shape. The engine places/removes the footprint atomically; state key `geometry` selects its named
+			physical variant, independently of the texture-only `visual` state.
+			Read the three assembly record sources before authoring one; this is a general geometry option, not a door preset.
+			An assembly requires `shape` CUSTOM and `directional` true.
+			Custom models take up to 256 elements and 64 textures. `GeneratedContentApi.rotate(element, ox, oy, oz, x, y, z)`
+			rotates an element by any degrees about an origin like a vanilla element (collision keeps the unrotated box).
+			Parts that move (spin, open, sway, bob, slide): `reference/contracts/block-rig.md`.
 
 			Redstone, light, and physical traits are native; do not hook the carrier block for them. `redstonePower` (weak, every
 			side, like a redstone block), `comparatorPower`, and `lightLevel` are placement defaults. At runtime
@@ -261,7 +265,8 @@ final class GenerationContracts {
 			an ordinary held item that merely manipulates a pre-existing entity. Define dimensions, movement/disposition, a
 			complete `DynamicEntityModel`, and actual interaction/lifecycle behavior such as mounting where the concept requires it.
 			One behavior instance serves every entity: keep per-entity state in `DynamicEntityState`, and declare only static
-			final primitive/String constants as fields.
+			final primitive/String constants as fields. `EntityDamageBehavior.entityDamage` returns the damage actually taken:
+			resist, amplify, or return 0 to ignore a hit (or handle it yourself, e.g. drop parts, `discard()`, return 0).
 
 			Mobs start with default goals (float, melee, wander, look at players, look around; targets: retaliate, hunt
 			players for hostiles). `EntityGoalsBehavior.entityGoals(DynamicEntityGoals goals)` reshapes them on every spawn
@@ -344,10 +349,10 @@ final class GenerationContracts {
 			bench. Attach it through `GeneratedContentBuilder.workstation(...)`. Define at least one recipe-input slot, exactly one
 			primary `OUTPUT`, and a `DynamicWorkstationUi` with exactly one `MAKE_RECIPE` button. Slot `emptySlotIcon` values are
 			GUI-atlas sprite IDs such as `minecraft:container/slot/lapis_lazuli` from
-				`reference/vanilla/GUI_SPRITES.txt`, or null when none fits.
-				Use `DynamicWorkstationSlot`'s shorter constructor for ordinary slots: input/fuel/catalyst items remain extractable,
-				outputs reject insertion, and the engine's temporary invention lock still freezes the relevant recipe slots. Choose the
-				full boolean constructor only for an intentional permanent slot rule, never to imitate processing lock behavior.
+			`reference/vanilla/GUI_SPRITES.txt`, or null when none fits.
+			Use `DynamicWorkstationSlot`'s shorter constructor for ordinary slots: input/fuel/catalyst items remain extractable,
+			outputs reject insertion, and the engine's temporary invention lock still freezes the relevant recipe slots. Choose the
+			full boolean constructor only for an intentional permanent slot rule, never to imitate processing lock behavior.
 
 			Implement deterministic capture/ingredient use in `WorkstationBehavior.createWorkstationRecipe` and placement-local
 			processing, progress, fuel, and state in `WorkstationTickBehavior.workstationTick`; the behavior entry implements both.
@@ -366,32 +371,32 @@ final class GenerationContracts {
 
 			Author a visibly distinct `<baseTextureId>_active` model texture. The engine selects `active` while inventory or
 			processing is present; behavior may use `DynamicWorkstationContext.state()` for additional synchronized state. The engine
-				already supplies persistent inventory, the generic screen, recipe locking/cache and transactions, opening, automation,
-				and the `AI Workstation` tooltip marker—use those native capabilities rather than imitating them. Comparators read its
-				fullness; `context.state()` drives redstone like any block (`reference/contracts/block.md`). A workstation whose
-				footprint or collision truly changes may also use the general `DynamicBlockAssembly`; inspect its three record sources.
-				Moving parts: `reference/contracts/block-rig.md`.
+			already supplies persistent inventory, the generic screen, recipe locking/cache and transactions, opening, automation,
+			and the `AI Workstation` tooltip marker—use those native capabilities rather than imitating them. Comparators read its
+			fullness; `context.state()` drives redstone like any block (`reference/contracts/block.md`). A workstation whose
+			footprint or collision truly changes may also use the general `DynamicBlockAssembly`; inspect its three record sources.
+			Moving parts: `reference/contracts/block-rig.md`.
 			""");
 
 	private static final Contract PROJECTILE = new Contract("reference/contracts/projectile-weapon.md", """
-				# Projectile-weapon contract
+			# Projectile-weapon contract
 
-				Use ordinary item kind with held type `BOW` or `CROSSBOW`. Look at the matching vanilla state family with `read_texture`
-				for its animation progression, then draw this weapon's own frames.
-				Attach `DynamicItemVisuals`; bows provide distinct `pulling_0..2`, and crossbows additionally provide `charged` and
-				`charged_firework` when those states can occur.
+			Use ordinary item kind with held type `BOW` or `CROSSBOW`. Look at the matching vanilla state family with `read_texture`
+			for its animation progression, then draw this weapon's own frames.
+			Attach `DynamicItemVisuals`; bows provide distinct `pulling_0..2`, and crossbows additionally provide `charged` and
+			`charged_firework` when those states can occur.
 
-				Choose mechanics rather than assuming them. A null projectile spec preserves legacy vanilla behavior;
-				`DynamicProjectileWeaponSpec.nativeBow/nativeCrossbow` is the good native default, with optional synchronized item/tag/
-				dynamic-content ammunition overrides. Native mechanics may still transform shots through `ProjectileCreatedBehavior`
-				using helpers such as `context.replacement(...)` or `context.firework(...)`, and react through
-				`ProjectileImpactBehavior`. Select `CUSTOM` when the concept should own use, charge/release, ammunition,
-				consumption, durability, sounds, or firing. `UseAirBehavior`, `ProjectileWeaponUseTickBehavior`, and
-				`ProjectileWeaponReleaseBehavior` receive live server context with explicit consume, damage, mark, and launch helpers;
-				ordinary Minecraft APIs remain available. Defaults are conveniences, not restrictions—implement the interaction naturally
-				promised by the recipe. A 3D model in hand may read `pull`, `charged`, and `using`:
-				`reference/contracts/held-model.md`.
-				""");
+			Choose mechanics rather than assuming them. A null projectile spec preserves legacy vanilla behavior;
+			`DynamicProjectileWeaponSpec.nativeBow/nativeCrossbow` is the good native default, with optional synchronized item/tag/
+			dynamic-content ammunition overrides. Native mechanics may still transform shots through `ProjectileCreatedBehavior`
+			using helpers such as `context.replacement(...)` or `context.firework(...)`, and react through
+			`ProjectileImpactBehavior`. Select `CUSTOM` when the concept should own use, charge/release, ammunition,
+			consumption, durability, sounds, or firing. `UseAirBehavior`, `ProjectileWeaponUseTickBehavior`, and
+			`ProjectileWeaponReleaseBehavior` receive live server context with explicit consume, damage, mark, and launch helpers;
+			ordinary Minecraft APIs remain available. Defaults are conveniences, not restrictions—implement the interaction naturally
+			promised by the recipe. A 3D model in hand may read `pull`, `charged`, and `using`:
+			`reference/contracts/held-model.md`.
+			""");
 
 	private static final Contract STORAGE = new Contract("reference/contracts/storage.md", """
 			# Native generated-storage contract
@@ -402,13 +407,15 @@ final class GenerationContracts {
 			nesting protection, drops, presentation, and a storage tooltip, so generated behavior must not hand-roll a menu.
 
 			`new DynamicStorageSpec(rows)` gently rejects container-bearing items at the slot boundary. Use the explicit immutable
-				constructor `new DynamicStorageSpec(rows, true)` only when intentional nesting is coherent and safe. A storage block must
-				author a distinct `<baseTextureId>_open` model texture; the engine selects `open` while viewed. Do not fake opening with
-				sounds. A `UsePlacedBlockBehavior` runs before the inventory opens (waxing, dials, sneak actions); PASS opens it.
-				If opening changes physical geometry or the object spans cells, block storage may use the general
-				`DynamicBlockAssembly`; inspect its three record sources. A lid that opens can be a rig reading `opened`:
-				`reference/contracts/block-rig.md`. A storage item may add a 3D model in hand:
-				`reference/contracts/held-model.md`.
+			constructor `new DynamicStorageSpec(rows, true)` only when intentional nesting is coherent and safe. A storage block that
+			keeps its items when mined (shulker box) implements `KeepContentsBehavior`; the engine also drops it packed when a
+			creative player breaks it and keeps packed ones out of shulker boxes and bundles. A storage block must
+			author a distinct `<baseTextureId>_open` model texture; the engine selects `open` while viewed. Do not fake opening with
+			sounds. A `UsePlacedBlockBehavior` runs before the inventory opens (waxing, dials, sneak actions); PASS opens it.
+			If opening changes physical geometry or the object spans cells, block storage may use the general
+			`DynamicBlockAssembly`; inspect its three record sources. A lid that opens can be a rig reading `opened`:
+			`reference/contracts/block-rig.md`. A storage item may add a 3D model in hand:
+			`reference/contracts/held-model.md`.
 			""");
 
 	private static final Contract FLUID = new Contract("reference/contracts/fluid.md", """
@@ -732,7 +739,7 @@ final class GenerationContracts {
 			`level().isClientSide()` (or `self instanceof ServerPlayer`) to act on the right side. Keep handlers on hot paths
 			(ticks, rendering, movement) cheap and return early when they do not apply. Handlers run only on the server
 			thread and the client render thread; calls from background threads (chunk generation, saving, lighting,
-			networking) skip them, because world access there deadlocks the server. Add `.anyThread()` before
+			networking) skip them, because world access there deadlocks the server; so do calls made while chunks unload or save. Add `.anyThread()` before
 			registering only for handlers that never touch the world, or that must change world generation itself. Handler exceptions are caught and
 			logged; a feature that keeps failing is switched off, so write defensive code instead of relying on that. A value
 			whose type does not fit the method (`cancel`, `setReturnValue`, `setArg`) is dropped and reported the same way.
@@ -743,6 +750,16 @@ final class GenerationContracts {
 			`client().sendToServer(channel, tag)` with `live.onClientMessage(channel, (player, tag) -> …)` for client-detected
 			input that needs server authority, and `sendToClient`/`sendToAllClients` with `client().onServerMessage` for the
 			reverse.
+
+			For this content's own stacks use `live.onStackCreated(stack -> stack.set(…))` (every new stack, both sides) and
+			`live.tooltip((stack, lines, advanced) -> lines.accept(…))` (tooltip lines computed from the stack each time it
+			shows) rather than hooking Little Chemistry's classes. Private and protected game members can be used directly.
+
+			Time effects (freeze, slow, haste) use local time, never hooks on the game's tick methods:
+			`live.timeArea(level, aabb, rate)`, `live.timeAround(entity, radius, rate)` (moves with it, the anchor is
+			exempt) or `live.timeFor(entity, rate)` return a `TimeField`; rate 0 freezes, 0.5 halves, up to 10 speeds up.
+			It covers entities, block entities and random ticks (scheduled ticks only pause), skips players unless
+			`includePlayers(true)`, syncs to clients, and lasts until `close()`, the feature's disable, or the entity's end.
 
 			Other registrations: `live.onServerTick(server -> …)`, `live.schedule(ticks, task)`, `live.command(Commands.literal(…))`,
 			`live.onDisable(cleanup)`, `live.data()` + `live.markDirty()` for persistent world state, and on clients

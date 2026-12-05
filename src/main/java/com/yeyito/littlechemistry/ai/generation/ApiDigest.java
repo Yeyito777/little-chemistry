@@ -119,7 +119,8 @@ final class ApiDigest {
 	static String live() {
 		return CACHE.computeIfAbsent("live", ignored -> digest("Live API signatures", List.of(
 				"com.yeyito.littlechemistry.live.Live", "com.yeyito.littlechemistry.live.Hook",
-				"com.yeyito.littlechemistry.live.HookCall", "com.yeyito.littlechemistry.live.client.ClientLive")));
+				"com.yeyito.littlechemistry.live.HookCall", "com.yeyito.littlechemistry.live.TimeField",
+				"com.yeyito.littlechemistry.live.client.ClientLive")));
 	}
 
 	/** The natural-occurrence API, appended to worldgen.md. */
