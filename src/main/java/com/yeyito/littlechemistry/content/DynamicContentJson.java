@@ -84,6 +84,7 @@ public final class DynamicContentJson {
 			storage.addProperty("acceptsContainerItems", definition.storage().acceptsContainerItems());
 			entry.add("storage", storage);
 		}
+		if (definition.fluid() != null) entry.add("fluid", encodeFluid(definition.fluid()));
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -145,6 +146,7 @@ public final class DynamicContentJson {
 		}
 		validateUniqueNames(definitions);
 		DynamicBlockDrops.validateCatalog(definitions);
+		DynamicFluidSlots.validateCatalog(definitions);
 		return new Decoded(format, serverId, revision, List.copyOf(definitions), Map.copyOf(recoveryDefinitionDigests));
 	}
 
@@ -209,6 +211,7 @@ public final class DynamicContentJson {
 				}
 				DynamicStorageSpec storage = format >= 23 && entry.has("storage")
 						? decodeStorage(entry.getAsJsonObject("storage")) : null;
+		DynamicFluidSpec fluid = format >= 29 && entry.has("fluid") ? decodeFluid(entry.getAsJsonObject("fluid")) : null;
 		String behaviorSource;
 		if (format >= 9) {
 			if (!entry.has("behaviorSource")) {
@@ -229,8 +232,84 @@ public final class DynamicContentJson {
 		return new DynamicContentDefinition(
 				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
-					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry
+					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid
 			);
+	}
+
+	public static JsonObject encodeFluid(DynamicFluidSpec fluid) {
+		JsonObject encoded = new JsonObject();
+		encoded.addProperty("slot", fluid.slot());
+		JsonArray still = new JsonArray();
+		fluid.still().forEach(frame -> still.add(encodeTexture(frame)));
+		encoded.add("still", still);
+		JsonArray flowing = new JsonArray();
+		fluid.flowing().forEach(frame -> flowing.add(encodeTexture(frame)));
+		encoded.add("flowing", flowing);
+		encoded.addProperty("frameTicks", fluid.frameTicks());
+		encoded.addProperty("tint", String.format(java.util.Locale.ROOT, "%08X", fluid.tint()));
+		encoded.addProperty("fogColor", String.format(java.util.Locale.ROOT, "%06X", fluid.fogColor()));
+		encoded.addProperty("fogDistance", fluid.fogDistance());
+		encoded.addProperty("lightLevel", fluid.lightLevel());
+		encoded.addProperty("viscosity", fluid.viscosity());
+		encoded.addProperty("density", fluid.density());
+		encoded.addProperty("tickDelay", fluid.tickDelay());
+		encoded.addProperty("dropOff", fluid.dropOff());
+		encoded.addProperty("slopeFindDistance", fluid.slopeFindDistance());
+		encoded.addProperty("infinite", fluid.infinite());
+		encoded.addProperty("temperature", fluid.temperature().serializedName());
+		encoded.addProperty("damage", fluid.damage());
+		encoded.addProperty("drowns", fluid.drowns());
+		encoded.addProperty("extinguishes", fluid.extinguishes());
+		encoded.addProperty("sound", fluid.sound().serializedName());
+		if (fluid.particle() != null) encoded.addProperty("particle", fluid.particle());
+		JsonArray contacts = new JsonArray();
+		for (DynamicFluidContact contact : fluid.contacts()) {
+			JsonObject value = new JsonObject();
+			value.addProperty("touching", contact.touching());
+			if (contact.sourceBecomes() != null) value.addProperty("sourceBecomes", contact.sourceBecomes());
+			if (contact.flowingBecomes() != null) value.addProperty("flowingBecomes", contact.flowingBecomes());
+			contacts.add(value);
+		}
+		encoded.add("contacts", contacts);
+		return encoded;
+	}
+
+	public static DynamicFluidSpec decodeFluid(JsonObject encoded) {
+		List<DynamicTextureSpec> still = new ArrayList<>();
+		encoded.getAsJsonArray("still").forEach(frame -> still.add(decodeTexture(frame.getAsJsonObject())));
+		List<DynamicTextureSpec> flowing = new ArrayList<>();
+		if (encoded.has("flowing")) {
+			encoded.getAsJsonArray("flowing").forEach(frame -> flowing.add(decodeTexture(frame.getAsJsonObject())));
+		}
+		List<DynamicFluidContact> contacts = new ArrayList<>();
+		if (encoded.has("contacts")) {
+			for (JsonElement element : encoded.getAsJsonArray("contacts")) {
+				JsonObject value = element.getAsJsonObject();
+				contacts.add(new DynamicFluidContact(value.get("touching").getAsString(),
+						value.has("sourceBecomes") ? value.get("sourceBecomes").getAsString() : null,
+						value.has("flowingBecomes") ? value.get("flowingBecomes").getAsString() : null));
+			}
+		}
+		return new DynamicFluidSpec(
+				encoded.get("slot").getAsInt(), still, flowing,
+				encoded.get("frameTicks").getAsInt(),
+				(int) Long.parseLong(encoded.get("tint").getAsString(), 16),
+				Integer.parseInt(encoded.get("fogColor").getAsString(), 16),
+				encoded.get("fogDistance").getAsFloat(),
+				encoded.get("lightLevel").getAsInt(),
+				encoded.get("viscosity").getAsFloat(),
+				encoded.get("density").getAsInt(),
+				encoded.get("tickDelay").getAsInt(),
+				encoded.get("dropOff").getAsInt(),
+				encoded.get("slopeFindDistance").getAsInt(),
+				encoded.get("infinite").getAsBoolean(),
+				DynamicFluidTemperature.parse(encoded.get("temperature").getAsString()),
+				encoded.get("damage").getAsFloat(),
+				encoded.get("drowns").getAsBoolean(),
+				encoded.get("extinguishes").getAsBoolean(),
+				DynamicFluidSound.parse(encoded.get("sound").getAsString()),
+				encoded.has("particle") ? encoded.get("particle").getAsString() : null,
+				contacts);
 	}
 
 	/**
@@ -302,6 +381,7 @@ public final class DynamicContentJson {
 			result.addAll(replacing.values());
 			validateUniqueNames(result);
 			DynamicBlockDrops.validateCatalog(result);
+			DynamicFluidSlots.validateCatalog(result);
 			return List.copyOf(result);
 		}
 	}

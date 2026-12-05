@@ -21,7 +21,7 @@ final class GenerationRequestTest {
 		assertTrue(prompt.startsWith("Please generate and code a Minecraft item named \"Moonlit Satchel\""));
 		assertTrue(prompt.contains("items/moonlit_satchel/C_moonlit_satchel_Content.java"));
 		assertTrue(prompt.contains("package `items.c_moonlit_satchel`"));
-		assertTrue(prompt.contains("{\"kind\":\"item\",\"capability\":\"ordinary|storage|projectile_weapon\"}"));
+		assertTrue(prompt.contains("{\"kind\":\"item\",\"capability\":\"ordinary|storage|projectile_weapon|fluid\"}"));
 		assertTrue(prompt.contains("call the `contract` tool"));
 		assertTrue(prompt.contains("reference/vanilla/TEXTURES.txt"));
 		assertTrue(prompt.contains("Design original artwork"));
@@ -63,7 +63,7 @@ final class GenerationRequestTest {
 		assertTrue(prompt.contains("\"minecraft:leather\""));
 		assertTrue(prompt.contains("`.littlechemistry/result.json`"));
 		assertTrue(prompt.contains("\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity\""));
-		assertTrue(prompt.contains("\"capability\":\"ordinary|storage|projectile_weapon|workstation|armor|entity\""));
+		assertTrue(prompt.contains("\"capability\":\"ordinary|storage|projectile_weapon|fluid|workstation|armor|entity\""));
 		assertTrue(prompt.contains("\"outputCount\":<natural integer>"));
 		assertTrue(prompt.contains("\"ingredientUses\":{\"<slot>\":\"consume|keep|damage\"}"));
 		assertTrue(prompt.contains("reusable utility implement"));

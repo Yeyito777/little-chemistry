@@ -36,7 +36,12 @@
     "SpaceLightMixin",
     "SpaceMovementCheckMixin",
     "SpaceThinAirMixin",
-    "StonecutterMenuMixin"
+    "StonecutterMenuMixin",
+    "FlowingFluidInvoker",
+    "EntityFluidInteractionMixin",
+    "EntityDynamicFluidMixin",
+    "LivingEntityDynamicFluidMixin",
+    "BlockStateLightMixin"
   ],
   "client": [
     "LoomScreenMixin",
@@ -61,7 +66,9 @@
     "SpaceWeatherMixin",
     "FoodHudMixin",
     "ItemTooltipInfoMixin",
-    "ItemModelsAccessor"
+    "ItemModelsAccessor",
+    "FogRendererAccessor",
+    "TextureAtlasReloadMixin"
   ],
   "injectors": {
     "defaultRequire": 1

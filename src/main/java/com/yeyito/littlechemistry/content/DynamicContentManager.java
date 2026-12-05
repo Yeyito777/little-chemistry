@@ -400,8 +400,12 @@ public final class DynamicContentManager {
 					generated.entityModel(),
 					generated.itemVisuals(),
 					generated.storage(),
-					generated.armorGeometry()
+					generated.armorGeometry(),
+					assignFluidSlot(generated.fluid())
 				);
+		if (definition.fluid() == null && generated.fluid() != null) {
+			throw new IllegalStateException("Generated fluid was not carried into its definition");
+		}
 		GenerationWorkspace.bindPending(generated, definition);
 		DynamicContentDefinition committed = commit(
 				definition, textureAssets, armorDisplayTextureBytes, compiledBehavior, behavior);
@@ -411,6 +415,28 @@ public final class DynamicContentManager {
 			LittleChemistry.LOGGER.warn("Could not publish verified world source for {}", committed.name(), sourceFailure);
 		}
 		return committed;
+	}
+
+	private Path fluidSlotsFile() {
+		return dataFile.resolveSibling("fluid-slots.txt");
+	}
+
+	/** Binds a new fluid to a free carrier, never-used carriers first. */
+	private DynamicFluidSpec assignFluidSlot(DynamicFluidSpec fluid) throws IOException {
+		if (fluid == null) return null;
+		List<Integer> released = DynamicFluidSlots.readReleased(fluidSlotsFile());
+		int slot = DynamicFluidSlots.choose(definitions, released);
+		if (slot < 0) {
+			throw new IllegalArgumentException("This world already has " + DynamicFluidSpec.SLOTS
+					+ " generated fluids; delete one before inventing another");
+		}
+		if (released.remove(Integer.valueOf(slot))) DynamicFluidSlots.writeReleased(fluidSlotsFile(), released);
+		return fluid.withSlot(slot);
+	}
+
+	/** Free fluid carriers left in this world. */
+	public int freeFluidSlots() {
+		return DynamicFluidSpec.SLOTS - DynamicFluidSlots.used(definitions).size();
 	}
 
 	public DynamicContentDefinition createGenerated(DynamicContentType type, String requestedName,
@@ -514,8 +540,20 @@ public final class DynamicContentManager {
 
 		long started = System.nanoTime();
 		Set<String> removed = new HashSet<>();
+		List<Integer> freedFluidSlots = new ArrayList<>();
 		for (DynamicContentDefinition definition : definitions) {
-			if (names.contains(definition.name())) removed.add(definition.name());
+			if (names.contains(definition.name())) {
+				removed.add(definition.name());
+				if (definition.fluid() != null) freedFluidSlots.add(definition.fluid().slot());
+			}
+		}
+		if (!freedFluidSlots.isEmpty()) {
+			try {
+				DynamicFluidSlots.writeReleased(fluidSlotsFile(), DynamicFluidSlots.release(
+						DynamicFluidSlots.readReleased(fluidSlotsFile()), freedFluidSlots));
+			} catch (IOException error) {
+				LittleChemistry.LOGGER.warn("Could not record freed fluid carriers", error);
+			}
 		}
 		DynamicContentSync.Delta delta = sync.prepare(revision + 1, List.of(), removed);
 		persist(delta, updatedDefinitions);
@@ -524,6 +562,7 @@ public final class DynamicContentManager {
 		AiCraftingManager craftingManager = AiCraftingManager.active();
 		if (craftingManager != null) craftingManager.removeRecipesFor(names);
 		purgeLoadedReferences(names);
+		if (!freedFluidSlots.isEmpty()) com.yeyito.littlechemistry.fluid.DynamicFluids.removeLoaded(server, freedFluidSlots);
 		removeUnusedAssets();
 		sync.published(delta, definitions);
 		logCommit("Deleted " + removed, started);

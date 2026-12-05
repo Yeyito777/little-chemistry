@@ -29,8 +29,22 @@ public record DynamicContentDefinition(
 		DynamicEntityModel entityModel,
 		DynamicItemVisuals itemVisuals,
 		DynamicStorageSpec storage,
-		DynamicArmorGeometry armorGeometry
+		DynamicArmorGeometry armorGeometry,
+		DynamicFluidSpec fluid
 ) {
+	/** Compatibility constructor for definitions persisted before generated fluids. */
+	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
+			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
+			String armorDisplayTextureHash, DynamicArmorDisplayTextureSpec armorDisplayTexture,
+			DynamicBlockProperties block, DynamicItemProperties item, DynamicArmorProperties armor,
+			String behaviorSource, DynamicBlockModel blockModel, List<DynamicParticleDefinition> customParticles,
+			DynamicWorkstationSpec workstation, DynamicEntityProperties entity, DynamicEntityModel entityModel,
+			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry) {
+		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
+				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, null);
+	}
+
 	/** Compatibility constructor for definitions persisted before authored equipment geometry. */
 	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
 			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
@@ -41,7 +55,7 @@ public record DynamicContentDefinition(
 			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage) {
 		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
-				customParticles, workstation, entity, entityModel, itemVisuals, storage, null);
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, null, null);
 	}
 
 	/** Compatibility constructor for definitions persisted before native generated storage. */
@@ -205,6 +219,11 @@ public record DynamicContentDefinition(
 				throw new IllegalArgumentException("Portable storage has incompatible item properties");
 			}
 		}
+		if (fluid != null) {
+			if (type != DynamicContentType.ITEM) throw new IllegalArgumentException("Only item content (the bucket) may carry a fluid");
+			requireBucketItem(item, storage);
+			if (fluid.slot() < 0) throw new IllegalArgumentException("A committed fluid needs its carrier slot");
+		}
 		Set<String> particleIds = customParticles.stream()
 				.map(DynamicParticleDefinition::id)
 				.collect(java.util.stream.Collectors.toUnmodifiableSet());
@@ -278,7 +297,25 @@ public record DynamicContentDefinition(
 	public DynamicContentDefinition withBehaviorSource(String source) {
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, source, blockModel,
-				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry);
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid);
+	}
+
+	/** The same content with its fluid bound to a carrier slot. */
+	public DynamicContentDefinition withFluidSlot(int slot) {
+		if (fluid == null) throw new IllegalStateException("Not a fluid");
+		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
+				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry,
+				fluid.withSlot(slot));
+	}
+
+	/** A fluid's carrier is its bucket: an ordinary regular-held item that stacks to one. */
+	static void requireBucketItem(DynamicItemProperties item, DynamicStorageSpec storage) {
+		if (item == null || item.itemType() != DynamicItemType.ITEM || item.heldType() != DynamicHeldType.REGULAR
+				|| item.maxStack() != 1 || item.food() != null || item.placement() != null || storage != null) {
+			throw new IllegalArgumentException("A fluid's bucket must be an ordinary regular-held item with maxStack 1, "
+					+ "no food, placement, or storage");
+		}
 	}
 
 	public String idPath() {

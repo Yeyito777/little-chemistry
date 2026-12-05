@@ -29,6 +29,16 @@ final class GenerationContractsTest {
 		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("allowPlayerExtract"));
 	}
 
+	@Test
+	void fluidCapabilitySelectsTheFluidContractAndKeepsItOutOfTheSystemPrompt() {
+		GenerationRequest request = GenerationRequest.fixed(DynamicContentType.ITEM, null, "Molten Iron Bucket", 1, null);
+		assertEquals("reference/contracts/fluid.md", GenerationContracts.contractForResult(request,
+				"{\"kind\":\"item\",\"capability\":\"fluid\"}").path());
+		String fluid = contract("reference/contracts/fluid.md");
+		assertTrue(fluid.contains("DynamicFluidSpec"));
+		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("DynamicFluidSpec"));
+	}
+
 	private static String contract(String path) {
 		return GenerationContracts.documents().stream()
 				.filter(contract -> contract.path().equals(path))

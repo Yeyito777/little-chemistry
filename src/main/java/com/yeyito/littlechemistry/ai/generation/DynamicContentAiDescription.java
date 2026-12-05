@@ -123,6 +123,34 @@ public final class DynamicContentAiDescription {
 					storage.addProperty("acceptsContainerItems", definition.storage().acceptsContainerItems());
 				result.add("storage", storage);
 			}
+		if (definition.fluid() != null) {
+			var spec = definition.fluid();
+			JsonObject fluid = new JsonObject();
+			fluid.addProperty("placesFluid", true);
+			fluid.addProperty("stillFrames", spec.still().size());
+			fluid.addProperty("flowingFrames", spec.flowing().size());
+			fluid.addProperty("frameTicks", spec.frameTicks());
+			fluid.addProperty("tint", String.format(java.util.Locale.ROOT, "%08X", spec.tint()));
+			fluid.addProperty("fogColor", String.format(java.util.Locale.ROOT, "%06X", spec.fogColor()));
+			fluid.addProperty("fogDistance", spec.fogDistance());
+			fluid.addProperty("lightLevel", spec.lightLevel());
+			fluid.addProperty("viscosity", spec.viscosity());
+			fluid.addProperty("density", spec.density());
+			fluid.addProperty("tickDelay", spec.tickDelay());
+			fluid.addProperty("flowDistance", spec.flowDistance());
+			fluid.addProperty("infinite", spec.infinite());
+			fluid.addProperty("temperature", spec.temperature().serializedName());
+			fluid.addProperty("damage", spec.damage());
+			fluid.addProperty("drowns", spec.drowns());
+			fluid.addProperty("extinguishes", spec.extinguishes());
+			JsonArray contacts = new JsonArray();
+			for (var contact : spec.contacts()) {
+				contacts.add(contact.touching() + " -> source " + contact.sourceBecomes() + ", flowing "
+						+ contact.flowingBecomes());
+			}
+			fluid.add("contacts", contacts);
+			result.add("fluid", fluid);
+		}
 		if (definition.workstation() != null) {
 			JsonObject workstation = new JsonObject();
 			workstation.addProperty("processDescription", definition.workstation().processDescription());

@@ -15,6 +15,7 @@ import com.yeyito.littlechemistry.content.DynamicBlockUv;
 import com.yeyito.littlechemistry.content.DynamicElementPlates;
 import com.yeyito.littlechemistry.content.DynamicEntityModel;
 import com.yeyito.littlechemistry.content.DynamicEntityVisualProfile;
+import com.yeyito.littlechemistry.content.DynamicFluidSpec;
 import com.yeyito.littlechemistry.content.DynamicPlateExtrusion;
 import com.yeyito.littlechemistry.content.DynamicRig;
 import com.yeyito.littlechemistry.content.DynamicRigMesh;
@@ -465,5 +466,143 @@ public final class ContentPreviewMeshes {
 
 	private static float radians(float degrees) {
 		return (float) Math.toRadians(degrees);
+	}
+
+	/**
+	 * A generated fluid as it would sit in a world: a 3x3 pool of source blocks in a stone rim, an opening in the east
+	 * rim through which a stream runs out and falls two blocks onto lower ground, where it spreads by the fluid's own
+	 * drop-off. Faces use frame 0 of the tinted still (surface of sources) and flowing (stream, fall, spread) textures,
+	 * as chunk meshing does; glowing fluids are drawn unshaded.
+	 */
+	public static PreviewMesh fluidPool(DynamicFluidSpec spec) {
+		PreviewMeshBuilder builder = new PreviewMeshBuilder();
+		builder.texture(new PreviewTexture("stone", 16, 16, stone(0x7D7D7D)));
+		builder.texture(new PreviewTexture("ground", 16, 16, stone(0x6A6A62)));
+		builder.texture(new PreviewTexture("still", DynamicFluidSpec.STILL_SIZE, DynamicFluidSpec.STILL_SIZE,
+				spec.stillPixels().getFirst()));
+		builder.texture(new PreviewTexture("flow", DynamicFluidSpec.FLOW_SIZE, DynamicFluidSpec.FLOW_SIZE,
+				spec.flowPixels().getFirst()));
+		boolean shade = spec.lightLevel() < 8;
+		float source = 8 / 9F * 16;
+		float low = -32;
+		// Upper ground under the pool and rim, the cliff, and the lower ground.
+		tiles(builder, "stone", true, -16, 0, -16, 1, 0, 0, 0, 0, 1, 80, 80);
+		tiles(builder, "stone", true, 64, low, -16, 0, 0, 1, 0, 1, 0, 80, 32);
+		tiles(builder, "ground", true, 64, low, -16, 1, 0, 0, 0, 0, 1, 64, 80);
+		// Rim, one block high, open at the middle of the east side.
+		box(builder, -16, 0, -16, 0, 16, 64);
+		box(builder, 0, 0, -16, 48, 16, 0);
+		box(builder, 0, 0, 48, 48, 16, 64);
+		box(builder, 48, 0, -16, 64, 16, 16);
+		box(builder, 48, 0, 32, 64, 16, 64);
+		// Pool surface.
+		for (int x = 0; x < 48; x += 16) for (int z = 0; z < 48; z += 16) {
+			builder.quad(new float[] {x, source, z, x, source, z + 16, x + 16, source, z + 16, x + 16, source, z},
+					new float[] {0, 0, 0, 16, 16, 16, 16, 0}, "still", shade);
+		}
+		// Stream through the opening, sloping toward the edge.
+		float edge = Math.max(2, (8 - spec.dropOff()) / 9F * 16);
+		builder.quad(new float[] {48, source, 16, 48, source, 32, 64, edge, 32, 64, edge, 16},
+				new float[] {8, 8, 24, 8, 24, 24, 8, 24}, "flow", shade);
+		// The fall: a falling column from the stream down to the lower ground.
+		float top = edge;
+		builder.quad(new float[] {64, top, 16, 64, top, 32, 80, top, 32, 80, top, 16},
+				new float[] {8, 8, 24, 8, 24, 24, 8, 24}, "flow", shade);
+		column(builder, 80, low, 16, 0, 0, 1, top, shade);
+		column(builder, 64, low, 16, 1, 0, 0, top, shade);
+		column(builder, 64, low, 32, 1, 0, 0, top, shade);
+		// The spread on the lower ground: cells 3x3 east of the cliff with the fall at (0, 1).
+		float[][] height = new float[3][3];
+		for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) {
+			int distance = i + Math.abs(j - 1);
+			int amount = distance == 0 ? 8 : 8 - distance * spec.dropOff();
+			height[i][j] = distance == 0 ? 16 : amount <= 0 ? -1 : amount / 9F * 16;
+		}
+		for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) {
+			if (height[i][j] < 0 || i == 0 && j == 1) continue;
+			float x = 64 + i * 16;
+			float z = j * 16;
+			float h00 = corner(height, i, j) + low;
+			float h01 = corner(height, i, j + 1) + low;
+			float h11 = corner(height, i + 1, j + 1) + low;
+			float h10 = corner(height, i + 1, j) + low;
+			builder.quad(new float[] {x, h00, z, x, h01, z + 16, x + 16, h11, z + 16, x + 16, h10, z},
+					new float[] {8, 8, 24, 8, 24, 24, 8, 24}, "flow", shade);
+			if (i == 2 || height[i + 1][j] < 0) side(builder, x + 16, z, 0, 1, low, h10, h11, shade);
+			if (j == 0 || height[i][j - 1] < 0) side(builder, x, z, 1, 0, low, h00, h10, shade);
+			if (j == 2 || height[i][j + 1] < 0) side(builder, x, z + 16, 1, 0, low, h01, h11, shade);
+		}
+		return builder.build();
+	}
+
+	/** Height of a corner of the spread grid: the tallest neighbouring cell, as the falling column fills its corners. */
+	private static float corner(float[][] height, int cornerI, int cornerJ) {
+		float sum = 0;
+		int count = 0;
+		for (int i = cornerI - 1; i <= cornerI; i++) for (int j = cornerJ - 1; j <= cornerJ; j++) {
+			if (i < 0 || j < 0 || i > 2 || j > 2 || height[i][j] < 0) continue;
+			if (height[i][j] >= 16) return 16;
+			sum += height[i][j];
+			count++;
+		}
+		return count == 0 ? 0 : sum / count;
+	}
+
+	private static void side(PreviewMeshBuilder builder, float x, float z, float dx, float dz, float bottom, float h0,
+			float h1, boolean shade) {
+		builder.quad(new float[] {x, bottom, z, x + dx * 16, bottom, z + dz * 16, x + dx * 16, h1, z + dz * 16, x, h0, z},
+				new float[] {8, 24, 24, 24, 24, 8 + 16 * (1 - (h1 - bottom) / 16), 8, 8 + 16 * (1 - (h0 - bottom) / 16)},
+				"flow", shade);
+	}
+
+	/** One vertical 16-wide face of the falling column, tiled downward from {@code top}. */
+	private static void column(PreviewMeshBuilder builder, float x, float bottom, float z, float dx, float dy, float dz,
+			float top, boolean shade) {
+		for (float y = top; y > bottom; y -= 16) {
+			float y0 = Math.max(bottom, y - 16);
+			builder.quad(new float[] {x, y0, z, x + dx * 16, y0, z + dz * 16, x + dx * 16, y, z + dz * 16, x, y, z},
+					new float[] {8, 8 + (y - y0), 24, 8 + (y - y0), 24, 8, 8, 8}, "flow", shade);
+		}
+	}
+
+	/** A stone box with every face tiled per block. */
+	private static void box(PreviewMeshBuilder builder, float x0, float y0, float z0, float x1, float y1, float z1) {
+		tiles(builder, "stone", true, x0, y1, z0, 1, 0, 0, 0, 0, 1, x1 - x0, z1 - z0);
+		tiles(builder, "stone", true, x0, y0, z0, 1, 0, 0, 0, 1, 0, x1 - x0, y1 - y0);
+		tiles(builder, "stone", true, x0, y0, z1, 1, 0, 0, 0, 1, 0, x1 - x0, y1 - y0);
+		tiles(builder, "stone", true, x0, y0, z0, 0, 0, 1, 0, 1, 0, z1 - z0, y1 - y0);
+		tiles(builder, "stone", true, x1, y0, z0, 0, 0, 1, 0, 1, 0, z1 - z0, y1 - y0);
+	}
+
+	/** A rectangle from (x,y,z) along unit axes a and b, split into 16-pixel tiles. */
+	private static void tiles(PreviewMeshBuilder builder, String texture, boolean shade, float x, float y, float z,
+			float ax, float ay, float az, float bx, float by, float bz, float lengthA, float lengthB) {
+		for (float a = 0; a < lengthA; a += 16) for (float b = 0; b < lengthB; b += 16) {
+			float a1 = Math.min(lengthA, a + 16);
+			float b1 = Math.min(lengthB, b + 16);
+			float[] xyz = new float[12];
+			float[][] corners = {{a, b}, {a1, b}, {a1, b1}, {a, b1}};
+			for (int corner = 0; corner < 4; corner++) {
+				xyz[corner * 3] = x + ax * corners[corner][0] + bx * corners[corner][1];
+				xyz[corner * 3 + 1] = y + ay * corners[corner][0] + by * corners[corner][1];
+				xyz[corner * 3 + 2] = z + az * corners[corner][0] + bz * corners[corner][1];
+			}
+			builder.quad(xyz, new float[] {0, 16, a1 - a, 16, a1 - a, 16 - (b1 - b), 0, 16 - (b1 - b)}, texture, shade);
+		}
+	}
+
+	/** A plain mottled stone texture for the basin. */
+	private static int[] stone(int rgb) {
+		int[] pixels = new int[256];
+		for (int index = 0; index < pixels.length; index++) {
+			int hash = index * 0x9E3779B1;
+			hash ^= hash >>> 15;
+			int delta = (hash & 15) - 8;
+			int r = Math.clamp((rgb >> 16 & 0xFF) + delta, 0, 255);
+			int g = Math.clamp((rgb >> 8 & 0xFF) + delta, 0, 255);
+			int b = Math.clamp((rgb & 0xFF) + delta, 0, 255);
+			pixels[index] = 0xFF000000 | r << 16 | g << 8 | b;
+		}
+		return pixels;
 	}
 }

@@ -24,7 +24,7 @@ record GenerationRequest(
 			and entity for an independently placed world object, creature, vehicle, or mount. Storage is a capability of an item or
 			block when opening an inventory is primary. Do not substitute a cosmetic or unrelated passive effect for the natural
 			interaction. Record capability `ordinary` for ordinary items/blocks, `storage` for native containers,
-			`projectile_weapon` for bows/crossbows, and the matching `workstation`, `armor`, or `entity` capability otherwise. Select
+			`projectile_weapon` for bows/crossbows, `fluid` for a bucket of a placeable liquid, and the matching `workstation`, `armor`, or `entity` capability otherwise. Select
 			first, then call the `contract` tool, which returns only that focused implementation contract. Follow it before
 			authoring source instead of reading unrelated capability documentation. Any result may also change the game itself
 			through a live feature (reference/contracts/live.md) when its concept naturally reaches beyond its own callbacks.
@@ -95,7 +95,7 @@ record GenerationRequest(
 						.append("\n\nBefore creating source, choose one terminal result and write it to "
 								+ "`.littlechemistry/result.json`. For an accepted result, use exactly:\n")
 						.append("`{\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity\","
-								+ "\"capability\":\"ordinary|storage|projectile_weapon|workstation|armor|entity\","
+								+ "\"capability\":\"ordinary|storage|projectile_weapon|fluid|workstation|armor|entity\","
 								+ "\"displayName\":\"...\",\"outputCount\":<natural integer>,\"recipeData\":{...}}`\n")
 						.append("`recipeData` is required and must match the closed schema above. You may instead reject "
 								+ "this workstation recipe only if the workstation is too weak for the craft. For a rejection, "
@@ -117,7 +117,7 @@ record GenerationRequest(
 				prompt.append("Before creating source, choose the result and write exactly this shape to "
 						+ "`.littlechemistry/result.json`:\n")
 						.append("`{\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity\","
-								+ "\"capability\":\"ordinary|storage|projectile_weapon|workstation|armor|entity\","
+								+ "\"capability\":\"ordinary|storage|projectile_weapon|fluid|workstation|armor|entity\","
 								+ "\"displayName\":\"...\",\"outputCount\":<natural integer>"
 								+ (ordinaryCrafting ? ",\"ingredientUses\":{\"<slot>\":\"consume|keep|damage\"}" : "")
 								+ "}`\n")
@@ -169,7 +169,7 @@ record GenerationRequest(
 						.append("The requested output count is ").append(fixedOutputCount).append(".\n\n");
 			if (fixedType == DynamicContentType.ITEM) {
 				prompt.append("Before coding, classify the item's native capability by writing ")
-						.append("`{\"kind\":\"item\",\"capability\":\"ordinary|storage|projectile_weapon\"}` to ")
+						.append("`{\"kind\":\"item\",\"capability\":\"ordinary|storage|projectile_weapon|fluid\"}` to ")
 						.append("`.littlechemistry/result.json`. Then call the `contract` tool and follow the focused ")
 						.append("contract it returns before authoring source.\n\n");
 			} else if (fixedType == DynamicContentType.BLOCK) {
