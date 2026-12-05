@@ -7,6 +7,8 @@
     "AbstractCraftingMenuAccessor",
     "AnvilMenuMixin",
     "BlockBehaviourMixin",
+    "ChunkMapUnsavedGuardMixin",
+    "LevelChunkThreadGuardMixin",
     "BrewingStandBlockEntityMixin",
     "BrewingStandMenuMixin",
     "CartographyTableMenuMixin",
