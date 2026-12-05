@@ -99,6 +99,7 @@ public final class ContentPreview {
 						+ "variant from the north+east angle"));
 			}
 		}
+		TransportPreview.write(content, directory, sheets);
 		if (content.entity() != null && content.entityModel() != null) {
 			PreviewRenderer.sheet(ContentPreviewMeshes.entity(content.entityModel(), content.entity().width(),
 					content.entity().height()), PreviewRenderer.ENTITY_VIEWS, VIEW_CELL, 2)

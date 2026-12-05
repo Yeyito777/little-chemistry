@@ -450,6 +450,8 @@ public final class DynamicContentManager {
 							generated.workstation() != null || generated.storage() != null, definitions,
 							dataFile.resolveSibling("natural-slots.txt")),
 					generated.renderFx(),
+					generated.connections(),
+					generated.transport(),
 					generated.fx()
 				);
 		if (definition.fluid() == null && generated.fluid() != null) {

@@ -23,6 +23,7 @@ public final class DynamicBlockRenderState extends BlockEntityRenderState {
 	DynamicBlockMeshes.Mesh mesh;
 	/** Model-space sides hidden behind solid neighbours, a bit per face ordinal. */
 	int hiddenSides;
+	com.yeyito.littlechemistry.client.TransportTankRenderer.Contents tank;
 	final int[] faceLightCoords = new int[Direction.values().length];
 	/** Set when this cell draws its block's (or assembly's) moving parts this frame. */
 	DynamicBlockRigs.Model rig;

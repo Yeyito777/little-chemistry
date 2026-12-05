@@ -39,8 +39,8 @@ final class ApiDigest {
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
 			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe", "DynamicPlayerForm",
 			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec",
-			"DynamicRenderFx", "DynamicFxSpec", "DynamicLightSpec", "DynamicScreenEffect", "DynamicFxTrigger",
-			"DynamicFxOverlay");
+			"DynamicRenderFx", "DynamicBlockConnections", "DynamicTransportSpec", "DynamicFxSpec", "DynamicLightSpec",
+			"DynamicScreenEffect", "DynamicFxTrigger", "DynamicFxOverlay");
 
 	private ApiDigest() {
 	}
@@ -69,6 +69,10 @@ final class ApiDigest {
 			case BLOCK -> {
 				roots.add("com.yeyito.littlechemistry.content.DynamicBlockProperties");
 				roots.add("com.yeyito.littlechemistry.content.DynamicBlockModel");
+				roots.add("com.yeyito.littlechemistry.transport.DynamicBlockConnections");
+				roots.add("com.yeyito.littlechemistry.transport.DynamicTransportSpec");
+				roots.add("com.yeyito.littlechemistry.behavior.DynamicTransportContext");
+				roots.add("com.yeyito.littlechemistry.transport.Transport");
 			}
 			case ARMOR -> {
 				roots.add("com.yeyito.littlechemistry.content.DynamicArmorProperties");

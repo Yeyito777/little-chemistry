@@ -160,6 +160,9 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 			state = target.getBlockState();
 		}
 		DynamicContentDefinition definition = definition(level, position);
+		InteractionResult bucket = com.yeyito.littlechemistry.transport.TankBuckets.use(
+				definition, level, position, player, hand, heldStack);
+		if (bucket != null) return bucket;
 		// Use behavior goes first, then the native inventory: storage that waxes, scrapes, or steps a dial on use returns
 		// a result, and PASS opens the inventory as usual.
 		if (definition != null && DynamicBehaviorSource.supports(
@@ -254,6 +257,9 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 			return customShape(assemblyElements(definition, state, level, position), false,
 					modelFacing(definition, state));
 		}
+		if (definition.connections() != null && definition.blockModel() != null) {
+			return customShape(connectionElements(definition, level, position), false, modelFacing(definition, state));
+		}
 		return switch (definition.block().shape()) {
 			case FULL_CUBE, NO_COLLISION -> Shapes.block();
 			case SLAB -> Shapes.box(0, 0, 0, 1, 0.5, 1);
@@ -277,6 +283,9 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 		if (definition.block().assembly() != null) {
 			return customShape(assemblyElements(definition, state, level, position), true,
 					modelFacing(definition, state));
+		}
+		if (definition.connections() != null && definition.blockModel() != null) {
+			return customShape(connectionElements(definition, level, position), true, modelFacing(definition, state));
 		}
 		return switch (definition.block().shape()) {
 			case FULL_CUBE -> Shapes.block();
@@ -340,6 +349,15 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 			case WEST -> Shapes.rotate(result, Rotation.COUNTERCLOCKWISE_90.rotation());
 			default -> result;
 		};
+	}
+
+	/** The core plus the connection parts of the faces this placed block joins (model space). */
+	public static List<DynamicBlockModelElement> connectionElements(DynamicContentDefinition definition,
+			BlockGetter level, BlockPos position) {
+		int links = level.getBlockEntity(position) instanceof DynamicBlockEntity blockEntity
+				? com.yeyito.littlechemistry.transport.TransportRuntime.localLinks(blockEntity, definition) : 0;
+		return com.yeyito.littlechemistry.transport.ConnectionGeometry.elements(
+				definition.blockModel().elements(), definition.connections(), links);
 	}
 
 	static List<DynamicBlockModelElement> assemblyElements(DynamicContentDefinition definition,
@@ -560,6 +578,9 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 			state = target.getBlockState();
 		}
 		DynamicContentDefinition definition = definition(level, position);
+		if (com.yeyito.littlechemistry.transport.ConveyorBelts.isBelt(definition)) {
+			com.yeyito.littlechemistry.transport.ConveyorBelts.carry(level, position, state, entity, definition);
+		}
 		if (definition != null && level instanceof ServerLevel serverLevel) {
 			DynamicBehaviorRegistry.stepOnBlock(definition, serverLevel, position, state, entity);
 		}
@@ -734,6 +755,11 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 		}
 		if (directionToNeighbour == Direction.DOWN && !canSurvive(state, level, position)) {
 			return Blocks.AIR.defaultBlockState();
+		}
+		if (level instanceof Level world && !world.isClientSide()
+				&& level.getBlockEntity(position) instanceof DynamicBlockEntity generated) {
+			com.yeyito.littlechemistry.transport.TransportRuntime.neighborChanged(world, position, generated,
+					directionToNeighbour, neighbourPosition, neighbourState);
 		}
 		return super.updateShape(state, level, ticks, position, directionToNeighbour, neighbourPosition, neighbourState, random);
 	}

@@ -45,6 +45,8 @@ public final class GeneratedContentBuilder {
 	private com.yeyito.littlechemistry.content.DynamicAlchemy alchemy = com.yeyito.littlechemistry.content.DynamicAlchemy.NONE;
 	private com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities;
 	private net.minecraft.core.component.DataComponentPatch.Builder components;
+	private com.yeyito.littlechemistry.transport.DynamicBlockConnections connections;
+	private com.yeyito.littlechemistry.transport.DynamicTransportSpec transport;
 	private DynamicRenderFx renderFx = DynamicRenderFx.NONE;
 	private com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx;
 	private com.yeyito.littlechemistry.content.DynamicPlayerForm playerForm;
@@ -80,6 +82,17 @@ public final class GeneratedContentBuilder {
 	public GeneratedContentBuilder heldModel(DynamicHeldModel value) { heldModel = value; return this; }
 	/** Makes this item a bucket of a real placeable fluid (see the fluid contract). */
 	public GeneratedContentBuilder fluid(DynamicFluidSpec value) { fluid = value; return this; }
+	/** Joins this block to its neighbours with per-face model parts (see the connections contract). */
+	public GeneratedContentBuilder connections(com.yeyito.littlechemistry.transport.DynamicBlockConnections value) {
+		connections = value;
+		return this;
+	}
+	/** Energy, fluid, and item transport: conduits, buffers, and ports (see the transport contract). */
+	public GeneratedContentBuilder transport(com.yeyito.littlechemistry.transport.DynamicTransportSpec value) {
+		transport = value;
+		return this;
+	}
+
 	/** AI-authored sounds (see the sounds contract), usually {@code DynamicSound.fromJson("sounds/<id>/x.json")}. */
 	public GeneratedContentBuilder sounds(com.yeyito.littlechemistry.sound.DynamicSound... value) {
 		sounds = List.of(value);
@@ -151,6 +164,6 @@ public final class GeneratedContentBuilder {
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
 								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
 				alchemy, sounds, playerForm,
-				abilities, enchantment, worldgen, renderFx, fx);
+				abilities, enchantment, worldgen, renderFx, connections, transport, fx);
 	}
 }
