@@ -26,7 +26,7 @@ import java.util.UUID;
 
 public final class DynamicContentJson {
 	/** Formats 20 and 21 belonged to an abandoned development schema and must be restored from a format-19 backup. */
-	public static final int CURRENT_FORMAT = 29;
+	public static final int CURRENT_FORMAT = 30;
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Gson COMPACT_GSON = new GsonBuilder().create();
 
@@ -85,6 +85,11 @@ public final class DynamicContentJson {
 			entry.add("storage", storage);
 		}
 		if (definition.fluid() != null) entry.add("fluid", encodeFluid(definition.fluid()));
+		if (!definition.sounds().isEmpty()) {
+			JsonArray sounds = new JsonArray();
+			definition.sounds().forEach(sound -> sounds.add(sound.encode()));
+			entry.add("sounds", sounds);
+		}
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -212,6 +217,12 @@ public final class DynamicContentJson {
 				DynamicStorageSpec storage = format >= 23 && entry.has("storage")
 						? decodeStorage(entry.getAsJsonObject("storage")) : null;
 		DynamicFluidSpec fluid = format >= 29 && entry.has("fluid") ? decodeFluid(entry.getAsJsonObject("fluid")) : null;
+		List<com.yeyito.littlechemistry.sound.DynamicSound> sounds = new ArrayList<>();
+		if (format >= 30 && entry.has("sounds")) {
+			for (JsonElement sound : entry.getAsJsonArray("sounds")) {
+				sounds.add(com.yeyito.littlechemistry.sound.DynamicSound.decode(sound.getAsJsonObject()));
+			}
+		}
 		String behaviorSource;
 		if (format >= 9) {
 			if (!entry.has("behaviorSource")) {
@@ -232,7 +243,8 @@ public final class DynamicContentJson {
 		return new DynamicContentDefinition(
 				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
-					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid
+					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+					sounds
 			);
 	}
 

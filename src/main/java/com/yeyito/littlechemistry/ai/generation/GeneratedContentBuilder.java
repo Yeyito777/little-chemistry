@@ -39,6 +39,7 @@ public final class GeneratedContentBuilder {
 	private DynamicArmorGeometry armorGeometry;
 	private DynamicHeldModel heldModel;
 	private DynamicFluidSpec fluid;
+	private List<com.yeyito.littlechemistry.sound.DynamicSound> sounds = List.of();
 
 	private GeneratedContentBuilder() {
 	}
@@ -70,10 +71,20 @@ public final class GeneratedContentBuilder {
 	public GeneratedContentBuilder heldModel(DynamicHeldModel value) { heldModel = value; return this; }
 	/** Makes this item a bucket of a real placeable fluid (see the fluid contract). */
 	public GeneratedContentBuilder fluid(DynamicFluidSpec value) { fluid = value; return this; }
+	/** AI-authored sounds (see the sounds contract), usually {@code DynamicSound.fromJson("sounds/<id>/x.json")}. */
+	public GeneratedContentBuilder sounds(com.yeyito.littlechemistry.sound.DynamicSound... value) {
+		sounds = List.of(value);
+		return this;
+	}
+	public GeneratedContentBuilder sounds(List<com.yeyito.littlechemistry.sound.DynamicSound> value) {
+		sounds = List.copyOf(value);
+		return this;
+	}
 
 	public GeneratedContentSpec build(String behaviorSource) {
 		DynamicItemVisuals visuals = heldModel == null ? itemVisuals : itemVisuals.withHeldModel(heldModel);
 		return new GeneratedContentSpec(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel,
-				rarity, description, particles, workstation, entity, entityModel, visuals, storage, armorGeometry, fluid);
+				rarity, description, particles, workstation, entity, entityModel, visuals, storage, armorGeometry, fluid,
+				sounds);
 	}
 }

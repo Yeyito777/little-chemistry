@@ -266,7 +266,9 @@ public final class DynamicVehicleEntity extends DynamicCarrierEntity {
 		if (spec.fuel() != null && demand > 0.0 && energy() > 0.0) {
 			setEnergy(energy() - spec.fuel().burnPerSecond() / VehiclePhysics.TICKS_PER_SECOND * demand * power());
 		}
-		if (demand > 0.05 && effectivePower() > 0.0 && tickCount % 16 == 0) {
+		if (demand > 0.05 && effectivePower() > 0.0 && tickCount % 16 == 0
+				&& com.yeyito.littlechemistry.sound.DynamicSoundEvents.role(definition(),
+				com.yeyito.littlechemistry.sound.DynamicSoundRole.VEHICLE_ENGINE) == null) {
 			SoundEvent engine = BuiltInRegistries.SOUND_EVENT.getOptional(definition().entity().ambientSound())
 					.orElse(null);
 			if (engine != null) {

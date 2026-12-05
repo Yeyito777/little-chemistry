@@ -38,6 +38,17 @@ public final class DynamicCarrierBlockItem extends BlockItem {
 	}
 
 	@Override
+	public InteractionResult place(BlockPlaceContext context) {
+		com.yeyito.littlechemistry.sound.DynamicBlockSounds.enter(DynamicContentObjects.definition(context.getItemInHand()),
+				com.yeyito.littlechemistry.sound.DynamicSoundRole.BLOCK_PLACE);
+		try {
+			return super.place(context);
+		} finally {
+			com.yeyito.littlechemistry.sound.DynamicBlockSounds.exit();
+		}
+	}
+
+	@Override
 	public Component getName(ItemStack stack) {
 		DynamicContentDefinition definition = DynamicContentObjects.definition(stack);
 		return definition == null ? Component.literal("Unresolved Little Chemistry Block")

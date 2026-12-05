@@ -130,6 +130,8 @@ final class GenerationRequestTest {
 		assertTrue(contract("reference/contracts/particles.md").contains("DynamicParticles.spawn"));
 		assertTrue(contract("reference/contracts/particles.md").contains("Prefer an appropriate\nvanilla particle"));
 		assertTrue(index.contains("`particles.md` is an optional cross-cutting contract"));
+		assertTrue(contract("reference/contracts/sounds.md").contains("DynamicSound.fromJson"));
+		assertTrue(contract("reference/contracts/sounds.md").contains("`vehicle.engine` (entity, loop)"));
 		assertTrue(contract("reference/contracts/workstation.md").contains("aiContext"));
 		assertTrue(contract("reference/contracts/workstation.md").contains("cacheDiscriminator"));
 		assertTrue(contract("reference/contracts/workstation.md").contains("visualReferenceDigest"));

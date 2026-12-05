@@ -105,7 +105,7 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 
 	@Override
 	protected SoundType getSoundType(BlockState state) {
-		return state.getValue(MATERIAL).soundType();
+		return com.yeyito.littlechemistry.sound.DynamicBlockSounds.soundType(state.getValue(MATERIAL).soundType());
 	}
 
 	@Override

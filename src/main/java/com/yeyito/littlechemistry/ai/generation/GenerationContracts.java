@@ -13,6 +13,7 @@ final class GenerationContracts {
 			+ "artwork, read `reference/contracts/particles.md`; otherwise use an appropriate vanilla particle or none.";
 
 	static final String LIVE_CONTRACT_PATH = "reference/contracts/live.md";
+	static final String SOUNDS_CONTRACT_PATH = "reference/contracts/sounds.md";
 
 	static final String API_INDEX = """
 			# Generated Java API index
@@ -49,7 +50,7 @@ final class GenerationContracts {
 			rigs, and items (glass, liquids, flames). `preview` renders what the factory builds into PNGs to Read.
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
-			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` is an optional cross-cutting contract.
+			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` is an optional cross-cutting contract; so is `sounds.md`.
 			`live.md` is the cross-cutting contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
 			""";
@@ -353,6 +354,101 @@ final class GenerationContracts {
 			""");
 
 
+	private static final Contract SOUNDS = new Contract(SOUNDS_CONTRACT_PATH, """
+			# Optional custom-sound contract
+
+			Give a result its own sounds when they express it: a machine's running loop, a creature's calls, an
+			instrument's or music box's melody, a disc's song, an engine. Vanilla sounds (`minecraft:...`) stay fine for
+			anything ordinary. Each sound is a synthesis recipe in `sounds/<id>/<name>.json`; every client renders it to audio
+			in the background (no resource files) and plays it through Minecraft's sound engine: positional, attenuated by
+			distance, under its volume slider, with a subtitle. Attach the library with
+			`builder.sounds(DynamicSound.fromJson("sounds/<id>/hum.json"), ...)`: up to 12 sounds, 360 s in total.
+			`preview` renders every sound to `preview/sound_<name>.wav` plus a `.png` (waveform, spectrogram with the pitch
+			track, onsets) and a numeric report (loudness over time, attack, spectrum bands, the pitches heard as note names,
+			loop seam); Read the PNG and report and fix what is off. `verify` renders each recipe and checks length, size,
+			and CPU cost.
+
+			## File
+			```json
+			{"id": "running", "subtitle": "Steam engine chugs", "category": "block", "range": 20,
+			 "roles": ["block.loop"], "when": "running",
+			 "duration": 1.2, "loop": true, "seed": 1, "peak": 0.9,
+			 "voices": [
+			   {"comment": "exhaust chuffs", "wave": "pink", "gain": 2.0,
+			    "filter": {"type": "lowpass", "cutoff": [[0, 2500], [0.18, 400]], "q": 1.2},
+			    "env": {"attack": 0.008, "decay": 0.17, "sustain": 0, "release": 0.05},
+			    "repeat": {"every": 0.3, "count": 4, "gainJitter": 0.25, "jitter": 0.01}},
+			   {"comment": "boiler rumble", "wave": "saw", "freq": 55, "gain": 0.12,
+			    "filter": {"type": "lowpass", "cutoff": 180}, "tremolo": {"rate": 3.33, "depth": 0.5}},
+			   {"comment": "piston clank", "wave": "sine", "freq": 620, "gain": 0.22,
+			    "fm": {"ratio": 2.76, "index": [[0, 4], [0.08, 0.5]]},
+			    "env": {"attack": 0.001, "decay": 0.12, "sustain": 0},
+			    "repeat": {"every": 0.6, "count": 2, "pitchJitter": 0.3}}],
+			 "reverb": {"room": 0.3, "damp": 0.5, "mix": 0.15}}
+			```
+			- `id` `[a-z][a-z0-9_]{0,31}`; `subtitle` up to 60 chars; `category` block|hostile|neutral|player|ambient|
+			  weather|record|music|voice (which volume slider; default block, jukebox songs record); `range` in blocks
+			  (default 16, jukebox 64).
+			- `duration` seconds: up to 30, or 180 for music/record categories and jukebox songs. `loop: true` renders a
+			  seamless loop: tails wrap around, and voices that span the whole loop (no `at`, `length`, `repeat`, `notes`)
+			  are drones whose frequency, FM, vibrato and tremolo rates are fitted to whole cycles (their `env` is ignored).
+			- `peak` (0.05-1, default 0.9) is the final normalized peak; voice gains are relative to each other.
+			- `echo` {delay s, feedback 0-0.95, mix} and `reverb` {room, damp, mix 0-1} act on the mix.
+
+			## Voices (up to 32, summed)
+			- `wave`: sine, triangle, saw, square, pulse (`width` 0.01-0.99), harmonics (`harmonics`: up to 32 partial
+			  amplitudes -1..1, partial n at n times freq), noise (white), pink, brown, crackle (random clicks, `freq` = clicks
+			  per second, default 40).
+			- `freq` Hz (tonal voices need it or `notes`); `pitch` semitone offset; `vibrato` {rate Hz, depth semitones};
+			  `fm` {ratio, index, wave}: phase modulation by a modulator at ratio x freq (bells, metal, growls); `tremolo`
+			  {rate Hz, depth 0-1}; `drive` 0-1 soft clipping.
+			- `at` start (s, default 0); `length` (s, default to the end, or one `every` when repeating).
+			- `env` {attack, decay, sustain 0-1, release} (default 0.005/0/1/0.03) or a gain curve `[[t, v], ...]`; with
+			  sustain 0 the voice ends after attack + decay.
+			- `gain` (default 0.5); `filter` {type lowpass|highpass|bandpass|notch, cutoff Hz, q (default 0.707)}.
+			- Any of `freq`, `pitch`, `gain`, `width`, `fm.index`, `filter.cutoff` may be a curve `[[t, v], ...]`:
+			  piecewise linear over each play's own time in seconds, holding the last value (glides, sweeps, swells).
+			- `repeat` {every s, count, jitter s, pitchJitter semitones, gainJitter 0-1}: replays the voice (footsteps,
+			  chuffs, ticks, rain); jitters are seeded by `seed`, so the result is identical everywhere.
+			- `notes` plays a melody instead of `freq`: tokens `PITCH[:BEATS][@VELOCITY]` separated by spaces, e.g.
+			  `"E5:0.5 G5:0.5 C6:1@0.8 r:0.5 C4+E4+G4:2 | ..."`. Note names have octaves (C4 is middle C, `F#5`, `Bb3`),
+			  `+` makes a chord, `r` rests, BEATS are quarter notes (`0.5`, `1/3`, default 1), `|` is ignored. With `tempo`
+			  (BPM, default 120), `legato` (0.05-1 of each note sounding, default 0.9), and `transpose` (semitones). `env`
+			  shapes every note; give each instrument its own voice (melody, bass, percussion via noise voices with notes).
+			Craft with intent: pitched voices for calls and melodies, filtered noise for steam, wind, fire and impacts, FM
+			for bells and metal, slow LFOs and curves for life. Keep one-shots short and loops 1-4 s unless music.
+
+			## Roles: sounds the engine plays by itself
+			A sound with `roles` replaces the vanilla sound the engine would use for that event; each role is filled by
+			at most one sound. Loop roles need `"loop": true` and fade in and out as they start and stop.
+			%ROLES%
+			`when` (loop roles only) limits a loop: on a block, a generated-state key that is true or non-zero (`"running"`)
+			or `"key=value"`, set from behavior with `DynamicBlockEntity.setGeneratedState(key, value)` (a workstation with
+			`_active` textures has `visual=active` while it works); on an entity, a rig state that is non-zero; on an item,
+			`"using"`. Without it the loop always plays.
+
+			## Playing from behavior
+			`com.yeyito.littlechemistry.sound.DynamicSounds`, on the server (all nearby players hear it) or the client
+			(only that player): `play(level, x, y, z, definition, "clank", volume, pitch)`, `play(level, pos, ...)`,
+			`play(entity, definition, "roar", volume, pitch)` (follows the entity), and sustained sounds
+			`loop(entity|level+pos, definition, "hum", volume, pitch)` / `stopLoop(...)`. Call `loop` again each tick or at
+			least every second to keep it going and to change its volume or pitch; it stops by itself about 1.5 s after the
+			last call or when the entity or block is gone. A sound is this result's id (`"hum"`), another result's
+			(`"steam_engine/hum"`), or for one-shots any registered sound (`"minecraft:block.anvil.land"`). Volume 0-4
+			(above 1 only widens the range), pitch 0.5-2. `exists(definition, "hum")` checks one; missing sounds are
+			skipped with one warning.
+			""".replace("%ROLES%", soundRoles()));
+
+	private static String soundRoles() {
+		StringBuilder roles = new StringBuilder();
+		for (com.yeyito.littlechemistry.sound.DynamicSoundRole role
+				: com.yeyito.littlechemistry.sound.DynamicSoundRole.values()) {
+			roles.append("- `").append(role.serializedName()).append("` (").append(role.kinds())
+					.append(role.requiresLoop() ? ", loop" : "").append("): ").append(role.description()).append('\n');
+		}
+		return roles.toString().stripTrailing();
+	}
+
 	private static final Contract LIVE = new Contract(LIVE_CONTRACT_PATH, """
 			# Live features: change the game itself
 
@@ -432,8 +528,8 @@ final class GenerationContracts {
 	}
 
 	static List<Contract> documents() {
-		return List.of(ITEM, HELD_MODEL, BLOCK, ARMOR, ENTITY, WORKSTATION, PROJECTILE, STORAGE, FLUID, PARTICLES, LIVE,
-				REJECTION);
+		return List.of(ITEM, HELD_MODEL, BLOCK, ARMOR, ENTITY, WORKSTATION, PROJECTILE, STORAGE, FLUID, PARTICLES, SOUNDS,
+				LIVE, REJECTION);
 	}
 
 	static Contract contractForResult(GenerationRequest request, String encoded) {

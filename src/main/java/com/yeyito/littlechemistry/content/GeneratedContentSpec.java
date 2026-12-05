@@ -22,8 +22,21 @@ public record GeneratedContentSpec(
 		DynamicItemVisuals itemVisuals,
 		DynamicStorageSpec storage,
 		DynamicArmorGeometry armorGeometry,
-		DynamicFluidSpec fluid
+		DynamicFluidSpec fluid,
+		List<com.yeyito.littlechemistry.sound.DynamicSound> sounds
 ) {
+	/** Compatibility constructor for generated source written before AI-authored sounds. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, List.of());
+	}
+
 	/** Compatibility constructor for generated source written before generated fluids. */
 	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
 			DynamicItemProperties item, DynamicArmorProperties armor,
@@ -161,6 +174,10 @@ public record GeneratedContentSpec(
 			}
 		}
 		customParticles = DynamicParticleDefinition.validateLibrary(customParticles);
+		DynamicContentType soundType = block != null ? DynamicContentType.BLOCK : item != null ? DynamicContentType.ITEM
+				: armor != null ? DynamicContentType.ARMOR : DynamicContentType.ENTITY;
+		sounds = com.yeyito.littlechemistry.sound.DynamicSound.validateLibrary(sounds, soundType,
+				entity != null && entity.vehicle() != null, fluid != null);
 		if (workstation != null && block == null) {
 			throw new IllegalArgumentException("Only generated blocks may define a workstation");
 		}
