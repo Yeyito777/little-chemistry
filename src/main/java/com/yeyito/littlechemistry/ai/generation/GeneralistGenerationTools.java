@@ -156,7 +156,7 @@ final class GeneralistGenerationTools {
 	private boolean nameTaken(String id) {
 		if (GenerationWorkspace.identifierTaken(workspace.worldRoot(), id)) return true;
 		for (String category : List.of("items", "blocks", "armors", "entities", "workstations")) {
-			if (Files.isDirectory(workspace.root().resolve("existing").resolve(category).resolve(id))) return true;
+			if (Files.isDirectory(workspace.existingDirectory().resolve(category).resolve(id))) return true;
 		}
 		return false;
 	}
