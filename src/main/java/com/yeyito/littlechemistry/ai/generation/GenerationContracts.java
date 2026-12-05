@@ -26,8 +26,8 @@ final class GenerationContracts {
 			`helpers.<id>`); import your own or an ingredient's (`existing/helpers/`) and it ships with you. Descriptions: at
 			most 200 chars, say how to use it. Texture IDs: `[a-z][a-z0-9_]{0,31}`. `verify` lists every problem at once.
 			Decompile with `class_source` (names in `reference/classes/INDEX.txt`) instead of guessing. Keep scratch files in
-			`.littlechemistry/`: tools may write only inside this workspace. Private/protected game fields and methods work
-			directly, no reflection. 26.3 changes:
+			`.littlechemistry/`: tools may write only inside this workspace. Use private game members directly. 26.3
+			changes:
 
 			| Older | 26.3 |
 			|---|---|
