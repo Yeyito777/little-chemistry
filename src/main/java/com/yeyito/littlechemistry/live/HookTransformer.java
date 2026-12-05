@@ -67,6 +67,9 @@ final class HookTransformer implements ClassFileTransformer {
 		return failures.get(internalName);
 	}
 
+	/** Time spent rewriting bytecode during retransforms (the rest of a patch is the JVM's own work). */
+	final java.util.concurrent.atomic.AtomicLong rewriteNanos = new java.util.concurrent.atomic.AtomicLong();
+
 	@Override
 	public byte[] transform(ClassLoader loader, String className, Class<?> redefined, ProtectionDomain domain,
 			byte[] bytes) {
@@ -77,9 +80,11 @@ final class HookTransformer implements ClassFileTransformer {
 			if (redefined != null) instrumented.remove(className);
 			return null;
 		}
+		long started = System.nanoTime();
 		try {
 			Map<String, Integer> snapshot = Map.copyOf(methods);
 			byte[] result = instrument(loader, bytes, snapshot);
+			if (redefined != null) rewriteNanos.addAndGet(System.nanoTime() - started);
 			instrumented.put(className, ConcurrentHashMap.newKeySet());
 			instrumented.get(className).addAll(snapshot.keySet());
 			failures.remove(className);

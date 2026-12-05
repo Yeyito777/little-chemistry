@@ -54,6 +54,9 @@ public final class LiveClientRuntime {
 	/** Content name -> hash of the behavior source this client runs, sent with failure reports. */
 	private static final Map<String, String> RUNNING_HASHES = new ConcurrentHashMap<>();
 	private static long catalogGeneration;
+	/** Environment faults (no jdk.attach, broken class path) go to the server once per session, not per feature. */
+	private static final com.yeyito.littlechemistry.live.LiveFailureTriage.SessionReports SESSION_REPORTS =
+			new com.yeyito.littlechemistry.live.LiveFailureTriage.SessionReports();
 	/** Messages for the local player that arrived before the player existed. */
 	private static final List<net.minecraft.network.chat.Component> PENDING_MESSAGES = new CopyOnWriteArrayList<>();
 
@@ -65,7 +68,8 @@ public final class LiveClientRuntime {
 		com.yeyito.littlechemistry.live.FeatureFailures.setClientSink((name, report) -> {
 			Minecraft client = Minecraft.getInstance();
 			client.execute(() -> {
-				if (client.getConnection() != null && !client.hasSingleplayerServer()) {
+				if (client.getConnection() != null && !client.hasSingleplayerServer()
+						&& SESSION_REPORTS.shouldSend(report)) {
 					ClientPlayNetworking.send(new com.yeyito.littlechemistry.network.LiveFailurePayload(name, report,
 							RUNNING_HASHES.getOrDefault(name, "")));
 				}
@@ -101,9 +105,13 @@ public final class LiveClientRuntime {
 				part.receive(payload.channel(), payload.message());
 			}
 		});
+		ClientPlayNetworking.registerGlobalReceiver(com.yeyito.littlechemistry.network.LocalTimePayload.TYPE,
+				(payload, context) -> com.yeyito.littlechemistry.live.LocalTime.accept(payload));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			com.yeyito.littlechemistry.live.LocalTime.clearClient();
 			catalogGeneration++;
 			RUNNING_HASHES.clear();
+			SESSION_REPORTS.reset();
 			LiveRuntime.reconcile(LiveRuntime.Side.CLIENT, Map.of());
 		});
 	}
@@ -328,9 +336,14 @@ public final class LiveClientRuntime {
 		void draw(GuiGraphicsExtractor graphics, DeltaTracker delta) {
 			if (!context.enabled()) return;
 			for (HudDrawer drawer : drawers) {
+				HudDrawState.Mark mark = HudDrawState.mark(graphics);
 				try {
 					drawer.draw(graphics, delta);
+					// A push without its pop (no exception) is fixed the same way, silently.
+					if (!HudDrawState.balanced(graphics, mark)) HudDrawState.restore(graphics, mark);
 				} catch (Throwable failure) {
+					// A drawer that threw between push and pop would leave every later HUD element transformed or clipped.
+					HudDrawState.restore(graphics, mark);
 					context.reportFailure(null, failure);
 				}
 			}

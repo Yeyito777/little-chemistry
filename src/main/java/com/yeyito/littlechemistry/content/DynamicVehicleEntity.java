@@ -265,7 +265,9 @@ public final class DynamicVehicleEntity extends DynamicCarrierEntity {
 		if (spec.fuel() != null && demand > 0.0 && energy() > 0.0) {
 			setEnergy(energy() - spec.fuel().burnPerSecond() / VehiclePhysics.TICKS_PER_SECOND * demand * power());
 		}
-		if (demand > 0.05 && effectivePower() > 0.0 && tickCount % 16 == 0) {
+		if (demand > 0.05 && effectivePower() > 0.0 && tickCount % 16 == 0
+				&& com.yeyito.littlechemistry.sound.DynamicSoundEvents.role(definition(),
+				com.yeyito.littlechemistry.sound.DynamicSoundRole.VEHICLE_ENGINE) == null) {
 			SoundEvent engine = BuiltInRegistries.SOUND_EVENT.getOptional(definition().entity().ambientSound())
 					.orElse(null);
 			if (engine != null) {
@@ -443,6 +445,8 @@ public final class DynamicVehicleEntity extends DynamicCarrierEntity {
 		if (isRemoved() || isInvulnerableTo(level, source)) return false;
 		if (source.getEntity() instanceof Player player && source.getDirectEntity() == player) {
 			if (hasPassenger(player)) return false;
+			amount = incomingDamage(level, source, amount);
+			if (!(amount > 0) || isRemoved()) return false;
 			DynamicContentDefinition definition = definition();
 			if (definition != null) {
 				DynamicBehaviorRegistry.entityHurt(definition, level, this, dynamicState(), source, amount);

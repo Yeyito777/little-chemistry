@@ -37,7 +37,8 @@ public final class ContentPreview {
 	public static List<Sheet> write(GeneratedContentSpec content, Path directory) throws IOException {
 		Files.createDirectories(directory);
 		try (var old = Files.list(directory)) {
-			for (Path file : old.filter(path -> path.toString().endsWith(".png")).toList()) Files.deleteIfExists(file);
+			for (Path file : old.filter(path -> path.toString().endsWith(".png") || path.toString().endsWith(".wav"))
+					.toList()) Files.deleteIfExists(file);
 		}
 		List<Sheet> sheets = new ArrayList<>();
 		if (content.block() != null && content.blockModel() != null) {
@@ -68,7 +69,28 @@ public final class ContentPreview {
 			var assembly = content.block().assembly() == null ? null : content.block().assembly().initialVariant();
 			PreviewRenderer.sheet(ContentPreviewMeshes.block(content.block().shape(), content.blockModel(), assembly, null),
 					PreviewRenderer.BLOCK_VIEWS, VIEW_CELL, 2).writePng(directory.resolve("block.png"));
-			sheets.add(new Sheet("block.png", "placed block from four angles"));
+			sheets.add(new Sheet("block.png", "placed block from four angles"
+					+ (content.blockModel().rig() != null ? " (moving parts at rest)" : "")));
+			var rig = content.blockModel().rig();
+			if (rig != null && !rig.rig().animations().isEmpty()) {
+				PreviewRenderer.sheet(ContentPreviewMeshes.block(content.block().shape(), content.blockModel(), assembly,
+						null, ContentPreviewMeshes.blockMovingSources(rig, 0.6)), PreviewRenderer.BLOCK_VIEWS, VIEW_CELL, 2)
+						.writePng(directory.resolve("block-moving.png"));
+				sheets.add(new Sheet("block-moving.png", "the same views with the rig mid-animation: "
+						+ ContentPreviewMeshes.BLOCK_MOVING_POSE));
+				List<PreviewRenderer.View> views = new ArrayList<>();
+				List<PreviewImage> frames = new ArrayList<>();
+				for (double time : new double[] {0, 0.25, 0.5, 0.75}) {
+					PreviewRenderer.View view = new PreviewRenderer.View("time " + time + " s", 45, 30);
+					views.add(view);
+					frames.add(PreviewRenderer.sheet(ContentPreviewMeshes.block(content.block().shape(),
+							content.blockModel(), assembly, null, ContentPreviewMeshes.blockMovingSources(rig, time)),
+							List.of(view), VIEW_CELL, 1));
+				}
+				PreviewImage.grid(frames, 4).writePng(directory.resolve("block-motion.png"));
+				sheets.add(new Sheet("block-motion.png", "north+east view at time 0, 0.25, 0.5 and 0.75 s with the other "
+						+ "sources as in block-moving.png (spin.* equals time), to check direction and speed"));
+			}
 			List<String> variants = variants(content.blockModel());
 			if (!variants.isEmpty() || content.block().assembly() != null
 					&& content.block().assembly().variants().size() > 1) {
@@ -116,11 +138,40 @@ public final class ContentPreview {
 			sheets.add(new Sheet("fluid-frames.png", "tinted still frames (surface of sources) and flowing frames "
 					+ "(streams and falls), enlarged"));
 		}
+		if (content.alchemy() != null) {
+			EffectPreview.sheet(content.alchemy()).writePng(directory.resolve("effects.png"));
+			sheets.add(new Sheet("effects.png", "each invented effect's icon enlarged, at 1x and 4x in the HUD square, "
+					+ "and in the inventory effect row (frames approximate vanilla's, icon pixels exact), with its colour, "
+					+ "attributes, and pulse; each potion's drinkable, splash, and lingering bottles and tipped arrow in "
+					+ "its exact liquid colour (bottle shapes approximate), effects, and brewing recipes"));
+		}
+		if (content.playerForm() != null) sheets.addAll(PlayerFormPreview.write(content.playerForm(), directory, VIEW_CELL));
+		if (!content.fx().isEmpty()) sheets.addAll(ScreenFxPreview.write(content.fx(), directory));
+		if (content.abilities() != null) {
+			AbilityHudPreview.sheet(content.abilities(), content.texture()).writePng(directory.resolve("hud.png"));
+			sheets.add(new Sheet("hud.png", "the HUD on a 427x240 game screen at 2x (hotbar, hearts, food, crosshair for "
+					+ "reference): every HUD piece regardless of `when`, and the ability bar right of the hotbar with key "
+					+ "letters at the default bindings; top: meters at 70% and the first ability recharging, bottom: "
+					+ "meters at 15% with unaffordable abilities tinted red. Sample values; the text font is approximate"));
+		}
+		if (content.enchantment() != null) sheets.addAll(EnchantmentPreview.write(content, directory));
+		sheets.addAll(WorldgenPreview.write(content, directory));
 		if (!content.customParticles().isEmpty()) {
 			particles(content.customParticles()).writePng(directory.resolve("particles.png"));
 			sheets.add(new Sheet("particles.png", "custom particle frames enlarged"));
 		}
-		if (!content.fx().isEmpty()) sheets.addAll(ScreenFxPreview.write(content.fx(), directory));
+		for (com.yeyito.littlechemistry.sound.DynamicSound sound : content.sounds()) {
+			String file = "sound_" + sound.id() + ".png";
+			try {
+				var result = com.yeyito.littlechemistry.sound.SoundPreview.write(sound, directory);
+				sheets.add(new Sheet(file, "sound \"" + sound.id() + "\": waveform with loudness, spectrogram (log "
+						+ "frequency, the loudest pitch traced, onsets ticked), and the audio as " + "sound_" + sound.id()
+						+ ".wav. Report:\n" + result.text()));
+			} catch (IllegalArgumentException invalid) {
+				sheets.add(new Sheet(file, "sound \"" + sound.id() + "\" could not be rendered: " + invalid.getMessage()));
+			}
+		}
+		sheets.addAll(RenderFxPreview.write(content, directory));
 		return sheets;
 	}
 
@@ -145,7 +196,9 @@ public final class ContentPreview {
 	/** Block items render their block model in slots, at Minecraft's GUI angle and 0.625 scale. */
 	private static PreviewImage blockItem(GeneratedContentSpec content) {
 		var assembly = content.block().assembly() == null ? null : content.block().assembly().initialVariant();
-		PreviewMesh mesh = ContentPreviewMeshes.block(content.block().shape(), content.blockModel(), assembly, null);
+		PreviewMesh mesh = content.blockModel().rig() == null
+				? ContentPreviewMeshes.block(content.block().shape(), content.blockModel(), assembly, null)
+				: ContentPreviewMeshes.blockItem(content.block().shape(), content.blockModel(), assembly);
 		PreviewRenderer.View view = PreviewRenderer.BLOCK_GUI_VIEW;
 		float[][] camera = PreviewRenderer.camera(view);
 		float centerX = 8 * (camera[0][0] + camera[0][1] + camera[0][2]);

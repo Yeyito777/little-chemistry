@@ -231,9 +231,8 @@ public class DynamicCarrierEntity extends PathfinderMob {
 	 * only those keys are synchronized, and only when a value changes.
 	 */
 	protected void syncRigStates(DynamicContentDefinition definition) {
-		DynamicEntityModel model = definition.entityModel();
-		if (model == null || !model.usesRig() || model.rig().states().isEmpty()) return;
-		var names = model.rig().states();
+		java.util.List<String> names = syncedStateNames(definition);
+		if (names.isEmpty()) return;
 		if (syncedRigValues == null || syncedRigValues.length != names.size()) {
 			syncedRigValues = new float[names.size()];
 			java.util.Arrays.fill(syncedRigValues, Float.NaN);
@@ -263,6 +262,34 @@ public class DynamicCarrierEntity extends PathfinderMob {
 		try {
 			double value = Double.parseDouble(raw);
 			return Double.isFinite(value) ? value : 0;
+		} catch (NumberFormatException ignored) {
+			return 0;
+		}
+	}
+
+	/** Rig states in declaration order, then the states glow layers read that the rig does not declare. */
+	public static java.util.List<String> syncedStateNames(DynamicContentDefinition definition) {
+		DynamicEntityModel model = definition.entityModel();
+		java.util.List<String> rigStates = model == null || !model.usesRig() ? java.util.List.<String>of() : model.rig().states();
+		java.util.List<String> glowStates = definition.renderFx().stateNames();
+		if (glowStates.isEmpty()) return rigStates;
+		java.util.List<String> names = new java.util.ArrayList<>(rigStates);
+		for (String name : glowStates) if (!names.contains(name)) names.add(name);
+		return names;
+	}
+
+	/** Client: the synchronized value of {@code name} (a rig or glow state), 0 when unknown. */
+	public double syncedState(String name) {
+		DynamicContentDefinition definition = definition();
+		if (definition == null) return 0;
+		int index = syncedStateNames(definition).indexOf(name);
+		if (index < 0) return 0;
+		String encoded = entityData.get(RIG_STATES);
+		if (encoded.isEmpty()) return 0;
+		String[] values = encoded.split(",", -1);
+		if (index >= values.length) return 0;
+		try {
+			return Float.parseFloat(values[index]);
 		} catch (NumberFormatException ignored) {
 			return 0;
 		}
@@ -299,12 +326,24 @@ public class DynamicCarrierEntity extends PathfinderMob {
 
 	@Override
 	public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+		amount = incomingDamage(level, source, amount);
+		if (!(amount > 0)) return false;
 		boolean accepted = super.hurtServer(level, source, amount);
 		DynamicContentDefinition definition = definition();
 		if (accepted && definition != null) {
 			DynamicBehaviorRegistry.entityHurt(definition, level, this, dynamicState, source, amount);
 		}
 		return accepted;
+	}
+
+	/** The damage after the behavior's {@code EntityDamageBehavior}; 0 or less means none is taken. */
+	protected float incomingDamage(ServerLevel level, DamageSource source, float amount) {
+		DynamicContentDefinition definition = definition();
+		if (definition == null || isRemoved()
+				|| !DynamicBehaviorRegistry.supports(definition, DynamicBehaviorCapability.ENTITY_DAMAGE)) {
+			return amount;
+		}
+		return DynamicBehaviorRegistry.entityDamage(definition, level, this, dynamicState, source, amount);
 	}
 
 	@Override
@@ -353,17 +392,37 @@ public class DynamicCarrierEntity extends PathfinderMob {
 
 	@Override
 	protected SoundEvent getAmbientSound() {
+		SoundEvent custom = com.yeyito.littlechemistry.sound.DynamicSoundEvents.roleEvent(definition(),
+				com.yeyito.littlechemistry.sound.DynamicSoundRole.ENTITY_AMBIENT);
+		if (custom != null) return custom;
 		return sound(definition() == null ? null : definition().entity().ambientSound(), super.getAmbientSound());
 	}
 
 	@Override
 	protected SoundEvent getHurtSound(DamageSource source) {
+		SoundEvent custom = com.yeyito.littlechemistry.sound.DynamicSoundEvents.roleEvent(definition(),
+				com.yeyito.littlechemistry.sound.DynamicSoundRole.ENTITY_HURT);
+		if (custom != null) return custom;
 		return sound(definition() == null ? null : definition().entity().hurtSound(), super.getHurtSound(source));
 	}
 
 	@Override
 	protected SoundEvent getDeathSound() {
+		SoundEvent custom = com.yeyito.littlechemistry.sound.DynamicSoundEvents.roleEvent(definition(),
+				com.yeyito.littlechemistry.sound.DynamicSoundRole.ENTITY_DEATH);
+		if (custom != null) return custom;
 		return sound(definition() == null ? null : definition().entity().deathSound(), super.getDeathSound());
+	}
+
+	@Override
+	protected void playStepSound(net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+		SoundEvent custom = com.yeyito.littlechemistry.sound.DynamicSoundEvents.roleEvent(definition(),
+				com.yeyito.littlechemistry.sound.DynamicSoundRole.ENTITY_STEP);
+		if (custom != null) {
+			playSound(custom, 0.4F, 1.0F);
+			return;
+		}
+		super.playStepSound(pos, state);
 	}
 
 	@Override

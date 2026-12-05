@@ -21,7 +21,7 @@ final class GenerationRequestTest {
 		assertTrue(prompt.startsWith("Please generate and code a Minecraft item named \"Moonlit Satchel\""));
 		assertTrue(prompt.contains("items/moonlit_satchel/C_moonlit_satchel_Content.java"));
 		assertTrue(prompt.contains("package `items.c_moonlit_satchel`"));
-		assertTrue(prompt.contains("{\"kind\":\"item\",\"capability\":\"ordinary|storage|projectile_weapon|fluid\"}"));
+		assertTrue(prompt.contains("{\"kind\":\"item\",\"capability\":\"ordinary|storage|projectile_weapon|fluid|enchantment\"}"));
 		assertTrue(prompt.contains("call the `contract` tool"));
 		assertTrue(prompt.contains("reference/vanilla/TEXTURES.txt"));
 		assertTrue(prompt.contains("Design original artwork"));
@@ -63,7 +63,7 @@ final class GenerationRequestTest {
 		assertTrue(prompt.contains("\"minecraft:leather\""));
 		assertTrue(prompt.contains("`.littlechemistry/result.json`"));
 		assertTrue(prompt.contains("\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity\""));
-		assertTrue(prompt.contains("\"capability\":\"ordinary|storage|projectile_weapon|fluid|workstation|armor|entity\""));
+		assertTrue(prompt.contains("\"capability\":\"ordinary|storage|projectile_weapon|fluid|enchantment|workstation|armor|entity\""));
 		assertTrue(prompt.contains("\"outputCount\":<natural integer>"));
 		assertTrue(prompt.contains("\"ingredientUses\":{\"<slot>\":\"consume|keep|damage\"}"));
 		assertTrue(prompt.contains("reusable utility implement"));
@@ -114,7 +114,8 @@ final class GenerationRequestTest {
 		String allContracts = GenerationContracts.documents().stream()
 				.map(GenerationContracts.Contract::content).reduce("", String::concat);
 
-		assertTrue(index.length() < 3_000, "Common API index regressed to " + index.length() + " characters");
+		// One terse line per capability; the final discoverability pass restructures this index.
+		assertTrue(index.length() < 4_000, "Common API index regressed to " + index.length() + " characters");
 		assertFalse(index.contains("DynamicWorkstationParticles"));
 		assertFalse(index.contains("DynamicArmorGeometryPart"));
 		assertFalse(index.contains("context.firework"));
@@ -129,7 +130,11 @@ final class GenerationRequestTest {
 		assertTrue(contract("reference/contracts/particles.md").contains("GeneratedContentBuilder.particles"));
 		assertTrue(contract("reference/contracts/particles.md").contains("DynamicParticles.spawn"));
 		assertTrue(contract("reference/contracts/particles.md").contains("Prefer an appropriate\nvanilla particle"));
-		assertTrue(index.contains("`particles.md` is an optional cross-cutting contract"));
+		assertTrue(index.contains("`particles.md` and `effects.md` (invented status effects and potions) are optional "
+				+ "cross-cutting contracts"));
+		assertTrue(contract("reference/contracts/effects.md").contains("DynamicEffectSpec"));
+		assertTrue(contract("reference/contracts/sounds.md").contains("DynamicSound.fromJson"));
+		assertTrue(contract("reference/contracts/sounds.md").contains("`vehicle.engine` (entity, loop)"));
 		assertTrue(contract("reference/contracts/workstation.md").contains("aiContext"));
 		assertTrue(contract("reference/contracts/workstation.md").contains("cacheDiscriminator"));
 		assertTrue(contract("reference/contracts/workstation.md").contains("visualReferenceDigest"));

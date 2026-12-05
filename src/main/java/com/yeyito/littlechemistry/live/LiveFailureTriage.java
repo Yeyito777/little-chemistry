@@ -46,6 +46,26 @@ public final class LiveFailureTriage {
 		return Verdict.SOURCE;
 	}
 
+	/**
+	 * Which failure reports a client sends to its server in one session: every source failure, but only the first of
+	 * each environment fault. One game without jdk.attach used to send a report for every live feature it enabled
+	 * (100+ per join), though the server tells the player once and never repairs them.
+	 */
+	public static final class SessionReports {
+		private final java.util.Set<Verdict> sent = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+		/** True when {@code report} should go to the server; records an environment fault as sent. */
+		public boolean shouldSend(String report) {
+			Verdict verdict = classify(report);
+			return !isEnvironmentFault(verdict) || sent.add(verdict);
+		}
+
+		/** A new server session: environment faults are reported again. */
+		public void reset() {
+			sent.clear();
+		}
+	}
+
 	/** What to tell the player whose game cannot run the verdict's features. */
 	public static String advice(Verdict verdict) {
 		return verdict == Verdict.NO_HOOK_AGENT ? noHookAgentAdvice() : brokenClasspathAdvice();
