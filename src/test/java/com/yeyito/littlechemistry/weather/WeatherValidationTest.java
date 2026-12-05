@@ -56,6 +56,19 @@ class WeatherValidationTest {
 	}
 
 	@Test
+	void weatherReachesTheCommittedDefinitionAndTheCatalog() throws Exception {
+		DynamicWeatherSpec weather = DynamicWeatherSpecTest.acidAndAurora();
+		var definition = com.yeyito.littlechemistry.content.GeneratedDefinitions.check(
+				com.yeyito.littlechemistry.content.DynamicContentType.ITEM, null, "Storm Flask", item(weather), List.of());
+		assertEquals(weather, definition.weather());
+		byte[] encoded = com.yeyito.littlechemistry.content.DynamicContentJson.encode(java.util.UUID.randomUUID(), 1,
+				List.of(definition));
+		var decoded = com.yeyito.littlechemistry.content.DynamicContentJson.decode(encoded).definitions().getFirst();
+		assertEquals(weather, decoded.weather());
+		assertEquals(definition, decoded.withBehaviorSource(definition.behaviorSource()));
+	}
+
+	@Test
 	void callbacksNeedEvents() {
 		String behavior = """
 				final class GeneratedBehaviorImpl implements WeatherTickBehavior {
