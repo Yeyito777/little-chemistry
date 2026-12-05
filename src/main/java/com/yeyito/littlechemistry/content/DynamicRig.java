@@ -121,6 +121,21 @@ public record DynamicRig(List<DynamicRigBone> bones, List<DynamicRigAnimation> a
 		validateContents(textureWidth, textureHeight, DynamicRigSource.ARMOR);
 	}
 
+	/**
+	 * Player-form add-ons: top-level bones hang from any of the six player parts ({@code head}, {@code body}, arms,
+	 * legs) and animations read {@link DynamicRigSource#PLAYER}.
+	 */
+	public void validateForPlayer(int textureWidth, int textureHeight) {
+		for (DynamicRigBone bone : bones) {
+			if (bone.parent() != null && bone(bone.parent()) != null) continue;
+			if (bone.parent() == null || anchorOrNull(bone.parent()) == null) {
+				throw new IllegalArgumentException("Top-level add-on bone '" + bone.id() + "' must name the player part it "
+						+ "follows as parent (head, body, right_arm, left_arm, right_leg, left_leg), not " + bone.parent());
+			}
+		}
+		validateContents(textureWidth, textureHeight, DynamicRigSource.PLAYER);
+	}
+
 	/** Held-item rigs: every bone hangs off the model root or another bone; animations read {@link DynamicRigSource#ITEM}. */
 	public void validateForItem(int textureWidth, int textureHeight) {
 		for (DynamicRigBone bone : bones) {

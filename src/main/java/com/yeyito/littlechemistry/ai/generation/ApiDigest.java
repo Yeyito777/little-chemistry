@@ -37,7 +37,10 @@ final class ApiDigest {
 			"DynamicBlockModel", "DynamicWorkstationSpec", "DynamicStorageSpec", "DynamicEntityProperties",
 			"DynamicEntityModel", "DynamicArmorProperties", "DynamicArmorDisplayTextureSpec", "DynamicArmorGeometry",
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
-			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe");
+			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe", "DynamicPlayerForm",
+			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec",
+			"DynamicRenderFx", "DynamicBlockConnections", "DynamicTransportSpec", "DynamicFxSpec", "DynamicLightSpec",
+			"DynamicScreenEffect", "DynamicFxTrigger", "DynamicFxOverlay");
 
 	private ApiDigest() {
 	}
@@ -66,6 +69,10 @@ final class ApiDigest {
 			case BLOCK -> {
 				roots.add("com.yeyito.littlechemistry.content.DynamicBlockProperties");
 				roots.add("com.yeyito.littlechemistry.content.DynamicBlockModel");
+				roots.add("com.yeyito.littlechemistry.transport.DynamicBlockConnections");
+				roots.add("com.yeyito.littlechemistry.transport.DynamicTransportSpec");
+				roots.add("com.yeyito.littlechemistry.behavior.DynamicTransportContext");
+				roots.add("com.yeyito.littlechemistry.transport.Transport");
 			}
 			case ARMOR -> {
 				roots.add("com.yeyito.littlechemistry.content.DynamicArmorProperties");
@@ -81,12 +88,16 @@ final class ApiDigest {
 		if (kind.equals("workstation")) roots.add("com.yeyito.littlechemistry.content.DynamicWorkstationSpec");
 		if (capability.equals("storage")) roots.add("com.yeyito.littlechemistry.content.DynamicStorageSpec");
 		if (capability.equals("fluid")) roots.add("com.yeyito.littlechemistry.content.DynamicFluidSpec");
+		if (capability.equals("enchantment")) {
+			roots.add("com.yeyito.littlechemistry.content.DynamicEnchantmentSpec");
+			roots.add("com.yeyito.littlechemistry.behavior.DynamicEnchantmentContext");
+		}
 		if (capability.equals("projectile_weapon")) {
 			roots.add("com.yeyito.littlechemistry.content.DynamicItemVisuals");
 			roots.add("com.yeyito.littlechemistry.content.DynamicProjectileWeaponSpec");
 		}
 		for (DynamicBehaviorCapability callback : DynamicBehaviorCapability.values()) {
-			if (callback == DynamicBehaviorCapability.LIVE) continue;
+			if (callback == DynamicBehaviorCapability.LIVE || callback == DynamicBehaviorCapability.ABILITY) continue;
 			if (!applies(type, kind, capability, callback)) continue;
 			roots.add(callback.interfaceClass().getName());
 		}
@@ -113,7 +124,23 @@ final class ApiDigest {
 	static String live() {
 		return CACHE.computeIfAbsent("live", ignored -> digest("Live API signatures", List.of(
 				"com.yeyito.littlechemistry.live.Live", "com.yeyito.littlechemistry.live.Hook",
-				"com.yeyito.littlechemistry.live.HookCall", "com.yeyito.littlechemistry.live.client.ClientLive")));
+				"com.yeyito.littlechemistry.live.HookCall", "com.yeyito.littlechemistry.live.TimeField",
+				"com.yeyito.littlechemistry.live.client.ClientLive")));
+	}
+
+	/** The natural-occurrence API, appended to worldgen.md. */
+	static String worldgen() {
+		return CACHE.computeIfAbsent("worldgen", ignored -> digest("Worldgen API signatures", List.of(
+				"com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec")));
+	}
+
+	/** The abilities/meters/HUD API, appended to abilities.md. */
+	static String abilities() {
+		return CACHE.computeIfAbsent("abilities", ignored -> digest("Ability API signatures", List.of(
+				"com.yeyito.littlechemistry.ability.DynamicAbilitySpec", "com.yeyito.littlechemistry.ability.DynamicMeter",
+				"com.yeyito.littlechemistry.ability.DynamicAbility", "com.yeyito.littlechemistry.ability.DynamicHudElement",
+				"com.yeyito.littlechemistry.ability.Abilities", "com.yeyito.littlechemistry.behavior.AbilityBehavior",
+				"com.yeyito.littlechemistry.behavior.DynamicAbilityContext")));
 	}
 
 	/** The behavior sound API, appended to sounds.md. */
@@ -121,6 +148,25 @@ final class ApiDigest {
 		return CACHE.computeIfAbsent("sounds", ignored -> digest("Sound API signatures", List.of(
 				"com.yeyito.littlechemistry.sound.DynamicSounds", "com.yeyito.littlechemistry.sound.DynamicSound",
 				"com.yeyito.littlechemistry.sound.DynamicSoundRole")));
+	}
+
+	/** The player-form API, appended to players.md. */
+	static String players() {
+		return CACHE.computeIfAbsent("players", ignored -> digest("Player form API signatures", List.of(
+				"com.yeyito.littlechemistry.content.DynamicPlayerForm",
+				"com.yeyito.littlechemistry.content.DynamicPlayerPose",
+				"com.yeyito.littlechemistry.content.DynamicPlayerShape",
+				"com.yeyito.littlechemistry.content.DynamicPlayerTrigger",
+				"com.yeyito.littlechemistry.content.DynamicPlayerForms")));
+	}
+
+	/** Render-effect records and the beam API, appended to renderfx.md. */
+	static String renderFx() {
+		return CACHE.computeIfAbsent("renderfx", ignored -> digest("Render effects signatures", List.of(
+				"com.yeyito.littlechemistry.content.DynamicRenderFx", "com.yeyito.littlechemistry.content.DynamicGlowLayer",
+				"com.yeyito.littlechemistry.content.DynamicTextureAnimation",
+				"com.yeyito.littlechemistry.content.DynamicBeamStyle", "com.yeyito.littlechemistry.renderfx.DynamicBeams",
+				"com.yeyito.littlechemistry.renderfx.BeamEndpoint")));
 	}
 
 	private static String digest(String title, List<String> roots) {
@@ -161,6 +207,7 @@ final class ApiDigest {
 			return capability.equals("projectile_weapon");
 		}
 		if (callback.name().startsWith("FLUID_")) return capability.equals("fluid");
+		if (callback.name().startsWith("ENCHANTMENT_")) return capability.equals("enchantment");
 		if (callback.name().startsWith("EFFECT_")) return false; // Listed in effects.md's own digest.
 		if (capability.equals("fluid") && (callback == DynamicBehaviorCapability.USE_AIR
 				|| callback == DynamicBehaviorCapability.USE_ON_BLOCK)) return false;

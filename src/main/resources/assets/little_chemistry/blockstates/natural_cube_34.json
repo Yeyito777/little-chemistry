@@ -1,0 +1,37 @@
+{
+  "variants": {
+    "base=stone": {
+      "model": "little_chemistry:block/natural/cube_34"
+    },
+    "base=deepslate": {
+      "model": "little_chemistry:block/natural/cube_34_deep"
+    },
+    "base=tuff": {
+      "model": "little_chemistry:block/natural/cube_34_deep"
+    },
+    "base=netherrack": {
+      "model": "little_chemistry:block/natural/cube_34"
+    },
+    "base=blackstone": {
+      "model": "little_chemistry:block/natural/cube_34"
+    },
+    "base=basalt": {
+      "model": "little_chemistry:block/natural/cube_34"
+    },
+    "base=end_stone": {
+      "model": "little_chemistry:block/natural/cube_34"
+    },
+    "base=dirt": {
+      "model": "little_chemistry:block/natural/cube_34"
+    },
+    "base=sand": {
+      "model": "little_chemistry:block/natural/cube_34"
+    },
+    "base=gravel": {
+      "model": "little_chemistry:block/natural/cube_34"
+    },
+    "base=air": {
+      "model": "little_chemistry:block/natural/cube_34"
+    }
+  }
+}

@@ -59,6 +59,8 @@ public final class LiveFeatureContext implements Live, HookOwner {
 	private final List<Runnable> disableCallbacks = new CopyOnWriteArrayList<>();
 	private final List<String> commands = new CopyOnWriteArrayList<>();
 	private final Map<String, BiConsumer<ServerPlayer, CompoundTag>> clientMessages = new ConcurrentHashMap<>();
+	private final List<Consumer<ItemStack>> stackCreated = new CopyOnWriteArrayList<>();
+	private final List<Tooltip> tooltips = new CopyOnWriteArrayList<>();
 	private final Deque<Long> recentFailures = new ArrayDeque<>();
 	private int loggedFailures;
 	private long tick;
@@ -320,6 +322,63 @@ public final class LiveFeatureContext implements Live, HookOwner {
 				&& contentId().equals(block.contentId());
 	}
 
+	@Override
+	public void onStackCreated(Consumer<ItemStack> handler) {
+		if (handler == null) throw new IllegalArgumentException("Stack handler is null");
+		if (validationOnly) return;
+		stackCreated.add(handler);
+		LiveContentHooks.register(this);
+	}
+
+	@Override
+	public void tooltip(Tooltip tooltip) {
+		if (tooltip == null) throw new IllegalArgumentException("Tooltip is null");
+		if (validationOnly) return;
+		tooltips.add(tooltip);
+		LiveContentHooks.register(this);
+	}
+
+	@Override
+	public TimeField timeArea(net.minecraft.server.level.ServerLevel level, net.minecraft.world.phys.AABB area,
+			double rate) {
+		if (validationOnly) return LocalTime.inert(rate);
+		return LocalTime.area(this, level, area, rate);
+	}
+
+	@Override
+	public TimeField timeAround(net.minecraft.world.entity.Entity anchor, double radius, double rate) {
+		if (validationOnly) return LocalTime.inert(rate);
+		return LocalTime.around(this, anchor, radius, rate);
+	}
+
+	@Override
+	public TimeField timeFor(net.minecraft.world.entity.Entity target, double rate) {
+		if (validationOnly) return LocalTime.inert(rate);
+		return LocalTime.target(this, target, rate);
+	}
+
+	void stackCreated(ItemStack stack) {
+		if (!enabled) return;
+		for (Consumer<ItemStack> handler : stackCreated) {
+			try {
+				handler.accept(stack);
+			} catch (Throwable failure) {
+				reportFailure("stack created", failure);
+			}
+		}
+	}
+
+	void appendTooltip(ItemStack stack, Consumer<net.minecraft.network.chat.Component> lines, boolean advanced) {
+		if (!enabled) return;
+		for (Tooltip tooltip : tooltips) {
+			try {
+				tooltip.lines(stack, lines, advanced);
+			} catch (Throwable failure) {
+				reportFailure("tooltip", failure);
+			}
+		}
+	}
+
 	// ---- Persistent data ----
 
 	@Override
@@ -413,6 +472,10 @@ public final class LiveFeatureContext implements Live, HookOwner {
 	void disable() {
 		enabled = false;
 		HookManager.detach(this);
+		LiveContentHooks.unregister(this);
+		stackCreated.clear();
+		tooltips.clear();
+		LocalTime.closeAll(this);
 		for (Runnable cleanup : disableCallbacks) {
 			try {
 				cleanup.run();

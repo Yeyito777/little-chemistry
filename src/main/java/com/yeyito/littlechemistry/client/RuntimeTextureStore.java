@@ -362,7 +362,23 @@ public final class RuntimeTextureStore {
 	}
 
 	public static Identifier texture(String hash) {
+		RenderFxClient.drawn(hash);
 		return loadedTextures.getOrDefault(hash, MissingTextureAtlasSprite.getLocation());
+	}
+
+	/** The registered texture of a hash, or null before it loads (render effects write animation frames into it). */
+	static Identifier loadedTexture(String hash) {
+		return loadedTextures.get(hash);
+	}
+
+	/** A worn armor sheet's derived textures (humanoid, leggings, baby), or null before they load. */
+	static List<Identifier> loadedArmorTextures(String hash) {
+		return loadedArmorTextures.get(hash);
+	}
+
+	/** The baby-model remap of a 64x32 worn armor sheet, for animation frames. */
+	static NativeImage babyArmor(NativeImage adult) {
+		return babyArmorTexture(adult);
 	}
 
 	public static boolean[] opaquePixels(String hash) {
@@ -395,6 +411,7 @@ public final class RuntimeTextureStore {
 			return;
 		}
 		DynamicParticleTextures.clear();
+		RenderFxClient.clear(client);
 		DynamicArmorAssets.clear();
 		DynamicArmorModels.clear();
 		DynamicRigEntityModels.clear();
@@ -720,6 +737,11 @@ public final class RuntimeTextureStore {
 			if (definition.armorGeometry() != null && definition.armorGeometry().skin() != null
 					&& hash.equals(definition.armorGeometry().skin().hash())) {
 				return definition.armorGeometry().skin().texture().renderPng();
+			}
+			if (definition.playerForm() != null) {
+				for (var texture : definition.playerForm().textures()) {
+					if (hash.equals(texture.hash())) return texture.texture().renderPng();
+				}
 			}
 			if (hash.equals(definition.armorDisplayTextureHash()) && definition.armorDisplayTexture() != null) {
 				return definition.armorDisplayTexture().renderPng();

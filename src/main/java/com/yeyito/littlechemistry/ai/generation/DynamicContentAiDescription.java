@@ -125,6 +125,9 @@ public final class DynamicContentAiDescription {
 				result.add("storage", storage);
 			}
 		if (definition.alchemy() != null) result.add("alchemy", describeAlchemy(definition.alchemy()));
+		if (definition.abilities() != null) {
+			result.add("abilities", com.yeyito.littlechemistry.ability.AbilityDescriptions.describe(definition));
+		}
 		if (definition.fluid() != null) {
 			var spec = definition.fluid();
 			JsonObject fluid = new JsonObject();
@@ -152,6 +155,45 @@ public final class DynamicContentAiDescription {
 			}
 			fluid.add("contacts", contacts);
 			result.add("fluid", fluid);
+		}
+		if (definition.connections() != null) {
+			JsonObject connections = new JsonObject();
+			JsonArray rules = new JsonArray();
+			definition.connections().connectTo().forEach(rules::add);
+			connections.add("connectTo", rules);
+			JsonArray traits = new JsonArray();
+			definition.connections().traits().forEach(traits::add);
+			connections.add("traits", traits);
+			connections.addProperty("sides", definition.connections().sides().name());
+			result.add("connections", connections);
+		}
+		if (definition.transport() != null) {
+			result.add("transport", com.yeyito.littlechemistry.transport.TransportJson.encodeTransport(definition.transport()));
+		}
+		if (!definition.fx().isEmpty()) {
+			result.add("screenFx", com.yeyito.littlechemistry.screenfx.DynamicFxJson.describe(definition.fx()));
+		}
+		if (definition.worldgen() != null) {
+			JsonArray natural = new JsonArray();
+			com.yeyito.littlechemistry.worldgen.WorldgenDescription.lines(definition.worldgen()).forEach(natural::add);
+			result.add("naturalOccurrence", natural);
+		}
+		if (definition.enchantment() != null) {
+			var spec = definition.enchantment();
+			JsonObject enchantment = new JsonObject();
+			enchantment.addProperty("tomeOf", spec.name());
+			enchantment.addProperty("enchantmentId", "little_chemistry:generated_" + spec.slot());
+			enchantment.addProperty("maxLevel", spec.maxLevel());
+			enchantment.addProperty("bookLevel", spec.bookLevel());
+			enchantment.addProperty("supportedItems", String.join(", ", spec.supportedItems()));
+			enchantment.addProperty("slots", String.join(", ", spec.slots()));
+			enchantment.addProperty("weight", spec.weight());
+			enchantment.addProperty("treasure", spec.treasure());
+			enchantment.addProperty("curse", spec.curse());
+			enchantment.addProperty("enchantingTable", spec.enchantingTable());
+			enchantment.addProperty("exclusiveWith", String.join(", ", spec.exclusiveWith()));
+			enchantment.addProperty("effects", spec.effects());
+			result.add("enchantment", enchantment);
 		}
 		if (definition.workstation() != null) {
 			JsonObject workstation = new JsonObject();
@@ -195,6 +237,7 @@ public final class DynamicContentAiDescription {
 			result.add("assemblyVariants", variants);
 		}
 		result.addProperty("visuallyEmissive", block.visuallyEmissive());
+		com.yeyito.littlechemistry.content.DynamicBlockRulesDescription.describe(result, block);
 		JsonObject drops = new JsonObject();
 		JsonArray dropEntries = new JsonArray();
 		for (DynamicDropEntry entry : block.drops().entries()) {

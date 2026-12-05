@@ -1,14 +1,10 @@
 package com.yeyito.littlechemistry.behavior;
 
-import net.minecraft.world.item.ItemStack;
-
-import java.util.List;
-
 /**
- * Server: a block broken with this generated tool rolled {@code context.drops()} from its loot table (after silk touch,
- * fortune, and the loot conditions). Return what drops instead (auto-smelting, extra or rarer drops, fortune-like
- * multipliers); returning {@code context.drops()} after editing it is fine. Not called when the block drops nothing.
+ * Invoked on the server whenever a placed generated block drops its loot (mined by hand or tool, blown up, broken by
+ * water or a falling support), after the definition's own drops were rolled. Edit {@code drops.drops()} in place:
+ * add, remove, resize, or change stacks to follow the block's state (a berry bush drops what is left on it).
  */
 public interface BlockDropsBehavior extends DynamicBehavior {
-	List<ItemStack> blockDrops(DynamicBlockDropsContext context);
+	void blockDrops(DynamicBlockDrops drops);
 }

@@ -50,31 +50,36 @@ public final class WorkspaceJavaCompiler {
 			throw new IllegalArgumentException("Generated factory class name is invalid");
 		}
 
-		DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
-		StringWriter compilerOutput = new StringWriter();
 		EclipseCompiler compiler = new EclipseCompiler();
 		try (RuntimeCompilerSupport.CompilationPermit ignored = RuntimeCompilerSupport.acquireCompilationPermit();
 				StandardJavaFileManager standardFiles = compiler.getStandardFileManager(
-					diagnostics, Locale.ROOT, StandardCharsets.UTF_8)) {
+					null, Locale.ROOT, StandardCharsets.UTF_8)) {
 			DynamicBehaviorCompiler.configureClassPath(standardFiles);
 			List<Path> sourceRoots = new ArrayList<>();
 			sourceRoots.add(jobRoot);
 			if (!worldRoot.equals(jobRoot) && Files.isDirectory(worldRoot)) sourceRoots.add(worldRoot);
 			standardFiles.setLocationFromPaths(StandardLocation.SOURCE_PATH, sourceRoots);
 			Iterable<? extends JavaFileObject> units = standardFiles.getJavaFileObjectsFromPaths(sources);
-			MemoryFileManager files = new MemoryFileManager(standardFiles);
-			List<String> options = List.of(
-					"--release", "25",
-					"-proc:none",
-					"-encoding", StandardCharsets.UTF_8.name(),
-					"-g:source,lines"
-			);
-			boolean succeeded = Boolean.TRUE.equals(compiler.getTask(
-					compilerOutput, files, diagnostics, options, null, units).call());
-			if (!succeeded) throw new IllegalArgumentException(compilationFailure(
-					diagnostics.getDiagnostics(), compilerOutput));
+			// Same visibility rule as behaviors (PrivateAccess): helpers shared with the behavior compile here too.
+			Pass pass = pass(compiler, standardFiles, units, PrivateAccess.Level.NONE);
+			Map<String, byte[]> classFiles = pass.classFiles;
+			if (classFiles == null && PrivateAccess.visibilityFailure(pass.diagnostics)) {
+				java.util.Set<String> plainErrors = PrivateAccess.errorKeys(pass.diagnostics);
+				for (PrivateAccess.Level level : List.of(PrivateAccess.Level.ALL, PrivateAccess.Level.PRIVATE)) {
+					Pass widened = pass(compiler, standardFiles, units, level);
+					if (widened.classFiles != null) {
+						classFiles = PrivateAccess.rewrite(widened.classFiles, contract.getClassLoader());
+						break;
+					}
+					if (plainErrors.containsAll(PrivateAccess.errorKeys(widened.diagnostics))) {
+						pass = widened;
+						break;
+					}
+				}
+			}
+			if (classFiles == null) throw new IllegalArgumentException(compilationFailure(
+					pass.diagnostics, pass.output));
 
-			Map<String, byte[]> classFiles = files.classFiles();
 			if (!classFiles.containsKey(entryClassName)) {
 				throw new IllegalArgumentException("Generated source did not emit " + entryClassName
 						+ "; emitted classes: " + classFiles.keySet());
@@ -94,6 +99,26 @@ public final class WorkspaceJavaCompiler {
 		} catch (ReflectiveOperationException | LinkageError error) {
 			throw new IllegalArgumentException("Generated factory class is invalid: " + safeMessage(error), error);
 		}
+	}
+
+	private record Pass(Map<String, byte[]> classFiles, List<Diagnostic<? extends JavaFileObject>> diagnostics,
+			StringWriter output) {
+	}
+
+	private static Pass pass(EclipseCompiler compiler, StandardJavaFileManager standardFiles,
+			Iterable<? extends JavaFileObject> units, PrivateAccess.Level access) {
+		DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+		StringWriter compilerOutput = new StringWriter();
+		MemoryFileManager files = new MemoryFileManager(standardFiles, access);
+		List<String> options = List.of(
+				"--release", "25",
+				"-proc:none",
+				"-encoding", StandardCharsets.UTF_8.name(),
+				"-g:source,lines"
+		);
+		boolean succeeded = Boolean.TRUE.equals(compiler.getTask(
+				compilerOutput, files, diagnostics, options, null, units).call());
+		return new Pass(succeeded ? files.classFiles() : null, diagnostics.getDiagnostics(), compilerOutput);
 	}
 
 	private static String compilationFailure(List<Diagnostic<? extends JavaFileObject>> diagnostics,
@@ -149,7 +174,7 @@ public final class WorkspaceJavaCompiler {
 	private static final class MemoryFileManager extends RuntimeClassPathFileManager {
 		private final Map<String, OutputClass> outputs = new TreeMap<>();
 
-		private MemoryFileManager(StandardJavaFileManager files) { super(files); }
+		private MemoryFileManager(StandardJavaFileManager files, PrivateAccess.Level access) { super(files, access); }
 
 		@Override
 		public JavaFileObject getJavaFileForOutput(Location location, String className, JavaFileObject.Kind kind,

@@ -200,10 +200,10 @@ public final class DynamicBehaviorRegistry {
 	}
 
 	/** The drops a block broken with a generated tool leaves; {@code context.drops()} when unhandled or failing. */
-	public static List<ItemStack> blockDrops(DynamicBlockDropsContext context) {
+	public static List<ItemStack> toolDrops(DynamicToolDropsContext context) {
 		List<ItemStack> result = invoke(context.definition(),
-				context.breaker() instanceof ServerPlayer player ? player : null, BlockDropsBehavior.class,
-				context.drops(), context.drops(), behavior -> behavior.blockDrops(context));
+				context.breaker() instanceof ServerPlayer player ? player : null, ToolDropsBehavior.class,
+				context.drops(), context.drops(), behavior -> behavior.toolDrops(context));
 		return result == null ? context.drops() : result;
 	}
 
@@ -389,6 +389,14 @@ public final class DynamicBehaviorRegistry {
 				behavior -> behavior.createWorkstationRecipe(context));
 	}
 
+	/** Runs a transport block's optional server tick under the normal disable-on-throw guard. */
+	public static void transportTick(DynamicContentDefinition definition, DynamicTransportContext context) {
+		invoke(definition, null, TransportTickBehavior.class, null, null, behavior -> {
+			behavior.transportTick(context);
+			return null;
+		});
+	}
+
 	/** Runs the optional placed-workstation server tick under the normal disable-on-throw guard. */
 	public static void workstationTick(DynamicContentDefinition definition, DynamicWorkstationContext context) {
 		invoke(definition, null, WorkstationTickBehavior.class, null, null, behavior -> {
@@ -464,6 +472,32 @@ public final class DynamicBehaviorRegistry {
 				});
 	}
 
+	/** The damage a generated entity takes after its {@link EntityDamageBehavior}; {@code amount} when it has none or fails. */
+	public static float entityDamage(DynamicContentDefinition definition, ServerLevel level,
+			DynamicCarrierEntity entity, DynamicEntityState state, DamageSource source, float amount) {
+		Float result = invoke(definition, source.getEntity() instanceof ServerPlayer player ? player : null,
+				EntityDamageBehavior.class, amount, amount,
+				behavior -> behavior.entityDamage(entityContext(definition, level, entity, state), source, amount));
+		return result == null || Float.isNaN(result) ? amount : result;
+	}
+
+	/** Lets the behavior edit a placed block's drop list in place. */
+	public static void blockDrops(DynamicContentDefinition definition, DynamicBlockDrops drops) {
+		invoke(definition, drops.breaker() instanceof ServerPlayer player ? player : null,
+				BlockDropsBehavior.class, null, null, behavior -> {
+					behavior.blockDrops(drops);
+					return null;
+				});
+	}
+
+	/** Whether a placed block about to be removed keeps its contents in its drop; false when it has no opinion or fails. */
+	public static boolean keepContentsWhenMined(DynamicContentDefinition definition, ServerLevel level, BlockPos position,
+			Map<String, String> state) {
+		Boolean keep = invoke(definition, null, KeepContentsBehavior.class, false, false,
+				behavior -> behavior.keepContentsWhenMined(level, position, Map.copyOf(state)));
+		return Boolean.TRUE.equals(keep);
+	}
+
 	public static void entityAttack(DynamicContentDefinition definition, ServerLevel level,
 			DynamicCarrierEntity entity, DynamicEntityState state, Entity target) {
 		invoke(definition, target instanceof ServerPlayer player ? player : null,
@@ -509,6 +543,13 @@ public final class DynamicBehaviorRegistry {
 		});
 	}
 
+	/** Runs an ability; false when the behavior declined, is missing, or failed (nothing should be spent then). */
+	public static boolean activateAbility(DynamicAbilityContext context) {
+		Boolean used = invoke(context.definition(), context.player(), AbilityBehavior.class, false, false,
+				behavior -> behavior.activateAbility(context));
+		return Boolean.TRUE.equals(used);
+	}
+
 	public static void fluidEntityInside(DynamicFluidContext fluid, Entity entity) {
 		invoke(fluid.definition(), entity instanceof ServerPlayer player ? player : null,
 				FluidEntityInsideBehavior.class, null, null, behavior -> {
@@ -544,10 +585,26 @@ public final class DynamicBehaviorRegistry {
 				});
 	}
 
+	public static void enchantmentTick(DynamicEnchantmentContext enchantment) {
+		invoke(enchantment.definition(), enchantment.owner() instanceof ServerPlayer player ? player : null,
+				EnchantmentTickBehavior.class, null, null, behavior -> {
+					behavior.enchantmentTick(enchantment);
+					return null;
+				});
+	}
+
 	public static void effectEnded(DynamicEffectContext effect, boolean died) {
 		invoke(effect.definition(), effect.entity() instanceof ServerPlayer player ? player : null,
 				EffectEndedBehavior.class, null, null, behavior -> {
 					behavior.effectEnded(effect, died);
+					return null;
+				});
+	}
+
+	public static void enchantmentAttack(DynamicEnchantmentContext enchantment, Entity victim, DamageSource source) {
+		invoke(enchantment.definition(), enchantment.owner() instanceof ServerPlayer player ? player : null,
+				EnchantmentAttackBehavior.class, null, null, behavior -> {
+					behavior.enchantmentAttack(enchantment, victim, source);
 					return null;
 				});
 	}
@@ -564,6 +621,37 @@ public final class DynamicBehaviorRegistry {
 				EffectAttackBehavior.class, damage, damage,
 				behavior -> behavior.effectAttack(effect, target, source, damage));
 		return result == null || !Float.isFinite(result) ? damage : Math.max(0, result);
+	}
+
+	public static void enchantmentHurt(DynamicEnchantmentContext enchantment, DamageSource source, float damage) {
+		invoke(enchantment.definition(), enchantment.owner() instanceof ServerPlayer player ? player : null,
+				EnchantmentHurtBehavior.class, null, null, behavior -> {
+					behavior.enchantmentHurt(enchantment, source, damage);
+					return null;
+				});
+	}
+
+	public static void enchantmentBlockBroken(DynamicEnchantmentContext enchantment, BlockPos pos, BlockState state) {
+		invoke(enchantment.definition(), enchantment.owner() instanceof ServerPlayer player ? player : null,
+				EnchantmentBlockBrokenBehavior.class, null, null, behavior -> {
+					behavior.enchantmentBlockBroken(enchantment, pos, state);
+					return null;
+				});
+	}
+
+	public static void enchantmentProjectileHit(DynamicEnchantmentContext enchantment, Projectile projectile,
+			HitResult hit) {
+		invoke(enchantment.definition(), enchantment.owner() instanceof ServerPlayer player ? player : null,
+				EnchantmentProjectileHitBehavior.class, null, null, behavior -> {
+					behavior.enchantmentProjectileHit(enchantment, projectile, hit);
+					return null;
+				});
+	}
+
+	/** Whether the loaded behavior of this definition implements a callback (cheap, for hot paths). */
+	public static boolean implementsCallback(DynamicContentDefinition definition, Class<? extends DynamicBehavior> type) {
+		Loaded loaded = loaded(definition.name());
+		return loaded != null && type.isInstance(loaded.behavior);
 	}
 
 	private static DynamicGeneratedEntityContext entityContext(DynamicContentDefinition definition,

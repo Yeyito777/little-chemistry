@@ -7,6 +7,15 @@ import static org.junit.jupiter.api.Assertions.*;
 
 final class GenerationContractsTest {
 	@Test
+	void deliveredContractsHaveNoStrayLeadingTabs() {
+		for (GenerationContracts.Contract contract : GenerationContracts.documents()) {
+			contract.content().lines().forEach(line -> assertFalse(line.startsWith("\t"),
+					contract.path() + " has a tab-indented line: " + line));
+		}
+		GenerationContracts.API_INDEX.lines().forEach(line -> assertFalse(line.startsWith("\t"), line));
+	}
+
+	@Test
 	void generalBlockAssemblyGuidanceIsDeliveredOnlyByTheFocusedBlockContract() {
 		String block = contract("reference/contracts/block.md");
 		assertTrue(block.contains("DynamicBlockAssembly"));
@@ -37,6 +46,30 @@ final class GenerationContractsTest {
 		String fluid = contract("reference/contracts/fluid.md");
 		assertTrue(fluid.contains("DynamicFluidSpec"));
 		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("DynamicFluidSpec"));
+	}
+
+	@Test
+	void enchantmentCapabilitySelectsTheEnchantmentContractAndKeepsItOutOfTheSystemPrompt() {
+		GenerationRequest request = GenerationRequest.fixed(DynamicContentType.ITEM, null, "Tome of Magnetism", 1, null);
+		assertEquals("reference/contracts/enchantment.md", GenerationContracts.contractForResult(request,
+				"{\"kind\":\"item\",\"capability\":\"enchantment\"}").path());
+		String enchantment = contract("reference/contracts/enchantment.md");
+		assertTrue(enchantment.contains("DynamicEnchantmentSpec"));
+		assertTrue(enchantment.contains("EnchantmentTickBehavior"));
+		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("DynamicEnchantmentSpec"));
+	}
+
+	@Test
+	void playerFormsLiveInTheirOwnContractWithItsSignatures() {
+		String players = contract(GenerationContracts.PLAYERS_CONTRACT_PATH);
+		assertTrue(players.contains("DynamicPlayerForms.grant"));
+		assertTrue(players.contains("withAddOns"));
+		assertTrue(GenerationContracts.API_INDEX.contains("players.md"));
+		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("DynamicPlayerForm"));
+		String digest = ApiDigest.players();
+		assertTrue(digest.contains("DynamicPlayerPose"), digest);
+		assertTrue(digest.contains("grant("), digest);
+		assertFalse(ApiDigest.forResult("item", "ordinary", DynamicContentType.ITEM).contains("record DynamicPlayerPose"));
 	}
 
 	private static String contract(String path) {

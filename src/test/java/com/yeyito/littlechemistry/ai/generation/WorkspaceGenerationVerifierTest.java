@@ -442,9 +442,9 @@ final class WorkspaceGenerationVerifierTest {
 	}
 
 	@Test
-	void toolsMayRewriteBlockDropsButEntitiesMayNot() {
+	void toolsMayRewriteTheirDropsButEntitiesMayNot() {
 		String source = "public final class GeneratedBehaviorImpl implements "
-				+ "com.yeyito.littlechemistry.behavior.BlockDropsBehavior {}";
+				+ "com.yeyito.littlechemistry.behavior.ToolDropsBehavior {}";
 		WorkspaceGenerationVerifier.validateCapabilities(com.yeyito.littlechemistry.content.DynamicContentType.ITEM, source);
 		org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () ->
 				WorkspaceGenerationVerifier.validateCapabilities(

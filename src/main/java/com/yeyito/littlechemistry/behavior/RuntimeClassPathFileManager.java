@@ -24,22 +24,35 @@ class RuntimeClassPathFileManager extends ForwardingJavaFileManager<StandardJava
 	}
 
 	private final Resolver resolver;
+	/** How much of the class path this compile pass sees as public (see {@link PrivateAccess}). */
+	private final PrivateAccess.Level access;
 
 	RuntimeClassPathFileManager(StandardJavaFileManager files) {
-		this(files, RuntimeCompilerSupport::runtimeClass);
+		this(files, RuntimeCompilerSupport::runtimeClass, PrivateAccess.Level.NONE);
+	}
+
+	RuntimeClassPathFileManager(StandardJavaFileManager files, PrivateAccess.Level access) {
+		this(files, RuntimeCompilerSupport::runtimeClass, access);
 	}
 
 	RuntimeClassPathFileManager(StandardJavaFileManager files, Resolver resolver) {
+		this(files, resolver, PrivateAccess.Level.NONE);
+	}
+
+	RuntimeClassPathFileManager(StandardJavaFileManager files, Resolver resolver, PrivateAccess.Level access) {
 		super(files);
 		this.resolver = resolver;
+		this.access = access;
 	}
 
 	@Override
 	public JavaFileObject getJavaFileForInput(Location location, String className, JavaFileObject.Kind kind)
 			throws IOException {
 		if (location == StandardLocation.CLASS_PATH && kind == JavaFileObject.Kind.CLASS) {
-			JavaFileObject runtimeClass = resolver.resolve(className.replace('/', '.').replace('\\', '.'));
-			if (runtimeClass != null) return runtimeClass;
+			String binaryName = className.replace('/', '.').replace('\\', '.');
+			JavaFileObject runtimeClass = resolver.resolve(binaryName);
+			JavaFileObject file = runtimeClass != null ? runtimeClass : super.getJavaFileForInput(location, className, kind);
+			return file == null || access == PrivateAccess.Level.NONE ? file : new LazyRuntimeClassFile(file, binaryName);
 		}
 		return super.getJavaFileForInput(location, className, kind);
 	}
@@ -88,7 +101,11 @@ class RuntimeClassPathFileManager extends ForwardingJavaFileManager<StandardJava
 		@Override
 		public InputStream openInputStream() throws IOException {
 			JavaFileObject runtimeClass = resolver.resolve(binaryName);
-			return runtimeClass == null ? delegate.openInputStream() : runtimeClass.openInputStream();
+			InputStream stream = runtimeClass == null ? delegate.openInputStream() : runtimeClass.openInputStream();
+			if (access == PrivateAccess.Level.NONE) return stream;
+			try (stream) {
+				return new java.io.ByteArrayInputStream(PrivateAccess.widen(binaryName, stream.readAllBytes(), access));
+			}
 		}
 
 		@Override public String getName() { return binaryName.replace('.', '/') + Kind.CLASS.extension; }

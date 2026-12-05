@@ -51,7 +51,7 @@ public enum DynamicRigSource {
 	DAY_TIME,
 	/** Held item: 1 in a hand (first or third person), 0 on the ground, in a frame, on a head, or in the GUI. */
 	IN_HAND,
-	/** Held item: 1 in the local player's first-person view. */
+	/** Held item: 1 in the local player's first-person view. Player forms: 1 while posing first-person hands. */
 	FIRST_PERSON,
 	/** Placed block: 1 while it receives redstone power. */
 	POWERED,
@@ -64,7 +64,15 @@ public enum DynamicRigSource {
 	/** Placed block: 1 while its visual state is {@code open} (a storage block someone is viewing). */
 	OPENED,
 	/** Entity: 1 while the mob is fighting (vanilla's aggressive flag, set while chasing a target), else 0. */
-	AGGRESSIVE;
+	AGGRESSIVE,
+	/** Player forms: 1 while sprinting. */
+	SPRINTING,
+	/** Player forms: 1 while swimming (the crawl/swim pose). */
+	SWIMMING,
+	/** Player forms: 1 while flying with flight abilities (creative or a form's {@code fly}). */
+	FLYING,
+	/** Player forms: seconds since this form became active on the player. */
+	FORM_TIME;
 
 	public static final int COUNT = values().length;
 	public static final Set<DynamicRigSource> ENTITY = entitySources();
@@ -74,6 +82,10 @@ public enum DynamicRigSource {
 	/** What a held item's model can see from its holder and display context. */
 	public static final Set<DynamicRigSource> ITEM = EnumSet.of(TIME, SPEED, VERTICAL_SPEED, ON_GROUND, IN_WATER, ATTACK,
 			SNEAKING, USING, USE_TIME, PULL, CHARGED, DAY_TIME, IN_HAND, FIRST_PERSON);
+	/** What a player form's pose and body add-ons can see from the player. */
+	public static final Set<DynamicRigSource> PLAYER = EnumSet.of(TIME, WALK, WALK_AMOUNT, IDLE, SPEED, VERTICAL_SPEED,
+			ON_GROUND, IN_WATER, ATTACK, HURT, HEAD_YAW, HEAD_PITCH, SNEAKING, GLIDING, USING, USE_TIME, DAY_TIME,
+			FIRST_PERSON, SPRINTING, SWIMMING, FLYING, FORM_TIME);
 	/** What a placed block's rig can see; block rigs also read {@code spin.<state>}, see {@link #integrates}. */
 	public static final Set<DynamicRigSource> BLOCK = EnumSet.of(TIME, DAY_TIME, POWERED, SIGNAL, PLAYER_DISTANCE, SEED,
 			OPENED);
