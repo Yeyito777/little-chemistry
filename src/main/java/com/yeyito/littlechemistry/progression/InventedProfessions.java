@@ -168,7 +168,8 @@ public final class InventedProfessions {
 		try {
 			villager.removeAttached(JOB_SITE);
 			villager.removeAttached(OWNER);
-			villager.setVillagerData(villager.getVillagerData().withProfession(level.registryAccess(), VillagerProfession.NONE));
+			VillagerData data = villager.getVillagerData().withProfession(level.registryAccess(), VillagerProfession.NONE);
+			villager.setVillagerData(deleted ? data.withLevel(1) : data);
 			if (deleted) {
 				villager.setVillagerXp(0);
 				villager.setOffers(new MerchantOffers());

@@ -3,6 +3,7 @@
   "package": "com.yeyito.littlechemistry.progression.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "AdvancementNodeAccessor",
     "LootTableProgressionMixin",
     "LootTableLookupMixin",
     "UniformContainerBaseAccessor",

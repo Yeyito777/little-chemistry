@@ -1,9 +1,11 @@
 package com.yeyito.littlechemistry.progression;
 
 import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.progression.mixin.AdvancementNodeAccessor;
 import com.yeyito.littlechemistry.progression.mixin.ServerAdvancementManagerAccessor;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.advancements.AdvancementNode;
 import net.minecraft.advancements.AdvancementRewards;
 import net.minecraft.advancements.AdvancementTree;
 import net.minecraft.advancements.AdvancementType;
@@ -60,7 +62,13 @@ public final class ProgressionAdvancements {
 		}
 		AdvancementTree tree = manager.tree();
 		Set<Identifier> presentStale = new HashSet<>();
-		for (Identifier id : stale) if (tree.get(id) != null) presentStale.add(id);
+		for (Identifier id : stale) {
+			AdvancementNode node = tree.get(id);
+			if (node == null) continue;
+			presentStale.add(id);
+			// Vanilla's remove forgets the node but leaves it in its parent's children, where visibility still finds it.
+			if (node.parent() != null) ((AdvancementNodeAccessor) node.parent()).littlechemistry$children().remove(node);
+		}
 		if (!presentStale.isEmpty()) tree.remove(presentStale);
 		List<AdvancementHolder> added = new ArrayList<>();
 		for (ProgressionIndex.AdvancementEntry entry : ordered(index)) {

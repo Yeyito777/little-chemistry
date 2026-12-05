@@ -54,9 +54,9 @@ public final class QuestLogScreen extends Screen {
 		ProgressionIndex index = ProgressionIndex.current();
 		List<Row> active = new ArrayList<>();
 		List<Row> done = new ArrayList<>();
-		for (QuestStatePayload.Entry state : QuestClientState.quests().values()) {
-			ProgressionIndex.QuestEntry entry = index.quests().get(state.key());
-			if (entry == null) continue;
+		for (ProgressionIndex.QuestEntry entry : index.quests().values()) {
+			QuestStatePayload.Entry state = QuestClientState.quests().get(entry.key());
+			if (state == null) continue;
 			(state.complete() ? done : active).add(new Row(entry, state));
 		}
 		List<Row> all = new ArrayList<>(active);
@@ -102,7 +102,7 @@ public final class QuestLogScreen extends Screen {
 			if (isSelected || hover) graphics.fill(x + 3, rowY, x + LIST_WIDTH - 2, rowY + ROW - 1, isSelected ? 0x60E8C062 : 0x30FFFFFF);
 			ItemStack icon = ProgressionRefs.stack(row.entry().quest().icon(), row.entry().owner(), 1);
 			if (!icon.isEmpty()) graphics.item(icon, x + 5, rowY + 1);
-			String name = font.plainSubstrByWidth(row.entry().quest().title(), LIST_WIDTH - 30);
+			String name = font.plainSubstrByWidth(row.entry().quest().title(), LIST_WIDTH - (row.state().complete() ? 40 : 30));
 			graphics.text(font, name, x + 24, rowY + 6, row.state().complete() ? MUTED : TEXT, false);
 			if (row.state().complete()) graphics.text(font, "✔", x + LIST_WIDTH - 11, rowY + 6, DONE, false);
 		}
