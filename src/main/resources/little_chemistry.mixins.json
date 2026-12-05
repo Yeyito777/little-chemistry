@@ -3,6 +3,13 @@
   "package": "com.yeyito.littlechemistry.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "KeptContentsShulkerSlotMixin",
+    "KeptContentsShulkerFaceMixin",
+    "KeptContentsBundleMixin",
+    "LocalTimeServerLevelMixin",
+    "LocalTimeBlockEntityMixin",
+    "LocalTimeRandomTickMixin",
+    "LocalTimeFluidRandomTickMixin",
     "ExplosionDamageCalculatorMixin",
     "LivingEntityClimbableBlockMixin",
     "AbstractContainerMenuMixin",
@@ -10,6 +17,8 @@
     "AnvilMenuMixin",
     "BlockBehaviourMixin",
     "BlockEntityTickGuardMixin",
+    "ChunkMapUnsavedGuardMixin",
+    "LevelChunkThreadGuardMixin",
     "BrewingStandBlockEntityMixin",
     "BrewingStandMenuMixin",
     "CartographyTableMenuMixin",
@@ -47,9 +56,22 @@
     "EntityFluidInteractionMixin",
     "EntityDynamicFluidMixin",
     "LivingEntityDynamicFluidMixin",
-    "BlockStateLightMixin"
+    "BlockStateLightMixin",
+    "BlockEntitySaveGuardMixin",
+    "ChunkUnloadHookGuardMixin",
+    "EntityUnloadHookGuardMixin",
+    "LevelUnloadHookGuardMixin",
+    "LiveDataSaveMixin",
+    "LiveTooltipMixin",
+    "DynamicBlockStepSoundMixin",
+    "GeneratedEnchantmentMixin",
+    "TomeEnchantmentComponentMixin",
+    "ItemEnchantmentsTooltipMixin",
+    "NaturalBlockLightMixin"
   ],
   "client": [
+    "LocalTimeClientLevelMixin",
+    "AnvilScreenMixin",
     "LoomScreenMixin",
     "FluidRendererMixin",
     "AbstractContainerScreenAccessor",
@@ -74,7 +96,12 @@
     "ItemTooltipInfoMixin",
     "ItemModelsAccessor",
     "FogRendererAccessor",
-    "TextureAtlasReloadMixin"
+    "TextureAtlasReloadMixin",
+    "DynamicSoundManagerMixin",
+    "DynamicSoundBufferMixin",
+    "DynamicBlockBreakSoundMixin",
+    "DynamicBlockHitSoundMixin",
+    "RenderFxAnimatedIconMixin"
   ],
   "injectors": {
     "defaultRequire": 1

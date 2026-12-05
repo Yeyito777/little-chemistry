@@ -58,7 +58,16 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		ExtendedMenuProvider<WorkstationOpenData>, DynamicWorkstationRuntimeAccess {
 	private static final int MAX_SLOTS = DynamicWorkstationSpec.MAX_SLOTS;
 	private static final int INVENTION_PARTICLE_INTERVAL_TICKS = 8;
-	private static final int MAX_PERSISTENT_KEYS = 64;
+	/**
+	 * Budgets for state a behavior stores on one placed block. Writes past a budget throw with the limit in the
+	 * message; loading never drops stored state (older saves or a lowered budget only log a warning).
+	 */
+	public static final int MAX_PERSISTENT_KEYS = 256;
+	public static final int MAX_GENERATED_STATE_KEYS = 256;
+	public static final int MAX_GENERATED_STATE_VALUE_CHARS = 8_192;
+	/** Sum of key and value lengths; the whole map is sent to clients on every change, so keep it a packet's worth. */
+	public static final int MAX_GENERATED_STATE_CHARS = 32_768;
+	private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("little_chemistry/block_state");
 	private static final Codec<Map<String, Long>> LONG_STATE_CODEC =
 			Codec.unboundedMap(Codec.STRING, Codec.LONG);
 	private static final Codec<Map<String, Integer>> UI_STATE_CODEC =
@@ -74,6 +83,8 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 	private final Map<String, Long> persistentState = new LinkedHashMap<>();
 	private final Map<String, Integer> uiState = new LinkedHashMap<>();
 	private final Map<String, String> generatedState = new LinkedHashMap<>();
+	/** Sum of the lengths of {@link #generatedState}'s keys and values, kept up to date by every write. */
+	private int generatedStateChars;
 	private @Nullable WorkstationRecipeRequest currentRequest;
 	private @Nullable WorkstationRecipeSignature currentSignature;
 	private @Nullable AiWorkstationRecipe currentRecipe;
@@ -262,7 +273,12 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		if (capturingRecipe) throw new IllegalStateException("Recursive workstation recipe capture is not allowed");
 		capturingRecipe = true;
 		try {
-			return DynamicBehaviorRegistry.createWorkstationRecipe(definition, workstationContext(), player);
+			WorkstationRecipeRequest request =
+					DynamicBehaviorRegistry.createWorkstationRecipe(definition, workstationContext(), player);
+			if (request == null) return null;
+			List<ItemStack> inputs = new java.util.ArrayList<>();
+			for (DynamicWorkstationSlot slot : definition.workstation().slots()) inputs.add(stack(slot.id()));
+			return com.yeyito.littlechemistry.crafting.ItemIdentity.scrub(request, inputs);
 		} finally {
 			capturingRecipe = false;
 		}
@@ -434,9 +450,11 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 	@Override
 	public void setPersistentState(String key, long value) {
 		assertRuntimeMutable();
-		if (!validRuntimeKey(key)) throw new IllegalArgumentException("Invalid workstation persistent state key");
+		if (!validRuntimeKey(key)) throw new IllegalArgumentException(invalidKey("workstation persistent state", key));
 		if (!persistentState.containsKey(key) && persistentState.size() >= MAX_PERSISTENT_KEYS) {
-			throw new IllegalArgumentException("Workstation persistent state exceeds its key budget");
+			throw new IllegalArgumentException("Workstation persistent state is full: it already holds "
+					+ persistentState.size() + " keys (at most " + MAX_PERSISTENT_KEYS + "); could not add '" + key
+					+ "'. Reuse or remove keys instead of creating one per item or tick");
 		}
 		if (persistentState.getOrDefault(key, 0L) == value && persistentState.containsKey(key)) return;
 		persistentState.put(key, value);
@@ -444,7 +462,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 	}
 
 	public @Nullable String generatedState(String key) {
-		if (!validRuntimeKey(key)) throw new IllegalArgumentException("Invalid generated block state key");
+		if (!validRuntimeKey(key)) throw new IllegalArgumentException(invalidKey("block state", key));
 		return generatedState.get(key);
 	}
 
@@ -462,7 +480,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 			return;
 		}
 		assertRuntimeMutable();
-		if (!validRuntimeKey(key)) throw new IllegalArgumentException("Invalid generated block state key");
+		if (!validRuntimeKey(key)) throw new IllegalArgumentException(invalidKey("block state", key));
 		if (key.equals("geometry") && value != null) {
 			DynamicContentDefinition definition = contentId == null ? null : DynamicContentCatalog.find(contentId);
 			DynamicBlockAssembly assembly = definition == null || definition.block() == null
@@ -471,17 +489,9 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 				throw new IllegalArgumentException("Unknown generated block assembly geometry variant: " + value);
 			}
 		}
-		if (value != null && (value.length() > 1_024 || value.indexOf('\0') >= 0)) {
-			throw new IllegalArgumentException("Generated block state values may contain at most 1024 characters");
-		}
-		if (value != null && !generatedState.containsKey(key) && generatedState.size() >= MAX_PERSISTENT_KEYS) {
-			throw new IllegalArgumentException("Generated block state exceeds its key budget");
-		}
+		int nextChars = checkGeneratedStateWrite(generatedState, generatedStateChars, key, value);
 		String previous = value == null ? generatedState.remove(key) : generatedState.put(key, value);
-		if (generatedState.toString().length() > 16_384) {
-			if (previous == null) generatedState.remove(key); else generatedState.put(key, previous);
-			throw new IllegalArgumentException("Generated block state exceeds its encoded size budget");
-		}
+		generatedStateChars = nextChars;
 		if (java.util.Objects.equals(previous, value)) return;
 		super.setChanged();
 		if (level != null) {
@@ -493,7 +503,44 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 
 	void setMirroredVisualState(@Nullable String value) {
 		if (value == null) generatedState.remove("visual"); else generatedState.put("visual", value);
+		generatedStateChars = stateChars(generatedState);
 		super.setChanged();
+	}
+
+	/**
+	 * Checks one generated-state write against the budgets and returns the new total of key and value characters.
+	 * Throws with the limit and the numbers involved so the behavior's author can see what to change.
+	 */
+	static int checkGeneratedStateWrite(Map<String, String> state, int chars, String key, @Nullable String value) {
+		if (value != null && value.indexOf('\0') >= 0) {
+			throw new IllegalArgumentException("Block state value for '" + key + "' contains a NUL character");
+		}
+		if (value != null && value.length() > MAX_GENERATED_STATE_VALUE_CHARS) {
+			throw new IllegalArgumentException("Block state value for '" + key + "' is " + value.length()
+					+ " characters; at most " + MAX_GENERATED_STATE_VALUE_CHARS + " fit in one key (split it or store less)");
+		}
+		String current = state.get(key);
+		if (value != null && current == null && state.size() >= MAX_GENERATED_STATE_KEYS) {
+			throw new IllegalArgumentException("Block state is full: it already holds " + state.size()
+					+ " keys (at most " + MAX_GENERATED_STATE_KEYS + "); could not add '" + key
+					+ "'. Reuse or remove keys instead of creating one per item or tick");
+		}
+		int nextChars = chars - (current == null ? 0 : key.length() + current.length())
+				+ (value == null ? 0 : key.length() + value.length());
+		if (value != null && nextChars > MAX_GENERATED_STATE_CHARS && nextChars > chars) {
+			throw new IllegalArgumentException("Block state is full: setting '" + key + "' would make it " + nextChars
+					+ " characters (keys plus values); at most " + MAX_GENERATED_STATE_CHARS
+					+ " fit on one block. Store less or remove keys you no longer need");
+		}
+		return nextChars;
+	}
+
+	static int stateChars(Map<String, String> state) {
+		int chars = 0;
+		for (Map.Entry<String, String> entry : state.entrySet()) {
+			chars += entry.getKey().length() + (entry.getValue() == null ? 0 : entry.getValue().length());
+		}
+		return chars;
 	}
 
 	void setTransientVisualState(@Nullable String value) {
@@ -800,6 +847,10 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		return level == null ? null : DynamicBlockAssemblyRuntime.rootEntity(level, worldPosition);
 	}
 
+	private static String invalidKey(String what, String key) {
+		return "Invalid " + what + " key '" + key + "': keys are 1-64 characters of a-z, 0-9 and _, starting with a letter";
+	}
+
 	private static boolean validRuntimeKey(String key) {
 		return key != null && key.matches("[a-z][a-z0-9_]{0,63}");
 	}
@@ -831,6 +882,12 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 	public int getContainerSize() {
 		DynamicContentDefinition storage = storageDefinition();
 		return storage == null ? MAX_SLOTS : storage.storage().slots();
+	}
+
+	/** Whether this cell itself holds items, without consulting a multi-cell root (safe during chunk saves). */
+	boolean hasOwnItems() {
+		for (ItemStack stack : workstationItems) if (!stack.isEmpty()) return true;
+		return false;
 	}
 
 	@Override
@@ -1090,6 +1147,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 			}
 		}
 		if (assemblyOffset.equals(BlockPos.ZERO)) {
+			keepContentsIfAsked(position);
 			super.preRemoveSideEffects(position, state);
 		} else {
 			// Recover any inventory written by an older/broken companion implementation without delegating into the root.
@@ -1102,6 +1160,55 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 				}
 			}
 		}
+	}
+
+	/**
+	 * Shulker-style keeping: when the behavior asks for it, the items and state leave with this block's drop instead of
+	 * spilling (see {@link KeptBlockContents}). The slots are emptied first so the vanilla spill finds nothing.
+	 */
+	private void keepContentsIfAsked(BlockPos position) {
+		if (!(level instanceof net.minecraft.server.level.ServerLevel server) || contentId == null) return;
+		if (contentsInDropAt == server.getGameTime()) {
+			// Drops were rolled before removal this tick and already carry these contents.
+			contentsInDropAt = Long.MIN_VALUE;
+			for (int slot = 0; slot < workstationItems.size(); slot++) workstationItems.set(slot, ItemStack.EMPTY);
+			return;
+		}
+		DynamicContentDefinition definition = DynamicContentCatalog.find(contentId);
+		if (definition == null || !KeptBlockContents.wantsToKeep(server, position, definition, Map.copyOf(generatedState))) {
+			return;
+		}
+		KeptBlockContents.Kept kept = keptCopy();
+		for (int slot = 0; slot < workstationItems.size(); slot++) workstationItems.set(slot, ItemStack.EMPTY);
+		KeptBlockContents.park(this, server, position, kept, definition);
+	}
+
+	/** Game tick on which this block's drops took its contents while it still stood. */
+	private long contentsInDropAt = Long.MIN_VALUE;
+
+	/** For drops rolled before removal: a copy of the contents if this block keeps them, else null. */
+	KeptBlockContents.@Nullable Kept keptForDrop() {
+		if (!(level instanceof net.minecraft.server.level.ServerLevel server) || contentId == null) return null;
+		DynamicContentDefinition definition = DynamicContentCatalog.find(contentId);
+		if (definition == null || !KeptBlockContents.wantsToKeep(server, worldPosition, definition,
+				Map.copyOf(generatedState))) {
+			return null;
+		}
+		return keptCopy();
+	}
+
+	void contentsWentIntoDrop() {
+		if (level != null) contentsInDropAt = level.getGameTime();
+	}
+
+	private KeptBlockContents.Kept keptCopy() {
+		List<ItemStack> items = new java.util.ArrayList<>(workstationItems.size());
+		for (ItemStack stack : workstationItems) items.add(stack.copy());
+		// Trailing empty slots are not stored; a container component keeps up to its maximum.
+		int last = items.size();
+		while (last > 0 && items.get(last - 1).isEmpty()) last--;
+		return new KeptBlockContents.Kept(List.copyOf(items.subList(0, last)), Map.copyOf(generatedState),
+				Map.copyOf(persistentState));
 	}
 
 	@Override
@@ -1137,19 +1244,22 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 				input.read("assembly_z", Codec.INT).orElse(0));
 		workstationItems = NonNullList.withSize(MAX_SLOTS, ItemStack.EMPTY);
 		ContainerHelper.loadAllItems(input, workstationItems);
+		// Stored state is never dropped here: it passed the write-time budgets when it was saved. Anything over today's
+		// budgets (an older save) is kept and reported; further writes that would grow it are refused with a reason.
 		persistentState.clear();
 		persistentState.putAll(input.read("workstation_state", LONG_STATE_CODEC).orElse(Map.of()));
-		if (persistentState.size() > MAX_PERSISTENT_KEYS) persistentState.clear();
 		uiState.clear();
 		uiState.putAll(input.read("workstation_ui", UI_STATE_CODEC).orElse(Map.of()));
-		if (uiState.size() > DynamicWorkstationUi.MAX_STATE_CHANNELS) uiState.clear();
 		generatedState.clear();
-		generatedState.putAll(input.read("generated_state", GENERATED_STATE_CODEC).orElse(Map.of()));
-		generatedState.entrySet().removeIf(entry -> !validRuntimeKey(entry.getKey())
-				|| entry.getValue() == null || entry.getValue().length() > 1_024
-				|| entry.getValue().indexOf('\0') >= 0);
-		if (generatedState.size() > MAX_PERSISTENT_KEYS || generatedState.toString().length() > 16_384) {
-			generatedState.clear();
+		input.read("generated_state", GENERATED_STATE_CODEC).orElse(Map.of()).forEach((key, value) -> {
+			if (key != null && value != null) generatedState.put(key, value);
+		});
+		generatedStateChars = stateChars(generatedState);
+		if (persistentState.size() > MAX_PERSISTENT_KEYS || generatedState.size() > MAX_GENERATED_STATE_KEYS
+				|| generatedStateChars > MAX_GENERATED_STATE_CHARS) {
+			LOGGER.warn("Generated block {} at {} loaded state over its budget ({} persistent keys, {} state keys, {} "
+					+ "state characters); kept all of it", contentId, worldPosition.toShortString(),
+					persistentState.size(), generatedState.size(), generatedStateChars);
 		}
 		java.util.Arrays.fill(redstoneOutput, (byte) 0);
 		List<Integer> redstone = input.read("redstone", Codec.INT.listOf()).orElse(List.of());
@@ -1177,7 +1287,9 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 			output.store("assembly_y", Codec.INT, assemblyOffset.getY());
 			output.store("assembly_z", Codec.INT, assemblyOffset.getZ());
 		}
-		if (!isEmpty()) ContainerHelper.saveAllItems(output, workstationItems);
+		// Only this cell's own items: isEmpty() asks a multi-cell block's root, and looking it up while the chunk is being
+		// saved can load the root's chunk in the middle of the save, which corrupts the server's save queue (Dec 2026).
+		if (hasOwnItems()) ContainerHelper.saveAllItems(output, workstationItems);
 		if (!persistentState.isEmpty()) output.store("workstation_state", LONG_STATE_CODEC, Map.copyOf(persistentState));
 		if (!uiState.isEmpty()) output.store("workstation_ui", UI_STATE_CODEC, Map.copyOf(uiState));
 		if (!generatedState.isEmpty()) output.store("generated_state", GENERATED_STATE_CODEC, Map.copyOf(generatedState));
@@ -1195,6 +1307,18 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		super.applyImplicitComponents(components);
 		contentId = components.get(DynamicContentObjects.CONTENT_ID);
 		assemblyOffset = BlockPos.ZERO;
+		KeptBlockContents.Kept kept = KeptBlockContents.carried(components, workstationItems.size());
+		if (kept != null) {
+			for (int slot = 0; slot < kept.items().size() && slot < workstationItems.size(); slot++) {
+				workstationItems.set(slot, kept.items().get(slot).copy());
+			}
+			persistentState.clear();
+			persistentState.putAll(kept.persistent());
+			generatedState.clear();
+			generatedState.putAll(kept.generated());
+			generatedStateChars = stateChars(generatedState);
+			recipeDirty = true;
+		}
 		setChanged();
 	}
 

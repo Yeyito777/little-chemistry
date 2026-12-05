@@ -38,6 +38,17 @@ public final class DynamicCarrierBlockItem extends BlockItem {
 	}
 
 	@Override
+	public InteractionResult place(BlockPlaceContext context) {
+		com.yeyito.littlechemistry.sound.DynamicBlockSounds.enter(DynamicContentObjects.definition(context.getItemInHand()),
+				com.yeyito.littlechemistry.sound.DynamicSoundRole.BLOCK_PLACE);
+		try {
+			return super.place(context);
+		} finally {
+			com.yeyito.littlechemistry.sound.DynamicBlockSounds.exit();
+		}
+	}
+
+	@Override
 	public Component getName(ItemStack stack) {
 		DynamicContentDefinition definition = DynamicContentObjects.definition(stack);
 		return definition == null ? Component.literal("Unresolved Little Chemistry Block")
@@ -140,8 +151,10 @@ public final class DynamicCarrierBlockItem extends BlockItem {
 
 	@Override
 	protected @Nullable BlockState getPlacementState(BlockPlaceContext context) {
-		BlockState state = super.getPlacementState(context);
 		DynamicContentDefinition definition = DynamicContentObjects.definition(context.getItemInHand());
+		BlockState planted = com.yeyito.littlechemistry.worldgen.NaturalWorldgen.plantingState(definition, context);
+		if (planted != null) return planted;
+		BlockState state = super.getPlacementState(context);
 		if (state == null || definition == null || definition.block() == null) {
 			return state;
 		}
@@ -166,7 +179,9 @@ public final class DynamicCarrierBlockItem extends BlockItem {
 	@Override
 	protected boolean canPlace(BlockPlaceContext context, BlockState stateForPlacement) {
 		DynamicContentDefinition definition = DynamicContentObjects.definition(context.getItemInHand());
-		if (definition == null || definition.block() == null) return super.canPlace(context, stateForPlacement);
+		if (definition == null || definition.block() == null || !(stateForPlacement.getBlock() instanceof DynamicCarrierBlock)) {
+			return super.canPlace(context, stateForPlacement);
+		}
 		BlockPos position = context.getClickedPos();
 		DynamicBlockAssembly assembly = definition.block().assembly();
 		if (assembly != null) {

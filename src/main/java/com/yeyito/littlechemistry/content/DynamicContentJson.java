@@ -85,6 +85,9 @@ public final class DynamicContentJson {
 			entry.add("storage", storage);
 		}
 		if (definition.fluid() != null) entry.add("fluid", encodeFluid(definition.fluid()));
+		if (definition.abilities() != null) {
+			entry.add("abilities", com.yeyito.littlechemistry.ability.AbilityJson.encode(definition.abilities()));
+		}
 		if (!definition.components().isEmpty()) entry.add("components", definition.components().json());
 		if (definition.alchemy() != null) entry.add("alchemy", DynamicAlchemyJson.encode(definition.alchemy()));
 		if (definition.connections() != null) {
@@ -93,6 +96,19 @@ public final class DynamicContentJson {
 		if (definition.transport() != null) {
 			entry.add("transport", com.yeyito.littlechemistry.transport.TransportJson.encodeTransport(definition.transport()));
 		}
+		if (!definition.sounds().isEmpty()) {
+			JsonArray sounds = new JsonArray();
+			definition.sounds().forEach(sound -> sounds.add(sound.encode()));
+			entry.add("sounds", sounds);
+		}
+		if (definition.playerForm() != null) entry.add("playerForm", DynamicPlayerFormJson.encode(definition.playerForm()));
+		if (definition.enchantment() != null) {
+			entry.add("enchantment", DynamicEnchantmentJson.encode(definition.enchantment()));
+		}
+		if (definition.worldgen() != null) {
+			entry.add("worldgen", com.yeyito.littlechemistry.worldgen.DynamicWorldgenJson.encode(definition.worldgen()));
+		}
+		if (!definition.renderFx().isEmpty()) entry.add("renderFx", DynamicRenderFxJson.encode(definition.renderFx()));
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -156,6 +172,8 @@ public final class DynamicContentJson {
 		DynamicBlockDrops.validateCatalog(definitions);
 		DynamicFluidSlots.validateCatalog(definitions);
 		DynamicAlchemySlots.validateCatalog(definitions);
+		com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.validateCatalog(definitions);
+		com.yeyito.littlechemistry.worldgen.NaturalSlots.validateCatalog(definitions);
 		return new Decoded(format, serverId, revision, List.copyOf(definitions), Map.copyOf(recoveryDefinitionDigests));
 	}
 
@@ -221,6 +239,8 @@ public final class DynamicContentJson {
 				DynamicStorageSpec storage = format >= 23 && entry.has("storage")
 						? decodeStorage(entry.getAsJsonObject("storage")) : null;
 		DynamicFluidSpec fluid = format >= 29 && entry.has("fluid") ? decodeFluid(entry.getAsJsonObject("fluid")) : null;
+		com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen = format >= 30 && entry.has("worldgen")
+				? com.yeyito.littlechemistry.worldgen.DynamicWorldgenJson.decode(entry.getAsJsonObject("worldgen")) : null;
 		DynamicItemComponents components = format >= 30 && entry.has("components")
 				? DynamicItemComponents.fromJson(entry.getAsJsonObject("components")) : DynamicItemComponents.NONE;
 		DynamicAlchemy alchemy = format >= 30 && entry.has("alchemy")
@@ -229,6 +249,20 @@ public final class DynamicContentJson {
 				? com.yeyito.littlechemistry.transport.TransportJson.decodeConnections(entry.getAsJsonObject("connections")) : null;
 		var transport = format >= 30 && entry.has("transport")
 				? com.yeyito.littlechemistry.transport.TransportJson.decodeTransport(entry.getAsJsonObject("transport")) : null;
+		List<com.yeyito.littlechemistry.sound.DynamicSound> sounds = new ArrayList<>();
+		if (format >= 30 && entry.has("sounds")) {
+			for (JsonElement sound : entry.getAsJsonArray("sounds")) {
+				sounds.add(com.yeyito.littlechemistry.sound.DynamicSound.decode(sound.getAsJsonObject()));
+			}
+		}
+		DynamicPlayerForm playerForm = format >= 30 && entry.has("playerForm")
+				? DynamicPlayerFormJson.decode(entry.getAsJsonObject("playerForm")) : null;
+		com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities = format >= 30 && entry.has("abilities")
+				? com.yeyito.littlechemistry.ability.AbilityJson.decode(entry.getAsJsonObject("abilities")) : null;
+		DynamicEnchantmentSpec enchantment = format >= 30 && entry.has("enchantment")
+				? DynamicEnchantmentJson.decode(entry.getAsJsonObject("enchantment")) : null;
+		DynamicRenderFx renderFx = format >= 30 && entry.has("renderFx")
+				? DynamicRenderFxJson.decode(entry.getAsJsonObject("renderFx")) : null;
 		String behaviorSource;
 		if (format >= 9) {
 			if (!entry.has("behaviorSource")) {
@@ -250,7 +284,8 @@ public final class DynamicContentJson {
 				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
-					components, alchemy, connections, transport
+					components, alchemy, sounds, playerForm, abilities, enchantment, worldgen,
+					renderFx, connections, transport
 			);
 	}
 
@@ -401,6 +436,8 @@ public final class DynamicContentJson {
 			DynamicBlockDrops.validateCatalog(result);
 			DynamicFluidSlots.validateCatalog(result);
 			DynamicAlchemySlots.validateCatalog(result);
+			com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.validateCatalog(result);
+			com.yeyito.littlechemistry.worldgen.NaturalSlots.validateCatalog(result);
 			return List.copyOf(result);
 		}
 	}
@@ -653,7 +690,42 @@ public final class DynamicContentJson {
 		JsonArray elements = new JsonArray();
 		for (DynamicBlockModelElement element : model.elements()) elements.add(encodeBlockModelElement(element));
 		encoded.add("elements", elements);
+		if (model.rig() != null) encoded.add("rig", encodeBlockRig(model.rig()));
 		return encoded;
+	}
+
+	/** Format 30: the rig, its skin's texture ID, eased states and glowing bones; the skin's pixels are a model texture. */
+	private static JsonObject encodeBlockRig(DynamicBlockRig rig) {
+		JsonObject encoded = new JsonObject();
+		encoded.add("rig", DynamicRigJson.encode(rig.rig()));
+		encoded.addProperty("skin", rig.skin().id());
+		if (!rig.ease().isEmpty()) {
+			JsonObject ease = new JsonObject();
+			rig.ease().forEach(ease::addProperty);
+			encoded.add("ease", ease);
+		}
+		if (!rig.glowingBones().isEmpty()) {
+			JsonArray glowing = new JsonArray();
+			rig.glowingBones().forEach(glowing::add);
+			encoded.add("glowingBones", glowing);
+		}
+		return encoded;
+	}
+
+	private static DynamicBlockRig decodeBlockRig(JsonObject encoded, List<DynamicBlockTexture> textures) {
+		String skinId = encoded.get("skin").getAsString();
+		DynamicBlockTexture skin = null;
+		for (DynamicBlockTexture texture : textures) if (texture.id().equals(skinId)) skin = texture;
+		if (skin == null) throw new IllegalArgumentException("Block rig skin '" + skinId + "' is not a model texture");
+		java.util.Map<String, Float> ease = new java.util.LinkedHashMap<>();
+		if (encoded.has("ease")) {
+			for (var entry : encoded.getAsJsonObject("ease").entrySet()) ease.put(entry.getKey(), entry.getValue().getAsFloat());
+		}
+		List<String> glowing = new ArrayList<>();
+		if (encoded.has("glowingBones")) {
+			for (JsonElement element : encoded.getAsJsonArray("glowingBones")) glowing.add(element.getAsString());
+		}
+		return new DynamicBlockRig(DynamicRigJson.decode(encoded.getAsJsonObject("rig")), skin, ease, glowing);
 	}
 
 	public static JsonObject encodeBlockModelElement(DynamicBlockModelElement element) {
@@ -673,7 +745,7 @@ public final class DynamicContentJson {
 		return encoded;
 	}
 
-	private static JsonObject encodeEntityModel(DynamicEntityModel model) {
+	static JsonObject encodeEntityModel(DynamicEntityModel model) {
 		JsonObject encoded = new JsonObject();
 		encoded.addProperty("profile", model.profile().serializedName());
 		if (model.usesRig()) {
@@ -689,7 +761,7 @@ public final class DynamicContentJson {
 	}
 
 	/** Format 14 entity branches stored the raw cuboid model; tagged profiles were introduced afterward. */
-	private static DynamicEntityModel decodeCompatibleEntityModel(JsonObject encoded) {
+	static DynamicEntityModel decodeCompatibleEntityModel(JsonObject encoded) {
 		return encoded.has("profile")
 				? decodeEntityModel(encoded)
 				: new DynamicEntityModel(decodeBlockModel(encoded));
@@ -716,7 +788,7 @@ public final class DynamicContentJson {
 		return DynamicEntityModel.vanilla(profile, decodeBlockTexture(encoded.getAsJsonObject("texture")));
 	}
 
-	private static JsonObject encodeBlockTexture(DynamicBlockTexture texture) {
+	static JsonObject encodeBlockTexture(DynamicBlockTexture texture) {
 		JsonObject encoded = new JsonObject();
 		encoded.addProperty("id", texture.id());
 		encoded.addProperty("hash", texture.hash());
@@ -724,7 +796,7 @@ public final class DynamicContentJson {
 		return encoded;
 	}
 
-	private static DynamicBlockTexture decodeBlockTexture(JsonObject encoded) {
+	static DynamicBlockTexture decodeBlockTexture(JsonObject encoded) {
 		return new DynamicBlockTexture(encoded.get("id").getAsString(), encoded.get("hash").getAsString(),
 				decodeTexture(encoded.getAsJsonObject("texture")));
 	}
@@ -740,8 +812,9 @@ public final class DynamicContentJson {
 		for (JsonElement element : encoded.getAsJsonArray("elements")) {
 			elements.add(decodeBlockModelElement(element.getAsJsonObject()));
 		}
+		DynamicBlockRig rig = encoded.has("rig") ? decodeBlockRig(encoded.getAsJsonObject("rig"), textures) : null;
 		return new DynamicBlockModel(textures, encoded.get("particleTexture").getAsString(),
-				decodeBlockFaces(encoded.getAsJsonObject("faces")), elements);
+				decodeBlockFaces(encoded.getAsJsonObject("faces")), elements, rig);
 	}
 
 	public static DynamicBlockModelElement decodeBlockModelElement(JsonObject encoded) {
@@ -1243,12 +1316,20 @@ public final class DynamicContentJson {
 			JsonObject fuel = new JsonObject();
 			fuel.addProperty("capacity", vehicle.fuel().capacity());
 			fuel.addProperty("burnPerSecond", vehicle.fuel().burnPerSecond());
-			JsonObject items = new JsonObject();
-			vehicle.fuel().items().forEach((item, energy) -> items.addProperty(item.toString(), energy));
-			fuel.add("items", items);
+			fuel.add("items", encodeFuelItems(vehicle.fuel().items()));
 			encoded.add("fuel", fuel);
 		}
 		return encoded;
+	}
+
+	/**
+	 * Sorted by item: the fuel record's map has no stable order, and an encoding that changed between runs made every
+	 * server start rewrite the whole catalog.
+	 */
+	static JsonObject encodeFuelItems(Map<Identifier, Double> fuelItems) {
+		JsonObject items = new JsonObject();
+		new java.util.TreeMap<>(fuelItems).forEach((item, energy) -> items.addProperty(item.toString(), energy));
+		return items;
 	}
 
 	private static DynamicVehicleSpec decodeVehicle(JsonObject encoded) {

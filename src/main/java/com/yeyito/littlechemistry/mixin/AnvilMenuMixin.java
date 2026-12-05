@@ -1,6 +1,7 @@
 package com.yeyito.littlechemistry.mixin;
 
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
+import com.yeyito.littlechemistry.crafting.ItemIdentity;
 import com.yeyito.littlechemistry.crafting.StationMenuAccess;
 import com.yeyito.littlechemistry.crafting.StationMenuState;
 import com.yeyito.littlechemistry.crafting.VanillaStation;
@@ -20,12 +21,14 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(AnvilMenu.class)
 public abstract class AnvilMenuMixin extends ItemCombinerMenu implements StationMenuAccess {
 	@Unique private static final int AI_COST = 1;
 	@Shadow @Final private DataSlot cost;
 	@Shadow private int repairItemCountCost;
+	@Shadow private String itemName;
 	@Unique private StationMenuState littleChemistry$state;
 	@Unique private boolean littleChemistry$aiResult;
 	@Unique private boolean littleChemistry$vanillaResult;
@@ -43,6 +46,22 @@ public abstract class AnvilMenuMixin extends ItemCombinerMenu implements Station
 		StationMenuState.wrapResult(this, 2, 0, 1);
 	}
 
+	/**
+	 * Players cannot rename items (a renamed ingredient could pass itself off as something else); only name tags take
+	 * new names. Refused here so even a modded client's rename packet changes nothing.
+	 */
+	@Inject(method = "setItemName", at = @At("HEAD"), cancellable = true)
+	private void littleChemistry$refuseRename(String name, CallbackInfoReturnable<Boolean> callback) {
+		if (!ItemIdentity.anvilMayName(this.inputSlots.getItem(0), name)) callback.setReturnValue(false);
+	}
+
+	/** A name accepted for an earlier input (a name tag, then swapped for dirt) must not carry over to the new one. */
+	@Inject(method = "createResult", at = @At("HEAD"))
+	private void littleChemistry$dropStaleName(CallbackInfo callback) {
+		ItemStack input = this.inputSlots.getItem(0);
+		if (!ItemIdentity.anvilMayName(input, this.itemName)) this.itemName = input.getHoverName().getString();
+	}
+
 	/** Different generated items share one carrier item, so vanilla would repair one with the other. */
 	@Inject(method = "createResult", at = @At("HEAD"), cancellable = true)
 	private void littleChemistry$keepGeneratedItemsApart(CallbackInfo callback) {
@@ -50,7 +69,8 @@ public abstract class AnvilMenuMixin extends ItemCombinerMenu implements Station
 		ItemStack addition = this.inputSlots.getItem(1);
 		if (input.isEmpty() || addition.isEmpty() || !input.is(addition.getItem())
 				|| java.util.Objects.equals(input.get(DynamicContentObjects.CONTENT_ID),
-						addition.get(DynamicContentObjects.CONTENT_ID))) return;
+						addition.get(DynamicContentObjects.CONTENT_ID))
+				|| com.yeyito.littlechemistry.enchantment.DynamicEnchantments.isTome(addition)) return;
 		this.resultSlots.setItem(0, ItemStack.EMPTY);
 		this.cost.set(0);
 		littleChemistry$offerAiResult();

@@ -49,6 +49,10 @@ public final class DynamicSpecialItemRenderer implements SpecialModelRenderer<Dy
 								: RenderTypes.entityTranslucent(location))
 								: hasFoil ? RenderTypes.itemCutoutGlintSpecial(location) : RenderTypes.entityCutout(location),
 						(pose, vertices) -> renderBlockModel(argument, textureId, pose, vertices, light, overlay));
+				RenderFxClient.Glow glow = RenderFxClient.glow(argument.definition(), texture.hash());
+				if (glow != null) RenderFxDraw.submit(nodes, order++, poseStack, glow,
+						glow.intensity(0, argument.stateValues()),
+						(pose, vertices) -> renderBlockModel(argument, textureId, pose, vertices, light, overlay));
 			}
 		} else {
 			Identifier texture = RuntimeTextureStore.texture(argument.textureHash());
@@ -62,6 +66,12 @@ public final class DynamicSpecialItemRenderer implements SpecialModelRenderer<Dy
 				if (argument.block()) renderBlock(argument.blockShape(), pose, vertices, light, overlay);
 				else DynamicGeometry.item(pose, vertices, light, overlay, opaquePixels);
 			});
+			RenderFxClient.Glow glow = RenderFxClient.glow(argument.definition(), argument.textureHash());
+			if (glow != null) RenderFxDraw.submit(nodes, 1, poseStack, glow, glow.intensity(0, argument.stateValues()),
+					(pose, vertices) -> {
+						if (argument.block()) renderBlock(argument.blockShape(), pose, vertices, light, overlay);
+						else DynamicGeometry.item(pose, vertices, light, overlay, opaquePixels);
+					});
 		}
 	}
 
@@ -103,9 +113,12 @@ public final class DynamicSpecialItemRenderer implements SpecialModelRenderer<Dy
 			String stateHash = definition.itemVisuals().heldStateTextureHash(stack.get(DynamicContentObjects.HELD_STATE));
 			if (stateHash != null) textureHash = stateHash;
 		}
+		boolean glows = !definition.renderFx().glows().isEmpty();
 		return new Argument(textureHash, block,
 				block && definition.block() != null ? definition.block().shape() : DynamicBlockShape.FULL_CUBE,
-				block ? com.yeyito.littlechemistry.transport.ConnectionGeometry.itemModel(definition) : null);
+				block ? com.yeyito.littlechemistry.transport.ConnectionGeometry.itemModel(definition) : null,
+				glows ? definition : null,
+				glows ? stack.get(com.yeyito.littlechemistry.content.DynamicContentObjects.HELD_STATE) : null);
 	}
 
 	static String selectedTextureHash(DynamicContentDefinition definition, String textureState, boolean block) {
@@ -116,14 +129,32 @@ public final class DynamicSpecialItemRenderer implements SpecialModelRenderer<Dy
 		return definition.itemVisuals().textureHash(textureState, fallback);
 	}
 
-	public record Argument(String textureHash, boolean block, DynamicBlockShape blockShape, DynamicBlockModel blockModel) {
+	/**
+	 * {@code definition} and {@code heldState} are set only for content with glow layers: the glow pass needs them,
+	 * and a state change must redraw a cached GUI icon.
+	 */
+	public record Argument(String textureHash, boolean block, DynamicBlockShape blockShape, DynamicBlockModel blockModel,
+			DynamicContentDefinition definition, com.yeyito.littlechemistry.content.DynamicHeldState heldState) {
+		public Argument(String textureHash, boolean block, DynamicBlockShape blockShape, DynamicBlockModel blockModel) {
+			this(textureHash, block, blockShape, blockModel, null, null);
+		}
+
+		java.util.function.ToDoubleFunction<String> stateValues() {
+			return name -> {
+				Float value = heldState == null ? null : heldState.values().get(name);
+				return value == null ? 0 : value;
+			};
+		}
+
 		@Override
 		public boolean equals(Object other) {
 			return this == other || other instanceof Argument argument
 					&& block == argument.block
 					&& blockShape == argument.blockShape
 					&& textureHash.equals(argument.textureHash)
-					&& blockModel == argument.blockModel;
+					&& blockModel == argument.blockModel
+					&& definition == argument.definition
+					&& java.util.Objects.equals(heldState, argument.heldState);
 		}
 
 		@Override
@@ -131,6 +162,8 @@ public final class DynamicSpecialItemRenderer implements SpecialModelRenderer<Dy
 			int result = textureHash.hashCode();
 			result = 31 * result + Boolean.hashCode(block);
 			result = 31 * result + blockShape.hashCode();
+			result = 31 * result + System.identityHashCode(definition);
+			result = 31 * result + java.util.Objects.hashCode(heldState);
 			return 31 * result + System.identityHashCode(blockModel);
 		}
 	}

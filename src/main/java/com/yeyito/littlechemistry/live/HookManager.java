@@ -182,6 +182,7 @@ public final class HookManager {
 		// Each retransform is a JVM safepoint of ~100 ms on a full game; skip classes it would leave unchanged.
 		if (owners.isEmpty()) return;
 		Instrumentation instrumentation = install();
+		long scanStart = System.nanoTime();
 		List<Class<?>> loaded = new ArrayList<>();
 		Map<String, Class<?>> loadedByName = new LinkedHashMap<>();
 		for (Class<?> type : instrumentation.getAllLoadedClasses()) {
@@ -199,10 +200,16 @@ public final class HookManager {
 				loaded.add(type);
 			}
 		}
+		long patchStart = System.nanoTime();
+		long rewriteBefore = TRANSFORMER.rewriteNanos.get();
 		try {
 			if (!loaded.isEmpty()) {
 				instrumentation.retransformClasses(loaded.toArray(Class<?>[]::new));
 				retransformed += loaded.size();
+				LiveLog.LOGGER.info("Patched {} classes in {} ms (bytecode {} ms, finding them {} ms): {}", loaded.size(),
+						(System.nanoTime() - patchStart) / 1_000_000,
+						(TRANSFORMER.rewriteNanos.get() - rewriteBefore) / 1_000_000, (patchStart - scanStart) / 1_000_000,
+						loaded.size() <= 4 ? loaded.stream().map(Class::getSimpleName).toList() : "");
 			}
 		} catch (UnmodifiableClassException | RuntimeException | LinkageError error) {
 			throw new IllegalStateException("Could not patch " + loaded + ": " + error.getMessage(), error);

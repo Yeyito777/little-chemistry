@@ -50,6 +50,7 @@ final class TransportFixtures {
 				DynamicRarity.COMMON, 1L, HASH, texture(), null, null, block, null, null,
 				behavior == null ? DynamicBehaviorSource.completeLegacySource(null) : behavior, model, List.of(), null,
 				null, null, DynamicItemVisuals.NONE, null, null, null,
-				com.yeyito.littlechemistry.content.DynamicItemComponents.NONE, null, connections, transport);
+				com.yeyito.littlechemistry.content.DynamicItemComponents.NONE, null, java.util.List.of(), null, null, null, null,
+				null, connections, transport);
 	}
 }

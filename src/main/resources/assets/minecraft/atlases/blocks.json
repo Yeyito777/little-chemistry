@@ -1,5 +1,6 @@
 {
   "sources": [
+    {"type": "minecraft:directory", "source": "natural", "prefix": "natural/"},
     {
       "type": "minecraft:single",
       "resource": "little_chemistry:fluid_slot/still",

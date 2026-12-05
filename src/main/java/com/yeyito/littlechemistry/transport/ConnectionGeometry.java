@@ -174,7 +174,7 @@ public final class ConnectionGeometry {
 			int mask = connections.sides() == DynamicConnectionSides.VERTICAL
 					? bit(Direction.UP) | bit(Direction.DOWN) : HORIZONTAL_NS;
 			cached = new com.yeyito.littlechemistry.content.DynamicBlockModel(model.textures(), model.particleTexture(),
-					model.faces(), elements(model.elements(), connections, mask));
+					model.faces(), elements(model.elements(), connections, mask), model.rig());
 			ITEM_MODELS.put(connections, cached);
 			return cached;
 		}
