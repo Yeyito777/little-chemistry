@@ -125,6 +125,14 @@ public class DynamicAlchemyTest {
 	}
 
 	@Test
+	void displayNameReagentsPointToTheIdentifier() {
+		IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+				() -> new DynamicBrewingRecipe("minecraft:awkward", "little_chemistry:Moon Cheese Of Low Gravity"));
+		assertEquals("Invalid reagent id: little_chemistry:Moon Cheese Of Low Gravity; generated content is named by its "
+				+ "identifier, e.g. little_chemistry:moon_cheese_of_low_gravity", error.getMessage());
+	}
+
+	@Test
 	void smallIconsAreDoubled() {
 		DynamicEffectSpec small = DynamicEffectSpec.beneficial("tiny", "Tiny", 0x00FF00, icon(9));
 		int[] pixels = small.iconPixels();

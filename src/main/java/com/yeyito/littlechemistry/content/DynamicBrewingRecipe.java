@@ -16,7 +16,18 @@ public record DynamicBrewingRecipe(String base, String reagent) {
 		if (reagent == null || reagent.isBlank()) throw new IllegalArgumentException("Brewing recipe needs a reagent");
 		reagent = reagent.strip();
 		if (!reagent.contains(":")) reagent = "little_chemistry:" + reagent;
-		if (Identifier.tryParse(reagent) == null) throw new IllegalArgumentException("Invalid reagent id: " + reagent);
+		if (Identifier.tryParse(reagent) == null) {
+			String hint = "";
+			if (reagent.startsWith("little_chemistry:")) {
+				try {
+					hint = "; generated content is named by its identifier, e.g. little_chemistry:"
+							+ DynamicContentManager.normalizeIdentifier(reagent.substring("little_chemistry:".length()));
+				} catch (IllegalArgumentException ignored) {
+					// No letters or digits: the plain message is enough.
+				}
+			}
+			throw new IllegalArgumentException("Invalid reagent id: " + reagent + hint);
+		}
 	}
 
 	public Identifier baseId() {
