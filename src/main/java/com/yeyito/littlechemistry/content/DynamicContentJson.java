@@ -26,7 +26,7 @@ import java.util.UUID;
 
 public final class DynamicContentJson {
 	/** Formats 20 and 21 belonged to an abandoned development schema and must be restored from a format-19 backup. */
-	public static final int CURRENT_FORMAT = 29;
+	public static final int CURRENT_FORMAT = 30;
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Gson COMPACT_GSON = new GsonBuilder().create();
 
@@ -85,6 +85,7 @@ public final class DynamicContentJson {
 			entry.add("storage", storage);
 		}
 		if (definition.fluid() != null) entry.add("fluid", encodeFluid(definition.fluid()));
+		if (definition.alchemy() != null) entry.add("alchemy", DynamicAlchemyJson.encode(definition.alchemy()));
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -147,6 +148,7 @@ public final class DynamicContentJson {
 		validateUniqueNames(definitions);
 		DynamicBlockDrops.validateCatalog(definitions);
 		DynamicFluidSlots.validateCatalog(definitions);
+		DynamicAlchemySlots.validateCatalog(definitions);
 		return new Decoded(format, serverId, revision, List.copyOf(definitions), Map.copyOf(recoveryDefinitionDigests));
 	}
 
@@ -212,6 +214,8 @@ public final class DynamicContentJson {
 				DynamicStorageSpec storage = format >= 23 && entry.has("storage")
 						? decodeStorage(entry.getAsJsonObject("storage")) : null;
 		DynamicFluidSpec fluid = format >= 29 && entry.has("fluid") ? decodeFluid(entry.getAsJsonObject("fluid")) : null;
+		DynamicAlchemy alchemy = format >= 30 && entry.has("alchemy")
+				? DynamicAlchemyJson.decode(entry.getAsJsonObject("alchemy")) : null;
 		String behaviorSource;
 		if (format >= 9) {
 			if (!entry.has("behaviorSource")) {
@@ -232,7 +236,7 @@ public final class DynamicContentJson {
 		return new DynamicContentDefinition(
 				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
-					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid
+					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, alchemy
 			);
 	}
 
@@ -382,6 +386,7 @@ public final class DynamicContentJson {
 			validateUniqueNames(result);
 			DynamicBlockDrops.validateCatalog(result);
 			DynamicFluidSlots.validateCatalog(result);
+			DynamicAlchemySlots.validateCatalog(result);
 			return List.copyOf(result);
 		}
 	}
@@ -471,7 +476,7 @@ public final class DynamicContentJson {
 		}
 	}
 
-	private static JsonObject encodeTexture(DynamicTextureSpec texture) {
+	static JsonObject encodeTexture(DynamicTextureSpec texture) {
 		JsonObject encoded = new JsonObject();
 		JsonArray palette = new JsonArray();
 		texture.palette().forEach(palette::add);
@@ -482,7 +487,7 @@ public final class DynamicContentJson {
 		return encoded;
 	}
 
-	private static DynamicTextureSpec decodeTexture(JsonObject encoded) {
+	static DynamicTextureSpec decodeTexture(JsonObject encoded) {
 		List<String> palette = new ArrayList<>();
 		encoded.getAsJsonArray("palette").forEach(value -> palette.add(value.getAsString()));
 		List<String> rows = new ArrayList<>();

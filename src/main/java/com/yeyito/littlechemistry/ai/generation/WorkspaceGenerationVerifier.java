@@ -534,6 +534,8 @@ final class WorkspaceGenerationVerifier {
 		else if (usesFluidCallbacks(behaviorSource)) {
 			throw new IllegalArgumentException("Fluid callbacks apply only to a bucket with a DynamicFluidSpec");
 		}
+		AlchemyVerification.validate(DynamicContentManager.normalizeIdentifier(selection.displayName()), generated,
+				behaviorSource);
 	}
 
 	private static boolean usesFluidCallbacks(String behaviorSource) {
@@ -746,6 +748,7 @@ final class WorkspaceGenerationVerifier {
 
 	private static boolean allows(DynamicContentType type, DynamicBehaviorCapability capability) {
 		if (capability == DynamicBehaviorCapability.LIVE) return true;
+		if (capability.name().startsWith("EFFECT_")) return true; // Any content may own invented effects.
 		boolean entity = switch (capability) {
 			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_ATTACK, ENTITY_DEATH,
 					VEHICLE_TICK -> true;
