@@ -106,8 +106,15 @@ public final class LiveRepairService {
 			LOGGER.info("{} failed again with a known environment fault; not repairing", name);
 			return;
 		}
-		if (com.yeyito.littlechemistry.live.LiveFailureTriage.classify(report)
-				== com.yeyito.littlechemistry.live.LiveFailureTriage.Verdict.BROKEN_CLASSPATH) {
+		var verdict = com.yeyito.littlechemistry.live.LiveFailureTriage.classify(report);
+		if (verdict == com.yeyito.littlechemistry.live.LiveFailureTriage.Verdict.NO_HOOK_AGENT) {
+			// Every hooking feature fails the same way on that game; the player was told when it reported.
+			if (environmentFaults.putIfAbsent("|no-hook-agent", System.currentTimeMillis()) == null) {
+				LOGGER.warn("A game could not load the live hook agent; not repairing its features:\n{}", report);
+			}
+			return;
+		}
+		if (com.yeyito.littlechemistry.live.LiveFailureTriage.isEnvironmentFault(verdict)) {
 			environmentFaults.put(faultKey, System.currentTimeMillis());
 			LOGGER.warn("{} failed because a game could not compile generated source at all (broken class path); "
 					+ "not repairing:\n{}", name, report);

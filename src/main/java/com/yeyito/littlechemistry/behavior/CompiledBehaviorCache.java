@@ -104,6 +104,64 @@ public final class CompiledBehaviorCache {
 		}
 	}
 
+	/**
+	 * Everything cached class files were compiled against: every loaded mod and version (the game, Fabric API and
+	 * this mod among them), this mod's own JAR, and the Java release. A change to any of them compiles afresh.
+	 */
+	public static String environment(net.fabricmc.loader.api.FabricLoader loader) {
+		java.util.List<String> lines = new java.util.ArrayList<>();
+		for (net.fabricmc.loader.api.ModContainer mod : loader.getAllMods()) {
+			lines.add(mod.getMetadata().getId() + "@" + mod.getMetadata().getVersion().getFriendlyString());
+		}
+		java.util.Collections.sort(lines);
+		loader.getModContainer(com.yeyito.littlechemistry.LittleChemistry.MOD_ID).ifPresent(own -> {
+			for (java.nio.file.Path origin : own.getOrigin().getPaths()) {
+				try {
+					lines.add("origin " + origin.getFileName() + " " + java.nio.file.Files.size(origin) + " "
+							+ java.nio.file.Files.getLastModifiedTime(origin).toMillis());
+				} catch (java.io.IOException | RuntimeException unknown) {
+					lines.add("origin " + origin);
+				}
+			}
+		});
+		lines.add("java " + Runtime.version().feature());
+		return String.join("\n", lines);
+	}
+
+	/**
+	 * The cache a server (dedicated or integrated) loads world behaviors from, so a restart does not recompile hundreds
+	 * of behaviors on the server thread (486 took 34 s in Dec 2026). Verification of new or repaired source never reads
+	 * it; only unchanged, already-published source is loaded from here.
+	 */
+	public static CompiledBehaviorCache forServer() {
+		CompiledBehaviorCache cache = serverCache;
+		if (cache != null) return cache;
+		synchronized (CompiledBehaviorCache.class) {
+			if (serverCache == null) {
+				net.fabricmc.loader.api.FabricLoader loader = net.fabricmc.loader.api.FabricLoader.getInstance();
+				// A development run loads the mod from class directories whose size and time do not change with
+				// every rebuild, so cached classes could link against an older API; compile fresh there.
+				boolean fromJar = loader.getModContainer(com.yeyito.littlechemistry.LittleChemistry.MOD_ID)
+						.map(own -> own.getOrigin().getPaths().stream().allMatch(java.nio.file.Files::isRegularFile))
+						.orElse(false);
+				if (!fromJar) return null;
+				serverCache = new CompiledBehaviorCache(loader.getGameDir().resolve(".little-chemistry")
+						.resolve("server-behaviors").toAbsolutePath().normalize(), environment(loader));
+				serverCache.prune(java.time.Duration.ofDays(30));
+			}
+			return serverCache;
+		}
+	}
+
+	/** Stores published classes for the next start without blocking the caller. */
+	public static void storeForServer(String source, Map<String, byte[]> classFiles) {
+		CompiledBehaviorCache cache = forServer();
+		if (cache == null || classFiles == null || classFiles.isEmpty()) return;
+		Thread.ofVirtual().name("Little Chemistry behavior cache").start(() -> cache.store(source, classFiles));
+	}
+
+	private static volatile CompiledBehaviorCache serverCache;
+
 	Path entry(String source) {
 		return directory.resolve(key(source) + SUFFIX);
 	}

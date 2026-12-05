@@ -121,9 +121,16 @@ final class AiCraftingRecipe implements CraftingRecipe {
 
 	static ItemStack craftingRemainder(ItemStack ingredient, CraftingIngredientUse craftingUse) {
 		return switch (craftingUse) {
-			case DEFAULT -> ingredient.getItem().getCraftingRemainder() == null ? ItemStack.EMPTY
-					: ingredient.getItem().getCraftingRemainder().create();
-			case CONSUME -> ItemStack.EMPTY;
+			case DEFAULT -> {
+				var remainder = DynamicContentObjects.craftingRemainder(ingredient);
+				yield remainder == null ? ItemStack.EMPTY : remainder.create();
+			}
+			// Consumed whole, except that a generated bottle, bucket, or mold leaves its declared remainder.
+			case CONSUME -> {
+				var remainder = DynamicContentObjects.CRAFT_REMAINDER == null
+						? null : ingredient.get(DynamicContentObjects.CRAFT_REMAINDER);
+				yield remainder == null ? ItemStack.EMPTY : remainder.create();
+			}
 			case KEEP -> ingredient.copyWithCount(1);
 			case DAMAGE -> {
 				ItemStack remainder = ingredient.copyWithCount(1);
