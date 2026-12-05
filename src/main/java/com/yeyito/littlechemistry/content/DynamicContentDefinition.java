@@ -34,8 +34,25 @@ public record DynamicContentDefinition(
 		DynamicFluidSpec fluid,
 		DynamicItemComponents components,
 		DynamicAlchemy alchemy,
-		List<DynamicSound> sounds
+		List<DynamicSound> sounds,
+		DynamicPlayerForm playerForm
 ) {
+	/** Compatibility constructor for definitions persisted before player forms. */
+	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
+			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
+			String armorDisplayTextureHash, DynamicArmorDisplayTextureSpec armorDisplayTexture,
+			DynamicBlockProperties block, DynamicItemProperties item, DynamicArmorProperties armor,
+			String behaviorSource, DynamicBlockModel blockModel, List<DynamicParticleDefinition> customParticles,
+			DynamicWorkstationSpec workstation, DynamicEntityProperties entity, DynamicEntityModel entityModel,
+			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry,
+			DynamicFluidSpec fluid, DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<DynamicSound> sounds) {
+		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
+				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, null);
+	}
+
 	/** Compatibility constructor for definitions persisted before AI-authored sounds. */
 	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
 			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
@@ -241,6 +258,7 @@ public record DynamicContentDefinition(
 			}
 			armorGeometry.validateFor(armor.slot());
 		}
+		if (playerForm != null) playerForm.validateFor(type);
 		if (behaviorSource == null || behaviorSource.isBlank()) {
 			throw new IllegalArgumentException("Dynamic content requires Java behavior source");
 		}
@@ -354,7 +372,7 @@ public record DynamicContentDefinition(
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, source, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, components,
-				alchemy, sounds);
+				alchemy, sounds, playerForm);
 	}
 
 	/** The same content with its fluid bound to a carrier slot. */
@@ -363,7 +381,7 @@ public record DynamicContentDefinition(
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry,
-				fluid.withSlot(slot), components, alchemy, sounds);
+				fluid.withSlot(slot), components, alchemy, sounds, playerForm);
 	}
 
 	/** A fluid's carrier is its bucket: an ordinary regular-held item that stacks to one. */
@@ -413,6 +431,14 @@ public record DynamicContentDefinition(
 
 	/** All ordinary textures needed to render this definition, excluding the separate worn-armor sheet. */
 	public java.util.Set<String> renderTextureHashes() {
+		Set<String> hashes = contentTextureHashes();
+		if (playerForm == null || playerForm.textures().isEmpty()) return hashes;
+		Set<String> withForm = new HashSet<>(hashes);
+		for (DynamicBlockTexture texture : playerForm.textures()) withForm.add(texture.hash());
+		return Set.copyOf(withForm);
+	}
+
+	private java.util.Set<String> contentTextureHashes() {
 		if (blockModel != null) return blockModel.textureHashes();
 		if (armorGeometry != null && armorGeometry.skin() != null) {
 			return java.util.stream.Stream.of(textureHash, armorGeometry.skin().hash())

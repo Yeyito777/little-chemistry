@@ -511,6 +511,10 @@ final class WorkspaceGenerationVerifier {
 		if (generated.entity() != null) {
 			validateEntityRegistries(generated, DynamicContentManager.normalizeIdentifier(selection.displayName()));
 		}
+		if (generated.playerForm() != null) {
+			validatePlayerForm(generated.playerForm(), DynamicContentManager.normalizeIdentifier(selection.displayName()),
+					behaviorSource);
+		}
 		for (DynamicParticleDefinition particle : generated.customParticles()) {
 			for (DynamicParticleFrame frame : particle.frames()) {
 				String actual = DynamicTextureAsset.sha256(frame.texture().renderPng());
@@ -549,6 +553,39 @@ final class WorkspaceGenerationVerifier {
 		return DynamicBehaviorSource.supports(behaviorSource, DynamicBehaviorCapability.FLUID_ENTITY_INSIDE)
 				|| DynamicBehaviorSource.supports(behaviorSource, DynamicBehaviorCapability.FLUID_CONTACT)
 				|| DynamicBehaviorSource.supports(behaviorSource, DynamicBehaviorCapability.FLUID_RANDOM_TICK);
+	}
+
+	/** Shapes name a real living mob or an invented entity, attributes exist, and skins are exact. */
+	static void validatePlayerForm(com.yeyito.littlechemistry.content.DynamicPlayerForm form, String ownName,
+			String behaviorSource) throws IOException {
+		validateModelTextures(form.textures());
+		var shape = form.shape();
+		if (shape != null && shape.entity() != null) {
+			if (shape.generatedEntity()) {
+				String name = shape.generatedEntityName();
+				var definition = DynamicContentCatalog.find(name);
+				if (!name.equals(ownName) && (definition == null || definition.entity() == null)) {
+					throw new IllegalArgumentException("Player shape " + shape.entity() + " is not an invented entity");
+				}
+			} else {
+				var type = BuiltInRegistries.ENTITY_TYPE.getOptional(net.minecraft.resources.Identifier.parse(shape.entity()))
+						.orElse(null);
+				if (type == null) throw new IllegalArgumentException("Unknown player shape entity: " + shape.entity());
+				if (!net.minecraft.world.entity.ai.attributes.DefaultAttributes.hasSupplier(type)) {
+					throw new IllegalArgumentException("Player shape " + shape.entity() + " must be a living mob");
+				}
+			}
+		}
+		for (var attribute : form.attributes()) {
+			if (!BuiltInRegistries.ATTRIBUTE.containsKey(net.minecraft.resources.Identifier.parse(attribute.attribute()))) {
+				throw new IllegalArgumentException("Unknown attribute in player form: " + attribute.attribute());
+			}
+		}
+		if (form.triggers().equals(Set.of(com.yeyito.littlechemistry.content.DynamicPlayerTrigger.GRANTED))
+				&& !behaviorSource.contains("DynamicPlayerForms")) {
+			throw new IllegalArgumentException("A player form whose only trigger is GRANTED needs behavior that calls "
+					+ "DynamicPlayerForms.grant(player, name, ticks)");
+		}
 	}
 
 	/** Contact blocks and particles must exist, the bucket must place it, and the world needs a free fluid carrier. */

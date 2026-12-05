@@ -25,8 +25,24 @@ public record GeneratedContentSpec(
 		DynamicFluidSpec fluid,
 		DynamicItemComponents components,
 		DynamicAlchemy alchemy,
-		List<com.yeyito.littlechemistry.sound.DynamicSound> sounds
+		List<com.yeyito.littlechemistry.sound.DynamicSound> sounds,
+		DynamicPlayerForm playerForm
 ) {
+	/** Compatibility constructor for generated source written before player forms. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid,
+			DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<com.yeyito.littlechemistry.sound.DynamicSound> sounds) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, null);
+	}
+
 	/** Compatibility constructor for generated source written before AI-authored sounds. */
 	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
 			DynamicItemProperties item, DynamicArmorProperties armor,
@@ -260,6 +276,10 @@ public record GeneratedContentSpec(
 		if (entity != null) {
 			if (armorDisplayTexture != null) throw new IllegalArgumentException("Entities cannot have armor display textures");
 			if (entityModel == null) throw new IllegalArgumentException("Generated entities require a visual model");
+		}
+		if (playerForm != null) {
+			playerForm.validateFor(block != null ? DynamicContentType.BLOCK : item != null ? DynamicContentType.ITEM
+					: armor != null ? DynamicContentType.ARMOR : DynamicContentType.ENTITY);
 		}
 		if (behaviorSource == null || behaviorSource.isBlank()) {
 			throw new IllegalArgumentException("Generated content requires Java behavior source");

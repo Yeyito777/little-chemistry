@@ -42,6 +42,7 @@ public final class GeneratedContentBuilder {
 	private List<com.yeyito.littlechemistry.sound.DynamicSound> sounds = List.of();
 	private com.yeyito.littlechemistry.content.DynamicAlchemy alchemy = com.yeyito.littlechemistry.content.DynamicAlchemy.NONE;
 	private net.minecraft.core.component.DataComponentPatch.Builder components;
+	private com.yeyito.littlechemistry.content.DynamicPlayerForm playerForm;
 
 	private GeneratedContentBuilder() {
 	}
@@ -112,6 +113,12 @@ public final class GeneratedContentBuilder {
 		return this;
 	}
 
+	/** Changes how the player looks and moves while held, used, worn, or granted (see the players contract). */
+	public GeneratedContentBuilder playerForm(com.yeyito.littlechemistry.content.DynamicPlayerForm value) {
+		playerForm = value;
+		return this;
+	}
+
 	public GeneratedContentSpec build(String behaviorSource) {
 		DynamicItemVisuals visuals = heldModel == null ? itemVisuals : itemVisuals.withHeldModel(heldModel);
 		return new GeneratedContentSpec(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel,
@@ -119,6 +126,6 @@ public final class GeneratedContentBuilder {
 				components == null ? com.yeyito.littlechemistry.content.DynamicItemComponents.NONE
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
 								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
-				alchemy, sounds);
+				alchemy, sounds, playerForm);
 	}
 }

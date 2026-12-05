@@ -39,6 +39,19 @@ final class GenerationContractsTest {
 		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("DynamicFluidSpec"));
 	}
 
+	@Test
+	void playerFormsLiveInTheirOwnContractWithItsSignatures() {
+		String players = contract(GenerationContracts.PLAYERS_CONTRACT_PATH);
+		assertTrue(players.contains("DynamicPlayerForms.grant"));
+		assertTrue(players.contains("withAddOns"));
+		assertTrue(GenerationContracts.API_INDEX.contains("players.md"));
+		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("DynamicPlayerForm"));
+		String digest = ApiDigest.players();
+		assertTrue(digest.contains("DynamicPlayerPose"), digest);
+		assertTrue(digest.contains("grant("), digest);
+		assertFalse(ApiDigest.forResult("item", "ordinary", DynamicContentType.ITEM).contains("record DynamicPlayerPose"));
+	}
+
 	private static String contract(String path) {
 		return GenerationContracts.documents().stream()
 				.filter(contract -> contract.path().equals(path))

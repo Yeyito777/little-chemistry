@@ -64,6 +64,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		DynamicFluidClient.initialize();
 		com.yeyito.littlechemistry.client.sound.DynamicSoundClient.initialize();
 		DynamicEffectIcons.initialize();
+		PlayerFormRendering.init();
 		ClientCatalogSync.initialize();
 		ClientPlayNetworking.registerGlobalReceiver(DynamicAssetPayload.TYPE,
 					(payload, context) -> applyAsset(context.client(), payload));
@@ -74,6 +75,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 				DynamicContentCatalog.clear();
 				RuntimeTextureStore.clear(client);
+				PlayerFormRendering.clear();
 			});
 	}
 

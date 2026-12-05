@@ -755,6 +755,9 @@ public final class GenerationWorkspace implements AutoCloseable {
 				if (contract.path().equals(GenerationContracts.SOUNDS_CONTRACT_PATH)) {
 					content = contract.content() + "\n" + ApiDigest.sounds() + "\n";
 				}
+				if (contract.path().equals(GenerationContracts.PLAYERS_CONTRACT_PATH)) {
+					content = contract.content() + "\n" + ApiDigest.players() + "\n";
+				}
 				writeText(normalized.resolve(contract.path().substring("reference/".length())), content);
 			}
 			PREPARED_REFERENCE_ROOTS.add(normalized);

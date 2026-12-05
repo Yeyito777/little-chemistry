@@ -37,7 +37,8 @@ final class ApiDigest {
 			"DynamicBlockModel", "DynamicWorkstationSpec", "DynamicStorageSpec", "DynamicEntityProperties",
 			"DynamicEntityModel", "DynamicArmorProperties", "DynamicArmorDisplayTextureSpec", "DynamicArmorGeometry",
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
-			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe");
+			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe", "DynamicPlayerForm",
+			"DynamicPlayerPose", "DynamicPlayerShape");
 
 	private ApiDigest() {
 	}
@@ -121,6 +122,16 @@ final class ApiDigest {
 		return CACHE.computeIfAbsent("sounds", ignored -> digest("Sound API signatures", List.of(
 				"com.yeyito.littlechemistry.sound.DynamicSounds", "com.yeyito.littlechemistry.sound.DynamicSound",
 				"com.yeyito.littlechemistry.sound.DynamicSoundRole")));
+	}
+
+	/** The player-form API, appended to players.md. */
+	static String players() {
+		return CACHE.computeIfAbsent("players", ignored -> digest("Player form API signatures", List.of(
+				"com.yeyito.littlechemistry.content.DynamicPlayerForm",
+				"com.yeyito.littlechemistry.content.DynamicPlayerPose",
+				"com.yeyito.littlechemistry.content.DynamicPlayerShape",
+				"com.yeyito.littlechemistry.content.DynamicPlayerTrigger",
+				"com.yeyito.littlechemistry.content.DynamicPlayerForms")));
 	}
 
 	private static String digest(String title, List<String> roots) {

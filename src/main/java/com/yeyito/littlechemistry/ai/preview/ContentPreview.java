@@ -145,6 +145,7 @@ public final class ContentPreview {
 					+ "attributes, and pulse; each potion's drinkable, splash, and lingering bottles and tipped arrow in "
 					+ "its exact liquid colour (bottle shapes approximate), effects, and brewing recipes"));
 		}
+		if (content.playerForm() != null) sheets.addAll(PlayerFormPreview.write(content.playerForm(), directory, VIEW_CELL));
 		if (!content.customParticles().isEmpty()) {
 			particles(content.customParticles()).writePng(directory.resolve("particles.png"));
 			sheets.add(new Sheet("particles.png", "custom particle frames enlarged"));
