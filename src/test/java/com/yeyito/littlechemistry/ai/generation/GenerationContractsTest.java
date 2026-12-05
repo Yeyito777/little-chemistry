@@ -39,6 +39,17 @@ final class GenerationContractsTest {
 		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("DynamicFluidSpec"));
 	}
 
+	@Test
+	void enchantmentCapabilitySelectsTheEnchantmentContractAndKeepsItOutOfTheSystemPrompt() {
+		GenerationRequest request = GenerationRequest.fixed(DynamicContentType.ITEM, null, "Tome of Magnetism", 1, null);
+		assertEquals("reference/contracts/enchantment.md", GenerationContracts.contractForResult(request,
+				"{\"kind\":\"item\",\"capability\":\"enchantment\"}").path());
+		String enchantment = contract("reference/contracts/enchantment.md");
+		assertTrue(enchantment.contains("DynamicEnchantmentSpec"));
+		assertTrue(enchantment.contains("EnchantmentTickBehavior"));
+		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("DynamicEnchantmentSpec"));
+	}
+
 	private static String contract(String path) {
 		return GenerationContracts.documents().stream()
 				.filter(contract -> contract.path().equals(path))

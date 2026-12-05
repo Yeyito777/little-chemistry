@@ -151,6 +151,23 @@ public final class DynamicContentAiDescription {
 			fluid.add("contacts", contacts);
 			result.add("fluid", fluid);
 		}
+		if (definition.enchantment() != null) {
+			var spec = definition.enchantment();
+			JsonObject enchantment = new JsonObject();
+			enchantment.addProperty("tomeOf", spec.name());
+			enchantment.addProperty("enchantmentId", "little_chemistry:generated_" + spec.slot());
+			enchantment.addProperty("maxLevel", spec.maxLevel());
+			enchantment.addProperty("bookLevel", spec.bookLevel());
+			enchantment.addProperty("supportedItems", String.join(", ", spec.supportedItems()));
+			enchantment.addProperty("slots", String.join(", ", spec.slots()));
+			enchantment.addProperty("weight", spec.weight());
+			enchantment.addProperty("treasure", spec.treasure());
+			enchantment.addProperty("curse", spec.curse());
+			enchantment.addProperty("enchantingTable", spec.enchantingTable());
+			enchantment.addProperty("exclusiveWith", String.join(", ", spec.exclusiveWith()));
+			enchantment.addProperty("effects", spec.effects());
+			result.add("enchantment", enchantment);
+		}
 		if (definition.workstation() != null) {
 			JsonObject workstation = new JsonObject();
 			workstation.addProperty("processDescription", definition.workstation().processDescription());

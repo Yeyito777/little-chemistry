@@ -165,6 +165,9 @@ final class GeneralistGenerationTools {
 		}
 		String encoded = Files.readString(selection, StandardCharsets.UTF_8);
 		GenerationContracts.Contract contract = GenerationContracts.contractForResult(request, encoded);
+		if (contract.path().equals("reference/contracts/enchantment.md")) {
+			com.yeyito.littlechemistry.enchantment.DynamicEnchantmentReference.export(workspace.root());
+		}
 		JsonObject output = success();
 		output.addProperty("contractPath", contract.path());
 		output.addProperty("contract", contract.content());

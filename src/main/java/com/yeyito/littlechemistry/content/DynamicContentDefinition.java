@@ -30,8 +30,23 @@ public record DynamicContentDefinition(
 		DynamicItemVisuals itemVisuals,
 		DynamicStorageSpec storage,
 		DynamicArmorGeometry armorGeometry,
-		DynamicFluidSpec fluid
+		DynamicFluidSpec fluid,
+		DynamicEnchantmentSpec enchantment
 ) {
+	/** Compatibility constructor for definitions persisted before generated enchantments. */
+	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
+			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
+			String armorDisplayTextureHash, DynamicArmorDisplayTextureSpec armorDisplayTexture,
+			DynamicBlockProperties block, DynamicItemProperties item, DynamicArmorProperties armor,
+			String behaviorSource, DynamicBlockModel blockModel, List<DynamicParticleDefinition> customParticles,
+			DynamicWorkstationSpec workstation, DynamicEntityProperties entity, DynamicEntityModel entityModel,
+			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry,
+			DynamicFluidSpec fluid) {
+		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
+				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, null);
+	}
+
 	/** Compatibility constructor for definitions persisted before generated fluids. */
 	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
 			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
@@ -42,7 +57,7 @@ public record DynamicContentDefinition(
 			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry) {
 		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
-				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, null);
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, null, null);
 	}
 
 	/** Compatibility constructor for definitions persisted before authored equipment geometry. */
@@ -224,6 +239,11 @@ public record DynamicContentDefinition(
 			requireBucketItem(item, storage);
 			if (fluid.slot() < 0) throw new IllegalArgumentException("A committed fluid needs its carrier slot");
 		}
+		if (enchantment != null) {
+			if (type != DynamicContentType.ITEM) throw new IllegalArgumentException("Only item content (the tome) may define an enchantment");
+			requireTomeItem(item, storage, fluid);
+			if (enchantment.slot() < 0) throw new IllegalArgumentException("A committed enchantment needs its carrier slot");
+		}
 		Set<String> particleIds = customParticles.stream()
 				.map(DynamicParticleDefinition::id)
 				.collect(java.util.stream.Collectors.toUnmodifiableSet());
@@ -297,7 +317,8 @@ public record DynamicContentDefinition(
 	public DynamicContentDefinition withBehaviorSource(String source) {
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, source, blockModel,
-				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid);
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				enchantment);
 	}
 
 	/** The same content with its fluid bound to a carrier slot. */
@@ -306,7 +327,26 @@ public record DynamicContentDefinition(
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry,
-				fluid.withSlot(slot));
+				fluid.withSlot(slot), enchantment);
+	}
+
+	/** The same content with its enchantment bound to a carrier slot. */
+	public DynamicContentDefinition withEnchantmentSlot(int slot) {
+		if (enchantment == null) throw new IllegalStateException("Not an enchantment tome");
+		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
+				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				enchantment.withSlot(slot));
+	}
+
+	/** An enchantment's tome: an ordinary regular-held item that stacks to one and is nothing else. */
+	static void requireTomeItem(DynamicItemProperties item, DynamicStorageSpec storage, DynamicFluidSpec fluid) {
+		if (item == null || item.itemType() != DynamicItemType.ITEM || item.heldType() != DynamicHeldType.REGULAR
+				|| item.maxStack() != 1 || item.food() != null || item.placement() != null || storage != null
+				|| fluid != null) {
+			throw new IllegalArgumentException("An enchantment's tome must be an ordinary regular-held item with "
+					+ "maxStack 1, no food, placement, storage, or fluid");
+		}
 	}
 
 	/** A fluid's carrier is its bucket: an ordinary regular-held item that stacks to one. */

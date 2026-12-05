@@ -116,6 +116,7 @@ public final class ContentPreview {
 			sheets.add(new Sheet("fluid-frames.png", "tinted still frames (surface of sources) and flowing frames "
 					+ "(streams and falls), enlarged"));
 		}
+		if (content.enchantment() != null) sheets.addAll(EnchantmentPreview.write(content, directory));
 		if (!content.customParticles().isEmpty()) {
 			particles(content.customParticles()).writePng(directory.resolve("particles.png"));
 			sheets.add(new Sheet("particles.png", "custom particle frames enlarged"));

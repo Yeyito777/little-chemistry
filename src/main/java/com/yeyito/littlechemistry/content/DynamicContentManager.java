@@ -401,10 +401,16 @@ public final class DynamicContentManager {
 					generated.itemVisuals(),
 					generated.storage(),
 					generated.armorGeometry(),
-					assignFluidSlot(generated.fluid())
+					assignFluidSlot(generated.fluid()),
+					com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.assign(definitions,
+							dataFile.resolveSibling(com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.FILE),
+							generated.enchantment())
 				);
 		if (definition.fluid() == null && generated.fluid() != null) {
 			throw new IllegalStateException("Generated fluid was not carried into its definition");
+		}
+		if (definition.enchantment() == null && generated.enchantment() != null) {
+			throw new IllegalStateException("Generated enchantment was not carried into its definition");
 		}
 		GenerationWorkspace.bindPending(generated, definition);
 		DynamicContentDefinition committed = commit(
@@ -541,10 +547,12 @@ public final class DynamicContentManager {
 		long started = System.nanoTime();
 		Set<String> removed = new HashSet<>();
 		List<Integer> freedFluidSlots = new ArrayList<>();
+		List<Integer> freedEnchantmentSlots = new ArrayList<>();
 		for (DynamicContentDefinition definition : definitions) {
 			if (names.contains(definition.name())) {
 				removed.add(definition.name());
 				if (definition.fluid() != null) freedFluidSlots.add(definition.fluid().slot());
+				if (definition.enchantment() != null) freedEnchantmentSlots.add(definition.enchantment().slot());
 			}
 		}
 		if (!freedFluidSlots.isEmpty()) {
@@ -563,6 +571,12 @@ public final class DynamicContentManager {
 		if (craftingManager != null) craftingManager.removeRecipesFor(names);
 		purgeLoadedReferences(names);
 		if (!freedFluidSlots.isEmpty()) com.yeyito.littlechemistry.fluid.DynamicFluids.removeLoaded(server, freedFluidSlots);
+		if (!freedEnchantmentSlots.isEmpty()) {
+			com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.released(
+					dataFile.resolveSibling(com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.FILE),
+					freedEnchantmentSlots);
+			com.yeyito.littlechemistry.enchantment.DynamicEnchantments.stripLoaded(server, freedEnchantmentSlots);
+		}
 		removeUnusedAssets();
 		sync.published(delta, definitions);
 		logCommit("Deleted " + removed, started);

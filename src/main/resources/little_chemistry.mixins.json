@@ -41,7 +41,10 @@
     "EntityFluidInteractionMixin",
     "EntityDynamicFluidMixin",
     "LivingEntityDynamicFluidMixin",
-    "BlockStateLightMixin"
+    "BlockStateLightMixin",
+    "GeneratedEnchantmentMixin",
+    "TomeEnchantmentComponentMixin",
+    "ItemEnchantmentsTooltipMixin"
   ],
   "client": [
     "LoomScreenMixin",

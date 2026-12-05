@@ -455,6 +455,53 @@ public final class DynamicBehaviorRegistry {
 		});
 	}
 
+	public static void enchantmentTick(DynamicEnchantmentContext enchantment) {
+		invoke(enchantment.definition(), enchantment.owner() instanceof ServerPlayer player ? player : null,
+				EnchantmentTickBehavior.class, null, null, behavior -> {
+					behavior.enchantmentTick(enchantment);
+					return null;
+				});
+	}
+
+	public static void enchantmentAttack(DynamicEnchantmentContext enchantment, Entity victim, DamageSource source) {
+		invoke(enchantment.definition(), enchantment.owner() instanceof ServerPlayer player ? player : null,
+				EnchantmentAttackBehavior.class, null, null, behavior -> {
+					behavior.enchantmentAttack(enchantment, victim, source);
+					return null;
+				});
+	}
+
+	public static void enchantmentHurt(DynamicEnchantmentContext enchantment, DamageSource source, float damage) {
+		invoke(enchantment.definition(), enchantment.owner() instanceof ServerPlayer player ? player : null,
+				EnchantmentHurtBehavior.class, null, null, behavior -> {
+					behavior.enchantmentHurt(enchantment, source, damage);
+					return null;
+				});
+	}
+
+	public static void enchantmentBlockBroken(DynamicEnchantmentContext enchantment, BlockPos pos, BlockState state) {
+		invoke(enchantment.definition(), enchantment.owner() instanceof ServerPlayer player ? player : null,
+				EnchantmentBlockBrokenBehavior.class, null, null, behavior -> {
+					behavior.enchantmentBlockBroken(enchantment, pos, state);
+					return null;
+				});
+	}
+
+	public static void enchantmentProjectileHit(DynamicEnchantmentContext enchantment, Projectile projectile,
+			HitResult hit) {
+		invoke(enchantment.definition(), enchantment.owner() instanceof ServerPlayer player ? player : null,
+				EnchantmentProjectileHitBehavior.class, null, null, behavior -> {
+					behavior.enchantmentProjectileHit(enchantment, projectile, hit);
+					return null;
+				});
+	}
+
+	/** Whether the loaded behavior of this definition implements a callback (cheap, for hot paths). */
+	public static boolean implementsCallback(DynamicContentDefinition definition, Class<? extends DynamicBehavior> type) {
+		Loaded loaded = loaded(definition.name());
+		return loaded != null && type.isInstance(loaded.behavior);
+	}
+
 	private static DynamicGeneratedEntityContext entityContext(DynamicContentDefinition definition,
 			ServerLevel level, DynamicCarrierEntity entity, DynamicEntityState state) {
 		return new DynamicGeneratedEntityContext(level, entity, definition, state);

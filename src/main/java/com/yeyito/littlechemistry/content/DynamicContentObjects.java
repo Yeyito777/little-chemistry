@@ -224,6 +224,9 @@ public final class DynamicContentObjects {
 		if (definition.entity() != null) {
 			stack.set(DataComponents.MAX_STACK_SIZE, 64);
 		}
+		if (definition.enchantment() != null) {
+			com.yeyito.littlechemistry.enchantment.DynamicEnchantments.decorateTome(definition, stack);
+		}
 		return stack;
 	}
 
