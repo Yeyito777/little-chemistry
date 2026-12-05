@@ -149,6 +149,25 @@ public final class LiveRuntime {
 		return contexts;
 	}
 
+	/**
+	 * Writes every feature's changed {@code data()} now. Runs at the start of each world save (save-all, autosave,
+	 * stop), so a crash loses no more live data than it loses world; the 5-second background save stays as well.
+	 */
+	public static void flushData() {
+		List<LiveFeatureContext> contexts;
+		synchronized (LiveRuntime.class) {
+			contexts = new ArrayList<>(ACTIVE.size());
+			for (Active active : ACTIVE.values()) contexts.add(active.context);
+		}
+		for (LiveFeatureContext context : contexts) {
+			try {
+				context.saveData();
+			} catch (RuntimeException failure) {
+				LiveLog.LOGGER.warn("Could not save live data for {}", context.name(), failure);
+			}
+		}
+	}
+
 	public static synchronized LiveFeatureContext context(String name) {
 		Active active = ACTIVE.get(name);
 		return active == null || active.failed ? null : active.context;
