@@ -50,6 +50,7 @@ public final class GeneratedContentBuilder {
 	private com.yeyito.littlechemistry.transport.DynamicTransportSpec transport;
 	private DynamicRenderFx renderFx = DynamicRenderFx.NONE;
 	private com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx;
+	private com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension;
 	private com.yeyito.littlechemistry.content.DynamicPlayerForm playerForm;
 	private com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen;
 	private com.yeyito.littlechemistry.progression.DynamicProgressionSpec progression;
@@ -171,6 +172,9 @@ public final class GeneratedContentBuilder {
 		return this;
 	}
 
+	/** Opens a whole new dimension (a realm) reached by portal or behavior code (see the dimension contract). */
+	public GeneratedContentBuilder dimension(com.yeyito.littlechemistry.dimension.DynamicDimensionSpec value) { dimension = value; return this; }
+
 	/** Adds an AI-painted painting variant this item places (see the art contract). */
 	public GeneratedContentBuilder painting(com.yeyito.littlechemistry.art.DynamicPaintingSpec value) {
 		art = art.withPainting(value);
@@ -191,6 +195,6 @@ public final class GeneratedContentBuilder {
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
 								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
 				alchemy, sounds, playerForm,
-				abilities, enchantment, worldgen, renderFx, connections, transport, fx, weather, screens, progression, art);
+				abilities, enchantment, worldgen, renderFx, connections, transport, fx, weather, screens, progression, dimension, art);
 	}
 }

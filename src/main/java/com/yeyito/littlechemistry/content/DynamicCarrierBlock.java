@@ -146,9 +146,23 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 				(ServerLevel) serverLevel, position, blockState, (DynamicBlockEntity) blockEntity);
 	}
 
+	/**
+	 * Chunk-meshed: the client's baked model ({@code BakedBlockModel}) draws each placed block's static look into the
+	 * section mesh from its block entity's render data; only moving or glowing layers stay on the block-entity renderer.
+	 */
 	@Override
 	protected RenderShape getRenderShape(BlockState state) {
-		return RenderShape.INVISIBLE;
+		return RenderShape.MODEL;
+	}
+
+	/**
+	 * A block covered on every side by fully opaque faces ({@link #OPAQUE}) occludes like stone: neighbours and the
+	 * mesher hide faces against it and cave culling sees through nothing. The rest occlude nothing, like glass. The
+	 * default would ask the per-position shape with no level, which is a full cube for every generated block.
+	 */
+	@Override
+	protected VoxelShape getOcclusionShape(BlockState state) {
+		return state.getValue(OPAQUE) ? Shapes.block() : Shapes.empty();
 	}
 
 	@Override

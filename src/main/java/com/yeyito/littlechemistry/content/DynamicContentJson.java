@@ -110,6 +110,9 @@ public final class DynamicContentJson {
 			entry.add("worldgen", com.yeyito.littlechemistry.worldgen.DynamicWorldgenJson.encode(definition.worldgen()));
 		}
 		if (!definition.renderFx().isEmpty()) entry.add("renderFx", DynamicRenderFxJson.encode(definition.renderFx()));
+		if (definition.dimension() != null) {
+			entry.add("dimension", com.yeyito.littlechemistry.dimension.RealmJson.encode(definition.dimension()));
+		}
 		if (!definition.fx().isEmpty()) {
 			entry.add("fx", com.yeyito.littlechemistry.screenfx.DynamicFxJson.encode(definition.fx()));
 		}
@@ -187,6 +190,7 @@ public final class DynamicContentJson {
 		DynamicAlchemySlots.validateCatalog(definitions);
 		com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.validateCatalog(definitions);
 		com.yeyito.littlechemistry.worldgen.NaturalSlots.validateCatalog(definitions);
+		com.yeyito.littlechemistry.dimension.RealmSlots.validateCatalog(definitions);
 		com.yeyito.littlechemistry.art.DynamicArtSlots.validateCatalog(definitions);
 		return new Decoded(format, serverId, revision, List.copyOf(definitions), Map.copyOf(recoveryDefinitionDigests));
 	}
@@ -285,6 +289,8 @@ public final class DynamicContentJson {
 				? DynamicRenderFxJson.decode(entry.getAsJsonObject("renderFx")) : null;
 		com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx = format >= 30 && entry.has("fx")
 				? com.yeyito.littlechemistry.screenfx.DynamicFxJson.decode(entry.getAsJsonObject("fx")) : null;
+		com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension = format >= 30 && entry.has("dimension")
+				? com.yeyito.littlechemistry.dimension.RealmJson.decode(entry.getAsJsonObject("dimension")) : null;
 		String behaviorSource;
 		if (format >= 9) {
 			if (!entry.has("behaviorSource")) {
@@ -310,7 +316,7 @@ public final class DynamicContentJson {
 					renderFx, connections, transport, fx, weather,
 					format >= 30 && entry.has("screens")
 							? com.yeyito.littlechemistry.screen.ScreenJson.decode(entry.getAsJsonObject("screens")) : null,
-					progression,
+					progression, dimension,
 					art
 			);
 	}
@@ -464,6 +470,7 @@ public final class DynamicContentJson {
 			DynamicAlchemySlots.validateCatalog(result);
 			com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.validateCatalog(result);
 			com.yeyito.littlechemistry.worldgen.NaturalSlots.validateCatalog(result);
+			com.yeyito.littlechemistry.dimension.RealmSlots.validateCatalog(result);
 			com.yeyito.littlechemistry.art.DynamicArtSlots.validateCatalog(result);
 			return List.copyOf(result);
 		}

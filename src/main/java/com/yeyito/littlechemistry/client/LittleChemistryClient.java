@@ -51,6 +51,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 				DynamicHeldItemModel.Unbaked.MAP_CODEC
 		);
 		DynamicBlockRigs.initialize();
+		BakedBlocks.initialize();
 		SpecialModelRenderers.ID_MAPPER.put(
 				LittleChemistry.id("dynamic"),
 				DynamicSpecialItemRenderer.Unbaked.MAP_CODEC
@@ -76,6 +77,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		DynamicEffectIcons.initialize();
 		PlayerFormRendering.init();
 		DynamicEnchantmentClient.initialize();
+		DimensionClient.initialize();
 		RenderFxClient.initialize();
 		com.yeyito.littlechemistry.art.client.ArtClient.initialize();
 		ClientCatalogSync.initialize();
