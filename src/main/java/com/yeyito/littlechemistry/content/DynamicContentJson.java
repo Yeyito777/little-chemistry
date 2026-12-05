@@ -85,6 +85,7 @@ public final class DynamicContentJson {
 			entry.add("storage", storage);
 		}
 		if (definition.fluid() != null) entry.add("fluid", encodeFluid(definition.fluid()));
+		if (!definition.components().isEmpty()) entry.add("components", definition.components().json());
 		if (definition.worldgen() != null) {
 			entry.add("worldgen", com.yeyito.littlechemistry.worldgen.DynamicWorldgenJson.encode(definition.worldgen()));
 		}
@@ -218,6 +219,8 @@ public final class DynamicContentJson {
 		DynamicFluidSpec fluid = format >= 29 && entry.has("fluid") ? decodeFluid(entry.getAsJsonObject("fluid")) : null;
 		com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen = format >= 30 && entry.has("worldgen")
 				? com.yeyito.littlechemistry.worldgen.DynamicWorldgenJson.decode(entry.getAsJsonObject("worldgen")) : null;
+		DynamicItemComponents components = format >= 30 && entry.has("components")
+				? DynamicItemComponents.fromJson(entry.getAsJsonObject("components")) : DynamicItemComponents.NONE;
 		String behaviorSource;
 		if (format >= 9) {
 			if (!entry.has("behaviorSource")) {
@@ -238,7 +241,8 @@ public final class DynamicContentJson {
 		return new DynamicContentDefinition(
 				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
-					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, worldgen
+					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+					components, worldgen
 			);
 	}
 
@@ -831,6 +835,8 @@ public final class DynamicContentJson {
 		encoded.addProperty("visuallyEmissive", block.visuallyEmissive());
 		encoded.add("drops", encodeBlockDrops(block.drops()));
 		if (block.assembly() != null) encoded.add("assembly", encodeBlockAssembly(block.assembly()));
+		if (block.hasBlastResistance()) encoded.addProperty("blastResistance", block.blastResistance());
+		if (block.climbable()) encoded.addProperty("climbable", true);
 		JsonArray particles = new JsonArray();
 		for (DynamicParticleEmitter emitter : block.particles()) {
 			JsonObject particle = new JsonObject();
@@ -967,7 +973,9 @@ public final class DynamicContentJson {
 				encoded.get("visuallyEmissive").getAsBoolean(),
 				particles,
 				encoded.get("drops") instanceof JsonObject drops ? decodeBlockDrops(drops) : DynamicBlockDrops.DEFAULT,
-				encoded.get("assembly") instanceof JsonObject assembly ? decodeBlockAssembly(assembly) : null
+				encoded.get("assembly") instanceof JsonObject assembly ? decodeBlockAssembly(assembly) : null,
+				encoded.has("blastResistance") ? encoded.get("blastResistance").getAsFloat() : -1.0F,
+				encoded.has("climbable") && encoded.get("climbable").getAsBoolean()
 		);
 	}
 

@@ -32,6 +32,10 @@ public final class LittleChemistryClient implements ClientModInitializer {
 						new RuntimeCustomParticle(level, options, x, y, z, velocityX, velocityY, velocityZ));
 		ClientTickEvents.END_CLIENT_TICK.register(RuntimeTextureStore::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(NaturalBlockTextures::tick);
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
+				com.yeyito.littlechemistry.content.DynamicRegistryAccess.clientJoined(handler.registryAccess()));
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+				com.yeyito.littlechemistry.content.DynamicRegistryAccess.clientLeft());
 		com.yeyito.littlechemistry.live.client.LiveClientRuntime.initialize();
 		StationScreenButton.register();
 		InventoryTweaks.register();

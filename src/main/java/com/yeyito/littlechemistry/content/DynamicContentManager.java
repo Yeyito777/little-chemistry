@@ -402,6 +402,7 @@ public final class DynamicContentManager {
 					generated.storage(),
 					generated.armorGeometry(),
 					assignFluidSlot(generated.fluid()),
+					generated.components(),
 					com.yeyito.littlechemistry.worldgen.NaturalSlots.assign(generated.worldgen(), type, generated.block(),
 							generated.workstation() != null || generated.storage() != null, definitions,
 							dataFile.resolveSibling("natural-slots.txt"))

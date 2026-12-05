@@ -30,6 +30,9 @@ public final class DynamicBehaviorSource {
 	private static final Pattern PARTICLE_ID_LITERAL = Pattern.compile("\"([a-z][a-z0-9_]{0,31})\"");
 	private static final ConcurrentHashMap<String, Set<DynamicBehaviorCapability>> CAPABILITY_CACHE =
 			new ConcurrentHashMap<>();
+	/** Whole stored source (behavior plus helpers) to its capabilities; see {@link #capabilities(String)}. */
+	private static final ConcurrentHashMap<String, Set<DynamicBehaviorCapability>> SOURCE_CAPABILITIES =
+			new ConcurrentHashMap<>();
 
 	private DynamicBehaviorSource() {
 	}
@@ -74,13 +77,22 @@ public final class DynamicBehaviorSource {
 					+ " " + migrated.substring(migratedClass.openingBrace());
 		}
 		CAPABILITY_CACHE.remove(normalized);
+		SOURCE_CAPABILITIES.remove(normalized);
 		return migrated.strip();
 	}
 
 	/** Returns the callback capabilities explicitly selected in the generated class declaration. */
 	public static Set<DynamicBehaviorCapability> capabilities(String source) {
-		if (source == null || source.isBlank()) return Set.of();
-		return CAPABILITY_CACHE.computeIfAbsent(behaviorPart(source), DynamicBehaviorSource::inspectCapabilities);
+		if (source == null || source.isEmpty()) return Set.of();
+		// Ticking carriers ask every tick: a hit on the definition's own source string costs one cached hash and an
+		// identity comparison, instead of scanning (and, with helpers, copying and hashing) up to 262 KB of Java.
+		Set<DynamicBehaviorCapability> known = SOURCE_CAPABILITIES.get(source);
+		if (known != null) return known;
+		if (source.isBlank()) return Set.of();
+		Set<DynamicBehaviorCapability> found =
+				CAPABILITY_CACHE.computeIfAbsent(behaviorPart(source), DynamicBehaviorSource::inspectCapabilities);
+		SOURCE_CAPABILITIES.put(source, found);
+		return found;
 	}
 
 	/**

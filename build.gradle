@@ -63,6 +63,11 @@ tasks.withType(JavaCompile).configureEach {
 	it.options.release = 25
 }
 
+// The attach helper may run on another installed Java (17+) when the game's runtime lacks jdk.attach.
+tasks.named('compileAgentJava', JavaCompile) {
+	options.release = 17
+}
+
 java {
 	withSourcesJar()
 	sourceCompatibility = JavaVersion.VERSION_25

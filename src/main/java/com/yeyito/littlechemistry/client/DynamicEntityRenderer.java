@@ -28,6 +28,7 @@ import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.phys.AABB;
 import com.yeyito.littlechemistry.content.DynamicRigSource;
 
@@ -170,6 +171,14 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 		sources[DynamicRigSource.DYING.slot()] = state.deathTime / 20.0;
 		sources[DynamicRigSource.HEAD_YAW.slot()] = state.yRot;
 		sources[DynamicRigSource.HEAD_PITCH.slot()] = state.xRot;
+		sources[DynamicRigSource.AGGRESSIVE.slot()] = entity.isAggressive() ? 1 : 0;
+		try {
+			Float angle = entity.level().environmentAttributes().getValue(EnvironmentAttributes.SUN_ANGLE,
+					entity.position());
+			sources[DynamicRigSource.DAY_TIME.slot()] = angle == null ? 0 : angle / 360.0;
+		} catch (RuntimeException ignored) {
+			// Environment attributes are unavailable while a level is still loading.
+		}
 		entity.copyRigStates(sources, DynamicRigSource.COUNT);
 	}
 

@@ -68,7 +68,7 @@ class DynamicWorldgenSpecTest {
 				true, shape, false, Rarity.COMMON, 0, 0, 0, false, List.of(), DynamicBlockDrops.DEFAULT);
 		return new DynamicContentDefinition(DynamicContentType.BLOCK, name, name, "", DynamicRarity.COMMON, 0L, "a".repeat(64),
 				texture, null, null, properties, null, null, DynamicBehaviorSource.completeLegacySource(null), model(texture),
-				List.of(), null, null, null, DynamicItemVisuals.NONE, null, null, null, worldgen);
+				List.of(), null, null, null, DynamicItemVisuals.NONE, null, null, null, com.yeyito.littlechemistry.content.DynamicItemComponents.NONE, worldgen);
 	}
 
 	static DynamicStructureTemplate shrine() {
