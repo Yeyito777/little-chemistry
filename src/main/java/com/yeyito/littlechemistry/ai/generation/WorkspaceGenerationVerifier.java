@@ -545,6 +545,7 @@ final class WorkspaceGenerationVerifier {
 		DynamicContentManager worldgenCatalog = DynamicContentManager.active();
 		com.yeyito.littlechemistry.worldgen.WorldgenValidation.validate(generated, selection.type(),
 				worldgenCatalog == null ? List.of() : worldgenCatalog.definitions());
+		validateRenderFx(generated, behaviorSource);
 		if (generated.fluid() != null) validateFluid(generated, selection, behaviorSource);
 		else if (usesFluidCallbacks(behaviorSource)) {
 			throw new IllegalArgumentException("Fluid callbacks apply only to a bucket with a DynamicFluidSpec");
@@ -559,6 +560,25 @@ final class WorkspaceGenerationVerifier {
 		if (!componentProblems.isEmpty()) throw new IllegalArgumentException(String.join("; ", componentProblems));
 		AlchemyVerification.validate(DynamicContentManager.normalizeIdentifier(selection.displayName()), generated,
 				behaviorSource);
+	}
+
+	private static final java.util.regex.Pattern BEAM_CALL = java.util.regex.Pattern.compile(
+			"DynamicBeams\\s*\\.\\s*(?:beam|trail)\\s*\\(\\s*[^,;\"]+,\\s*[^,;\"]+,\\s*\"([^\"]*)\"");
+
+	/** Glow and animation targets must be this content's own textures; started beam styles must be declared. */
+	static void validateRenderFx(GeneratedContentSpec generated, String behaviorSource) {
+		var fx = generated.renderFx();
+		String kind = generated.block() != null ? "block" : generated.armor() != null ? "armor piece"
+				: generated.entity() != null ? "entity" : "item";
+		if (!fx.isEmpty()) fx.validateTargets(com.yeyito.littlechemistry.content.DynamicRenderFx.textureSizes(generated), kind);
+		java.util.regex.Matcher matcher = BEAM_CALL.matcher(behaviorSource);
+		while (matcher.find()) {
+			if (fx.beam(matcher.group(1)) == null) {
+				com.yeyito.littlechemistry.content.ValidationProblems.report("Behavior starts beam style '" + matcher.group(1)
+						+ "' but renderFx declares " + fx.beams().stream()
+						.map(com.yeyito.littlechemistry.content.DynamicBeamStyle::id).toList());
+			}
+		}
 	}
 
 	private static boolean usesFluidCallbacks(String behaviorSource) {
@@ -841,7 +861,8 @@ final class WorkspaceGenerationVerifier {
 		if (capability.name().startsWith("EFFECT_")) return true; // Any content may own invented effects.
 		if (capability == DynamicBehaviorCapability.ABILITY) return true;
 		boolean entity = switch (capability) {
-			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_ATTACK, ENTITY_DEATH, ENTITY_GOALS,
+			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_DAMAGE, ENTITY_ATTACK, ENTITY_DEATH,
+					ENTITY_GOALS,
 					VEHICLE_TICK -> true;
 			default -> false;
 		};

@@ -3,6 +3,8 @@ package com.yeyito.littlechemistry.live;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class LiveFailureTriageTest {
 	/** The Dec 2026 Mac client report that 48 repairs answered by stripping live features. */
@@ -52,5 +54,21 @@ final class LiveFailureTriageTest {
 				"Where: server tick\njava.lang.NullPointerException: Cannot invoke \"Entity.level()\""));
 		assertEquals(LiveFailureTriage.Verdict.SOURCE, LiveFailureTriage.classify(
 				"Java compilation failed\nLine 2, column 8: error: The import net.minecraft.world.item.FooItem cannot be resolved"));
+	}
+
+	@Test
+	void aClientSendsEachEnvironmentFaultOncePerSessionButEverySourceFailure() {
+		LiveFailureTriage.SessionReports reports = new LiveFailureTriage.SessionReports();
+		String sourceFailure = "Where: server tick\njava.lang.NullPointerException: x";
+		assertTrue(reports.shouldSend(NO_ATTACH_CLIENT));
+		for (int feature = 0; feature < 100; feature++) {
+			assertFalse(reports.shouldSend(NO_ATTACH_CLIENT.replace("Juan_Clean", "feature " + feature)));
+		}
+		assertTrue(reports.shouldSend(BROKEN_CLIENT));
+		assertFalse(reports.shouldSend(BROKEN_CLIENT));
+		assertTrue(reports.shouldSend(sourceFailure));
+		assertTrue(reports.shouldSend(sourceFailure));
+		reports.reset();
+		assertTrue(reports.shouldSend(NO_ATTACH_CLIENT));
 	}
 }

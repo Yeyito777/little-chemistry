@@ -71,13 +71,18 @@ abstract class HumanoidArmorLayerMixin {
 							: net.minecraft.client.renderer.rendertype.RenderTypes.armorCutoutNoCull(texture);
 					nodes.order(1).submitModel(replacement, state, poseStack, renderType, light,
 							net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, -1, null, outlineColor);
+					com.yeyito.littlechemistry.client.RenderFxDraw.armor(replacement, state, stack, poseStack, nodes, outlineColor);
 					return;
 				}
 				renderer.renderLayers(layerType, asset, replacement, state, renderedStack,
 						poseStack, nodes, light, outlineColor);
+				com.yeyito.littlechemistry.client.RenderFxDraw.armor(replacement, state, stack, poseStack, nodes, outlineColor);
 				return;
 			}
 		}
 		renderer.renderLayers(layerType, asset, vanillaModel, state, stack, poseStack, nodes, light, outlineColor);
+		if (!(state instanceof HumanoidRenderState humanoid) || !humanoid.isBaby) {
+			com.yeyito.littlechemistry.client.RenderFxDraw.armor(vanillaModel, state, stack, poseStack, nodes, outlineColor);
+		}
 	}
 }

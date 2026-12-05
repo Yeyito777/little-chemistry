@@ -66,6 +66,27 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 		models.put(DynamicEntityVisualProfile.BLAZE, new BlazeModel(context.bakeLayer(ModelLayers.BLAZE)));
 		models.put(DynamicEntityVisualProfile.COD, new CodModel(context.bakeLayer(ModelLayers.COD)));
 		this.vanillaModels = Map.copyOf(models);
+		addLayer(new GlowLayer(this));
+	}
+
+	/** Glow layer over a vanilla-profile skin or a rig skin, drawn with the same posed model. */
+	private static final class GlowLayer extends net.minecraft.client.renderer.entity.layers.RenderLayer<
+			DynamicEntityRenderState, EntityModel<? super DynamicEntityRenderState>> {
+		GlowLayer(DynamicEntityRenderer renderer) {
+			super(renderer);
+		}
+
+		@Override
+		public void submit(PoseStack poseStack, SubmitNodeCollector nodes, int light, DynamicEntityRenderState state,
+				float yRot, float xRot) {
+			if (state.glows == null || state.isInvisible || state.modelTextureHash.isEmpty()
+					|| !(state.profile.usesVanillaModel() || state.profile == DynamicEntityVisualProfile.RIG)) return;
+			Float intensity = state.glows.get(state.modelTextureHash);
+			if (intensity == null) return;
+			var glow = RenderFxClient.glow(DynamicContentCatalog.find(state.contentName), state.modelTextureHash);
+			if (glow != null) RenderFxDraw.submitModel(nodes, 2, getParentModel(), state, poseStack, glow, intensity,
+					state.outlineColor);
+		}
 	}
 
 	@Override
@@ -101,6 +122,11 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 				if (!state.isInvisible) {
 					nodes.order(order++).submitCustomGeometry(poseStack,
 							DynamicTranslucency.entity(texture.hash(), textureLocation),
+							(pose, vertices) -> renderGeometry(definition.entityModel().geometry(), textureId,
+									pose, vertices, state.lightCoords));
+					Float intensity = state.glows == null ? null : state.glows.get(texture.hash());
+					var glow = intensity == null ? null : RenderFxClient.glow(definition, texture.hash());
+					if (glow != null) RenderFxDraw.submit(nodes, order++, poseStack, glow, intensity,
 							(pose, vertices) -> renderGeometry(definition.entityModel().geometry(), textureId,
 									pose, vertices, state.lightCoords));
 				} else if (!state.isInvisibleToPlayer) {
@@ -153,6 +179,8 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 		state.modelTextureHash = definition == null || definition.entityModel() == null
 				? "" : definition.entityModel().primaryTexture().hash();
 		if (state.profile == DynamicEntityVisualProfile.RIG) extractRigSources(entity, state, partialTick);
+		state.glows = RenderFxDraw.intensities(definition, RenderFxDraw.seed(entity.getUUID().getLeastSignificantBits()),
+				entity::syncedState);
 	}
 
 	/** Fills the animation inputs documented on {@link DynamicRigSource}. */

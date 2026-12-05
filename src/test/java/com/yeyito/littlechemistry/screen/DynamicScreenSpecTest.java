@@ -229,7 +229,7 @@ class DynamicScreenSpecTest {
 				DynamicBehaviorSource.completeLegacySource(null), null, List.of(), null, null, null,
 				DynamicItemVisuals.NONE, null, null, null,
 				com.yeyito.littlechemistry.content.DynamicItemComponents.NONE, null, List.of(), null, null, null, null,
-				screens);
+				null, screens);
 	}
 
 	private static DynamicWorkstationSpec workstation(DynamicWidget... widgets) {

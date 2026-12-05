@@ -13,6 +13,7 @@ import com.yeyito.littlechemistry.content.DynamicItemProperties;
 import com.yeyito.littlechemistry.content.DynamicItemVisuals;
 import com.yeyito.littlechemistry.content.DynamicParticleDefinition;
 import com.yeyito.littlechemistry.content.DynamicRarity;
+import com.yeyito.littlechemistry.content.DynamicRenderFx;
 import com.yeyito.littlechemistry.content.DynamicStorageSpec;
 import com.yeyito.littlechemistry.content.DynamicTextureSpec;
 import com.yeyito.littlechemistry.content.DynamicWorkstationSpec;
@@ -44,6 +45,7 @@ public final class GeneratedContentBuilder {
 	private com.yeyito.littlechemistry.content.DynamicAlchemy alchemy = com.yeyito.littlechemistry.content.DynamicAlchemy.NONE;
 	private com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities;
 	private net.minecraft.core.component.DataComponentPatch.Builder components;
+	private DynamicRenderFx renderFx = DynamicRenderFx.NONE;
 	private com.yeyito.littlechemistry.content.DynamicPlayerForm playerForm;
 	private com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen;
 	private com.yeyito.littlechemistry.screen.DynamicScreenSpec screens;
@@ -136,6 +138,8 @@ public final class GeneratedContentBuilder {
 	/** Makes it occur in the world on its own: ores, patches, growth, structures, spawns (see the worldgen contract). */
 	public GeneratedContentBuilder worldgen(com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec value) { worldgen = value; return this; }
 
+	/** Glow layers, texture animations, and beam/arc/rope/trail styles (see the renderfx contract). */
+	public GeneratedContentBuilder renderFx(DynamicRenderFx value) { renderFx = value; return this; }
 	/** Screens, world text/image displays, and a written book (see the screens contract). */
 	public GeneratedContentBuilder screens(com.yeyito.littlechemistry.screen.DynamicScreenSpec value) { screens = value; return this; }
 
@@ -147,6 +151,6 @@ public final class GeneratedContentBuilder {
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
 								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
 				alchemy, sounds, playerForm,
-				abilities, enchantment, worldgen, screens);
+				abilities, enchantment, worldgen, renderFx, screens);
 	}
 }

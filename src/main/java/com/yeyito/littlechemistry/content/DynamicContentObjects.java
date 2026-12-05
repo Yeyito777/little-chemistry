@@ -93,6 +93,8 @@ public final class DynamicContentObjects {
 						.build()
 		);
 
+		KeptBlockContents.register();
+
 		HELD_STATE = Registry.register(
 				BuiltInRegistries.DATA_COMPONENT_TYPE,
 				LittleChemistry.id("held_state"),
@@ -259,6 +261,7 @@ public final class DynamicContentObjects {
 		if (definition.enchantment() != null) {
 			com.yeyito.littlechemistry.enchantment.DynamicEnchantments.decorateTome(definition, stack);
 		}
+		com.yeyito.littlechemistry.live.LiveContentHooks.stackCreated(definition.name(), stack);
 		return stack;
 	}
 

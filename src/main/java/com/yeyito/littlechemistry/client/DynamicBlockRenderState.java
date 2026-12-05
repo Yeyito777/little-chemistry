@@ -33,4 +33,7 @@ public final class DynamicBlockRenderState extends BlockEntityRenderState {
 	int rigOffsetX;
 	int rigOffsetY;
 	int rigOffsetZ;
+	/** Glow intensity by texture hash this frame (render effects), or null. */
+	java.util.Map<String, Float> glows;
+	com.yeyito.littlechemistry.content.DynamicContentDefinition definition;
 }
