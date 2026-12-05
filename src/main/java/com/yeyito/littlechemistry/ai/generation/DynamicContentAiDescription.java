@@ -176,6 +176,12 @@ public final class DynamicContentAiDescription {
 		if (!definition.fx().isEmpty()) {
 			result.add("screenFx", com.yeyito.littlechemistry.screenfx.DynamicFxJson.describe(definition.fx()));
 		}
+		if (definition.progression() != null) {
+			JsonArray progression = new JsonArray();
+			com.yeyito.littlechemistry.progression.ProgressionDescriptions.summary(definition.progression(), definition.name())
+					.forEach(progression::add);
+			result.add("progression", progression);
+		}
 		if (definition.worldgen() != null) {
 			JsonArray natural = new JsonArray();
 			com.yeyito.littlechemistry.worldgen.WorldgenDescription.lines(definition.worldgen()).forEach(natural::add);

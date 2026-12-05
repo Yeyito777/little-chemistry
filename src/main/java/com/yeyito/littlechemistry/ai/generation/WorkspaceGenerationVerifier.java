@@ -569,6 +569,9 @@ final class WorkspaceGenerationVerifier {
 		DynamicContentManager worldgenCatalog = DynamicContentManager.active();
 		com.yeyito.littlechemistry.worldgen.WorldgenValidation.validate(generated, selection.type(),
 				worldgenCatalog == null ? List.of() : worldgenCatalog.definitions());
+		com.yeyito.littlechemistry.progression.ProgressionValidation.validate(generated.progression(),
+				DynamicContentManager.normalizeIdentifier(selection.displayName()), selection.type(),
+				worldgenCatalog == null ? List.of() : worldgenCatalog.definitions());
 		validateRenderFx(generated, behaviorSource);
 		com.yeyito.littlechemistry.weather.WeatherValidation.validate(generated, behaviorSource,
 				com.yeyito.littlechemistry.weather.DynamicWeather.server());

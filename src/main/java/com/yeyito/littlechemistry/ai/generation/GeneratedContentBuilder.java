@@ -52,6 +52,7 @@ public final class GeneratedContentBuilder {
 	private com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx;
 	private com.yeyito.littlechemistry.content.DynamicPlayerForm playerForm;
 	private com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen;
+	private com.yeyito.littlechemistry.progression.DynamicProgressionSpec progression;
 	private com.yeyito.littlechemistry.weather.DynamicWeatherSpec weather;
 	private com.yeyito.littlechemistry.art.DynamicArtSpec art = com.yeyito.littlechemistry.art.DynamicArtSpec.NONE;
 
@@ -164,6 +165,12 @@ public final class GeneratedContentBuilder {
 	/** Screens, world text/image displays, and a written book (see the screens contract). */
 	public GeneratedContentBuilder screens(com.yeyito.littlechemistry.screen.DynamicScreenSpec value) { screens = value; return this; }
 
+	/** Plugs it into progression: villager trades, an invented profession, loot, advancements, quests (see progression.md). */
+	public GeneratedContentBuilder progression(com.yeyito.littlechemistry.progression.DynamicProgressionSpec value) {
+		progression = value;
+		return this;
+	}
+
 	/** Adds an AI-painted painting variant this item places (see the art contract). */
 	public GeneratedContentBuilder painting(com.yeyito.littlechemistry.art.DynamicPaintingSpec value) {
 		art = art.withPainting(value);
@@ -184,6 +191,6 @@ public final class GeneratedContentBuilder {
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
 								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
 				alchemy, sounds, playerForm,
-				abilities, enchantment, worldgen, renderFx, connections, transport, fx, weather, screens, art);
+				abilities, enchantment, worldgen, renderFx, connections, transport, fx, weather, screens, progression, art);
 	}
 }

@@ -367,6 +367,16 @@ they turn back into the stone (or air) they replaced as their chunks load. Other
 `/littlechemistry worldgen stats [reset]` prints what was placed and the microseconds each phase costs per chunk,
 `worldgen where` lists recent structures, and `worldgen count <radius>` counts natural blocks in loaded chunks.
 
+Inventions can also plug into progression (the optional `progression.md` contract): villager trades added to vanilla
+professions at chosen levels or to the wandering trader (priced in emeralds or any items, generated ones included), one
+invented profession whose job site is a generated block (one registered profession, `little_chemistry:invented`, whose
+owner, name, and robe colors come from a synced villager attachment), extra entries in vanilla loot tables (chests, mob
+drops, fishing, archaeology, bartering) with counts, chances, weights, and conditions, advancements with a toast, frame,
+parent, and rewards, and a per-player quest log (key Y) with collect, craft, kill, use, place, visit, trade, and custom
+objectives, rewards, and chains. Loot is added when a table rolls, advancements are swapped into the live tree and
+resent, merchants reconcile their offers when opened, and quest progress lives in a saved, synced player attachment, so
+all of it applies at once and a deleted invention's trades, loot, advancements, and quests go away with it. Behavior Java
+drives quests and advancements through `Progression` (`startQuest`, `progress`, `completeQuest`, `award`, `openQuestLog`).
 ## Shared traits and redstone parts
 
 Inventions from different generations work together through **traits**: a world-wide vocabulary of properties such as
