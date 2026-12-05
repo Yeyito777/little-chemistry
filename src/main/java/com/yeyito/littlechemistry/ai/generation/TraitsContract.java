@@ -26,6 +26,10 @@ final class TraitsContract {
 			        .with("resonant", 440));
 			```
 
+			`DynamicTraitSet` (immutable): `of(names...)`, `with(name)`, `with(name, number)`, `with(name, text)`,
+			`without(name)`, `coin(name, type, description)` or `coin(DynamicTraitDefinition.of(...).distinctFrom(...))`,
+			and readers `has(name)`, `value(name)`, `raw(name)`.
+
 			- Reuse an existing trait whenever it fits; coin (at most 4 per result) only a property no trait expresses, with
 			  a description that tells future inventions what it means and what its value is. `verify` rejects unknown
 			  traits, wrong value types, and coins that look like an existing trait (`magnetized` vs `magnetic`, `hot` vs

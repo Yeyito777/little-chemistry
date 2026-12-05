@@ -140,15 +140,17 @@ final class DynamicTraitsTest {
 				            say(Component.literal("burning"));
 				        }
 				        int n = Sensors.traitItems(level, null, 4, "fuel");
+				        int m = Sensors.entities(level, null, 4, "trait:hott");
 				    }
 				}
 				""";
 		List<String> problems = TraitVerification.problems(DynamicTraitSet.EMPTY, source, builtIns());
 		String all = String.join("\n", problems);
-		assertEquals(2, problems.size(), all);
+		assertEquals(3, problems.size(), all);
+		assertTrue(all.contains("\"trait:hott\""), all);
 		assertTrue(all.contains("asks about trait 'magnetised'") && all.contains("'magnetic'"), all);
 		assertTrue(all.contains("gives trait 'charged_up'"), all);
-		assertEquals(java.util.Set.of("charged_up", "fuel", "magnetic", "magnetised"),
+		assertEquals(java.util.Set.of("charged_up", "fuel", "hott", "magnetic", "magnetised"),
 				TraitVerification.mentionedTraits(source));
 	}
 

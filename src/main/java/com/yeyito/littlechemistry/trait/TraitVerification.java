@@ -20,6 +20,7 @@ public final class TraitVerification {
 			"\\b(?:DynamicTraits|Sensors)\\s*\\.\\s*(has|value|text|set|remove|fieldAt|pull|entitiesWith|blocksWith|"
 					+ "traitCount|traitBlocks|traitEntities|traitItems)\\s*\\(");
 	private static final Pattern LITERAL = Pattern.compile("\"([^\"\\\\]{1,40})\"");
+	private static final Pattern FILTER = Pattern.compile("\"trait:([^\"\\\\]{1,40})\"");
 
 	private TraitVerification() {
 	}
@@ -104,6 +105,14 @@ public final class TraitVerification {
 					}
 				}
 			}
+			Matcher filter = FILTER.matcher(behaviorSource);
+			while (filter.find()) {
+				String name = filter.group(1);
+				if (!known.containsKey(name) && reported.add(name)) {
+					problems.add("Sensor filter \"trait:" + name + "\" names a trait that does not exist in this world"
+							+ suggestion(name, known));
+				}
+			}
 		}
 		return problems;
 	}
@@ -119,6 +128,8 @@ public final class TraitVerification {
 				if (DynamicTraitDefinition.NAME.matcher(literal.group(1)).matches()) names.add(literal.group(1));
 			}
 		}
+		Matcher filter = FILTER.matcher(source);
+		while (filter.find()) names.add(filter.group(1));
 		return names;
 	}
 
