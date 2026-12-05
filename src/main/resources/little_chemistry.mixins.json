@@ -51,6 +51,7 @@
     "DynamicBlockStepSoundMixin"
   ],
   "client": [
+    "AnvilScreenMixin",
     "LoomScreenMixin",
     "FluidRendererMixin",
     "AbstractContainerScreenAccessor",
