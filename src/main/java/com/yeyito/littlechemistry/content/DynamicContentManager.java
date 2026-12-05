@@ -422,7 +422,8 @@ public final class DynamicContentManager {
 							generated.enchantment()),
 					com.yeyito.littlechemistry.worldgen.NaturalSlots.assign(generated.worldgen(), type, generated.block(),
 							generated.workstation() != null || generated.storage() != null, definitions,
-							dataFile.resolveSibling("natural-slots.txt"))
+							dataFile.resolveSibling("natural-slots.txt")),
+					generated.progression()
 				);
 		if (definition.fluid() == null && generated.fluid() != null) {
 			throw new IllegalStateException("Generated fluid was not carried into its definition");

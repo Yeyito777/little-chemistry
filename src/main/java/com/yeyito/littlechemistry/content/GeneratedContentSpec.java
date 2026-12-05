@@ -29,8 +29,26 @@ public record GeneratedContentSpec(
 		DynamicPlayerForm playerForm,
 		com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities,
 		DynamicEnchantmentSpec enchantment,
-		com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen
+		com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen,
+		com.yeyito.littlechemistry.progression.DynamicProgressionSpec progression
 ) {
+	/** Compatibility constructor for generated source written before trades, loot, advancements, and quests. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid,
+			DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<com.yeyito.littlechemistry.sound.DynamicSound> sounds, DynamicPlayerForm playerForm,
+			com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities, DynamicEnchantmentSpec enchantment,
+			com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, playerForm, abilities, enchantment, worldgen, null);
+	}
+
 	/** Compatibility constructor for generated source written before natural world generation. */
 	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
 			DynamicItemProperties item, DynamicArmorProperties armor,
@@ -309,6 +327,10 @@ public record GeneratedContentSpec(
 					workstation != null || storage != null);
 			if (worldgen.slot() != -1) throw new IllegalArgumentException("Leave the natural slot -1; the engine assigns it");
 		}
+		if (progression != null && progression.isEmpty()) progression = null;
+		if (progression != null) progression.validateFor(block != null ? DynamicContentType.BLOCK
+				: entity != null ? DynamicContentType.ENTITY : armor != null ? DynamicContentType.ARMOR
+				: DynamicContentType.ITEM, block != null);
 		if (item != null && item.heldType().isNativeProjectileWeapon()
 				&& item.itemType() != DynamicItemType.ITEM) {
 			throw new IllegalArgumentException("Generated bows and crossbows must use ordinary item properties");

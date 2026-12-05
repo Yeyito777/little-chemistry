@@ -46,6 +46,7 @@ public final class GeneratedContentBuilder {
 	private net.minecraft.core.component.DataComponentPatch.Builder components;
 	private com.yeyito.littlechemistry.content.DynamicPlayerForm playerForm;
 	private com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen;
+	private com.yeyito.littlechemistry.progression.DynamicProgressionSpec progression;
 
 	private GeneratedContentBuilder() {
 	}
@@ -135,6 +136,12 @@ public final class GeneratedContentBuilder {
 	/** Makes it occur in the world on its own: ores, patches, growth, structures, spawns (see the worldgen contract). */
 	public GeneratedContentBuilder worldgen(com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec value) { worldgen = value; return this; }
 
+	/** Plugs it into progression: villager trades, an invented profession, loot, advancements, quests (see progression.md). */
+	public GeneratedContentBuilder progression(com.yeyito.littlechemistry.progression.DynamicProgressionSpec value) {
+		progression = value;
+		return this;
+	}
+
 	public GeneratedContentSpec build(String behaviorSource) {
 		DynamicItemVisuals visuals = heldModel == null ? itemVisuals : itemVisuals.withHeldModel(heldModel);
 		return new GeneratedContentSpec(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel,
@@ -143,6 +150,6 @@ public final class GeneratedContentBuilder {
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
 								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
 				alchemy, sounds, playerForm,
-				abilities, enchantment, worldgen);
+				abilities, enchantment, worldgen, progression);
 	}
 }

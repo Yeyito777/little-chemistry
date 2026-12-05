@@ -38,7 +38,8 @@ final class ApiDigest {
 			"DynamicEntityModel", "DynamicArmorProperties", "DynamicArmorDisplayTextureSpec", "DynamicArmorGeometry",
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
 			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe", "DynamicPlayerForm",
-			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec");
+			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec",
+			"DynamicProgressionSpec");
 
 	private ApiDigest() {
 	}
@@ -125,6 +126,15 @@ final class ApiDigest {
 	static String worldgen() {
 		return CACHE.computeIfAbsent("worldgen", ignored -> digest("Worldgen API signatures", List.of(
 				"com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec")));
+	}
+
+	/** The progression API (trades, professions, loot, advancements, quests), appended to progression.md. */
+	static String progression() {
+		return CACHE.computeIfAbsent("progression", ignored -> digest("Progression API signatures", List.of(
+				"com.yeyito.littlechemistry.progression.DynamicProgressionSpec", "com.yeyito.littlechemistry.progression.DynamicTrade",
+				"com.yeyito.littlechemistry.progression.DynamicProfession", "com.yeyito.littlechemistry.progression.DynamicLoot",
+				"com.yeyito.littlechemistry.progression.DynamicAdvancement", "com.yeyito.littlechemistry.progression.DynamicObjective",
+				"com.yeyito.littlechemistry.progression.DynamicQuest", "com.yeyito.littlechemistry.progression.Progression")));
 	}
 
 	/** The abilities/meters/HUD API, appended to abilities.md. */

@@ -1,0 +1,25 @@
+{
+  "required": true,
+  "package": "com.yeyito.littlechemistry.progression.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "LootTableProgressionMixin",
+    "LootTableLookupMixin",
+    "UniformContainerBaseAccessor",
+    "ServerAdvancementManagerAccessor",
+    "VillagerProgressionMixin",
+    "WanderingTraderProgressionMixin",
+    "MerchantTradeMixin",
+    "InventoryChangeTriggerMixin",
+    "ItemStackCraftedMixin",
+    "BlockItemPlaceMixin"
+  ],
+  "client": [
+    "VillagerRenderStateMixin",
+    "VillagerRendererProgressionMixin",
+    "VillagerProfessionLayerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
