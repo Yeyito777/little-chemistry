@@ -428,7 +428,7 @@ final class WorkspaceGenerationVerifier {
 
 	private static void validateKindCapability(String kind, String capability) {
 		boolean valid = switch (kind) {
-			case "item" -> Set.of("ordinary", "storage", "projectile_weapon", "fluid").contains(capability);
+			case "item" -> Set.of("ordinary", "storage", "projectile_weapon", "fluid", "enchantment").contains(capability);
 			case "block" -> Set.of("ordinary", "storage").contains(capability);
 			case "workstation" -> capability.equals("workstation");
 			case "helmet", "chestplate", "leggings", "boots" -> capability.equals("armor");
@@ -490,6 +490,8 @@ final class WorkspaceGenerationVerifier {
 		}
 		validateProjectileVisuals(generated);
 		validateSemanticCapabilities(selection, generated, behaviorSource);
+		com.yeyito.littlechemistry.ability.AbilityVerifier.validate(generated, behaviorSource, selection.type(),
+				DynamicContentManager.normalizeIdentifier(selection.displayName()));
 		if (generated.block() == null) validateIcon(generated.texture());
 		else generated.block().drops().validateNewTargets(
 				DynamicContentManager.normalizeIdentifier(selection.displayName()), DynamicContentCatalog::find);
@@ -538,9 +540,17 @@ final class WorkspaceGenerationVerifier {
 		if (generated.storage() != null && generated.block() != null && !rigShowsOpening(generated.blockModel())) {
 			requireVisualVariant(generated.blockModel(), "open", "Generated storage blocks");
 		}
+		DynamicContentManager worldgenCatalog = DynamicContentManager.active();
+		com.yeyito.littlechemistry.worldgen.WorldgenValidation.validate(generated, selection.type(),
+				worldgenCatalog == null ? List.of() : worldgenCatalog.definitions());
 		if (generated.fluid() != null) validateFluid(generated, selection, behaviorSource);
 		else if (usesFluidCallbacks(behaviorSource)) {
 			throw new IllegalArgumentException("Fluid callbacks apply only to a bucket with a DynamicFluidSpec");
+		}
+		if (generated.enchantment() != null) {
+			com.yeyito.littlechemistry.enchantment.DynamicEnchantmentVerification.validate(generated, selection.outputCount());
+		} else if (com.yeyito.littlechemistry.enchantment.DynamicEnchantmentVerification.usesCallbacks(behaviorSource)) {
+			throw new IllegalArgumentException("Enchantment callbacks apply only to a tome with a DynamicEnchantmentSpec");
 		}
 		List<String> componentProblems = com.yeyito.littlechemistry.content.DynamicItemComponentsCheck.problems(
 				selection.type(), generated);
@@ -654,10 +664,19 @@ final class WorkspaceGenerationVerifier {
 				if (generated.fluid() != null) {
 					throw new IllegalArgumentException("A bucket carrying a DynamicFluidSpec uses capability fluid");
 				}
+				if (generated.enchantment() != null) {
+					throw new IllegalArgumentException("A tome carrying a DynamicEnchantmentSpec uses capability enchantment");
+				}
 			}
 			case "fluid" -> {
 				if (generated.fluid() == null) {
 					throw new IllegalArgumentException("Fluid capability requires a DynamicFluidSpec (GeneratedContentBuilder.fluid)");
+				}
+			}
+			case "enchantment" -> {
+				if (generated.enchantment() == null) {
+					throw new IllegalArgumentException(
+							"Enchantment capability requires a DynamicEnchantmentSpec (GeneratedContentBuilder.enchantment)");
 				}
 			}
 			case "storage" -> {
@@ -818,8 +837,10 @@ final class WorkspaceGenerationVerifier {
 	private static boolean allows(DynamicContentType type, DynamicBehaviorCapability capability) {
 		if (capability == DynamicBehaviorCapability.LIVE) return true;
 		if (capability.name().startsWith("EFFECT_")) return true; // Any content may own invented effects.
+		if (capability == DynamicBehaviorCapability.ABILITY) return true;
 		boolean entity = switch (capability) {
-			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_ATTACK, ENTITY_DEATH, ENTITY_GOALS,
+			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_DAMAGE, ENTITY_ATTACK, ENTITY_DEATH,
+					ENTITY_GOALS,
 					VEHICLE_TICK -> true;
 			default -> false;
 		};
@@ -830,6 +851,7 @@ final class WorkspaceGenerationVerifier {
 			default -> false;
 		};
 		if (fluid) return type == DynamicContentType.ITEM;
+		if (capability.name().startsWith("ENCHANTMENT_")) return type == DynamicContentType.ITEM;
 		if (type == DynamicContentType.BLOCK) return true;
 		return switch (capability) {
 			case USE_AIR, USE_ON_BLOCK, INTERACT_LIVING_ENTITY, INVENTORY_TICK, POST_HURT_ENEMY,

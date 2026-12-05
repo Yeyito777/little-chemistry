@@ -86,10 +86,16 @@ public final class DynamicContentManager {
 				.resolve("dynamic-content.json");
 		DynamicContentJournal journal = new DynamicContentJournal(dataFile.resolveSibling("dynamic-content.journal"));
 		try {
+			long startNanos = System.nanoTime();
+			long decodedNanos = startNanos;
 			DynamicContentManager manager;
 			Map<String, Set<String>> recoveryDefinitionDigests;
+			// The file already says exactly what would be written: same format, no journal commits on top of it.
+			boolean unchangedOnDisk = false;
+			String rewriteReason = "new catalog";
 			if (Files.isRegularFile(dataFile)) {
 				DynamicContentJson.Decoded decoded = loadCompatibleCatalog(dataFile);
+				decodedNanos = System.nanoTime();
 				if (decoded.format() < DynamicContentJson.CURRENT_FORMAT) {
 					backupLegacyCatalog(dataFile, decoded.format());
 				}
@@ -97,6 +103,15 @@ public final class DynamicContentManager {
 				manager = new DynamicContentManager(server, dataFile, journal, decoded.serverId(), replayed.revision(),
 						replayed.definitions());
 				recoveryDefinitionDigests = decoded.recoveryDefinitionDigests();
+				unchangedOnDisk = decoded.format() == DynamicContentJson.CURRENT_FORMAT
+						&& replayed.revision() == decoded.revision() && recoveryDefinitionDigests.isEmpty();
+				rewriteReason = decoded.format() != DynamicContentJson.CURRENT_FORMAT
+						? "format " + decoded.format() + " upgraded"
+						: replayed.revision() != decoded.revision()
+								? "journal revisions " + decoded.revision() + ".." + replayed.revision() + " folded in"
+								: recoveryDefinitionDigests.size() + " definitions re-encode differently, e.g. "
+										+ recoveryDefinitionDigests.keySet().stream().sorted().limit(3).toList();
+				// (A restored migration backup is always an older format, so it is never "unchanged".)
 			} else {
 				if (!journal.entries().isEmpty()) {
 					Path setAside = journal.quarantine(journal.entries());
@@ -116,8 +131,19 @@ public final class DynamicContentManager {
 				}
 				LittleChemistry.LOGGER.warn("Could not initialize this world's generation source workspace", sourceFailure);
 			}
-			manager.saveNow(); // Also upgrades legacy slot-based catalogs to the virtual format, and retires the journal.
+			long assetsNanos = System.nanoTime();
+			if (unchangedOnDisk) {
+				// Rewriting an identical 20+ MB catalog cost seconds of every start on the server thread.
+				manager.writer.alreadyOnDisk(manager.revision);
+				journal.deleteThrough(manager.revision);
+			} else {
+				manager.saveNow(); // Also upgrades legacy slot-based catalogs to the virtual format, and retires the journal.
+			}
 			journal.tidy();
+			LOGGER.info("Catalog load: decode {} ms, assets and source {} ms, save {} ({} ms)",
+					(decodedNanos - startNanos) / 1_000_000, (assetsNanos - decodedNanos) / 1_000_000,
+					unchangedOnDisk ? "skipped, unchanged" : "written: " + rewriteReason,
+					(System.nanoTime() - assetsNanos) / 1_000_000);
 			active = manager;
 			DynamicContentCatalog.replace(manager.definitions);
 			DynamicBehaviorRegistry.replace(manager.definitions);
@@ -415,10 +441,20 @@ public final class DynamicContentManager {
 					generated.components(),
 					assignAlchemySlots(generated.alchemy()),
 					generated.sounds(),
-					generated.playerForm()
+					generated.playerForm(),
+					generated.abilities(),
+					com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.assign(definitions,
+							dataFile.resolveSibling(com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.FILE),
+							generated.enchantment()),
+					com.yeyito.littlechemistry.worldgen.NaturalSlots.assign(generated.worldgen(), type, generated.block(),
+							generated.workstation() != null || generated.storage() != null, definitions,
+							dataFile.resolveSibling("natural-slots.txt"))
 				);
 		if (definition.fluid() == null && generated.fluid() != null) {
 			throw new IllegalStateException("Generated fluid was not carried into its definition");
+		}
+		if (definition.enchantment() == null && generated.enchantment() != null) {
+			throw new IllegalStateException("Generated enchantment was not carried into its definition");
 		}
 		GenerationWorkspace.bindPending(generated, definition);
 		DynamicContentDefinition committed = commit(
@@ -587,6 +623,7 @@ public final class DynamicContentManager {
 		Set<String> removed = new HashSet<>();
 		List<Integer> freedFluidSlots = new ArrayList<>();
 		boolean freedAlchemy = false;
+		List<Integer> freedEnchantmentSlots = new ArrayList<>();
 		for (DynamicContentDefinition definition : definitions) {
 			if (names.contains(definition.name())) {
 				removed.add(definition.name());
@@ -603,6 +640,7 @@ public final class DynamicContentManager {
 						}
 					}
 				}
+				if (definition.enchantment() != null) freedEnchantmentSlots.add(definition.enchantment().slot());
 			}
 		}
 		if (!freedFluidSlots.isEmpty()) {
@@ -613,6 +651,7 @@ public final class DynamicContentManager {
 				LittleChemistry.LOGGER.warn("Could not record freed fluid carriers", error);
 			}
 		}
+		com.yeyito.littlechemistry.worldgen.NaturalSlots.release(dataFile.resolveSibling("natural-slots.txt"), definitions, removed);
 		DynamicContentSync.Delta delta = sync.prepare(revision + 1, List.of(), removed);
 		persist(delta, updatedDefinitions);
 		DynamicContentCatalog.replace(definitions);
@@ -622,6 +661,12 @@ public final class DynamicContentManager {
 		purgeLoadedReferences(names);
 		if (!freedFluidSlots.isEmpty()) com.yeyito.littlechemistry.fluid.DynamicFluids.removeLoaded(server, freedFluidSlots);
 		if (freedAlchemy) com.yeyito.littlechemistry.effect.DynamicEffects.purgeUnbound(server);
+		if (!freedEnchantmentSlots.isEmpty()) {
+			com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.released(
+					dataFile.resolveSibling(com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.FILE),
+					freedEnchantmentSlots);
+			com.yeyito.littlechemistry.enchantment.DynamicEnchantments.stripLoaded(server, freedEnchantmentSlots);
+		}
 		removeUnusedAssets();
 		sync.published(delta, definitions);
 		logCommit("Deleted " + removed, started);

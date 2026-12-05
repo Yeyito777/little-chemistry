@@ -14,6 +14,7 @@ final class GenerationContracts {
 
 	static final String LIVE_CONTRACT_PATH = "reference/contracts/live.md";
 	static final String SOUNDS_CONTRACT_PATH = "reference/contracts/sounds.md";
+	static final String ABILITIES_CONTRACT_PATH = "reference/contracts/abilities.md";
 
 	static final String API_INDEX = """
 			# Generated Java API index
@@ -26,7 +27,8 @@ final class GenerationContracts {
 			`helpers.<id>`); import your own or an ingredient's (`existing/helpers/`) and it ships with you. Descriptions: at
 			most 200 chars, say how to use it. Texture IDs: `[a-z][a-z0-9_]{0,31}`. `verify` lists every problem at once.
 			Decompile with `class_source` (names in `reference/classes/INDEX.txt`) instead of guessing. Keep scratch files in
-			`.littlechemistry/`: tools may write only inside this workspace. 26.3 changes:
+			`.littlechemistry/`: tools may write only inside this workspace. Use private game members directly. 26.3
+			changes:
 
 			| Older | 26.3 |
 			|---|---|
@@ -52,9 +54,11 @@ final class GenerationContracts {
 			armor, and items (glass, liquids, flames). `preview` renders what the factory builds into PNGs to Read.
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
-			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts; so are `sounds.md`
-			and `players.md` (player bodies).
-			`live.md` is the cross-cutting contract for changing the game itself: any result's behavior may also implement
+			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts; so are `sounds.md`,
+			`players.md` (player bodies), and `abilities.md`.
+			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning.
+			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
+			`live.md` is the contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
 			""";
 
@@ -152,7 +156,10 @@ final class GenerationContracts {
 			Do not describe a machine or crafting bench as functional unless the result kind is `workstation` and that contract
 			is implemented.
 
-				Placed callbacks may use `DynamicPlacedBlockUseContext.persistentState()`. Setting state key `visual` to `foo`
+				Placed callbacks may use `DynamicPlacedBlockUseContext.persistentState()` (up to 256 keys, 8192 characters per
+				value, 32768 in all; a write past that throws with the numbers). `BlockDropsBehavior.blockDrops` edits the drop list
+				from the block's state when it breaks, and `KeepContentsBehavior` keeps its items and state in the dropped block
+				item, shulker-box style. Setting state key `visual` to `foo`
 				selects an authored model texture named `<baseTextureId>_foo`, with base fallback. Do not promise opening, processing,
 				or a visual transition unless native capability, state mutation, and matching model variants implement it. When the
 				intended object occupies multiple cells or changes physical shape, use an optional `DynamicBlockAssembly`: every named
@@ -176,6 +183,7 @@ final class GenerationContracts {
 			scaffold for bodies inside it, so give it a non-full collision. Blocks with a non-full collision placed in water stay
 			waterlogged like stairs or chests. `BlockTickBehavior.blockTick` runs every server tick
 			per placed block, like a hopper or furnace (return early when idle); scheduled and random ticks remain for slower work.
+			A natural material, plant, or ruin may also generate in the world: `reference/contracts/worldgen.md`.
 			""");
 
 	private static final Contract BLOCK_RIG = new Contract("reference/contracts/block-rig.md", """
@@ -256,7 +264,8 @@ final class GenerationContracts {
 			an ordinary held item that merely manipulates a pre-existing entity. Define dimensions, movement/disposition, a
 			complete `DynamicEntityModel`, and actual interaction/lifecycle behavior such as mounting where the concept requires it.
 			One behavior instance serves every entity: keep per-entity state in `DynamicEntityState`, and declare only static
-			final primitive/String constants as fields.
+			final primitive/String constants as fields. `EntityDamageBehavior.entityDamage` returns the damage actually taken:
+			resist, amplify, or return 0 to ignore a hit (or handle it yourself, e.g. drop parts, `discard()`, return 0).
 
 			Mobs start with default goals (float, melee, wander, look at players, look around; targets: retaliate, hunt
 			players for hostiles). `EntityGoalsBehavior.entityGoals(DynamicEntityGoals goals)` reshapes them on every spawn
@@ -328,6 +337,8 @@ final class GenerationContracts {
 			    jet.state().setDouble("prop", (jet.state().getDouble("prop", 0) + jet.throttle() * 50) % 360);
 			}
 			```
+
+			A creature that belongs in the wild may spawn naturally or come with a lair: `reference/contracts/worldgen.md`.
 			""");
 
 	private static final Contract WORKSTATION = new Contract("reference/contracts/workstation.md", """
@@ -395,7 +406,9 @@ final class GenerationContracts {
 			nesting protection, drops, presentation, and a storage tooltip, so generated behavior must not hand-roll a menu.
 
 			`new DynamicStorageSpec(rows)` gently rejects container-bearing items at the slot boundary. Use the explicit immutable
-				constructor `new DynamicStorageSpec(rows, true)` only when intentional nesting is coherent and safe. A storage block must
+				constructor `new DynamicStorageSpec(rows, true)` only when intentional nesting is coherent and safe. A storage block that
+				keeps its items when mined (shulker box) implements `KeepContentsBehavior`; the engine also drops it packed when a
+				creative player breaks it and keeps packed ones out of shulker boxes and bundles. A storage block must
 				author a distinct `<baseTextureId>_open` model texture; the engine selects `open` while viewed. Do not fake opening with
 				sounds. A `UsePlacedBlockBehavior` runs before the inventory opens (waxing, dials, sneak actions); PASS opens it.
 				If opening changes physical geometry or the object spans cells, block storage may use the general
@@ -502,6 +515,74 @@ final class GenerationContracts {
 			`preview` writes `effects.png`: each icon at real size and enlarged, the HUD square and inventory row, and each
 			potion's drinkable, splash, and lingering bottles and arrow in its colour. `verify` checks ids, icons, attributes,
 			particles, effect and potion references, recipe bases and reagents, and free carriers.
+			""");
+
+	private static final Contract ENCHANTMENT = new Contract("reference/contracts/enchantment.md", """
+			# Enchantment contract
+
+			A real enchantment: the result is its tome (an ordinary item with maxStack 1, e.g. "Tome of Magnetism"), and
+			`GeneratedContentBuilder.enchantment(DynamicEnchantmentSpec)` defines the enchantment itself. The engine binds it to
+			one of a fixed pool of enchantment carriers (no `slot`, registry, datapack, or client code is yours to write), so
+			at once and for every player it is offered by the enchanting table, appears on librarian enchanted books and
+			random loot, combines on anvils, and shows "<name> <level>" in tooltips. The tome works exactly like an enchanted
+			book holding the enchantment at `bookLevel` (anvil it onto an item or a book; it glints). The 16x16 icon is the
+			tome's; draw a book (`read_texture` `item/enchanted_book`, `item/book`) themed to the enchantment.
+
+			Build the spec with `DynamicEnchantmentSpec.of(name, maxLevel, supportedItems, slots)` and refine with `with...`:
+			- `name` is the enchantment's own name ("Magnetism"), no level or "Tome of". `maxLevel` 1-10.
+			- Item targets (strings): vanilla item tags `#minecraft:enchantable/sword|sharp_weapon|weapon|melee_weapon|mining|
+			  mining_loot|durability|armor|head_armor|chest_armor|leg_armor|foot_armor|bow|crossbow|trident|mace|fishing|
+			  vanishing|equippable` or any vanilla item tag (`#minecraft:swords`, `#minecraft:foot_armor`); generated items answer
+			  vanilla tags themselves (generated swords, tools, bows, crossbows, and armor, plus tags an item declares in
+			  `ITEM_TAGS`), vanilla items `minecraft:shears`, or one generated item `little_chemistry:<content name>`.
+			  `supportedItems` is where anvils may put it; `withPrimaryItems(...)` narrows what the table offers it for.
+			- `slots`: equipment slot groups where its effects and hooks are live: `mainhand`, `offhand`, `hand`, `head`,
+			  `chest`, `legs`, `feet`, `armor`, `body`, `any`. Weapons and tools use `mainhand`; armor uses its piece or `armor`.
+			- Rarity: `withWeight(w)`: vanilla common 10 (Sharpness), uncommon 5 (Fire Aspect), rare 2 (Infinity), very rare 1.
+			- Enchanting power: `withCosts(minBase, minPerLevel, maxBase, maxPerLevel)`: level L rolls when the table's
+			  modified power is between minBase+minPer*(L-1) and maxBase+maxPer*(L-1). A level-30 table gives power about 26-43
+			  for iron tools (26-36 for books), a level-1 option about 2-9. Sharpness is (1,11,21,11), Fire Aspect (10,20,60,20), Mending (25,25,75,25).
+			  Defaults: (5,10,55,10). `withAnvilCost(n)`: vanilla 1 (common) to 8 (very rare).
+			- Availability: by default offered by the table, librarians, and random loot. `asTreasure()` keeps it out of the
+			  table (loot, librarians, and the tome only; double trade price) like Mending. `asCurse()` makes it a curse: red
+			  name, the grindstone keeps it; vanilla curses are `asCurse().asTreasure()` with weight 1. `withAvailability(table,
+			  librarianTrades, loot)` sets the three directly. `withTags(...)` joins other existing enchantment tags (e.g.
+			  `minecraft:smelts_loot`, `minecraft:prevents_ice_melting`, `minecraft:exclusive_set/damage`).
+			- `withExclusive(...)`: enchantments it cannot share an item with: vanilla ids (`minecraft:mending`), tags
+			  (`#minecraft:exclusive_set/damage`, `/armor`, `/mining`, `/bow`, `/crossbow`, `/riptide`, `/boots`), or another
+			  generated tome (`little_chemistry:<its content name>`).
+			- `withBookLevel(n)`: the level stored in this tome (default 1).
+			- Effects: `withEffects(json)` takes the vanilla datapack `effects` object, exactly as in
+			  `data/minecraft/enchantment/*.json`; every vanilla enchantment is written as JSON under
+			  `reference/enchantments/` when you call `contract`: read similar ones first. Components: `damage`,
+			  `damage_protection`, `damage_immunity`, `smash_damage_per_fallen_block`, `knockback`, `armor_effectiveness`,
+			  `post_attack` (with `enchanted`/`affected`: attacker|victim|damaging_entity), `post_piercing_attack`,
+			  `hit_block`, `item_damage`, `equipment_drops`, `location_changed`, `tick`, `ammo_use`, `projectile_piercing`,
+			  `projectile_spawned`, `projectile_spread`, `projectile_count`, `trident_return_acceleration`,
+			  `fishing_time_reduction`, `fishing_luck_bonus`, `block_experience`, `mob_experience`, `repair_with_xp`,
+			  `attributes` (modifier ids must be unique, e.g. `little_chemistry:enchantment.<content name>`),
+			  `crossbow_charge_time`, `crossbow_charging_sounds`, `trident_sound`, `prevent_equipment_drop`,
+			  `prevent_armor_change`, `trident_spin_attack_strength`. Entity effects include `apply_mob_effect`,
+			  `damage_entity`, `ignite`, `explode`, `apply_impulse`, `apply_exhaustion`, `play_sound`, `replace_block`,
+			  `replace_disk`, `set_block_properties`, `spawn_particles`, `summon_entity`, `change_item_damage`, `all_of`;
+			  values use level-based amounts (`{"type":"minecraft:linear","base":1,"per_level_above_first":0.5}`) and
+			  conditions are loot predicates (`requirements`). Prefer these: they are vanilla-exact and cost nothing extra.
+
+			Use behavior for what effect components cannot say. `DynamicEnchantmentContext` gives the level, the enchanted
+			stack, its enchantment level, the slot, the owner (holder/wearer), the tome definition, and `damageItem(n)`:
+			- `EnchantmentTickBehavior.enchantmentTick`: every server tick while an entity has it in one of its slots
+			  (pulling items, auras, regeneration; keep it cheap, e.g. act every 5-20 ticks with `level.getGameTime()`).
+			- `EnchantmentAttackBehavior.enchantmentAttack(ctx, victim, source)`: after a melee hit with it.
+			- `EnchantmentHurtBehavior.enchantmentHurt(ctx, source, damage)`: after its wearer/holder takes damage.
+			- `EnchantmentBlockBrokenBehavior.enchantmentBlockBroken(ctx, pos, state)`: after a player breaks a block with it.
+			- `EnchantmentProjectileHitBehavior.enchantmentProjectileHit(ctx, projectile, hit)`: when an arrow, bolt, or
+			  trident fired from the enchanted weapon hits an entity or block.
+			These callbacks receive the enchanted item, not the tome; the tome's own item callbacks are unusual. Effects and
+			hooks scale with `ctx.enchantmentLevel()`; keep every level meaningful up to `maxLevel`.
+
+			`preview` draws the tome with its glint, the tome's and an enchanted target's tooltips, and a table of which
+			enchanting-table levels can roll each level. `verify` decodes the effects with the game's own codecs and checks
+			every item target, tag, and exclusive entry.
 			""");
 
 	private static final Contract PARTICLES = new Contract("reference/contracts/particles.md", """
@@ -657,7 +738,7 @@ final class GenerationContracts {
 			`level().isClientSide()` (or `self instanceof ServerPlayer`) to act on the right side. Keep handlers on hot paths
 			(ticks, rendering, movement) cheap and return early when they do not apply. Handlers run only on the server
 			thread and the client render thread; calls from background threads (chunk generation, saving, lighting,
-			networking) skip them, because world access there deadlocks the server. Add `.anyThread()` before
+			networking) skip them, because world access there deadlocks the server; so do calls made while chunks unload or save. Add `.anyThread()` before
 			registering only for handlers that never touch the world, or that must change world generation itself. Handler exceptions are caught and
 			logged; a feature that keeps failing is switched off, so write defensive code instead of relying on that. A value
 			whose type does not fit the method (`cancel`, `setReturnValue`, `setArg`) is dropped and reported the same way.
@@ -668,6 +749,16 @@ final class GenerationContracts {
 			`client().sendToServer(channel, tag)` with `live.onClientMessage(channel, (player, tag) -> …)` for client-detected
 			input that needs server authority, and `sendToClient`/`sendToAllClients` with `client().onServerMessage` for the
 			reverse.
+
+			For this content's own stacks use `live.onStackCreated(stack -> stack.set(…))` (every new stack, both sides) and
+			`live.tooltip((stack, lines, advanced) -> lines.accept(…))` (tooltip lines computed from the stack each time it
+			shows) rather than hooking Little Chemistry's classes. Private and protected game members can be used directly.
+
+			Time effects (freeze, slow, haste) use local time, never hooks on the game's tick methods:
+			`live.timeArea(level, aabb, rate)`, `live.timeAround(entity, radius, rate)` (moves with it, the anchor is
+			exempt) or `live.timeFor(entity, rate)` return a `TimeField`; rate 0 freezes, 0.5 halves, up to 10 speeds up.
+			It covers entities, block entities and random ticks (scheduled ticks only pause), skips players unless
+			`includePlayers(true)`, syncs to clients, and lasts until `close()`, the feature's disable, or the entity's end.
 
 			Other registrations: `live.onServerTick(server -> …)`, `live.schedule(ticks, task)`, `live.command(Commands.literal(…))`,
 			`live.onDisable(cleanup)`, `live.data()` + `live.markDirty()` for persistent world state, and on clients
@@ -684,6 +775,73 @@ final class GenerationContracts {
 			Grep for callers to find the right body. `verify` dry-runs `enable` and resolves every hook target, so misspelled
 			classes/methods are reported before anything is attached. The item, block, or entity still has to be a real,
 			coherent result of the recipe; the live feature is how that result changes the world.
+			""");
+
+	private static final Contract ABILITIES = new Contract(ABILITIES_CONTRACT_PATH, """
+			# Abilities, meters, keybinds, and HUD (optional, any result)
+
+			Any item, armor piece, block, or entity may give players named abilities, per-player meters, and built-in HUD
+			pieces when its concept has an active power or a resource worth watching (a staff that casts, armor that heats
+			up, a compass gadget, a mount that breathes fire, food that grants a temporary power). The engine owns keys,
+			cooldowns, costs, saving, syncing, and drawing; you declare data and write one callback:
+
+			```java
+			var mana = DynamicMeter.of("mana", "Mana", 0, 100).withInitial(100).withRegen(6).withRegenDelay(30);
+			builder.abilities(DynamicAbilitySpec.create()
+			        .meter(mana)
+			        .ability(DynamicAbility.of("fireball", "Fireball").withKey(1).withUse().withCooldown(30).withCost("mana", 25))
+			        .ability(DynamicAbility.of("blink", "Blink").withKey(2).withCooldown(100).withCost("mana", 40))
+			        .hud(DynamicHudElement.bar("meter:mana").withColor(0xFF3A7BFF).withLabel("Mana {meter:mana}")
+			                .withIcon(DynamicTextureSpec.fromPng("textures/<id>/mana.png"))));
+			// GeneratedBehaviorImpl implements com.yeyito.littlechemistry.behavior.AbilityBehavior:
+			public boolean activateAbility(DynamicAbilityContext c) {
+			    if (c.ability().equals("fireball")) { /* spawn it from c.eyePosition() along c.look() */ return true; }
+			    return blinkTo(c);   // false = nothing happened: no cost paid, no cooldown
+			}
+			```
+
+			Abilities (`DynamicAbility.of(id, name)`; ids `[a-z][a-z0-9_]{0,31}`): `withKey(1..4)` binds one of the four
+			rebindable *Little Chemistry Abilities* keys (defaults Z, H, J, K; players see the letter in the ability bar);
+			`withUse()` fires on right-click (ordinary items only, then no `UseAirBehavior`); with neither, behavior fires it
+			with `Abilities.activate(player, definition, id)`. `withCooldown(ticks)`, `withCost(meter, amount)` (all costs
+			must be affordable; paid only when the callback returns true), `withDescription`, `withIcon(texture <= 32x32)`
+			(default: the content's icon), `withScope(...)`. Scopes (`DynamicAbilityScope`): `NATURAL` (default: items
+			`HELD`, armor `WORN`, blocks `CARRIED`, entities `RIDING`), `HELD`, `WORN`, `CARRIED`, `RIDING`, `GRANTED`, `ALWAYS`.
+			`Abilities.grant(player, definition, id, ticks)` (0 = until `revoke`) makes any ability usable regardless of scope:
+			the way food, potions, effects, and transformations give powers. Usable abilities appear as icons right of the
+			hotbar with their key and a cooldown sweep; the server checks everything and tells the player why one failed.
+
+			Meters (`DynamicMeter.of(id, label, min, max)` starts at min): `withInitial`, `withRegen(perSecond)` (positive
+			refills toward max, negative drains toward min: heat cooling, charge leaking), `withRegenDelay(ticks)` (pause
+			after the value moves away from that bound), `withResetOnDeath(true)`. Values save with the player and sync to
+			their client. Read and write from any callback or live feature with `Abilities.meter/setMeter/addMeter/spend`
+			(or the context's `meter/addMeter/setMeter`). Another invention's meter is `"<content>:<id>"` (a ring that
+			refills `mana_staff:mana`); `existing/` holds every content's source to find them.
+
+			Keys without an ability: `Abilities.isKeyDown(player, slot)` (hold-to-charge, thrust while held), server side.
+			HUD values: `Abilities.setValue(player, definition, name, number)`, `setText(..., string)`,
+			`setTimer(..., ticks)` (counts down on its own).
+
+			HUD pieces (`DynamicHudElement`), at most 12: `bar(binding)`, `gauge(binding)` (270-degree dial),
+			`compass(target)` (round dial, or a heading strip when `withSize` is at least twice as wide as tall),
+			`radar(rangeBlocks, filters)`, `timer(binding)` (clock with seconds), `text(template)`, `icon(texture, binding)`.
+			Bindings: `meter:<m>`, `meter_max:<m>`, `meter_min:<m>`, `cooldown:<ability>`, `value:<n>`, `timer:<n>`,
+			`held:<DynamicHeldState name>`, `item:durability|damage|max_damage|count` (this content's stack in hand or
+			worn), `player:health|max_health|food|saturation|air|armor|level|xp|x|y|z|speed|light|time`; any may name
+			another content as `<content>:<id>`. Labels are templates: `"Heat {meter:heat}%"`, `"{value:charge|1}"`
+			(decimals), `"{text:mode}"`. Compass targets: `north`, `spawn`, `death`, `point:<p>` (values `<p>_x`, `<p>_z`
+			you set), `nearest:<filter>`. Radar filters: `hostile`, `passive`, `player`, `item`, `any`, or entity ids
+			(`minecraft:creeper`, `little_chemistry:<entity content>`). Refine with `at(DynamicHudAnchor, dx, dy)`
+			(`HOTBAR` default, centred above health/food; `HOTBAR_LEFT`, `HOTBAR_RIGHT`, `CROSSHAIR`, `TOP_LEFT`, `TOP`,
+			`TOP_RIGHT`, `LEFT`, `RIGHT`, `BOTTOM_LEFT`, `BOTTOM_RIGHT`; pieces on one anchor stack without overlapping),
+			`withSize(w, h)` (GUI pixels; bars default 81x5, dials 32, radar 48, dials at most 96), `withColor`,
+			`withBackground`, `withBorder` (ARGB, 0 = none), `withTexture` (bar fill stretched and cropped to the value, or a
+			dial face; up to 128x128), `withIcon`, `withLabel`, `withSegments(n)`, `withVertical(true)`, `withRange(min,
+			max)` (for values and held states, else 0..1), `withRange(blocks)`, `withWhen(scope)` (who sees it; default the
+			content's natural scope, and always while one of its abilities is granted), `withHideAtRest(true)` (hide a full
+			mana bar, a cold heat gauge, a ready cooldown). Draw icon PNGs like any texture and Read `preview/hud.png`: the
+			pieces and ability bar on a game screen with sample values. `verify` checks ids, keys, costs, bindings,
+			references to other content, scopes, and textures.
 			""");
 
 	static final String PLAYERS_CONTRACT_PATH = "reference/contracts/players.md";
@@ -796,10 +954,13 @@ final class GenerationContracts {
 				PROJECTILE,
 				STORAGE,
 				FLUID,
+				ENCHANTMENT,
 				PARTICLES,
 				EFFECTS,
 				SOUNDS,
 				PLAYERS,
+				ABILITIES,
+				WorldgenContract.document(),
 				LIVE,
 				REJECTION);
 	}
@@ -813,6 +974,7 @@ final class GenerationContracts {
 			case "item:storage", "block:storage" -> STORAGE;
 			case "item:projectile_weapon" -> PROJECTILE;
 			case "item:fluid" -> FLUID;
+			case "item:enchantment" -> ENCHANTMENT;
 			case "block:ordinary" -> BLOCK;
 			case "workstation:workstation" -> WORKSTATION;
 			case "helmet:armor", "chestplate:armor", "leggings:armor", "boots:armor" -> ARMOR;

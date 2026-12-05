@@ -146,6 +146,15 @@ public final class ContentPreview {
 					+ "its exact liquid colour (bottle shapes approximate), effects, and brewing recipes"));
 		}
 		if (content.playerForm() != null) sheets.addAll(PlayerFormPreview.write(content.playerForm(), directory, VIEW_CELL));
+		if (content.abilities() != null) {
+			AbilityHudPreview.sheet(content.abilities(), content.texture()).writePng(directory.resolve("hud.png"));
+			sheets.add(new Sheet("hud.png", "the HUD on a 427x240 game screen at 2x (hotbar, hearts, food, crosshair for "
+					+ "reference): every HUD piece regardless of `when`, and the ability bar right of the hotbar with key "
+					+ "letters at the default bindings; top: meters at 70% and the first ability recharging, bottom: "
+					+ "meters at 15% with unaffordable abilities tinted red. Sample values; the text font is approximate"));
+		}
+		if (content.enchantment() != null) sheets.addAll(EnchantmentPreview.write(content, directory));
+		sheets.addAll(WorldgenPreview.write(content, directory));
 		if (!content.customParticles().isEmpty()) {
 			particles(content.customParticles()).writePng(directory.resolve("particles.png"));
 			sheets.add(new Sheet("particles.png", "custom particle frames enlarged"));
