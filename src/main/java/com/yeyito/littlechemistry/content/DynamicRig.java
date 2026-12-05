@@ -17,7 +17,7 @@ public record DynamicRig(List<DynamicRigBone> bones, List<DynamicRigAnimation> a
 	public static final int MAX_BONES = 64;
 	public static final int MAX_CUBES = 256;
 	public static final int MAX_ANIMATIONS = 128;
-	public static final int MAX_STATES = 8;
+	public static final int MAX_STATES = 16;
 
 	public DynamicRig {
 		bones = List.copyOf(bones == null ? List.of() : bones);
