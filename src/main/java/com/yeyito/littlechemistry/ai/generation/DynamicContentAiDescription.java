@@ -182,6 +182,7 @@ public final class DynamicContentAiDescription {
 					.forEach(progression::add);
 			result.add("progression", progression);
 		}
+		if (definition.npc() != null) result.add("npc", com.yeyito.littlechemistry.npc.DynamicNpcJson.encode(definition.npc()));
 		if (definition.worldgen() != null) {
 			JsonArray natural = new JsonArray();
 			com.yeyito.littlechemistry.worldgen.WorldgenDescription.lines(definition.worldgen()).forEach(natural::add);

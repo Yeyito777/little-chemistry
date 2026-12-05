@@ -51,6 +51,7 @@ public final class GeneratedContentBuilder {
 	private DynamicRenderFx renderFx = DynamicRenderFx.NONE;
 	private com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx;
 	private com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension;
+	private com.yeyito.littlechemistry.npc.DynamicNpcSpec npc;
 	private com.yeyito.littlechemistry.content.DynamicPlayerForm playerForm;
 	private com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen;
 	private com.yeyito.littlechemistry.progression.DynamicProgressionSpec progression;
@@ -187,6 +188,9 @@ public final class GeneratedContentBuilder {
 		return this;
 	}
 
+	/** Makes this entity a character players talk to (see the npc contract). */
+	public GeneratedContentBuilder npc(com.yeyito.littlechemistry.npc.DynamicNpcSpec value) { npc = value; return this; }
+
 	public GeneratedContentSpec build(String behaviorSource) {
 		DynamicItemVisuals visuals = heldModel == null ? itemVisuals : itemVisuals.withHeldModel(heldModel);
 		return new GeneratedContentSpec(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel,
@@ -195,6 +199,6 @@ public final class GeneratedContentBuilder {
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
 								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
 				alchemy, sounds, playerForm,
-				abilities, enchantment, worldgen, renderFx, connections, transport, fx, weather, screens, progression, dimension, art);
+				abilities, enchantment, worldgen, renderFx, connections, transport, fx, weather, screens, progression, dimension, art, npc);
 	}
 }

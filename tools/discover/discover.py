@@ -35,6 +35,7 @@ MARKERS = {
                  r"|\.with(Taming|Breeding|Mount|Boss|Minions)\(",
     "vehicle": r"DynamicVehicleSpec",
     "dimension": r"DynamicDimensionSpec",
+    "npc": r"DynamicNpcSpec|\.npc\(",
     "worldgen": r"DynamicWorldgenSpec",
     "players": r"DynamicPlayerForms?\b|\.playerForm\(",
     "screens": r"DynamicScreenSpec|DynamicBook\b|DynamicDisplay\b|\.screens\(",

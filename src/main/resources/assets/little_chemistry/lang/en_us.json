@@ -60,6 +60,8 @@
   "key.little_chemistry.vehicle_action_1": "Vehicle Action 1",
   "key.little_chemistry.vehicle_action_2": "Vehicle Action 2",
   "key.category.little_chemistry.abilities": "Little Chemistry Abilities",
+  "key.category.little_chemistry.npc": "Little Chemistry Characters",
+  "key.little_chemistry.npc_talk": "Talk to Character",
   "key.category.little_chemistry.progression": "Little Chemistry Quests",
   "key.little_chemistry.quest_log": "Quest Log",
   "entity.little_chemistry.villager.invented": "Villager",

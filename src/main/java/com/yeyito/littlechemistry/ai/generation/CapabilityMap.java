@@ -60,6 +60,10 @@ final class CapabilityMap {
 					"pet tame tamable companion familiar mount rideable ride steed saddle breed breedable baby boss dragon "
 							+ "wyvern minion",
 					"DynamicTamingSpec|DynamicBreedingSpec|DynamicMountSpec|DynamicBossSpec|DynamicMovementStyle", "entity"),
+			of("npc.md", "a character players talk to (merchant, smith, sage, guard, ghost)",
+					"talk talking chat chatty speak speaking npc shopkeeper merchant blacksmith smith hermit oracle sage "
+							+ "ghost innkeeper bartender butler mentor storyteller gossip riddle",
+					"DynamicNpcSpec|\\.npc\\(", ""),
 			of("worldgen.md", "found in nature: ores, growing plants, mushrooms, crystals, ruins, shrines, wild spawns",
 					"ore mineral vein deposit geode crystal mushroom fungus flower herb plant sapling berry bush grow "
 							+ "grows growing wild ruin shrine temple nest fossil meteorite",
@@ -71,11 +75,11 @@ final class CapabilityMap {
 					"weather rain storm snow blizzard thunder cloud meteor comet aurora moon eclipse sky tornado hail "
 							+ "sandstorm",
 					"DynamicWeatherSpec", ""),
-			of("progression.md", "trade goods, coins, treasure or loot (chests, fishing, mob drops), villager job sites, "
-					+ "advancements, quests", "coin doubloon currency treasure loot trade trader merchant shop villager "
+			of("progression.md", "trade goods, coins, treasure/loot (chests, fishing, mobs), villager jobs, advancements, "
+					+ "quests", "coin doubloon currency treasure loot trade trader merchant shop villager "
 							+ "quest bounty trophy medal relic fishing lucky",
 					"DynamicProgressionSpec|\\.progression\\(", ""),
-			of("traits.md", "properties other inventions react to (magnetic, hot, fuel, metal, toxic); wireless "
+			of("traits.md", "properties other inventions react to (magnetic, hot, fuel, toxic); wireless "
 					+ "redstone, sensors", "magnet magnetic wireless remote sensor detector radioactive uranium toxic "
 							+ "conductive heater",
 					"DynamicTraits\\b", ""),
@@ -92,7 +96,7 @@ final class CapabilityMap {
 			of("art.md", "a painting, banner or shield pattern, or a detailed 32/64 px icon",
 					"painting portrait canvas picture mural tapestry banner poster emblem crest sigil",
 					"DynamicPaintingSpec|DynamicBannerPatternSpec|\\.painting\\(|\\.bannerPattern\\(", ""),
-			of("held-model.md", "a 3D model in hand (a drill with a spinning bit)",
+			of("held-model.md", "a 3D model in hand (a drill whose bit spins)",
 					"drill chainsaw blaster gun rifle watch",
 					"\\.heldModel\\(", ""),
 			of("particles.md", "particle artwork of its own", "sparkle sparkling confetti ember", "\\.particles\\(", ""),

@@ -12,6 +12,7 @@
     {"type": "block", "name": "Steam Engine Generator", "expect": [["transport"]]},
     {"type": "armor head", "name": "Miner's Helmet With A Headlamp", "expect": [["screenfx"]]},
     {"type": "item", "name": "Ancient Gold Relic", "expect": [["progression"]]},
-    {"type": "armor head", "name": "Angel Halo", "expect": [["players"]]}
+    {"type": "armor head", "name": "Angel Halo", "expect": [["players"]]},
+    {"type": "entity", "name": "Wise Old Hermit", "expect": [["npc"]]}
   ]
 }

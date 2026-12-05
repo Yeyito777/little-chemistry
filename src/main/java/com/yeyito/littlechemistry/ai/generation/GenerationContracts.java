@@ -38,7 +38,7 @@ final class GenerationContracts {
 			Textures: PNGs under `textures/<id>/` loaded with `DynamicTextureSpec.fromPng("textures/<id>/x.png")`. Up to 256
 			colours and 256x256; a model's textures share 65,536 pixels. Icons 16x16, worn armor 64x32. Hash with the
 			`GeneratedContentApi` helpers or `DynamicTextureAsset.sha256(texture.renderPng())`. Partial alpha renders
-			translucent. `preview` renders the result.
+			translucent.
 
 			## Contracts (`reference/contracts/`)
 			Kinds (`contract` returns yours): `item`, `block`, `armor`, `entity`, `workstation`, `projectile-weapon`,
@@ -521,6 +521,7 @@ final class GenerationContracts {
 
 			A creature that belongs in the wild may spawn naturally or come with a lair: `reference/contracts/worldgen.md`.
 			Swimming and flying styles, bosses, pets, breeding, and mounts (rideable creatures): `reference/contracts/creatures.md`.
+			A character players talk to (merchant, sage, guard): `reference/contracts/npc.md`.
 			""");
 
 	private static final Contract WORKSTATION = new Contract("reference/contracts/workstation.md", """
@@ -1239,6 +1240,7 @@ final class GenerationContracts {
 				TraitsContract.document(),
 				CreaturesContract.document(),
 				DimensionContract.document(),
+				NpcContract.document(),
 				RENDER_FX,
 				ProgressionContract.document(),
 				WeatherContract.document(),
