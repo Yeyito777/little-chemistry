@@ -108,12 +108,43 @@ public final class NpcBrain {
 		return turn.toString();
 	}
 
-	/** The turn asking for the NPC's private notes once a conversation is over. */
-	public static String memoryPrompt(String playerName, int maxChars) {
-		return "[The conversation with " + playerName + " is over. Write your private notes for next time you meet "
-				+ "them: who they are to you, what they asked, what you gave or traded, promises, how you feel about "
-				+ "them. Plain text, no JSON, at most " + maxChars + " characters. Keep anything from your earlier notes "
-				+ "that still matters.]";
+	/**
+	 * The turn asking for the NPC's private notes once a conversation is over, with what happened since its last line
+	 * (a trade accepted after it spoke, for example). The notes come back in their own JSON shape, not as speech.
+	 */
+	public static String memoryPrompt(String playerName, List<String> unreported, int maxChars) {
+		StringBuilder turn = new StringBuilder();
+		for (String fact : unreported) {
+			if (fact != null && !fact.isBlank()) turn.append('[').append(fact.replace('[', '(').replace(']', ')'))
+					.append("]\n");
+		}
+		turn.append("[The conversation with ").append(playerName).append(" is over; nobody hears this. Write your "
+				+ "private notes for next time you meet them: who they are to you, what they asked, what you gave or "
+				+ "traded, promises, how you feel about them. Keep anything from your earlier notes that still matters. "
+				+ "This time answer with exactly {\"notes\":\"<your notes, plain text, at most ").append(maxChars)
+				.append(" characters>\"} and nothing else.]");
+		return turn.toString();
+	}
+
+	/** The notes from a memory turn, or null when the reply holds none (the earlier notes are kept then). */
+	public static String parseMemory(String text, int maxChars) {
+		if (text == null || maxChars <= 0) return null;
+		String raw = text.strip();
+		int start = raw.indexOf('{');
+		int end = raw.lastIndexOf('}');
+		if (start >= 0 && end > start) {
+			try {
+				if (JsonParser.parseString(raw.substring(start, end + 1)) instanceof JsonObject json) {
+					String notes = string(json, "notes");
+					if (notes == null || notes.isBlank()) return null;
+					return cleanMemory(notes, maxChars);
+				}
+			} catch (RuntimeException notJson) {
+				// Falls through: plain text notes.
+			}
+			return null;
+		}
+		return raw.isEmpty() ? null : cleanMemory(raw, maxChars);
 	}
 
 	/** Parses a model reply; anything that is not the JSON shape becomes plain speech with no actions. */

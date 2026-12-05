@@ -77,6 +77,7 @@ public final class NpcChatScreen extends Screen {
 		if (grew) scroll = 0;
 		rebuildOffers();
 		updateWidgets();
+		if (input != null && (getFocused() == null || !children().contains(getFocused()))) setFocused(input);
 	}
 
 	private void rebuildOffers() {
@@ -86,8 +87,12 @@ public final class NpcChatScreen extends Screen {
 		List<NpcChatPayload.Offer> offers = state.offers();
 		for (int index = 0; index < Math.min(MAX_OFFER_ROWS, offers.size()); index++) {
 			NpcChatPayload.Offer offer = offers.get(index);
-			Button accept = Button.builder(Component.literal("Trade"), button -> ClientPlayNetworking.send(
-							new NpcChatActionPayload(NpcChatActionPayload.TRADE, state.entityId(), offer.id())))
+			Button accept = Button.builder(Component.literal("Trade"), button -> {
+						ClientPlayNetworking.send(
+								new NpcChatActionPayload(NpcChatActionPayload.TRADE, state.entityId(), offer.id()));
+						// Typing goes on in the text box; the offer rows are rebuilt when the server answers.
+						setFocused(input);
+					})
 					.bounds(left + panelWidth - 58, offerTop() + index * OFFER_ROW + 1, 50, 20).build();
 			accept.active = offer.affordable();
 			acceptButtons.add(addRenderableWidget(accept));

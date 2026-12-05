@@ -79,4 +79,23 @@ class NpcBrainTest {
 		assertFalse(plain.contains("\"do\":\"follow\""));
 		assertTrue(plain.contains("You have not met them before."));
 	}
+
+	@Test
+	void memoryTurnCarriesUnreportedOutcomesAndAsksForNotesJson() {
+		String turn = NpcBrain.memoryPrompt("Alex", List.of("Alex accepted your trade sword"), 300);
+		assertTrue(turn.startsWith("[Alex accepted your trade sword]\n"));
+		assertTrue(turn.contains("{\"notes\":"));
+		assertTrue(turn.contains("at most 300 characters"));
+	}
+
+	@Test
+	void memoryNotesComeOnlyFromTheNotesField() {
+		assertEquals("Bought a sword. Fair.", NpcBrain.parseMemory("{\"notes\":\"Bought a sword. Fair.\"}", 200));
+		assertEquals("Plain notes.", NpcBrain.parseMemory("Plain notes.", 200));
+		// An in-character reply instead of notes keeps the old notes.
+		assertEquals(null, NpcBrain.parseMemory("{\"say\":\"Return when the riddle ripens.\",\"emote\":\"think\"}", 200));
+		assertEquals(null, NpcBrain.parseMemory("{\"notes\":\"\"}", 200));
+		assertEquals(null, NpcBrain.parseMemory("anything", 0));
+		assertTrue(NpcBrain.parseMemory("{\"notes\":\"" + "a ".repeat(200) + "\"}", 50).length() <= 51);
+	}
 }

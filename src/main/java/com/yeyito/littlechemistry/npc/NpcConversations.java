@@ -59,6 +59,9 @@ public final class NpcConversations {
 	private final AtomicLong contextTokens = new AtomicLong();
 	private final AtomicLong replyMillis = new AtomicLong();
 	private final AtomicLong failures = new AtomicLong();
+	private final AtomicLong notesWritten = new AtomicLong();
+	private final AtomicLong notesOutputTokens = new AtomicLong();
+	private final AtomicLong notesContextTokens = new AtomicLong();
 
 	/** One player's conversation with one NPC. */
 	final class Session {
@@ -351,7 +354,9 @@ public final class NpcConversations {
 				return "you are now following " + player.getScoreboardName();
 			}
 			case "stay" -> {
+				boolean wasFollowing = session.npc.dynamicState().contains(FOLLOW_STATE);
 				follow(session.npc, null);
+				if (wasFollowing) note(session, spec.name() + " stays here.");
 				return "you stay where you are";
 			}
 			default -> {
@@ -471,13 +476,23 @@ public final class NpcConversations {
 		String content = session.content;
 		String name = session.player.getScoreboardName();
 		NpcConfig used = config;
+		List<String> unreported = List.copyOf(session.outcomes);
 		Thread.ofVirtual().name("Little Chemistry NPC memory").start(() -> {
 			try {
-				NpcModel.Turn notes = model.send(conversation, NpcBrain.memoryPrompt(name, used.memoryChars()),
+				NpcModel.Turn notes = model.send(conversation,
+						NpcBrain.memoryPrompt(name, unreported, used.memoryChars()),
 						Duration.ofSeconds(used.replyTimeoutSeconds()));
-				outputTokens.addAndGet(notes.outputTokens());
-				contextTokens.addAndGet(notes.contextTokens());
-				String cleaned = NpcBrain.cleanMemory(notes.text(), used.memoryChars());
+				notesWritten.incrementAndGet();
+				notesOutputTokens.addAndGet(notes.outputTokens());
+				notesContextTokens.addAndGet(notes.contextTokens());
+				LOGGER.info("NPC {} wrote its notes about {} ({} output tokens, {} context tokens)", content, name,
+						notes.outputTokens(), notes.contextTokens());
+				String cleaned = NpcBrain.parseMemory(notes.text(), used.memoryChars());
+				if (cleaned == null) {
+					LOGGER.warn("NPC {} answered its notes turn about {} without notes; keeping the old ones", content,
+							name);
+					return;
+				}
 				server.execute(() -> {
 					if (DynamicContentCatalog.find(content) == null) return;
 					memory.setNotes(content, player, cleaned, today(), System.currentTimeMillis());
@@ -691,10 +706,13 @@ public final class NpcConversations {
 
 	public String stats() {
 		long count = messages.get();
+		long notes = notesWritten.get();
 		return byPlayer.size() + " open conversations, " + count + " replies (" + failures.get() + " failed), "
 				+ limits.sentLastHour(System.currentTimeMillis()) + " messages this hour; average "
 				+ (count == 0 ? 0 : replyMillis.get() / count) + " ms, " + (count == 0 ? 0 : outputTokens.get() / count)
-				+ " output and " + (count == 0 ? 0 : contextTokens.get() / count) + " context tokens per reply; model "
+				+ " output and " + (count == 0 ? 0 : contextTokens.get() / count) + " context tokens per reply; "
+				+ notes + " memory notes" + (notes == 0 ? "" : " (" + notesOutputTokens.get() / notes + " output and "
+				+ notesContextTokens.get() / notes + " context tokens each)") + "; model "
 				+ config.model() + " (" + config.effort() + "), " + memory.size() + " memories, " + npcNames.size()
 				+ " talking NPC kinds";
 	}

@@ -68,7 +68,8 @@ public final class NpcPreview {
 		card.add("FOLLOWS: " + (npc.follow() ? "YES" : "NO") + "   WORLD NEWS: " + (npc.worldKnowledge() ? "YES" : "NO"));
 		card.add("");
 		card.add("TRADES:" + (npc.trades().isEmpty() ? " NONE" : ""));
-		for (DynamicNpcTrade trade : npc.trades()) card.add(" " + trade.describe());
+		// The preview font has no '>' or ',': "3 x FOR 1 y" reads the same.
+		for (DynamicNpcTrade trade : npc.trades()) card.add(" " + trade.describe().replace(" -> ", " FOR "));
 		card.add("GIFTS:" + (npc.gifts().isEmpty() ? " NONE" : ""));
 		for (DynamicNpcGift gift : npc.gifts()) card.add(" " + gift.describe());
 		int textWidth = WIDTH - 340;
@@ -114,7 +115,7 @@ public final class NpcPreview {
 		for (int index = 0; index < offers; index++) {
 			DynamicNpcTrade trade = npc.trades().get(index);
 			image.fill(28, y, WIDTH - 56, 26, 0xFF2C3036);
-			image.text(stacks(trade.wants()) + " -> " + stacks(trade.gives()), 36, y + 7, WHITE);
+			image.text(stacks(trade.wants()) + " FOR " + stacks(trade.gives()), 36, y + 7, WHITE);
 			image.fill(WIDTH - 120, y + 3, 84, 20, 0xFF6F6F6F);
 			image.text("TRADE", WIDTH - 104, y + 7, WHITE);
 			y += 30;
