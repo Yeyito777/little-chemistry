@@ -41,6 +41,9 @@ public final class TransportCommands {
 								.then(argument("name", StringArgumentType.word())
 										.executes(context -> place(context, BlockPosArgument.getLoadedBlockPos(context, "pos"),
 												StringArgumentType.getString(context, "name"))))))
+						.then(literal("valve").then(argument("pos", BlockPosArgument.blockPos())
+								.then(literal("open").executes(context -> valve(context, true)))
+								.then(literal("close").executes(context -> valve(context, false)))))
 						.then(literal("bench").then(argument("pos", BlockPosArgument.blockPos())
 								.then(argument("cable", StringArgumentType.word())
 										.then(argument("source", StringArgumentType.word())
@@ -100,6 +103,18 @@ public final class TransportCommands {
 		return 1;
 	}
 
+	private static int valve(CommandContext<CommandSourceStack> context, boolean open)
+			throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		ServerLevel level = context.getSource().getLevel();
+		BlockPos position = BlockPosArgument.getLoadedBlockPos(context, "pos");
+		if (!Transport.setExtracting(level, position, open)) {
+			context.getSource().sendFailure(Component.literal("Not a pipe segment"));
+			return 0;
+		}
+		context.getSource().sendSuccess(() -> Component.literal("Valve " + (open ? "open" : "closed")), false);
+		return 1;
+	}
+
 	static void placeBlock(ServerLevel level, BlockPos position, DynamicContentDefinition definition) {
 		level.setBlock(position, DynamicContentObjects.BLOCK.defaultBlockState()
 				.setValue(com.yeyito.littlechemistry.content.DynamicCarrierBlock.LIGHT_LEVEL, definition.block().lightLevel())
@@ -113,7 +128,7 @@ public final class TransportCommands {
 		}
 	}
 
-	/** Builds {@code lines} parallel lines along +X: a source, {@code length} conduits, a sink; lines 2 blocks apart in +Z. */
+	/** Builds {@code lines} parallel lines along +X: a charged source, {@code length} conduits, a sink; lines 2 blocks apart in +Z. */
 	private static int bench(CommandContext<CommandSourceStack> context)
 			throws com.mojang.brigadier.exceptions.CommandSyntaxException {
 		ServerLevel level = context.getSource().getLevel();
@@ -131,6 +146,8 @@ public final class TransportCommands {
 		for (int line = 0; line < lines; line++) {
 			BlockPos start = origin.offset(0, 0, line * 2);
 			placeBlock(level, start, source);
+			// A charged source so the line carries charge from the first tick.
+			if (level.getBlockEntity(start) instanceof DynamicBlockEntity generated) generated.transport().setCharge(Long.MAX_VALUE);
 			for (int step = 1; step <= length; step++) placeBlock(level, start.offset(step, 0, 0), cable);
 			placeBlock(level, start.offset(length + 1, 0, 0), sink);
 			placed += length + 2;

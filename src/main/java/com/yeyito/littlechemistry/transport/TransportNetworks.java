@@ -47,6 +47,9 @@ public final class TransportNetworks {
 	long lastTickNanos;
 	long sampledNanos;
 	long sampledTicks;
+	/** Network builds and their total nanoseconds since the last stats read. */
+	long builds;
+	long buildNanos;
 
 	private TransportNetworks(ServerLevel level) {
 		this.level = level;
@@ -84,10 +87,14 @@ public final class TransportNetworks {
 		}
 		double mean = sampledTicks == 0 ? 0 : sampledNanos / 1000.0 / sampledTicks;
 		String text = String.format(java.util.Locale.ROOT,
-				"%d networks, %d conduits, %d endpoints; network tick mean %.1f us over %d ticks (last %.1f us)",
-				networks.size(), conduits, endpoints, mean, sampledTicks, lastTickNanos / 1000.0);
+				"%d networks, %d conduits, %d endpoints; network tick mean %.1f us over %d ticks (last %.1f us);"
+						+ " %d rebuilds (%.1f us each)",
+				networks.size(), conduits, endpoints, mean, sampledTicks, lastTickNanos / 1000.0,
+				builds, builds == 0 ? 0.0 : buildNanos / 1000.0 / builds);
 		sampledNanos = 0;
 		sampledTicks = 0;
+		builds = 0;
+		buildNanos = 0;
 		return text;
 	}
 
@@ -101,7 +108,13 @@ public final class TransportNetworks {
 		checkCatalog();
 		TransportNetwork existing = members[medium.ordinal()].get(position.asLong());
 		if (existing != null && existing.valid) return existing;
-		return build(position, medium);
+		long started = System.nanoTime();
+		TransportNetwork built = build(position, medium);
+		if (built != null) {
+			builds++;
+			buildNanos += System.nanoTime() - started;
+		}
+		return built;
 	}
 
 	/** A block at or beside {@code position} changed: drop every network that might include or touch it. */
