@@ -57,10 +57,12 @@
     "EntityUnloadHookGuardMixin",
     "LevelUnloadHookGuardMixin",
     "LiveDataSaveMixin",
-    "LiveTooltipMixin"
+    "LiveTooltipMixin",
+    "DynamicBlockStepSoundMixin"
   ],
   "client": [
     "LocalTimeClientLevelMixin",
+    "AnvilScreenMixin",
     "LoomScreenMixin",
     "FluidRendererMixin",
     "AbstractContainerScreenAccessor",
@@ -85,7 +87,11 @@
     "ItemTooltipInfoMixin",
     "ItemModelsAccessor",
     "FogRendererAccessor",
-    "TextureAtlasReloadMixin"
+    "TextureAtlasReloadMixin",
+    "DynamicSoundManagerMixin",
+    "DynamicSoundBufferMixin",
+    "DynamicBlockBreakSoundMixin",
+    "DynamicBlockHitSoundMixin"
   ],
   "injectors": {
     "defaultRequire": 1

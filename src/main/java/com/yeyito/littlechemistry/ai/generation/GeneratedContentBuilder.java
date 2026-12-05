@@ -39,6 +39,8 @@ public final class GeneratedContentBuilder {
 	private DynamicArmorGeometry armorGeometry;
 	private DynamicHeldModel heldModel;
 	private DynamicFluidSpec fluid;
+	private List<com.yeyito.littlechemistry.sound.DynamicSound> sounds = List.of();
+	private com.yeyito.littlechemistry.content.DynamicAlchemy alchemy = com.yeyito.littlechemistry.content.DynamicAlchemy.NONE;
 	private net.minecraft.core.component.DataComponentPatch.Builder components;
 
 	private GeneratedContentBuilder() {
@@ -71,6 +73,25 @@ public final class GeneratedContentBuilder {
 	public GeneratedContentBuilder heldModel(DynamicHeldModel value) { heldModel = value; return this; }
 	/** Makes this item a bucket of a real placeable fluid (see the fluid contract). */
 	public GeneratedContentBuilder fluid(DynamicFluidSpec value) { fluid = value; return this; }
+	/** AI-authored sounds (see the sounds contract), usually {@code DynamicSound.fromJson("sounds/<id>/x.json")}. */
+	public GeneratedContentBuilder sounds(com.yeyito.littlechemistry.sound.DynamicSound... value) {
+		sounds = List.of(value);
+		return this;
+	}
+	public GeneratedContentBuilder sounds(List<com.yeyito.littlechemistry.sound.DynamicSound> value) {
+		sounds = List.copyOf(value);
+		return this;
+	}
+	/** Invents a status effect this content owns (see the effects contract); call once per effect. */
+	public GeneratedContentBuilder effect(com.yeyito.littlechemistry.content.DynamicEffectSpec value) {
+		alchemy = alchemy.withEffect(value);
+		return this;
+	}
+	/** Invents a brewable potion type this content owns (see the effects contract); call once per potion. */
+	public GeneratedContentBuilder potion(com.yeyito.littlechemistry.content.DynamicPotionSpec value) {
+		alchemy = alchemy.withPotion(value);
+		return this;
+	}
 
 	/**
 	 * Puts a native Minecraft data component on every stack of this content (see the item contract): e.g.
@@ -97,6 +118,7 @@ public final class GeneratedContentBuilder {
 				rarity, description, particles, workstation, entity, entityModel, visuals, storage, armorGeometry, fluid,
 				components == null ? com.yeyito.littlechemistry.content.DynamicItemComponents.NONE
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
-								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()));
+								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
+				alchemy, sounds);
 	}
 }

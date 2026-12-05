@@ -212,7 +212,8 @@ public final class DynamicContentObjects {
 				stack.set(DataComponents.FOOD, new FoodProperties(food.hunger(), food.saturation(), food.alwaysEdible()));
 				var consumable = Consumables.defaultFood().consumeSeconds(food.consumeSeconds());
 				for (DynamicFoodEffect effect : food.effects()) {
-					consumable.onConsume(new ApplyStatusEffectsConsumeEffect(effect.instance(), effect.probability()));
+					var instance = effect.instance();
+					if (instance != null) consumable.onConsume(new ApplyStatusEffectsConsumeEffect(instance, effect.probability()));
 				}
 				stack.set(DataComponents.CONSUMABLE, consumable.build());
 			}

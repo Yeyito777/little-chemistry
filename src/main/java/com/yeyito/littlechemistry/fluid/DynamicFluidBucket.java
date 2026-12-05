@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
@@ -61,8 +62,11 @@ public final class DynamicFluidBucket {
 				&& !state.getFluidState().isSource()) {
 			return false;
 		}
-		level.playSound(player, pos, spec.sound() == DynamicFluidSound.LAVA ? SoundEvents.BUCKET_EMPTY_LAVA
-				: SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
+		SoundEvent custom = fluid instanceof DynamicFluid dynamic
+				? com.yeyito.littlechemistry.sound.DynamicSoundEvents.roleEvent(dynamic.definition(),
+				com.yeyito.littlechemistry.sound.DynamicSoundRole.FLUID_EMPTY) : null;
+		level.playSound(player, pos, custom != null ? custom : spec.sound() == DynamicFluidSound.LAVA
+				? SoundEvents.BUCKET_EMPTY_LAVA : SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
 		level.gameEvent(player, GameEvent.FLUID_PLACE, pos);
 		return true;
 	}
