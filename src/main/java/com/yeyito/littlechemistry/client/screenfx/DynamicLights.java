@@ -52,6 +52,8 @@ public final class DynamicLights {
 	private static ClientLevel trackedLevel;
 	/** Nanoseconds spent in the last tick's collection (for the frame-cost measurement). */
 	private static volatile long lastTickNanos;
+	private static double[][] published = {new double[0], new double[0], new double[0]};
+	private static int[] publishedLevels = new int[0], publishedColors = new int[0];
 	/** {@code -Dlittlechemistry.lightStats=true} logs collection cost, source count and frame rate every 5 s. */
 	private static final boolean STATS = Boolean.getBoolean("littlechemistry.lightStats");
 	private static long statsNanos, statsMaxNanos, statsDirty;
@@ -184,13 +186,29 @@ public final class DynamicLights {
 			}
 		}
 		previous = current;
-		// Republished every tick so entity lighting follows exact positions; meshes only rebuild on block changes.
-		if (count > 0 || changed || !field.isEmpty()) {
+		// Republished whenever any source moved at all, so entity lighting follows exact positions; meshes only
+		// rebuild on block changes. Still sources (dropped items, idle mobs) cost no rebuild.
+		if (changed || moved(xs, ys, zs, levels, colors, count)) {
 			field = count == 0 ? DynamicLightField.EMPTY : new DynamicLightField(xs, ys, zs, levels, colors, count);
+			published = new double[][] {Arrays.copyOf(xs, count), Arrays.copyOf(ys, count), Arrays.copyOf(zs, count)};
+			publishedLevels = Arrays.copyOf(levels, count);
+			publishedColors = Arrays.copyOf(colors, count);
 		}
 		int flushed = flushDirty(client);
 		lastTickNanos = System.nanoTime() - started;
 		if (STATS) stats(client, count, flushed);
+	}
+
+	private static boolean moved(double[] xs, double[] ys, double[] zs, int[] levels, int[] colors, int count) {
+		if (publishedLevels.length != count) return true;
+		double[] px = published[0], py = published[1], pz = published[2];
+		for (int index = 0; index < count; index++) {
+			if (xs[index] != px[index] || ys[index] != py[index] || zs[index] != pz[index]
+					|| levels[index] != publishedLevels[index] || colors[index] != publishedColors[index]) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static void stats(Minecraft client, int sources, int flushed) {
@@ -284,6 +302,9 @@ public final class DynamicLights {
 	public static void clear() {
 		field = DynamicLightField.EMPTY;
 		previous = new Int2LongOpenHashMap();
+		published = new double[][] {new double[0], new double[0], new double[0]};
+		publishedLevels = new int[0];
+		publishedColors = new int[0];
 		pending.clear();
 		pendingSet.clear();
 		trackedLevel = null;
