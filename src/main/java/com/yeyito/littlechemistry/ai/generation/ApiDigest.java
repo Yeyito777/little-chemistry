@@ -43,6 +43,7 @@ final class ApiDigest {
 			"DynamicScreenEffect", "DynamicFxTrigger", "DynamicFxOverlay",
 			"DynamicCreatureSpec", "DynamicBossSpec", "DynamicBossPhase", "DynamicMinions", "DynamicTamingSpec",
 			"DynamicBreedingSpec", "DynamicMountSpec", "DynamicItemMatcher",
+			"DynamicWeatherSpec", "DynamicScreenSpec", "DynamicProgressionSpec",
 			"DynamicNpcSpec", "DynamicNpcTrade", "DynamicNpcGift", "DynamicNpcStack");
 
 	private ApiDigest() {
@@ -100,7 +101,8 @@ final class ApiDigest {
 			roots.add("com.yeyito.littlechemistry.content.DynamicProjectileWeaponSpec");
 		}
 		for (DynamicBehaviorCapability callback : DynamicBehaviorCapability.values()) {
-			if (callback == DynamicBehaviorCapability.LIVE || callback == DynamicBehaviorCapability.ABILITY) continue;
+			if (callback == DynamicBehaviorCapability.LIVE || callback == DynamicBehaviorCapability.ABILITY
+					|| callback == DynamicBehaviorCapability.SCREEN) continue;
 			if (!applies(type, kind, capability, callback)) continue;
 			roots.add(callback.interfaceClass().getName());
 		}
@@ -144,6 +146,31 @@ final class ApiDigest {
 				"com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec")));
 	}
 
+	/** The progression API (trades, professions, loot, advancements, quests), appended to progression.md. */
+	static String progression() {
+		return CACHE.computeIfAbsent("progression", ignored -> digest("Progression API signatures", List.of(
+				"com.yeyito.littlechemistry.progression.DynamicProgressionSpec", "com.yeyito.littlechemistry.progression.DynamicTrade",
+				"com.yeyito.littlechemistry.progression.DynamicProfession", "com.yeyito.littlechemistry.progression.DynamicLoot",
+				"com.yeyito.littlechemistry.progression.DynamicAdvancement", "com.yeyito.littlechemistry.progression.DynamicObjective",
+				"com.yeyito.littlechemistry.progression.DynamicQuest", "com.yeyito.littlechemistry.progression.Progression")));
+	}
+
+	/** Invented weather and sky objects, appended to weather.md. */
+	static String weather() {
+		return CACHE.computeIfAbsent("weather", ignored -> digest("Weather API signatures", List.of(
+				"com.yeyito.littlechemistry.weather.DynamicWeatherSpec",
+				"com.yeyito.littlechemistry.weather.DynamicWeatherEvent",
+				"com.yeyito.littlechemistry.weather.DynamicPrecipitation",
+				"com.yeyito.littlechemistry.weather.DynamicSkyTint",
+				"com.yeyito.littlechemistry.weather.DynamicSkyObject",
+				"com.yeyito.littlechemistry.weather.DynamicWeather",
+				"com.yeyito.littlechemistry.behavior.DynamicWeatherContext",
+				"com.yeyito.littlechemistry.behavior.WeatherTickBehavior",
+				"com.yeyito.littlechemistry.behavior.WeatherStartedBehavior",
+				"com.yeyito.littlechemistry.behavior.WeatherEndedBehavior",
+				"com.yeyito.littlechemistry.behavior.WeatherExposureBehavior")));
+	}
+
 	/** The abilities/meters/HUD API, appended to abilities.md. */
 	static String abilities() {
 		return CACHE.computeIfAbsent("abilities", ignored -> digest("Ability API signatures", List.of(
@@ -151,6 +178,16 @@ final class ApiDigest {
 				"com.yeyito.littlechemistry.ability.DynamicAbility", "com.yeyito.littlechemistry.ability.DynamicHudElement",
 				"com.yeyito.littlechemistry.ability.Abilities", "com.yeyito.littlechemistry.behavior.AbilityBehavior",
 				"com.yeyito.littlechemistry.behavior.DynamicAbilityContext")));
+	}
+
+	/** The screens/displays/books API, appended to screens.md. */
+	static String screens() {
+		return CACHE.computeIfAbsent("screens", ignored -> digest("Screen API signatures", List.of(
+				"com.yeyito.littlechemistry.screen.DynamicScreenSpec", "com.yeyito.littlechemistry.screen.DynamicScreen",
+				"com.yeyito.littlechemistry.screen.DynamicWidget", "com.yeyito.littlechemistry.screen.DynamicDisplay",
+				"com.yeyito.littlechemistry.screen.DynamicBook", "com.yeyito.littlechemistry.screen.Screens",
+				"com.yeyito.littlechemistry.behavior.ScreenBehavior",
+				"com.yeyito.littlechemistry.behavior.DynamicScreenContext")));
 	}
 
 	/** The behavior sound API, appended to sounds.md. */

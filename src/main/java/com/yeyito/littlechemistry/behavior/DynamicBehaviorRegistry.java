@@ -559,6 +559,13 @@ public final class DynamicBehaviorRegistry {
 		return Boolean.TRUE.equals(used);
 	}
 
+	public static void screenAction(DynamicScreenContext context) {
+		invoke(context.definition(), context.player(), ScreenBehavior.class, null, null, behavior -> {
+			behavior.screenAction(context);
+			return null;
+		});
+	}
+
 	public static void fluidEntityInside(DynamicFluidContext fluid, Entity entity) {
 		invoke(fluid.definition(), entity instanceof ServerPlayer player ? player : null,
 				FluidEntityInsideBehavior.class, null, null, behavior -> {
@@ -653,6 +660,35 @@ public final class DynamicBehaviorRegistry {
 		invoke(enchantment.definition(), enchantment.owner() instanceof ServerPlayer player ? player : null,
 				EnchantmentProjectileHitBehavior.class, null, null, behavior -> {
 					behavior.enchantmentProjectileHit(enchantment, projectile, hit);
+					return null;
+				});
+	}
+
+	public static void weatherTick(DynamicWeatherContext weather) {
+		invoke(weather.definition(), null, WeatherTickBehavior.class, null, null, behavior -> {
+			behavior.weatherTick(weather);
+			return null;
+		});
+	}
+
+	public static void weatherStarted(DynamicWeatherContext weather) {
+		invoke(weather.definition(), null, WeatherStartedBehavior.class, null, null, behavior -> {
+			behavior.weatherStarted(weather);
+			return null;
+		});
+	}
+
+	public static void weatherEnded(DynamicWeatherContext weather) {
+		invoke(weather.definition(), null, WeatherEndedBehavior.class, null, null, behavior -> {
+			behavior.weatherEnded(weather);
+			return null;
+		});
+	}
+
+	public static void weatherExposed(DynamicWeatherContext weather, LivingEntity entity) {
+		invoke(weather.definition(), entity instanceof ServerPlayer player ? player : null,
+				WeatherExposureBehavior.class, null, null, behavior -> {
+					behavior.weatherExposed(weather, entity);
 					return null;
 				});
 	}

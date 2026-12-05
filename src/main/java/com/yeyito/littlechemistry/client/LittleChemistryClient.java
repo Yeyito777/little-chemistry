@@ -32,6 +32,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 						new RuntimeCustomParticle(level, options, x, y, z, velocityX, velocityY, velocityZ));
 		ClientTickEvents.END_CLIENT_TICK.register(RuntimeTextureStore::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(NaturalBlockTextures::tick);
+		com.yeyito.littlechemistry.progression.client.ProgressionClient.initialize();
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
 				com.yeyito.littlechemistry.content.DynamicRegistryAccess.clientJoined(handler.registryAccess()));
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
@@ -43,6 +44,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		com.yeyito.littlechemistry.client.viewer.RecipeViewerClient.initialize();
 		com.yeyito.littlechemistry.client.viewer.ChemistryTreeClient.initialize();
 		com.yeyito.littlechemistry.client.space.SpaceClient.initialize();
+		com.yeyito.littlechemistry.client.weather.WeatherClient.initialize();
 		com.yeyito.littlechemistry.client.food.FoodHudClient.initialize();
 		com.yeyito.littlechemistry.mixin.ItemModelsAccessor.littleChemistry$idMapper().put(
 				LittleChemistry.id("held"),
@@ -66,6 +68,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		EntityRendererRegistry.register(DynamicEntityObjects.VEHICLE, DynamicEntityRenderer::new);
 		com.yeyito.littlechemistry.client.vehicle.VehicleClient.initialize();
 		com.yeyito.littlechemistry.client.ability.AbilityClient.initialize();
+		com.yeyito.littlechemistry.client.screen.ScreenClient.initialize();
 		DynamicFluidClient.initialize();
 		com.yeyito.littlechemistry.client.screenfx.ScreenFxClient.initialize();
 		com.yeyito.littlechemistry.client.screenfx.DynamicLights.initialize();

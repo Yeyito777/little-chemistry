@@ -189,6 +189,9 @@ public final class GeneratedDefinitions {
 				generated.connections(),
 				generated.transport(),
 				generated.fx(),
+				generated.weather(),
+				generated.screens(),
+				generated.progression(),
 				generated.npc()
 		);
 		if (definition.fluid() == null && generated.fluid() != null) {
@@ -199,6 +202,9 @@ public final class GeneratedDefinitions {
 		}
 		if (definition.enchantment() == null && generated.enchantment() != null) {
 			throw new IllegalStateException("Generated enchantment was not carried into its definition");
+		}
+		if (definition.progression() == null && generated.progression() != null) {
+			throw new IllegalStateException("Generated progression was not carried into its definition");
 		}
 		return definition;
 	}
