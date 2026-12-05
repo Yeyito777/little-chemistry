@@ -515,6 +515,8 @@ final class WorkspaceGenerationVerifier {
 		validateSemanticCapabilities(selection, generated, behaviorSource);
 		com.yeyito.littlechemistry.ability.AbilityVerifier.validate(generated, behaviorSource, selection.type(),
 				DynamicContentManager.normalizeIdentifier(selection.displayName()));
+		com.yeyito.littlechemistry.screen.ScreenVerifier.validate(generated, behaviorSource, selection.type(),
+				DynamicContentManager.normalizeIdentifier(selection.displayName()));
 		if (generated.block() == null) validateIcon(generated.texture());
 		else generated.block().drops().validateNewTargets(
 				DynamicContentManager.normalizeIdentifier(selection.displayName()), DynamicContentCatalog::find);

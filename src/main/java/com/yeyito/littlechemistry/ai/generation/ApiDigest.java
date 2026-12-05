@@ -43,7 +43,7 @@ final class ApiDigest {
 			"DynamicScreenEffect", "DynamicFxTrigger", "DynamicFxOverlay",
 			"DynamicCreatureSpec", "DynamicBossSpec", "DynamicBossPhase", "DynamicMinions", "DynamicTamingSpec",
 			"DynamicBreedingSpec", "DynamicMountSpec", "DynamicItemMatcher",
-			"DynamicWeatherSpec");
+			"DynamicWeatherSpec", "DynamicScreenSpec");
 
 	private ApiDigest() {
 	}
@@ -100,7 +100,8 @@ final class ApiDigest {
 			roots.add("com.yeyito.littlechemistry.content.DynamicProjectileWeaponSpec");
 		}
 		for (DynamicBehaviorCapability callback : DynamicBehaviorCapability.values()) {
-			if (callback == DynamicBehaviorCapability.LIVE || callback == DynamicBehaviorCapability.ABILITY) continue;
+			if (callback == DynamicBehaviorCapability.LIVE || callback == DynamicBehaviorCapability.ABILITY
+					|| callback == DynamicBehaviorCapability.SCREEN) continue;
 			if (!applies(type, kind, capability, callback)) continue;
 			roots.add(callback.interfaceClass().getName());
 		}
@@ -160,6 +161,16 @@ final class ApiDigest {
 				"com.yeyito.littlechemistry.ability.DynamicAbility", "com.yeyito.littlechemistry.ability.DynamicHudElement",
 				"com.yeyito.littlechemistry.ability.Abilities", "com.yeyito.littlechemistry.behavior.AbilityBehavior",
 				"com.yeyito.littlechemistry.behavior.DynamicAbilityContext")));
+	}
+
+	/** The screens/displays/books API, appended to screens.md. */
+	static String screens() {
+		return CACHE.computeIfAbsent("screens", ignored -> digest("Screen API signatures", List.of(
+				"com.yeyito.littlechemistry.screen.DynamicScreenSpec", "com.yeyito.littlechemistry.screen.DynamicScreen",
+				"com.yeyito.littlechemistry.screen.DynamicWidget", "com.yeyito.littlechemistry.screen.DynamicDisplay",
+				"com.yeyito.littlechemistry.screen.DynamicBook", "com.yeyito.littlechemistry.screen.Screens",
+				"com.yeyito.littlechemistry.behavior.ScreenBehavior",
+				"com.yeyito.littlechemistry.behavior.DynamicScreenContext")));
 	}
 
 	/** The behavior sound API, appended to sounds.md. */

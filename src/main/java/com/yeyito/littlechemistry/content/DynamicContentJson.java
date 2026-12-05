@@ -115,6 +115,9 @@ public final class DynamicContentJson {
 		if (definition.weather() != null) {
 			entry.add("weather", com.yeyito.littlechemistry.weather.DynamicWeatherJson.encode(definition.weather()));
 		}
+		if (definition.screens() != null) {
+			entry.add("screens", com.yeyito.littlechemistry.screen.ScreenJson.encode(definition.screens()));
+		}
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -295,7 +298,9 @@ public final class DynamicContentJson {
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
 					components, alchemy, sounds, playerForm, abilities, enchantment, worldgen,
-					renderFx, connections, transport, fx, weather
+					renderFx, connections, transport, fx, weather,
+					format >= 30 && entry.has("screens")
+							? com.yeyito.littlechemistry.screen.ScreenJson.decode(entry.getAsJsonObject("screens")) : null
 			);
 	}
 

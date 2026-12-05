@@ -34,8 +34,31 @@ public record GeneratedContentSpec(
 		com.yeyito.littlechemistry.transport.DynamicBlockConnections connections,
 		com.yeyito.littlechemistry.transport.DynamicTransportSpec transport,
 		com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx,
-		com.yeyito.littlechemistry.weather.DynamicWeatherSpec weather
+		com.yeyito.littlechemistry.weather.DynamicWeatherSpec weather,
+		com.yeyito.littlechemistry.screen.DynamicScreenSpec screens
 ) {
+	/** Compatibility constructor for generated source written before generated screens and world displays. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid,
+			DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<com.yeyito.littlechemistry.sound.DynamicSound> sounds, DynamicPlayerForm playerForm,
+			com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities, DynamicEnchantmentSpec enchantment,
+			com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen, DynamicRenderFx renderFx,
+			com.yeyito.littlechemistry.transport.DynamicBlockConnections connections,
+			com.yeyito.littlechemistry.transport.DynamicTransportSpec transport,
+			com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx,
+			com.yeyito.littlechemistry.weather.DynamicWeatherSpec weather) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, playerForm, abilities, enchantment, worldgen, renderFx, connections, transport,
+				fx, weather, null);
+	}
+
 	/** Compatibility constructor for generated source written before invented weather. */
 	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
 			DynamicItemProperties item, DynamicArmorProperties armor,
@@ -390,6 +413,9 @@ public record GeneratedContentSpec(
 		}
 		if (worldgen != null && worldgen.isEmpty()) worldgen = null;
 		if (weather != null && weather.isEmpty()) weather = null;
+		screens = com.yeyito.littlechemistry.screen.ScreenRules.forDefinition(screens, block != null
+				? DynamicContentType.BLOCK : entity != null ? DynamicContentType.ENTITY
+				: armor != null ? DynamicContentType.ARMOR : DynamicContentType.ITEM);
 		if (worldgen != null) {
 			worldgen.validateFor(block != null ? DynamicContentType.BLOCK : entity != null ? DynamicContentType.ENTITY
 					: armor != null ? DynamicContentType.ARMOR : DynamicContentType.ITEM, block, entity,
