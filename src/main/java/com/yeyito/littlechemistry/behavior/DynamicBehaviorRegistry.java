@@ -207,6 +207,22 @@ public final class DynamicBehaviorRegistry {
 		return result == null ? resultStack : result;
 	}
 
+	public static void itemUseTick(DynamicContentDefinition definition, DynamicItemUsingContext context) {
+		invoke(definition, context.user() instanceof ServerPlayer player ? player : null, ItemUseTickBehavior.class,
+				null, null, behavior -> {
+					behavior.itemUseTick(context);
+					return null;
+				});
+	}
+
+	public static void itemReleased(DynamicContentDefinition definition, DynamicItemUsingContext context) {
+		invoke(definition, context.user() instanceof ServerPlayer player ? player : null, ItemReleaseBehavior.class,
+				null, null, behavior -> {
+					behavior.itemReleased(context);
+					return null;
+				});
+	}
+
 	public static void crafted(DynamicContentDefinition definition, ServerLevel level, ServerPlayer player,
 			ItemStack stack) {
 		invoke(definition, player, CraftedBehavior.class, null, null, behavior -> {
@@ -287,6 +303,14 @@ public final class DynamicBehaviorRegistry {
 			BlockState state, RandomSource random) {
 		invoke(definition, null, ScheduledTickBlockBehavior.class, null, null, behavior -> {
 			behavior.scheduledTickBlock(level, position, state, random, definition);
+			return null;
+		});
+	}
+
+	public static void blockTick(DynamicContentDefinition definition, ServerLevel level, BlockPos position,
+			BlockState state) {
+		invoke(definition, null, BlockTickBehavior.class, null, null, behavior -> {
+			behavior.blockTick(level, position, state, definition);
 			return null;
 		});
 	}

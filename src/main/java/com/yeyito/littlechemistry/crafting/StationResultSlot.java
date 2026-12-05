@@ -53,7 +53,7 @@ final class StationResultSlot extends Slot {
 	/** One unit fewer, leaving the item's crafting remainder in place or handing it to the player. */
 	static ItemStack spend(ServerPlayer player, ItemStack stack) {
 		if (stack.isEmpty()) return ItemStack.EMPTY;
-		ItemStackTemplate remainder = stack.getItem().getCraftingRemainder();
+		ItemStackTemplate remainder = com.yeyito.littlechemistry.content.DynamicContentObjects.craftingRemainder(stack);
 		ItemStack rest = stack.copy();
 		rest.shrink(1);
 		if (remainder == null) return rest;

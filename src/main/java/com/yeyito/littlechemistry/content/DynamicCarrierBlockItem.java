@@ -152,7 +152,15 @@ public final class DynamicCarrierBlockItem extends BlockItem {
 		if (definition.block().directional()) {
 			state = state.setValue(DynamicCarrierBlock.FACING, context.getHorizontalDirection().getOpposite());
 		}
-		return state;
+		state = state.setValue(DynamicCarrierBlock.OPAQUE,
+				DynamicBlockStateSync.opaque(definition, state.getValue(DynamicCarrierBlock.FACING)));
+		return state.setValue(DynamicCarrierBlock.WATERLOGGED, inWaterSource(context.getLevel(), context.getClickedPos())
+				&& DynamicCarrierBlock.waterloggable(definition, state, context.getLevel(), context.getClickedPos()));
+	}
+
+	private static boolean inWaterSource(net.minecraft.world.level.LevelReader level, BlockPos position) {
+		var fluid = level.getFluidState(position);
+		return fluid.is(net.minecraft.world.level.material.Fluids.WATER) && fluid.isSource();
 	}
 
 	@Override
@@ -202,13 +210,16 @@ public final class DynamicCarrierBlockItem extends BlockItem {
 			for (DynamicBlockAssemblyCell cell : cells) {
 				BlockPos member = DynamicBlockAssemblyRuntime.worldPosition(root, cell.offset(), facing);
 				replaced.add(level.getBlockState(member));
-				if (!level.setBlock(member, state, 11)) throw new IllegalStateException("Could not reserve assembly cell");
+				BlockState memberState = state.setValue(DynamicCarrierBlock.WATERLOGGED, inWaterSource(level, member)
+						&& !net.minecraft.world.level.block.Block.isShapeFullBlock(
+								DynamicCarrierBlock.customShape(cell.elements(), true, facing)));
+				if (!level.setBlock(member, memberState, 11)) throw new IllegalStateException("Could not reserve assembly cell");
 				placed.add(member);
 				if (!(level.getBlockEntity(member) instanceof DynamicBlockEntity blockEntity)) {
 					throw new IllegalStateException("Assembly cell did not create its carrier block entity");
 				}
 				blockEntity.initializeAssembly(contentId, cell.offset());
-				level.sendBlockUpdated(member, state, state, 3);
+				level.sendBlockUpdated(member, memberState, memberState, 3);
 			}
 			return true;
 		} catch (RuntimeException failure) {

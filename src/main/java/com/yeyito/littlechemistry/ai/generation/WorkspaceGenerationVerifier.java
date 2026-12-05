@@ -537,6 +537,9 @@ final class WorkspaceGenerationVerifier {
 		else if (usesFluidCallbacks(behaviorSource)) {
 			throw new IllegalArgumentException("Fluid callbacks apply only to a bucket with a DynamicFluidSpec");
 		}
+		List<String> componentProblems = com.yeyito.littlechemistry.content.DynamicItemComponentsCheck.problems(
+				selection.type(), generated);
+		if (!componentProblems.isEmpty()) throw new IllegalArgumentException(String.join("; ", componentProblems));
 	}
 
 	private static boolean usesFluidCallbacks(String behaviorSource) {
@@ -777,7 +780,7 @@ final class WorkspaceGenerationVerifier {
 		if (type == DynamicContentType.BLOCK) return true;
 		return switch (capability) {
 			case USE_AIR, USE_ON_BLOCK, INTERACT_LIVING_ENTITY, INVENTORY_TICK, POST_HURT_ENEMY,
-					MINE_BLOCK, FINISH_USING, CRAFTED, PROJECTILE_CREATED, PROJECTILE_IMPACT,
+					MINE_BLOCK, FINISH_USING, ITEM_USE_TICK, ITEM_RELEASE, CRAFTED, PROJECTILE_CREATED, PROJECTILE_IMPACT,
 					PROJECTILE_WEAPON_RELEASE, PROJECTILE_WEAPON_USE_TICK -> true;
 			default -> false;
 		};
