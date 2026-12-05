@@ -34,6 +34,7 @@ public final class TransportNetworks {
 	static final int MAX_CONDUITS = 32_768;
 	static final int FLUID_INTERVAL = 5;
 	static final int ITEM_INTERVAL = 10;
+	static final int RELOAD_CHECK_TICKS = 100;
 	private static final Map<ServerLevel, TransportNetworks> LEVELS = new WeakHashMap<>();
 
 	private final ServerLevel level;
@@ -145,14 +146,24 @@ public final class TransportNetworks {
 				anyInvalid = true;
 				continue;
 			}
+			if (network.unloaded != null && (time + index) % RELOAD_CHECK_TICKS == 0 && anyLoaded(network.unloaded)) {
+				drop(network);
+				anyInvalid = true;
+				continue;
+			}
+			long moved = -1;
 			switch (network.medium) {
-				case ENERGY -> TransportFlow.energy(network);
+				case ENERGY -> moved = TransportFlow.energy(network);
 				case FLUID -> {
-					if ((time + index) % FLUID_INTERVAL == 0) TransportFlow.fluid(network, FLUID_INTERVAL);
+					if ((time + index) % FLUID_INTERVAL == 0) moved = TransportFlow.fluid(network, FLUID_INTERVAL);
 				}
 				case ITEM -> {
-					if ((time + index) % ITEM_INTERVAL == 0) TransportFlow.items(network, ITEM_INTERVAL);
+					if ((time + index) % ITEM_INTERVAL == 0) moved = TransportFlow.items(network, ITEM_INTERVAL);
 				}
+			}
+			if (moved >= 0) {
+				network.lastMoved = moved;
+				if (moved > 0) network.lastActiveTick = time;
 			}
 		}
 		if (anyInvalid) networks.removeIf(network -> !network.valid);
@@ -161,12 +172,18 @@ public final class TransportNetworks {
 		sampledTicks++;
 	}
 
+	private boolean anyLoaded(long[] positions) {
+		for (long position : positions) if (level.isLoaded(BlockPos.of(position))) return true;
+		return false;
+	}
+
 	private @Nullable TransportNetwork build(BlockPos start, DynamicTransportMedium medium) {
 		DynamicContentDefinition startDefinition = conduitDefinition(start, medium);
 		if (startDefinition == null) return null;
 		LongArrayList conduits = new LongArrayList();
 		LongOpenHashSet visited = new LongOpenHashSet();
 		Map<String, TransportNetwork.Endpoint> endpoints = new LinkedHashMap<>();
+		LongOpenHashSet unloaded = new LongOpenHashSet();
 		ArrayDeque<BlockPos> queue = new ArrayDeque<>();
 		queue.add(start.immutable());
 		visited.add(start.asLong());
@@ -176,11 +193,15 @@ public final class TransportNetworks {
 			DynamicContentDefinition definition = conduitDefinition(position, medium);
 			if (definition == null) continue;
 			DynamicConduit conduit = definition.transport().conduit();
+			boolean extract = extracting(position, conduit);
 			conduits.add(position.asLong());
 			rate = Math.min(rate, conduit.rate());
 			for (Direction direction : Direction.values()) {
 				BlockPos neighbor = position.relative(direction);
-				if (!level.isLoaded(neighbor)) continue;
+				if (!level.isLoaded(neighbor)) {
+					unloaded.add(neighbor.asLong());
+					continue;
+				}
 				Direction face = direction.getOpposite();
 				if (level.getBlockEntity(neighbor) instanceof DynamicBlockEntity generated) {
 					DynamicContentDefinition other = TransportStorages.definition(generated);
@@ -198,7 +219,9 @@ public final class TransportNetworks {
 					if (spec != null && spec.conduit() == null) {
 						DynamicTransportPort port = spec.port(medium, face, TransportStorages.facing(generated, other));
 						if (port != null) {
-							addEndpoint(endpoints, neighbor, face, port.mode(),
+							// An open extract valve drains a two-way tank or inventory instead of filling it.
+							DynamicPortMode mode = extract && port.mode() == DynamicPortMode.BOTH ? DynamicPortMode.OUT : port.mode();
+							addEndpoint(endpoints, neighbor, face, mode,
 									medium == DynamicTransportMedium.ENERGY ? generated : null, lookup(medium));
 							continue;
 						}
@@ -210,7 +233,7 @@ public final class TransportNetworks {
 				} else if (medium == DynamicTransportMedium.ENERGY) continue;
 				BlockApiLookup<? extends Storage<?>, Direction> lookup = lookup(medium);
 				if (lookup.find(level, neighbor, face) == null) continue;
-				addEndpoint(endpoints, neighbor, face, conduit.extract() ? DynamicPortMode.OUT : DynamicPortMode.IN, null, lookup);
+				addEndpoint(endpoints, neighbor, face, extract ? DynamicPortMode.OUT : DynamicPortMode.IN, null, lookup);
 			}
 		}
 		TransportNetwork network = new TransportNetwork(medium, conduits.toLongArray(),
@@ -220,8 +243,19 @@ public final class TransportNetworks {
 			drop(map.get(member));
 			map.put(member, network);
 		}
+		if (!unloaded.isEmpty()) network.unloaded = unloaded.toLongArray();
 		networks.add(network);
 		return network;
+	}
+
+	/** Whether a pipe segment pulls from what it touches: its own valve when set, else the definition's default. */
+	private boolean extracting(BlockPos position, DynamicConduit conduit) {
+		if (conduit.kind() != DynamicConduitKind.PIPE) return false;
+		if (level.getBlockEntity(position) instanceof DynamicBlockEntity generated) {
+			int override = generated.transport().extractOverride();
+			if (override >= 0) return override == 1;
+		}
+		return conduit.extract();
 	}
 
 	private void addEndpoint(Map<String, TransportNetwork.Endpoint> endpoints, BlockPos position, Direction face,

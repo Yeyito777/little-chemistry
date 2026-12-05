@@ -8,7 +8,10 @@ import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import com.yeyito.littlechemistry.content.DynamicCarrierBlock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 
@@ -89,17 +92,45 @@ public final class TransportRuntime {
 		if (level instanceof ServerLevel server) {
 			TransportNetworks networks = TransportNetworks.existing(server);
 			if (networks != null) networks.invalidateAround(position);
+			for (Direction direction : Direction.values()) {
+				BlockPos neighbor = position.relative(direction);
+				if (server.isLoaded(neighbor) && server.getBlockEntity(neighbor) instanceof DynamicBlockEntity generated) {
+					TransportBlockState state = generated.transport();
+					state.linksDirty = true;
+					state.neighborPrints[direction.getOpposite().ordinal()] = 0;
+				}
+			}
 		}
 	}
 
-	/** A neighbour of a generated block changed shape or identity. */
-	public static void neighborChanged(Level level, BlockPos position, DynamicBlockEntity entity) {
+	/**
+	 * A neighbour's state changed. Connections re-check (a solid face may have appeared); networks rebuild only when
+	 * the neighbour's identity changed (another block, another invention, or a new facing), so a neighbour that only
+	 * changes its light, look, or fill level costs nothing.
+	 */
+	public static void neighborChanged(Level level, BlockPos position, DynamicBlockEntity entity, Direction direction,
+			BlockPos neighborPosition, BlockState neighborState) {
 		if (!(level instanceof ServerLevel server) || entity.contentId() == null) return;
 		DynamicContentDefinition definition = DynamicContentCatalog.find(entity.contentId());
 		if (definition == null || definition.connections() == null && definition.transport() == null) return;
-		entity.transport().linksDirty = true;
+		TransportBlockState state = entity.transport();
+		state.linksDirty = true;
+		int print = neighborPrint(server, neighborPosition, neighborState);
+		if (state.neighborPrints[direction.ordinal()] == print) return;
+		state.neighborPrints[direction.ordinal()] = print;
 		TransportNetworks networks = TransportNetworks.existing(server);
 		if (networks != null) networks.invalidateAround(position);
+	}
+
+	static int neighborPrint(ServerLevel level, BlockPos position, BlockState state) {
+		int print = System.identityHashCode(state.getBlock());
+		if (state.getBlock() instanceof DynamicCarrierBlock) {
+			print = print * 31 + state.getValue(DynamicCarrierBlock.FACING).ordinal();
+			if (level.getBlockEntity(position) instanceof DynamicBlockEntity generated && generated.contentId() != null) {
+				print = print * 31 + generated.contentId().hashCode();
+			}
+		}
+		return print == 0 ? 1 : print;
 	}
 
 	/** The faces a block's model joins, model-local, for rendering and collision; 0 before the first sync. */

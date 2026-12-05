@@ -662,7 +662,8 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 		}
 		if (level instanceof Level world && !world.isClientSide()
 				&& level.getBlockEntity(position) instanceof DynamicBlockEntity generated) {
-			com.yeyito.littlechemistry.transport.TransportRuntime.neighborChanged(world, position, generated);
+			com.yeyito.littlechemistry.transport.TransportRuntime.neighborChanged(world, position, generated,
+					directionToNeighbour, neighbourPosition, neighbourState);
 		}
 		return super.updateShape(state, level, ticks, position, directionToNeighbour, neighbourPosition, neighbourState, random);
 	}

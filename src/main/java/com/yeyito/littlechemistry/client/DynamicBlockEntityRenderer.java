@@ -128,15 +128,20 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 				poseStack.rotateAround(
 						Axis.YP.rotationDegrees(180.0F - state.facing.toYRot()), 0.5F, 0.5F, 0.5F);
 			}
+			// Contents first: a translucent glass model drawn before them would hide them behind its depth.
+			int base = 0;
+			if (state.tank != null) {
+				TransportTankRenderer.submit(state.tank, poseStack, nodes, base++, state.faceLightCoords[Direction.UP.ordinal()]);
+			}
 			if (state.model == null) {
 				Identifier texture = RuntimeTextureStore.texture(state.textureHash);
-				nodes.order(0).submitCustomGeometry(
+				nodes.order(base).submitCustomGeometry(
 						poseStack,
 						DynamicTranslucency.entity(state.textureHash, texture),
 						(pose, vertices) -> renderLegacyGeometry(state, pose, vertices)
 				);
 				} else {
-						int order = 0;
+						int order = base;
 						for (String textureId : renderedTextureIds(state)) {
 						var texture = textureForState(state.model, textureId, state.visualState);
 						nodes.order(order++).submitCustomGeometry(
@@ -146,14 +151,9 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 					);
 				}
 			}
-			if (state.tank != null) {
-				int tankOrder = state.model == null ? 1 : renderedTextureIds(state).size();
-				TransportTankRenderer.submit(state.tank, poseStack, nodes, tankOrder,
-						state.faceLightCoords[Direction.UP.ordinal()]);
-			}
 			if (state.breakProgress != null) {
 				int progress = Math.clamp(state.breakProgress.progress(), 0, ModelBakery.DESTROY_TYPES.size() - 1);
-						int breakOrder = state.model == null ? 1 : renderedTextureIds(state).size();
+						int breakOrder = base + (state.model == null ? 1 : renderedTextureIds(state).size());
 				nodes.order(breakOrder).submitCustomGeometry(
 						poseStack,
 						ModelBakery.DESTROY_TYPES.get(progress),

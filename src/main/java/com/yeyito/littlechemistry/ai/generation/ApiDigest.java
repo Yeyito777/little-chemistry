@@ -65,6 +65,7 @@ final class ApiDigest {
 				roots.add("com.yeyito.littlechemistry.transport.DynamicBlockConnections");
 				roots.add("com.yeyito.littlechemistry.transport.DynamicTransportSpec");
 				roots.add("com.yeyito.littlechemistry.behavior.DynamicTransportContext");
+				roots.add("com.yeyito.littlechemistry.transport.Transport");
 			}
 			case ARMOR -> {
 				roots.add("com.yeyito.littlechemistry.content.DynamicArmorProperties");

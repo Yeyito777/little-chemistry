@@ -11,10 +11,10 @@ final class TransportFlow {
 	private TransportFlow() {
 	}
 
-	static void energy(TransportNetwork network) {
+	static long energy(TransportNetwork network) {
 		TransportNetwork.Endpoint[] endpoints = network.endpoints;
 		int count = endpoints.length;
-		if (count < 2) return;
+		if (count < 2) return 0;
 		DynamicPortMode[] modes = new DynamicPortMode[count];
 		long[] offer = new long[count];
 		long[] room = new long[count];
@@ -32,30 +32,34 @@ final class TransportFlow {
 			room[live] = endpoint.mode().accepts() ? Math.min(buffer.capacity() - state.charge(), buffer.maxInput()) : 0;
 			blocks[live++] = block;
 		}
-		if (live < 2) return;
+		if (live < 2) return 0;
 		if (live < count) {
 			modes = java.util.Arrays.copyOf(modes, live);
 			offer = java.util.Arrays.copyOf(offer, live);
 			room = java.util.Arrays.copyOf(room, live);
 		}
 		long[] delta = EnergyBalancer.balance(modes, offer, room, network.rate);
+		long moved = 0;
 		for (int index = 0; index < live; index++) {
-			if (delta[index] > 0) blocks[index].transport().addCharge(delta[index]);
+			if (delta[index] > 0) moved += blocks[index].transport().addCharge(delta[index]);
 			else if (delta[index] < 0) blocks[index].transport().takeCharge(-delta[index]);
 		}
+		return moved;
 	}
 
-	static void fluid(TransportNetwork network, int ticks) {
+	static long fluid(TransportNetwork network, int ticks) {
 		long budget = network.rate * ticks * TransportUnits.DROPLETS_PER_MB;
-		route(network, budget);
+		return route(network, budget);
 	}
 
-	static void items(TransportNetwork network, int ticks) {
+	static long items(TransportNetwork network, int ticks) {
 		network.itemBudget = Math.min(network.itemBudget + network.rate * ticks / 20.0, 64);
 		long budget = (long) network.itemBudget;
-		if (budget <= 0) return;
-		network.itemBudget -= route(network, budget);
+		if (budget <= 0) return 0;
+		long moved = route(network, budget);
+		network.itemBudget -= moved;
 		if (network.itemBudget > network.rate) network.itemBudget = network.rate;
+		return moved;
 	}
 
 	/** Sources feed consumers, then storage; storage feeds consumers. Returns the amount moved. */

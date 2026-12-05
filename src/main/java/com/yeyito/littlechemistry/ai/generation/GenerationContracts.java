@@ -206,6 +206,13 @@ final class GenerationContracts {
 			reaches the same buffers with `DynamicTransportContext.at(level, pos)`. Buckets (water, lava, generated fluids) empty
 			into and fill from tanks by right-click.
 
+			Conduits have no `transportTick`, but any of their behaviors (use, scheduled or random tick, placed) can call
+			`Transport.network(level, pos, medium)` for a `NetworkInfo` (`conduits`, `sources`, `consumers`, `stores`, `rate`,
+			`lastMoved`, `active` = something moved in the last second), `Transport.conduits(...)` for its segment positions,
+			and `Transport.setExtracting(level, pos, open)` / `isExtracting` for a per-segment valve: an open segment drains
+			whatever it touches, two-way tanks included, into the rest of the network (a pump or valve). Changing only a
+			block's look, light, or contents never rebuilds a network; do not reach into engine internals by reflection.
+
 			```java
 			// generator: makes charge while water flows beside it
 			builder.transport(DynamicTransportSpec.machine(DynamicEnergyBuffer.of(4000, 0, 40), null,

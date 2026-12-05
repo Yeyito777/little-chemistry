@@ -16,6 +16,11 @@ final class TransportNetwork {
 	boolean valid = true;
 	int cursor;
 	double itemBudget;
+	/** Positions next to the network that were unloaded when it was built; it rebuilds once they load. */
+	long @Nullable [] unloaded;
+	/** Amount moved by the last step (charge, droplets, or items) and the game time of the last step that moved any. */
+	long lastMoved;
+	long lastActiveTick = Long.MIN_VALUE;
 
 	TransportNetwork(DynamicTransportMedium medium, long[] conduits, Endpoint[] endpoints, long rate) {
 		this.medium = medium;

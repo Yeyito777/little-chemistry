@@ -20,6 +20,7 @@ public final class TransportBlockState {
 	static final String TANK_FLUID = "lc_tank_fluid";
 	static final String TANK_AMOUNT = "lc_tank_amount";
 	static final String LINKS = "lc_links";
+	static final String EXTRACT = "lc_extract";
 
 	private final Supplier<@Nullable DynamicTransportSpec> spec;
 	private final Runnable changed;
@@ -28,6 +29,8 @@ public final class TransportBlockState {
 	private @Nullable String tankFluidName;
 	/** World-direction connection mask; -1 until computed. */
 	private int links = -1;
+	/** Per-segment extract valve of a pipe: -1 follows the definition, 0 closed, 1 open. */
+	private int extract = -1;
 
 	// Server runtime, never saved.
 	boolean linksDirty = true;
@@ -37,6 +40,8 @@ public final class TransportBlockState {
 	int syncedTankLevel = -1;
 	long nextTankSync;
 	boolean tankChanged;
+	/** Identity of each neighbour (by direction ordinal) when last seen; 0 = unknown. Shape-only changes keep it. */
+	final int[] neighborPrints = new int[6];
 
 	public TransportBlockState(Supplier<@Nullable DynamicTransportSpec> spec, Runnable changed) {
 		this.spec = spec;
@@ -53,6 +58,16 @@ public final class TransportBlockState {
 
 	public void setLinks(int value) {
 		links = value;
+	}
+
+	public int extractOverride() {
+		return extract;
+	}
+
+	void setExtractOverride(int value) {
+		if (value == extract) return;
+		extract = value;
+		changed.run();
 	}
 
 	// ---- energy ----
@@ -173,6 +188,7 @@ public final class TransportBlockState {
 			output.putLong(TANK_AMOUNT, tank.amount);
 		}
 		if (links >= 0) output.putInt(LINKS, links);
+		if (extract >= 0) output.putInt(EXTRACT, extract);
 	}
 
 	public void load(ValueInput input) {
@@ -189,7 +205,9 @@ public final class TransportBlockState {
 			tank.amount = amount;
 		}
 		links = input.getIntOr(LINKS, -1);
+		extract = input.getIntOr(EXTRACT, -1);
 		linksDirty = true;
+		tankChanged = true;
 		syncedTankLevel = -1;
 	}
 
