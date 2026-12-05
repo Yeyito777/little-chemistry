@@ -24,8 +24,11 @@ final class WorldgenContract {
 			Blocks with shape `full_cube` (ores, rocks, moss) or `cross` (flowers, crops, mushrooms) appear as their natural
 			form: a real terrain block drawn by chunk meshing, with the block's own textures, drops, hardness, tool, sound,
 			and light, so thousands cost nothing per frame. Placing the item still places the ordinary block (a growing
-			plant's item plants it at stage 0). Other shapes may appear in patches only up to 3 blocks per chunk and in
-			structures, since each is drawn per frame.
+			plant's item plants it at stage 0). Other shapes are placed as ordinary generated blocks: a static custom model
+			is baked into chunk meshes too, but each placed block is a block entity and its meshing grows with its element
+			count, so their patches may add up to 48 model elements per chunk (at most 12 blocks; a 6-element table 8, a
+			1-element pebble 12). Blocks drawn or run every frame (a rig, glow layers, a visible tank, parts outside the
+			cell, a `blockTick` behavior) stay at 3 per chunk and 64 per structure.
 
 			- Ore veins (`full_cube` blocks; up to 4 rules): `DynamicOreVein.stone|nether|end(minY, maxY, size, veinsPerChunk)`,
 			  then `withTriangle()` (cluster mid-range), `withReplaces("minecraft:granite", "#minecraft:...")`,
@@ -47,7 +50,8 @@ final class WorldgenContract {
 			  rarity)`, `.underground(id, palette, layers, rarity, minY, maxY)`, `.underwater(...)`. `palette` maps one
 			  character to `minecraft:block[state]`, `minecraft:air` (carve), `self`, or `content:<name>` (another generated
 			  block). `layers` go bottom to top; each layer lists rows north to south, each character a block west to east;
-			  `.` and space keep the world's block. At most 15 x 16 x 15 and 1024 placed blocks, 24 keys. `rarity` is one
+			  `.` and space keep the world's block. At most 15 x 16 x 15 and 1024 placed blocks (256 of them generated
+			  blocks that are not natural forms), 24 keys. `rarity` is one
 			  per N chunks (8-100000: a well 30-60, a shrine 150-400, a ruin 500+). `withLoot(DynamicStructureLoot.of(item,
 			  min, max, chance)...)` fills every chest/barrel in it (`self` or `content:<name>` allowed). `withSlope(0-8)`
 			  (ground height difference tolerated), `withSink(n)` (buried n blocks), `withFoundation("minecraft:cobblestone")`

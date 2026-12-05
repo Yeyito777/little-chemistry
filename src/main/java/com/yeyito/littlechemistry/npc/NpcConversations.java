@@ -152,9 +152,10 @@ public final class NpcConversations {
 		byPlayer.put(player.getUUID(), session);
 		follow(npc, npc.dynamicState().contains(FOLLOW_STATE) ? currentFollow(npc) : null);
 		ServerLevel level = (ServerLevel) npc.level();
-		session.add(NpcChatPayload.Line.NPC, spec.greeting());
+		String greeting = spec.greetingFor(!memory.notes(session.content, player.getUUID()).isEmpty());
+		session.add(NpcChatPayload.Line.NPC, greeting);
 		send(session, false, "");
-		NpcSpeech.say(level, npc, spec.name(), spec.greeting(), config, player);
+		NpcSpeech.say(level, npc, spec.name(), greeting, config, player);
 		emote(level, npc, NpcEmote.WAVE);
 		npc.getLookControl().setLookAt(player);
 		return true;

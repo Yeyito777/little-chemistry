@@ -22,7 +22,8 @@ import java.util.Set;
  * <p>Blocks with shape {@code full_cube} (ores, rocks, moss) and {@code cross} (flowers, crops, mushrooms) that occur
  * naturally appear as their natural form: a real terrain block bound to the definition through one of a fixed pool of
  * pre-registered carriers ({@link #slot()}), drawn by chunk meshing like vanilla blocks, so thousands cost nothing per
- * frame. Other shapes are placed as ordinary generated blocks and are budgeted much lower.</p>
+ * frame. Other shapes are placed as ordinary generated blocks: static ones bake into chunk meshes too, but each is a
+ * block entity with a meshing cost that grows with its model, so they are budgeted lower ({@link PlacedBlockCost}).</p>
  *
  * @param slot             engine-assigned natural-form carrier; -1 in generated source
  * @param ores             up to 4 vein rules (full-cube blocks)
@@ -39,8 +40,12 @@ public record DynamicWorldgenSpec(int slot, List<DynamicOreVein> ores, List<Dyna
 		@Nullable DynamicTextureSpec deepslateTexture, int minExperience, int maxExperience) {
 	/** Pre-registered natural-form carriers of each pool (cube and plant). */
 	public static final int SLOTS = 48;
-	/** Average blocks per chunk a patch rule may add for shapes drawn per frame (not full cube or cross). */
-	public static final float MAX_RENDERED_BLOCKS_PER_CHUNK = 3;
+	/**
+	 * Average blocks per chunk a patch rule may add for blocks placed as ordinary generated blocks (not a natural
+	 * form). The model-aware budget ({@link PlacedBlockCost#maxPatchBlocksPerChunk}) is checked by {@code verify};
+	 * this cap is what saved definitions must meet to load.
+	 */
+	public static final float MAX_PLACED_BLOCKS_PER_CHUNK = PlacedBlockCost.MAX_BAKED_BLOCKS_PER_CHUNK;
 	public static final float MAX_NATURAL_PATCH_BLOCKS_PER_CHUNK = 128;
 
 	public DynamicWorldgenSpec {
@@ -154,10 +159,11 @@ public record DynamicWorldgenSpec(int slot, List<DynamicOreVein> ores, List<Dyna
 			if (patch.placement() == DynamicNaturalPlacement.CAVE_CEILING && pool != NaturalPool.CUBE) {
 				ValidationProblems.report("CAVE_CEILING patches need a full_cube block");
 			}
-			if (isBlock && pool == null && patch.blocksPerChunk() > MAX_RENDERED_BLOCKS_PER_CHUNK) {
-				ValidationProblems.report("This block shape is drawn per frame, so its patches may add at most "
-						+ MAX_RENDERED_BLOCKS_PER_CHUNK + " blocks per chunk (patchesPerChunk x tries is "
-						+ patch.blocksPerChunk() + "); use shape full_cube or cross for denser patches");
+			if (isBlock && pool == null && patch.blocksPerChunk() > MAX_PLACED_BLOCKS_PER_CHUNK) {
+				ValidationProblems.report("Blocks that are not full_cube or cross are placed as block entities, so their "
+						+ "patches may add at most " + (int) MAX_PLACED_BLOCKS_PER_CHUNK + " blocks per chunk "
+						+ "(patchesPerChunk x tries is " + patch.blocksPerChunk() + "); use shape full_cube or cross for "
+						+ "denser patches");
 			}
 			if (patch.blocksPerChunk() > MAX_NATURAL_PATCH_BLOCKS_PER_CHUNK) {
 				ValidationProblems.report("A patch rule may add at most " + (int) MAX_NATURAL_PATCH_BLOCKS_PER_CHUNK

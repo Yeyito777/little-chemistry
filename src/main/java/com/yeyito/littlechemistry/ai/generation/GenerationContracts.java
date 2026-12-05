@@ -237,7 +237,7 @@ final class GenerationContracts {
 			`requiresCorrectTool`). `withPlacement(DynamicBlockPlacement.on(DynamicBlockAttach.FLOOR, ...))` sets where it attaches
 			(FLOOR, WALL, CEILING), `withSupports(...)` what the block it attaches to must be (`sturdy` like torches, `center`
 			like lanterns hanging from chains and fences, `any`, `self` so ropes and vines hang from each other, a block id, or
-			`#minecraft:dirt`-style tags); it breaks and drops when that goes. `withRotation(DynamicBlockRotation.X)`: FACING
+			`#minecraft:dirt`-style tags; `#minecraft:dirt` means any soil, grass included); it breaks and drops when that goes. `withRotation(DynamicBlockRotation.X)`: FACING
 			(front toward the player), AXIS (laid along the clicked face like a log), ATTACHED (bottom onto the support like a
 			button; upside down under ceilings; on walls the front points up). `withReplaceable(true)` lets other placements
 			replace it like grass. Models are authored standing with the front to the north; `preview` adds
@@ -256,6 +256,7 @@ final class GenerationContracts {
 			scaffold for bodies inside it, so give it a non-full collision. Blocks with a non-full collision placed in water stay
 			waterlogged like stairs or chests. `BlockTickBehavior.blockTick` runs every server tick
 			per placed block, like a hopper or furnace (return early when idle); scheduled and random ticks remain for slower work.
+			Any block callback may use the live facilities through `Live.of(definition)` (`reference/contracts/live.md`).
 			A natural material, plant, or ruin may also generate in the world: `reference/contracts/worldgen.md`.
 			A job site for its own villager profession, trades, loot, advancements, quests: `reference/contracts/progression.md`.
 			Shared traits other inventions react to, wireless channels, sensors, logic, observers, pulses, and timers:
@@ -279,12 +280,15 @@ final class GenerationContracts {
 			var rail = new DynamicBlockModelElement(7, 12, 0, 9, 15, 6, true, GeneratedContentApi.uniformFaces("wood"));
 			var low = new DynamicBlockModelElement(7, 6, 0, 9, 9, 6, true, GeneratedContentApi.uniformFaces("wood"));
 			builder.blockModel(new DynamicBlockModel(textures, "wood", GeneratedContentApi.uniformFaces("wood"), List.of(post)))
-			       .connections(DynamicBlockConnections.to("same", "tag:minecraft:fences", "solid").traits("wooden_fence")
-			               .arm(rail, low));
+			       .connections(DynamicBlockConnections.to("same", "tag:minecraft:fences", "trait:fence", "solid")
+			               .arm(rail, low))
+			       .component(DynamicTraits.COMPONENT, DynamicTraitSet.of("flammable", "organic")
+			               .coin("fence", DynamicTraitType.FLAG, "A fence or railing other fences join"));
 			```
 
-			Rules (`to(...)`, any match connects): `same` (this block), `trait:<id>` (a generated block declaring that trait
-			with `.traits(...)`, so your hedge joins another invention's hedge), `solid` (a sturdy neighbour face),
+			Rules (`to(...)`, any match connects): `same` (this block), `trait:<id>` (any neighbour with that shared trait,
+			see `reference/contracts/traits.md`: declared, implied, given at runtime, or a vanilla default, so `trait:fence`
+			joins another invention's fence and `trait:conductive` joins every metal block), `solid` (a sturdy neighbour face),
 			`tag:<namespace:path>` (vanilla block tags such as `minecraft:fences`, `minecraft:walls`, `minecraft:logs`),
 			`block:<namespace:path>`, and `energy`/`fluid`/`item`/`port` (a conduit or port of that medium facing this block; for
 			fluid/item also any vanilla tank or inventory). `.sides(DynamicConnectionSides.HORIZONTAL | ALL | VERTICAL)` picks the
@@ -393,7 +397,7 @@ final class GenerationContracts {
 			`context.state()` on workstations), saved and synced to every client. `withEase(name, seconds)` makes every
 			client glide to a new value (smoothstep) instead of snapping. `spin.<name>` is the running integral of
 			`state.<name>` over seconds, so `spin.speed * 360` turns one revolution per second at speed 1 and speeds up or
-			stops smoothly. Up to 8 states.
+			stops smoothly. Up to 16 states.
 
 			Limits: 32 bones, 128 cubes, 128 channels; the rest pose must stay over the reserved cells plus one block on each
 			side. `preview` adds the rig to `block.png` at rest, `block-moving.png` mid-animation, `block-motion.png` at four
@@ -951,6 +955,13 @@ final class GenerationContracts {
 			exempt) or `live.timeFor(entity, rate)` return a `TimeField`; rate 0 freezes, 0.5 halves, up to 10 speeds up.
 			It covers entities, block entities and random ticks (scheduled ticks only pause), skips players unless
 			`includePlayers(true)`, syncs to clients, and lasts until `close()`, the feature's disable, or the entity's end.
+
+			Content that is not a live feature (a block, entity, effect, or item with only ordinary callbacks) reaches the
+			same `Live` from any server-side callback with `Live.of(definition)` (or `Live.of("name")`): time fields,
+			`schedule`, `data()`/`markDirty()`, `onDisable`, `log`, and the helpers above, all ended when the content is
+			replaced or deleted. Keep what it returns (a `TimeField` per block position, closed when the block breaks)
+			instead of making a new one every tick. Registrations (`hook`, `onServerTick`, `command`, `onClientMessage`,
+			`onStackCreated`, `tooltip`, `client()`) throw there: implement `LiveFeature` and make them once in `enable`.
 
 			Other registrations: `live.onServerTick(server -> …)`, `live.schedule(ticks, task)`, `live.command(Commands.literal(…))`,
 			`live.onDisable(cleanup)`, `live.data()` + `live.markDirty()` for persistent world state, and on clients

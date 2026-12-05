@@ -11,7 +11,7 @@ class ExocortexNpcModelTest {
 	void conversationsAreEphemeralToolLessAndSandboxed() {
 		JsonObject create = ExocortexNpcModel.createCommand(NpcConfig.DEFAULTS, "Borin with Alex", "SYSTEM");
 		assertEquals("ephemeral", create.get("lifetime").getAsString());
-		assertEquals("claude-haiku-5-5", create.get("model").getAsString());
+		assertEquals("claude-sonnet-5-5", create.get("model").getAsString());
 		assertEquals("low", create.get("effort").getAsString());
 		assertEquals("none", create.getAsJsonObject("system").get("base").getAsString());
 		assertEquals("SYSTEM", create.getAsJsonObject("system").get("text").getAsString());

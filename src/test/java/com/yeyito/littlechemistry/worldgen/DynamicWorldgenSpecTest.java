@@ -42,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DynamicWorldgenSpecTest {
-	private static final DynamicTextureSpec ORE = texture("7D7D7DFF", "40C0E0FF");
+	static final DynamicTextureSpec ORE = texture("7D7D7DFF", "40C0E0FF");
 	private static final DynamicTextureSpec SPROUT = texture("00000000", "30A030FF");
 
 	@BeforeAll
@@ -145,9 +145,10 @@ class DynamicWorldgenSpecTest {
 		assertThrows(IllegalArgumentException.class, () -> block("rock", DynamicBlockShape.FULL_CUBE, ORE, ores));
 		assertThrows(IllegalArgumentException.class, () -> block("rock", DynamicBlockShape.SLAB, ORE,
 				DynamicWorldgenSpec.natural().withStructure(shrine()).withSlot(2)));
-		// Shapes drawn per frame get a tight patch budget.
+		// Other shapes are block entities: a lower cap at load; verify applies the model-aware budget (PlacedBlockCost).
 		assertThrows(IllegalArgumentException.class, () -> block("lamp", DynamicBlockShape.SLAB, ORE,
-				DynamicWorldgenSpec.natural().withPatch(DynamicPlantPatch.surface(1F, 8, 3))));
+				DynamicWorldgenSpec.natural().withPatch(DynamicPlantPatch.surface(1F, 32, 3))));
+		block("lamp", DynamicBlockShape.SLAB, ORE, DynamicWorldgenSpec.natural().withPatch(DynamicPlantPatch.surface(1F, 8, 3)));
 		assertEquals(NaturalPool.CUBE, NaturalSlots.pool(block("ok", DynamicBlockShape.FULL_CUBE, ORE, ores.withSlot(7))));
 	}
 

@@ -20,12 +20,10 @@ import java.util.Map;
 
 /**
  * {@code verify}'s checks of a natural-occurrence spec against the running game: every block, item, biome, tag,
- * dimension, and generated-content reference resolves, structure palettes parse, per-frame-drawn blocks stay within
- * budget, and a natural-form slot is free. Problems are reported together through {@link ValidationProblems}.
+ * dimension, and generated-content reference resolves, structure palettes parse, placed generated blocks stay within
+ * their budget ({@link PlacedBlockCost}), and a natural-form slot is free. Problems are reported together through {@link ValidationProblems}.
  */
 public final class WorldgenValidation {
-	/** Generated blocks drawn per frame (not natural forms) one structure may place. */
-	public static final int MAX_RENDERED_STRUCTURE_BLOCKS = 64;
 
 	private WorldgenValidation() {
 	}
@@ -43,20 +41,33 @@ public final class WorldgenValidation {
 			blocks(ore.replaces(), "Ore replaces");
 			biomes(ore.where(), "Ore vein");
 		}
+		String ownCost = type == DynamicContentType.BLOCK && generated.block() != null && ownPool == null
+				? PlacedBlockCost.expensive(generated) : null;
+		int ownElements = PlacedBlockCost.elements(generated.blockModel());
 		for (DynamicPlantPatch patch : spec.patches()) {
 			blocks(patch.on(), "Patch on");
 			biomes(patch.where(), "Patch");
+			if (type != DynamicContentType.BLOCK || generated.block() == null || ownPool != null) continue;
+			float limit = PlacedBlockCost.maxPatchBlocksPerChunk(ownCost, ownElements);
+			if (patch.blocksPerChunk() > limit) {
+				ValidationProblems.report(String.format(java.util.Locale.ROOT, "Patch adds %.1f blocks per chunk "
+						+ "(patchesPerChunk x tries); this block may add at most %.1f because %s. %s", patch.blocksPerChunk(),
+						limit, ownCost != null ? ownCost : "its static model has " + ownElements + " elements (a chunk's "
+								+ "patches may add " + PlacedBlockCost.MAX_BAKED_ELEMENTS_PER_CHUNK + " elements, at most "
+								+ (int) PlacedBlockCost.MAX_BAKED_BLOCKS_PER_CHUNK + " blocks)",
+						"Use shape full_cube or cross for dense patches"));
+			}
 		}
 		if (spec.growth() != null) blocks(spec.growth().soil(), "Growth soil");
 		for (DynamicStructureTemplate structure : spec.structures()) {
 			String subject = "Structure '" + structure.id() + "'";
 			biomes(structure.where(), subject);
-			Map<String, Boolean> rendered = new HashMap<>();
+			Map<String, Placed> rendered = new HashMap<>();
 			int containers = 0;
 			for (Map.Entry<String, String> entry : structure.palette().entrySet()) {
 				String reference = entry.getValue();
 				String what = subject + " palette '" + entry.getKey() + "'";
-				rendered.put(entry.getKey(), perFrame(reference, generated, type, ownPool, byName, what));
+				rendered.put(entry.getKey(), placed(reference, generated, type, ownPool, byName, what));
 				BlockState state = vanilla(reference, what);
 				if (state != null && state.hasBlockEntity()
 						&& net.minecraft.world.Container.class.isAssignableFrom(blockEntityClass(state))) {
@@ -64,16 +75,26 @@ public final class WorldgenValidation {
 				}
 			}
 			if (structure.foundation() != null) {
-				perFrame(structure.foundation(), generated, type, ownPool, byName, subject + " foundation");
+				placed(structure.foundation(), generated, type, ownPool, byName, subject + " foundation");
 				vanilla(structure.foundation(), subject + " foundation");
 			}
 			int drawn = 0;
-			for (Map.Entry<String, Boolean> entry : rendered.entrySet()) {
-				if (entry.getValue()) drawn += structure.count(entry.getKey().charAt(0));
+			int placed = 0;
+			for (Map.Entry<String, Placed> entry : rendered.entrySet()) {
+				int count = structure.count(entry.getKey().charAt(0));
+				if (entry.getValue() == Placed.PER_FRAME) drawn += count;
+				if (entry.getValue() != Placed.NONE) placed += count;
 			}
-			if (drawn > MAX_RENDERED_STRUCTURE_BLOCKS) {
-				ValidationProblems.report(subject + " places " + drawn + " generated blocks drawn per frame (limit "
-						+ MAX_RENDERED_STRUCTURE_BLOCKS + "); use full_cube/cross blocks with natural rules, or vanilla blocks");
+			if (drawn > PlacedBlockCost.MAX_PER_FRAME_STRUCTURE_BLOCKS) {
+				ValidationProblems.report(subject + " places " + drawn + " generated blocks that are drawn every frame or "
+						+ "tick (rigs, glow layers, visible tanks, overhanging models, blockTick behaviors; limit "
+						+ PlacedBlockCost.MAX_PER_FRAME_STRUCTURE_BLOCKS + "); use static blocks, full_cube/cross blocks "
+						+ "with natural rules, or vanilla blocks");
+			}
+			if (placed > PlacedBlockCost.MAX_STRUCTURE_BLOCKS) {
+				ValidationProblems.report(subject + " places " + placed + " generated block entities (limit "
+						+ PlacedBlockCost.MAX_STRUCTURE_BLOCKS + "); use full_cube/cross blocks with natural rules, or "
+						+ "vanilla blocks");
 			}
 			if (containers > DynamicStructureTemplate.MAX_CONTAINERS) {
 				ValidationProblems.report(subject + " has " + containers + " containers; at most "
@@ -93,36 +114,41 @@ public final class WorldgenValidation {
 		}
 	}
 
-	/** Whether a palette entry is a generated block drawn per frame; reports references that cannot be placed. */
-	private static boolean perFrame(String reference, GeneratedContentSpec generated, DynamicContentType type,
+	/** How a palette entry is placed: not a generated block entity, a static one, or one drawn/ticked every frame. */
+	enum Placed { NONE, STATIC, PER_FRAME }
+
+	/** What a palette entry costs once placed; reports references that cannot be placed. */
+	private static Placed placed(String reference, GeneratedContentSpec generated, DynamicContentType type,
 			@Nullable NaturalPool ownPool, Map<String, DynamicContentDefinition> byName, String what) {
 		if (reference.equals("self")) {
-			if (type != DynamicContentType.BLOCK || generated.block() == null) return false; // Reported by the spec itself.
+			if (type != DynamicContentType.BLOCK || generated.block() == null) return Placed.NONE; // Reported by the spec.
 			if (generated.block().assembly() != null) {
 				ValidationProblems.report(what + ": a multi-block assembly cannot be placed by a structure");
-				return false;
+				return Placed.NONE;
 			}
 			boolean natural = ownPool != null && generated.worldgen().needsSlot(type, generated.block(),
 					generated.workstation() != null || generated.storage() != null);
-			return !natural;
+			if (natural) return Placed.NONE;
+			return PlacedBlockCost.expensive(generated) != null ? Placed.PER_FRAME : Placed.STATIC;
 		}
 		if (reference.startsWith("content:")) {
 			DynamicContentDefinition target = byName.get(reference.substring("content:".length()));
 			if (target == null) {
 				ValidationProblems.report(what + ": no generated content named " + reference.substring("content:".length()));
-				return false;
+				return Placed.NONE;
 			}
 			if (target.type() != DynamicContentType.BLOCK || target.block() == null) {
 				ValidationProblems.report(what + ": " + reference + " is not a block");
-				return false;
+				return Placed.NONE;
 			}
 			if (target.block().assembly() != null) {
 				ValidationProblems.report(what + ": " + reference + " is a multi-block assembly");
-				return false;
+				return Placed.NONE;
 			}
-			return NaturalSlots.pool(target) == null;
+			if (NaturalSlots.pool(target) != null) return Placed.NONE;
+			return PlacedBlockCost.expensive(target) != null ? Placed.PER_FRAME : Placed.STATIC;
 		}
-		return false;
+		return Placed.NONE;
 	}
 
 	private static @Nullable BlockState vanilla(String reference, String what) {

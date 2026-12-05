@@ -168,6 +168,34 @@ public final class LiveRuntime {
 		}
 	}
 
+	/**
+	 * The server-side {@link Live} of generated content {@code name} for use from any of its callbacks: its enabled
+	 * live feature's context, or (for content that is not a live feature) a facilities-only context created on first
+	 * use and disabled with everything it made when the content's behavior is replaced or deleted.
+	 */
+	public static Live forContent(String name) {
+		if (name == null || name.isEmpty()) throw new IllegalArgumentException("Live.of needs a content name");
+		if (server == null) throw new IllegalStateException("Live.of(...) is server-side; this process runs no server");
+		// Looked up before taking this class's lock: the registry calls reconcile while holding its own.
+		DynamicBehavior behavior = com.yeyito.littlechemistry.behavior.DynamicBehaviorRegistry.behavior(name);
+		return forContent(name, behavior);
+	}
+
+	static synchronized Live forContent(String name, DynamicBehavior behavior) {
+		Active active = ACTIVE.get(name);
+		if (active != null && active.side == Side.SERVER) {
+			if (active.failed) throw new IllegalStateException("Live feature " + name + " is off after failures");
+			return active.context;
+		}
+		if (behavior == null) throw new IllegalArgumentException("No loaded generated behavior named " + name);
+		if (behavior instanceof LiveFeature) {
+			throw new IllegalStateException("Live feature " + name + " is not enabled yet");
+		}
+		LiveFeatureContext context = new LiveFeatureContext(name, false, true);
+		ACTIVE.put(name, new Active(Side.SERVER, behavior, context, false));
+		return context;
+	}
+
 	public static synchronized LiveFeatureContext context(String name) {
 		Active active = ACTIVE.get(name);
 		return active == null || active.failed ? null : active.context;
@@ -352,6 +380,7 @@ public final class LiveRuntime {
 	public static synchronized Map<String, String> status() {
 		Map<String, String> status = new HashMap<>();
 		ACTIVE.forEach((name, active) -> status.put(name, active.failed ? "failed"
+				: active.context.ambient() ? "callbacks only, " + active.side.name().toLowerCase()
 				: active.context.hookCount() + " hooks, " + active.side.name().toLowerCase()));
 		return status;
 	}

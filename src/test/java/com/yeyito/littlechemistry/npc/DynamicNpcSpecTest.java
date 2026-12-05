@@ -38,7 +38,7 @@ class DynamicNpcSpecTest {
 
 	static DynamicNpcSpec blacksmith() {
 		return DynamicNpcSpec.of("Borin Ashbeard", "grumpy dwarf blacksmith", "Hmph. What d'ye want?")
-				.withPersonality("Gruff and proud.").withSpeakingStyle("Short, dwarvish.")
+				.withReturningGreeting("Back again? The forge is hot.").withPersonality("Gruff and proud.").withSpeakingStyle("Short, dwarvish.")
 				.withKnowledge("Knows ores.").withGoals("Wants coal.").withWorldKnowledge(true).withFollow(true)
 				.withTrade(DynamicNpcTrade.of("sword", "minecraft:iron_ingot", 3, "minecraft:iron_sword", 1).withLimit(2))
 				.withTrade(DynamicNpcTrade.of("coal", "coal", 8, "minecraft:bread", 2).alsoGives("minecraft:apple", 1))
@@ -69,6 +69,17 @@ class DynamicNpcSpecTest {
 		assertThrows(IllegalArgumentException.class, () -> DynamicNpcStack.of("not an id!", 1));
 		assertThrows(IllegalArgumentException.class, () -> DynamicNpcGift.of("minecraft:bread", 4, 2));
 		assertThrows(IllegalArgumentException.class, () -> blacksmith().withGift(DynamicNpcGift.of("bread", 1, 1)));
+	}
+
+	@Test
+	void returningPlayersGetTheWelcomeBackLine() {
+		assertEquals("Back again? The forge is hot.", blacksmith().greetingFor(true));
+		assertEquals("Hmph. What d'ye want?", blacksmith().greetingFor(false));
+		DynamicNpcSpec plain = DynamicNpcSpec.of("A", "b", "Hello.");
+		assertEquals("Hello.", plain.greetingFor(true));
+		assertTrue(DynamicNpcJson.encode(plain).get("returningGreeting") == null);
+		assertThrows(IllegalArgumentException.class, () -> plain
+				.withReturningGreeting("x".repeat(DynamicNpcSpec.MAX_GREETING + 1)));
 	}
 
 	@Test
