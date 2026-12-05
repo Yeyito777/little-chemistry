@@ -31,6 +31,7 @@ public record DynamicContentDefinition(
 		DynamicStorageSpec storage,
 		DynamicArmorGeometry armorGeometry,
 		DynamicFluidSpec fluid,
+		DynamicItemComponents components,
 		com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx
 ) {
 	/** Compatibility constructor for definitions persisted before screen effects and carried light. */
@@ -41,10 +42,26 @@ public record DynamicContentDefinition(
 			String behaviorSource, DynamicBlockModel blockModel, List<DynamicParticleDefinition> customParticles,
 			DynamicWorkstationSpec workstation, DynamicEntityProperties entity, DynamicEntityModel entityModel,
 			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry,
+			DynamicFluidSpec fluid, DynamicItemComponents components) {
+		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
+				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, null);
+	}
+
+	/** Compatibility constructor for definitions persisted before native item components. */
+	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
+			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
+			String armorDisplayTextureHash, DynamicArmorDisplayTextureSpec armorDisplayTexture,
+			DynamicBlockProperties block, DynamicItemProperties item, DynamicArmorProperties armor,
+			String behaviorSource, DynamicBlockModel blockModel, List<DynamicParticleDefinition> customParticles,
+			DynamicWorkstationSpec workstation, DynamicEntityProperties entity, DynamicEntityModel entityModel,
+			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry,
 			DynamicFluidSpec fluid) {
 		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
-				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, null);
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				DynamicItemComponents.NONE, null);
 	}
 
 	/** Compatibility constructor for definitions persisted before generated fluids. */
@@ -190,6 +207,7 @@ public record DynamicContentDefinition(
 		displayName = DynamicDisplayName.normalize(displayName);
 		description = normalizeDescription(description);
 		itemVisuals = itemVisuals == null ? DynamicItemVisuals.NONE : itemVisuals;
+		components = components == null ? DynamicItemComponents.NONE : components;
 		fx = fx == null ? com.yeyito.littlechemistry.screenfx.DynamicFxSpec.NONE : fx;
 		fx.validateFor(type, fluid != null);
 		if (rarityTier == null) throw new IllegalArgumentException("Dynamic content rarity is required");
@@ -314,7 +332,8 @@ public record DynamicContentDefinition(
 	public DynamicContentDefinition withBehaviorSource(String source) {
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, source, blockModel,
-				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, fx);
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, components,
+				fx);
 	}
 
 	/** The same content with its fluid bound to a carrier slot. */
@@ -323,7 +342,7 @@ public record DynamicContentDefinition(
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry,
-				fluid.withSlot(slot), fx);
+				fluid.withSlot(slot), components, fx);
 	}
 
 	/** A fluid's carrier is its bucket: an ordinary regular-held item that stacks to one. */

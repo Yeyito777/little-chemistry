@@ -66,7 +66,7 @@ class DynamicFxSpecTest {
 		return new DynamicContentDefinition(type, name, "Thing", "A thing.", DynamicRarity.COMMON, 0L, "0".repeat(64),
 				icon(), null, null, null, DynamicItemProperties.ordinary(1, Rarity.COMMON, false, 0, 0), null,
 				DynamicBehaviorSource.completeLegacySource(null), null, List.of(), null, null, null,
-				DynamicItemVisuals.NONE, null, null, null, fx);
+				DynamicItemVisuals.NONE, null, null, null, null, fx);
 	}
 
 	@Test

@@ -175,6 +175,12 @@ public final class DynamicArmorModels {
 		VANILLA_SHAPED.clear();
 	}
 
+	/** The item's worn 64x32 sheet hash, or null for anything that is not generated armor. */
+	public static String sheetHash(ItemStack stack) {
+		DynamicContentDefinition definition = DynamicContentObjects.definition(stack);
+		return definition == null || definition.armor() == null ? null : definition.effectiveArmorDisplayTextureHash();
+	}
+
 	/** True when the item's authored rig samples its own skin rather than the 64x32 equipped sheet. */
 	public static String skinHash(ItemStack stack) {
 		DynamicContentDefinition definition = DynamicContentObjects.definition(stack);
