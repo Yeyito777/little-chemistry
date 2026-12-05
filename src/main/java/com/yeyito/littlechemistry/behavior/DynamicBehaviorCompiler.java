@@ -22,7 +22,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.CodeSource;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -282,12 +281,13 @@ public final class DynamicBehaviorCompiler {
 	private static String compilationFailure(List<Diagnostic<? extends JavaFileObject>> diagnostics,
 			StringWriter compilerOutput) {
 		StringBuilder message = new StringBuilder("Java compilation failed");
-		diagnostics.stream()
-				// Errors first: a warning listed first sent models chasing unused-variable noise.
-				.sorted(Comparator.comparingInt((Diagnostic<?> diagnostic) ->
-								diagnostic.getKind() == Diagnostic.Kind.ERROR ? 0 : 1)
-						.thenComparingLong(Diagnostic::getLineNumber)
-						.thenComparingLong(Diagnostic::getColumnNumber))
+		// Only errors when there are any: warnings sent models chasing unused-variable noise and crowded out errors.
+		boolean errors = diagnostics.stream().anyMatch(diagnostic -> diagnostic.getKind() == Diagnostic.Kind.ERROR);
+		List<Diagnostic<? extends JavaFileObject>> shown = diagnostics.stream()
+				.filter(diagnostic -> !errors || diagnostic.getKind() == Diagnostic.Kind.ERROR)
+				.toList();
+		if (shown.size() > 20) message.append(" (first 20 of ").append(shown.size()).append(")");
+		shown.stream()
 				.limit(20)
 				.forEach(diagnostic -> {
 					message.append(System.lineSeparator());
