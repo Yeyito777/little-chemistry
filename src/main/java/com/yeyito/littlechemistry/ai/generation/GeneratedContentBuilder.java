@@ -45,6 +45,7 @@ public final class GeneratedContentBuilder {
 	private com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities;
 	private net.minecraft.core.component.DataComponentPatch.Builder components;
 	private com.yeyito.littlechemistry.content.DynamicPlayerForm playerForm;
+	private com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen;
 
 	private GeneratedContentBuilder() {
 	}
@@ -131,6 +132,9 @@ public final class GeneratedContentBuilder {
 		return this;
 	}
 
+	/** Makes it occur in the world on its own: ores, patches, growth, structures, spawns (see the worldgen contract). */
+	public GeneratedContentBuilder worldgen(com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec value) { worldgen = value; return this; }
+
 	public GeneratedContentSpec build(String behaviorSource) {
 		DynamicItemVisuals visuals = heldModel == null ? itemVisuals : itemVisuals.withHeldModel(heldModel);
 		return new GeneratedContentSpec(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel,
@@ -139,6 +143,6 @@ public final class GeneratedContentBuilder {
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
 								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
 				alchemy, sounds, playerForm,
-				abilities, enchantment);
+				abilities, enchantment, worldgen);
 	}
 }

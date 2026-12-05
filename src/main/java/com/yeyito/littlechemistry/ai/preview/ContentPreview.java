@@ -154,6 +154,7 @@ public final class ContentPreview {
 					+ "meters at 15% with unaffordable abilities tinted red. Sample values; the text font is approximate"));
 		}
 		if (content.enchantment() != null) sheets.addAll(EnchantmentPreview.write(content, directory));
+		sheets.addAll(WorldgenPreview.write(content, directory));
 		if (!content.customParticles().isEmpty()) {
 			particles(content.customParticles()).writePng(directory.resolve("particles.png"));
 			sheets.add(new Sheet("particles.png", "custom particle frames enlarged"));

@@ -540,6 +540,9 @@ final class WorkspaceGenerationVerifier {
 		if (generated.storage() != null && generated.block() != null && !rigShowsOpening(generated.blockModel())) {
 			requireVisualVariant(generated.blockModel(), "open", "Generated storage blocks");
 		}
+		DynamicContentManager worldgenCatalog = DynamicContentManager.active();
+		com.yeyito.littlechemistry.worldgen.WorldgenValidation.validate(generated, selection.type(),
+				worldgenCatalog == null ? List.of() : worldgenCatalog.definitions());
 		if (generated.fluid() != null) validateFluid(generated, selection, behaviorSource);
 		else if (usesFluidCallbacks(behaviorSource)) {
 			throw new IllegalArgumentException("Fluid callbacks apply only to a bucket with a DynamicFluidSpec");

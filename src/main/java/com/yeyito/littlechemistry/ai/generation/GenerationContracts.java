@@ -55,6 +55,7 @@ final class GenerationContracts {
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
 			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts; so are `sounds.md`,
 			`players.md` (player bodies), and `abilities.md`.
+			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning.
 			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
 			`live.md` is the contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
@@ -178,6 +179,7 @@ final class GenerationContracts {
 			scaffold for bodies inside it, so give it a non-full collision. Blocks with a non-full collision placed in water stay
 			waterlogged like stairs or chests. `BlockTickBehavior.blockTick` runs every server tick
 			per placed block, like a hopper or furnace (return early when idle); scheduled and random ticks remain for slower work.
+			A natural material, plant, or ruin may also generate in the world: `reference/contracts/worldgen.md`.
 			""");
 
 	private static final Contract BLOCK_RIG = new Contract("reference/contracts/block-rig.md", """
@@ -330,6 +332,8 @@ final class GenerationContracts {
 			    jet.state().setDouble("prop", (jet.state().getDouble("prop", 0) + jet.throttle() * 50) % 360);
 			}
 			```
+
+			A creature that belongs in the wild may spawn naturally or come with a lair: `reference/contracts/worldgen.md`.
 			""");
 
 	private static final Contract WORKSTATION = new Contract("reference/contracts/workstation.md", """
@@ -939,6 +943,7 @@ final class GenerationContracts {
 				SOUNDS,
 				PLAYERS,
 				ABILITIES,
+				WorldgenContract.document(),
 				LIVE,
 				REJECTION);
 	}

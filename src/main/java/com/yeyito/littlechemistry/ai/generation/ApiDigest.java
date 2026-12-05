@@ -38,7 +38,7 @@ final class ApiDigest {
 			"DynamicEntityModel", "DynamicArmorProperties", "DynamicArmorDisplayTextureSpec", "DynamicArmorGeometry",
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
 			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe", "DynamicPlayerForm",
-			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec");
+			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec");
 
 	private ApiDigest() {
 	}
@@ -119,6 +119,12 @@ final class ApiDigest {
 		return CACHE.computeIfAbsent("live", ignored -> digest("Live API signatures", List.of(
 				"com.yeyito.littlechemistry.live.Live", "com.yeyito.littlechemistry.live.Hook",
 				"com.yeyito.littlechemistry.live.HookCall", "com.yeyito.littlechemistry.live.client.ClientLive")));
+	}
+
+	/** The natural-occurrence API, appended to worldgen.md. */
+	static String worldgen() {
+		return CACHE.computeIfAbsent("worldgen", ignored -> digest("Worldgen API signatures", List.of(
+				"com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec")));
 	}
 
 	/** The abilities/meters/HUD API, appended to abilities.md. */

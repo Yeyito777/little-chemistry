@@ -51,7 +51,8 @@
     "DynamicBlockStepSoundMixin",
     "GeneratedEnchantmentMixin",
     "TomeEnchantmentComponentMixin",
-    "ItemEnchantmentsTooltipMixin"
+    "ItemEnchantmentsTooltipMixin",
+    "NaturalBlockLightMixin"
   ],
   "client": [
     "AnvilScreenMixin",

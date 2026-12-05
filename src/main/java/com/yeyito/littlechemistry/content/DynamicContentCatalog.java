@@ -37,6 +37,7 @@ public final class DynamicContentCatalog {
 		com.yeyito.littlechemistry.fluid.DynamicFluids.rebind(ordered);
 		com.yeyito.littlechemistry.effect.DynamicEffects.rebind(ordered);
 		com.yeyito.littlechemistry.enchantment.DynamicEnchantments.rebind(ordered);
+		com.yeyito.littlechemistry.worldgen.NaturalWorldgen.rebind(ordered);
 	}
 
 	public static DynamicContentDefinition find(String name) {
@@ -53,6 +54,7 @@ public final class DynamicContentCatalog {
 		com.yeyito.littlechemistry.fluid.DynamicFluids.rebind(java.util.List.of());
 		com.yeyito.littlechemistry.effect.DynamicEffects.rebind(java.util.List.of());
 		com.yeyito.littlechemistry.enchantment.DynamicEnchantments.rebind(java.util.List.of());
+		com.yeyito.littlechemistry.worldgen.NaturalWorldgen.clear();
 	}
 
 	private record Snapshot(List<DynamicContentDefinition> definitions,

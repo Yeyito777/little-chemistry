@@ -343,6 +343,20 @@ The server first synchronizes lightweight definitions, deflated for clients that
 
 Minecraft's built-in item, block, and entity registries remain immutable after bootstrap. Little Chemistry registers only a small fixed set of carrier items, one carrier block, four movement/disposition carrier entity types, one generic particle type, 64 fluid carriers, and 128 enchantment carriers as engine infrastructure; arbitrary logical content is created in the server-owned virtual registry at runtime.
 
+## Natural generation
+
+A generated block or entity may also occur in the world on its own (`DynamicWorldgenSpec`, contract
+`reference/contracts/worldgen.md`): ore veins, scattered patches, plants that grow through stages (random ticks and bone
+meal; a sapling may grow into a structure), small palette-and-layers structures with loot, and natural mob spawning, each
+with dimension and biome filters. Five fixed features in every biome (`little_chemistry:invented_*`) read a live index
+rebuilt on every catalog change, so an invention appears in chunks generated after it is committed, with no data pack
+reload; terrain generated before is untouched, and a deleted invention simply stops. Full-cube and cross blocks generate
+as real chunk-meshed blocks from two pools of 48 pre-registered natural blocks (`natural_cube_<n>`, `natural_plant_<n>`)
+whose atlas sprites the client rewrites at runtime, so thousands cost nothing per frame; when their invention is deleted
+they turn back into the stone (or air) they replaced as their chunks load. Other shapes are budgeted at 3 blocks per chunk.
+`/littlechemistry worldgen stats [reset]` prints what was placed and the microseconds each phase costs per chunk,
+`worldgen where` lists recent structures, and `worldgen count <radius>` counts natural blocks in loaded chunks.
+
 ## Requirements
 
 - Minecraft 26.3
