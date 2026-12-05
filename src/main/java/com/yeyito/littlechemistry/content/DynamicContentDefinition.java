@@ -241,6 +241,7 @@ public record DynamicContentDefinition(
 				if (blockModel != null) {
 					blockModel.validateFor(block.shape());
 					if (block.assembly() != null) block.assembly().validateTextures(blockModel);
+					if (blockModel.rig() != null) blockModel.rig().validateFor(block);
 					DynamicBlockTexture primary = blockModel.particleTextureAsset();
 					if (!primary.hash().equals(textureHash) || !primary.texture().equals(texture)) {
 						throw new IllegalArgumentException("Block primary texture must match its model particle texture");

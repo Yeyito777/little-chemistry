@@ -68,7 +68,28 @@ public final class ContentPreview {
 			var assembly = content.block().assembly() == null ? null : content.block().assembly().initialVariant();
 			PreviewRenderer.sheet(ContentPreviewMeshes.block(content.block().shape(), content.blockModel(), assembly, null),
 					PreviewRenderer.BLOCK_VIEWS, VIEW_CELL, 2).writePng(directory.resolve("block.png"));
-			sheets.add(new Sheet("block.png", "placed block from four angles"));
+			sheets.add(new Sheet("block.png", "placed block from four angles"
+					+ (content.blockModel().rig() != null ? " (moving parts at rest)" : "")));
+			var rig = content.blockModel().rig();
+			if (rig != null && !rig.rig().animations().isEmpty()) {
+				PreviewRenderer.sheet(ContentPreviewMeshes.block(content.block().shape(), content.blockModel(), assembly,
+						null, ContentPreviewMeshes.blockMovingSources(rig, 0.6)), PreviewRenderer.BLOCK_VIEWS, VIEW_CELL, 2)
+						.writePng(directory.resolve("block-moving.png"));
+				sheets.add(new Sheet("block-moving.png", "the same views with the rig mid-animation: "
+						+ ContentPreviewMeshes.BLOCK_MOVING_POSE));
+				List<PreviewRenderer.View> views = new ArrayList<>();
+				List<PreviewImage> frames = new ArrayList<>();
+				for (double time : new double[] {0, 0.25, 0.5, 0.75}) {
+					PreviewRenderer.View view = new PreviewRenderer.View("time " + time + " s", 45, 30);
+					views.add(view);
+					frames.add(PreviewRenderer.sheet(ContentPreviewMeshes.block(content.block().shape(),
+							content.blockModel(), assembly, null, ContentPreviewMeshes.blockMovingSources(rig, time)),
+							List.of(view), VIEW_CELL, 1));
+				}
+				PreviewImage.grid(frames, 4).writePng(directory.resolve("block-motion.png"));
+				sheets.add(new Sheet("block-motion.png", "north+east view at time 0, 0.25, 0.5 and 0.75 s with the other "
+						+ "sources as in block-moving.png (spin.* equals time), to check direction and speed"));
+			}
 			List<String> variants = variants(content.blockModel());
 			if (!variants.isEmpty() || content.block().assembly() != null
 					&& content.block().assembly().variants().size() > 1) {
@@ -144,7 +165,9 @@ public final class ContentPreview {
 	/** Block items render their block model in slots, at Minecraft's GUI angle and 0.625 scale. */
 	private static PreviewImage blockItem(GeneratedContentSpec content) {
 		var assembly = content.block().assembly() == null ? null : content.block().assembly().initialVariant();
-		PreviewMesh mesh = ContentPreviewMeshes.block(content.block().shape(), content.blockModel(), assembly, null);
+		PreviewMesh mesh = content.blockModel().rig() == null
+				? ContentPreviewMeshes.block(content.block().shape(), content.blockModel(), assembly, null)
+				: ContentPreviewMeshes.blockItem(content.block().shape(), content.blockModel(), assembly);
 		PreviewRenderer.View view = PreviewRenderer.BLOCK_GUI_VIEW;
 		float[][] camera = PreviewRenderer.camera(view);
 		float centerX = 8 * (camera[0][0] + camera[0][1] + camera[0][2]);

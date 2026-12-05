@@ -26,7 +26,7 @@ import java.util.UUID;
 
 public final class DynamicContentJson {
 	/** Formats 20 and 21 belonged to an abandoned development schema and must be restored from a format-19 backup. */
-	public static final int CURRENT_FORMAT = 29;
+	public static final int CURRENT_FORMAT = 30;
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Gson COMPACT_GSON = new GsonBuilder().create();
 
@@ -634,7 +634,42 @@ public final class DynamicContentJson {
 		JsonArray elements = new JsonArray();
 		for (DynamicBlockModelElement element : model.elements()) elements.add(encodeBlockModelElement(element));
 		encoded.add("elements", elements);
+		if (model.rig() != null) encoded.add("rig", encodeBlockRig(model.rig()));
 		return encoded;
+	}
+
+	/** Format 30: the rig, its skin's texture ID, eased states and glowing bones; the skin's pixels are a model texture. */
+	private static JsonObject encodeBlockRig(DynamicBlockRig rig) {
+		JsonObject encoded = new JsonObject();
+		encoded.add("rig", DynamicRigJson.encode(rig.rig()));
+		encoded.addProperty("skin", rig.skin().id());
+		if (!rig.ease().isEmpty()) {
+			JsonObject ease = new JsonObject();
+			rig.ease().forEach(ease::addProperty);
+			encoded.add("ease", ease);
+		}
+		if (!rig.glowingBones().isEmpty()) {
+			JsonArray glowing = new JsonArray();
+			rig.glowingBones().forEach(glowing::add);
+			encoded.add("glowingBones", glowing);
+		}
+		return encoded;
+	}
+
+	private static DynamicBlockRig decodeBlockRig(JsonObject encoded, List<DynamicBlockTexture> textures) {
+		String skinId = encoded.get("skin").getAsString();
+		DynamicBlockTexture skin = null;
+		for (DynamicBlockTexture texture : textures) if (texture.id().equals(skinId)) skin = texture;
+		if (skin == null) throw new IllegalArgumentException("Block rig skin '" + skinId + "' is not a model texture");
+		java.util.Map<String, Float> ease = new java.util.LinkedHashMap<>();
+		if (encoded.has("ease")) {
+			for (var entry : encoded.getAsJsonObject("ease").entrySet()) ease.put(entry.getKey(), entry.getValue().getAsFloat());
+		}
+		List<String> glowing = new ArrayList<>();
+		if (encoded.has("glowingBones")) {
+			for (JsonElement element : encoded.getAsJsonArray("glowingBones")) glowing.add(element.getAsString());
+		}
+		return new DynamicBlockRig(DynamicRigJson.decode(encoded.getAsJsonObject("rig")), skin, ease, glowing);
 	}
 
 	private static JsonObject encodeBlockModelElement(DynamicBlockModelElement element) {
@@ -721,8 +756,9 @@ public final class DynamicContentJson {
 		for (JsonElement element : encoded.getAsJsonArray("elements")) {
 			elements.add(decodeBlockModelElement(element.getAsJsonObject()));
 		}
+		DynamicBlockRig rig = encoded.has("rig") ? decodeBlockRig(encoded.getAsJsonObject("rig"), textures) : null;
 		return new DynamicBlockModel(textures, encoded.get("particleTexture").getAsString(),
-				decodeBlockFaces(encoded.getAsJsonObject("faces")), elements);
+				decodeBlockFaces(encoded.getAsJsonObject("faces")), elements, rig);
 	}
 
 	private static DynamicBlockModelElement decodeBlockModelElement(JsonObject encoded) {

@@ -21,4 +21,11 @@ public final class DynamicBlockRenderState extends BlockEntityRenderState {
 	boolean fenceSouth;
 	boolean fenceWest;
 	final int[] faceLightCoords = new int[Direction.values().length];
+	/** Set when this cell draws its block's (or assembly's) moving parts this frame. */
+	DynamicBlockRigs.Model rig;
+	float[] rigPose;
+	/** This cell's north-authored offset from the assembly root that anchors the rig. */
+	int rigOffsetX;
+	int rigOffsetY;
+	int rigOffsetZ;
 }

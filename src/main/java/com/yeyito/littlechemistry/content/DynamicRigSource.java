@@ -52,7 +52,17 @@ public enum DynamicRigSource {
 	/** Held item: 1 in a hand (first or third person), 0 on the ground, in a frame, on a head, or in the GUI. */
 	IN_HAND,
 	/** Held item: 1 in the local player's first-person view. */
-	FIRST_PERSON;
+	FIRST_PERSON,
+	/** Placed block: 1 while it receives redstone power. */
+	POWERED,
+	/** Placed block: strongest redstone signal it receives, 0..15. */
+	SIGNAL,
+	/** Placed block: blocks from its centre to the nearest player (64 when none is that close). */
+	PLAYER_DISTANCE,
+	/** Placed block: a fixed 0..1 value from its position, to desynchronize identical blocks. */
+	SEED,
+	/** Placed block: 1 while its visual state is {@code open} (a storage block someone is viewing). */
+	OPENED;
 
 	public static final int COUNT = values().length;
 	public static final Set<DynamicRigSource> ENTITY = EnumSet.range(TIME, HEAD_PITCH);
@@ -62,7 +72,17 @@ public enum DynamicRigSource {
 	/** What a held item's model can see from its holder and display context. */
 	public static final Set<DynamicRigSource> ITEM = EnumSet.of(TIME, SPEED, VERTICAL_SPEED, ON_GROUND, IN_WATER, ATTACK,
 			SNEAKING, USING, USE_TIME, PULL, CHARGED, DAY_TIME, IN_HAND, FIRST_PERSON);
+	/** What a placed block's rig can see; block rigs also read {@code spin.<state>}, see {@link #integrates}. */
+	public static final Set<DynamicRigSource> BLOCK = EnumSet.of(TIME, DAY_TIME, POWERED, SIGNAL, PLAYER_DISTANCE, SEED,
+			OPENED);
 	public static final String STATE_PREFIX = "state.";
+	/** {@code spin.<state>}: running integral of the (eased) state over seconds, so speed changes never jump. */
+	public static final String SPIN_PREFIX = "spin.";
+
+	/** Block rigs, the only source sets with {@link #POWERED}, additionally expose {@code spin.<state>} slots. */
+	public static boolean integrates(Set<DynamicRigSource> allowed) {
+		return allowed.contains(POWERED);
+	}
 
 	public String serializedName() {
 		return name().toLowerCase(Locale.ROOT);
