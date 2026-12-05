@@ -166,6 +166,9 @@ final class WorkspaceGenerationVerifier {
 				});
 				problems.addAll(checked.problems());
 				if (checked.failure() != null) problems.add(safeMessage(checked.failure()));
+				for (String problem : definitionProblems(chosen, content)) {
+					if (!problems.contains(problem)) problems.add(problem);
+				}
 				if (compiledBehavior != null && checked.failure() == null) {
 					try {
 						validateLiveFeature(identifier, compiledBehavior);
@@ -187,6 +190,25 @@ final class WorkspaceGenerationVerifier {
 			workspace.deleteSnapshot(snapshot);
 			throw failure;
 		}
+	}
+
+	/**
+	 * Builds the definition exactly as the server-thread commit will (same constructor, catalog room for carrier slots,
+	 * drop targets, texture hashes) against the current catalog, so a spec that passes {@code verify} also commits.
+	 */
+	static List<String> definitionProblems(DynamicContentType type, DynamicArmorSlot armorSlot, String displayName,
+			GeneratedContentSpec generated) {
+		var built = com.yeyito.littlechemistry.content.ValidationProblems.collect(() ->
+				com.yeyito.littlechemistry.content.GeneratedDefinitions.check(type,
+						com.yeyito.littlechemistry.content.GeneratedDefinitions.armorSlot(armorSlot, generated),
+						displayName, generated, DynamicContentCatalog.definitions()));
+		List<String> problems = new java.util.ArrayList<>(built.problems());
+		if (built.failure() != null) problems.add(safeMessage(built.failure()));
+		return problems;
+	}
+
+	private static List<String> definitionProblems(Selection selection, GeneratedContentSpec generated) {
+		return definitionProblems(selection.type(), selection.armorSlot(), selection.displayName(), generated);
 	}
 
 	/**
@@ -478,6 +500,7 @@ final class WorkspaceGenerationVerifier {
 			case ENTITY -> generated.entity() != null;
 		};
 		if (!typeMatches) throw new IllegalArgumentException("Factory property kind does not match the requested result");
+		com.yeyito.littlechemistry.screenfx.ScreenFxVerification.validate(generated.fx(), behaviorSource);
 		validateWorkstationKind(selection.resultKind(), generated.workstation() != null);
 		validateSelectedCapability(selection, generated);
 		if (generated.description().isBlank()) {

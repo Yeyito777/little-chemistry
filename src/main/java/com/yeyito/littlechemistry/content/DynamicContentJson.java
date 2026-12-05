@@ -109,6 +109,9 @@ public final class DynamicContentJson {
 			entry.add("worldgen", com.yeyito.littlechemistry.worldgen.DynamicWorldgenJson.encode(definition.worldgen()));
 		}
 		if (!definition.renderFx().isEmpty()) entry.add("renderFx", DynamicRenderFxJson.encode(definition.renderFx()));
+		if (!definition.fx().isEmpty()) {
+			entry.add("fx", com.yeyito.littlechemistry.screenfx.DynamicFxJson.encode(definition.fx()));
+		}
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -263,6 +266,8 @@ public final class DynamicContentJson {
 				? DynamicEnchantmentJson.decode(entry.getAsJsonObject("enchantment")) : null;
 		DynamicRenderFx renderFx = format >= 30 && entry.has("renderFx")
 				? DynamicRenderFxJson.decode(entry.getAsJsonObject("renderFx")) : null;
+		com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx = format >= 30 && entry.has("fx")
+				? com.yeyito.littlechemistry.screenfx.DynamicFxJson.decode(entry.getAsJsonObject("fx")) : null;
 		String behaviorSource;
 		if (format >= 9) {
 			if (!entry.has("behaviorSource")) {
@@ -285,7 +290,7 @@ public final class DynamicContentJson {
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
 					components, alchemy, sounds, playerForm, abilities, enchantment, worldgen,
-					renderFx, connections, transport
+					renderFx, connections, transport, fx
 			);
 	}
 
@@ -918,6 +923,7 @@ public final class DynamicContentJson {
 		if (block.assembly() != null) encoded.add("assembly", encodeBlockAssembly(block.assembly()));
 		if (block.hasBlastResistance()) encoded.addProperty("blastResistance", block.blastResistance());
 		if (block.climbable()) encoded.addProperty("climbable", true);
+		DynamicBlockRules.encodeInto(encoded, block.rules());
 		JsonArray particles = new JsonArray();
 		for (DynamicParticleEmitter emitter : block.particles()) {
 			JsonObject particle = new JsonObject();
@@ -1056,7 +1062,8 @@ public final class DynamicContentJson {
 				encoded.get("drops") instanceof JsonObject drops ? decodeBlockDrops(drops) : DynamicBlockDrops.DEFAULT,
 				encoded.get("assembly") instanceof JsonObject assembly ? decodeBlockAssembly(assembly) : null,
 				encoded.has("blastResistance") ? encoded.get("blastResistance").getAsFloat() : -1.0F,
-				encoded.has("climbable") && encoded.get("climbable").getAsBoolean()
+				encoded.has("climbable") && encoded.get("climbable").getAsBoolean(),
+				DynamicBlockRules.decode(encoded)
 		);
 	}
 

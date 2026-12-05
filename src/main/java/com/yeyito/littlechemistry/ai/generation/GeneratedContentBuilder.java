@@ -48,6 +48,7 @@ public final class GeneratedContentBuilder {
 	private com.yeyito.littlechemistry.transport.DynamicBlockConnections connections;
 	private com.yeyito.littlechemistry.transport.DynamicTransportSpec transport;
 	private DynamicRenderFx renderFx = DynamicRenderFx.NONE;
+	private com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx;
 	private com.yeyito.littlechemistry.content.DynamicPlayerForm playerForm;
 	private com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen;
 
@@ -152,6 +153,8 @@ public final class GeneratedContentBuilder {
 
 	/** Glow layers, texture animations, and beam/arc/rope/trail styles (see the renderfx contract). */
 	public GeneratedContentBuilder renderFx(DynamicRenderFx value) { renderFx = value; return this; }
+	/** Camera/screen effects and carried light (see the screen-fx contract). */
+	public GeneratedContentBuilder fx(com.yeyito.littlechemistry.screenfx.DynamicFxSpec value) { fx = value; return this; }
 
 	public GeneratedContentSpec build(String behaviorSource) {
 		DynamicItemVisuals visuals = heldModel == null ? itemVisuals : itemVisuals.withHeldModel(heldModel);
@@ -161,6 +164,6 @@ public final class GeneratedContentBuilder {
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
 								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
 				alchemy, sounds, playerForm,
-				abilities, enchantment, worldgen, renderFx, connections, transport);
+				abilities, enchantment, worldgen, renderFx, connections, transport, fx);
 	}
 }

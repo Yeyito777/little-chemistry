@@ -1,7 +1,7 @@
 package com.yeyito.littlechemistry.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
+import com.mojang.math.OctahedralGroup;
 import com.yeyito.littlechemistry.content.DynamicBlockElementRotation;
 import com.yeyito.littlechemistry.content.DynamicBlockModel;
 import com.yeyito.littlechemistry.content.DynamicBlockModelElement;
@@ -118,16 +118,27 @@ final class BakedBlocksTest {
 	@Test
 	void turningMatchesTheRendererPose() {
 		Random random = new Random(3);
-		for (Direction facing : Direction.Plane.HORIZONTAL) {
+		float[] turned = new float[3];
+		for (OctahedralGroup orientation : OctahedralGroup.values()) {
+			// Block orientations are rotations; mirrored group members have no quaternion for the renderer to use.
+			if (orientation.transformation().determinant() < 0) continue;
 			PoseStack pose = new PoseStack();
-			pose.rotateAround(Axis.YP.rotationDegrees(180.0F - facing.toYRot()), 0.5F, 0.5F, 0.5F);
+			pose.rotateAround(DynamicBlockOverhang.rotation(orientation), 0.5F, 0.5F, 0.5F);
 			for (int sample = 0; sample < 50; sample++) {
 				float x = random.nextFloat() * 2 - 0.5F;
-				float y = random.nextFloat();
+				float y = random.nextFloat() * 2 - 0.5F;
 				float z = random.nextFloat() * 2 - 0.5F;
 				Vector3f expected = pose.last().pose().transformPosition(x, y, z, new Vector3f());
-				assertEquals(expected.x, BakedBlockModel.turnX(x, z, facing), 1.0E-5F, facing.toString());
-				assertEquals(expected.z, BakedBlockModel.turnZ(x, z, facing), 1.0E-5F, facing.toString());
+				BakedBlockModel.turn(orientation, x, y, z, turned, 0);
+				assertEquals(expected.x, turned[0], 1.0E-5F, orientation.toString());
+				assertEquals(expected.y, turned[1], 1.0E-5F, orientation.toString());
+				assertEquals(expected.z, turned[2], 1.0E-5F, orientation.toString());
+			}
+			// Sides turn the way the renderer's culling and the block's shapes turn them.
+			for (Direction side : Direction.values()) {
+				Vector3f normal = pose.last().pose().transformDirection(side.getStepX(), side.getStepY(), side.getStepZ(),
+						new Vector3f());
+				assertEquals(orientation.rotate(side), Direction.getApproximateNearest(normal.x, normal.y, normal.z));
 			}
 		}
 	}
@@ -141,7 +152,8 @@ final class BakedBlocksTest {
 		sync(model);
 		DynamicBlockMeshes.Mesh mesh = DynamicBlockMeshes.mesh(DynamicBlockShape.CUSTOM, model, null,
 				false, false, false, false);
-		for (Direction facing : Direction.Plane.HORIZONTAL) {
+		float[] turned = new float[3];
+		for (OctahedralGroup facing : OctahedralGroup.values()) {
 			List<Quad> quads = emit(model, mesh, facing, ALL, new Level(Map.of()));
 			assertEquals(quadCount(mesh), quads.size(), facing.toString());
 			int index = 0;
@@ -154,8 +166,10 @@ final class BakedBlocksTest {
 					assertEquals(slot.layer(), quad.layer);
 					for (int corner = 0; corner < 4; corner++) {
 						int vertex = start + corner * DynamicBlockMeshes.STRIDE;
-						assertEquals(BakedBlockModel.turnX(data[vertex], data[vertex + 2], facing), quad.positions[corner * 3], 1e-6F);
-						assertEquals(data[vertex + 1], quad.positions[corner * 3 + 1], 1e-6F);
+						BakedBlockModel.turn(facing, data[vertex], data[vertex + 1], data[vertex + 2], turned, 0);
+						assertEquals(turned[0], quad.positions[corner * 3], 1e-6F);
+						assertEquals(turned[1], quad.positions[corner * 3 + 1], 1e-6F);
+						assertEquals(turned[2], quad.positions[corner * 3 + 2], 1e-6F);
 						// Back from atlas UVs to the texture's own 0..1 UVs.
 						float u = (quad.uvs[corner * 2] * ATLAS - 1024 * slot.page() - slot.x()) / slot.width();
 						float v = (quad.uvs[corner * 2 + 1] * ATLAS - 16 - slot.y()) / slot.height();
@@ -174,10 +188,10 @@ final class BakedBlocksTest {
 		DynamicBlockMeshes.Mesh mesh = DynamicBlockMeshes.mesh(DynamicBlockShape.CUSTOM, model, null,
 				false, false, false, false);
 		String top = model.texture("top").hash();
-		List<Quad> quads = emit(model, mesh, Direction.NORTH, new BakedBlocks.Plan(true, true, Set.of(top)),
+		List<Quad> quads = emit(model, mesh, OctahedralGroup.IDENTITY, new BakedBlocks.Plan(true, true, Set.of(top)),
 				new Level(Map.of()));
 		assertEquals(4, quads.size());
-		assertEquals(6, emit(model, mesh, Direction.NORTH, ALL, new Level(Map.of())).size());
+		assertEquals(6, emit(model, mesh, OctahedralGroup.IDENTITY, ALL, new Level(Map.of())).size());
 	}
 
 	@Test
@@ -193,13 +207,13 @@ final class BakedBlocksTest {
 		for (Direction direction : Direction.values()) stone.put(BlockPos.ZERO.relative(direction), Blocks.STONE.defaultBlockState());
 		// Surrounded by stone only quads off the block's sides are left: the floating element's six, and the top, west and
 		// east of the half-height element.
-		assertEquals(9, emit(model, mesh, Direction.NORTH, ALL, new Level(stone)).size());
+		assertEquals(9, emit(model, mesh, OctahedralGroup.IDENTITY, ALL, new Level(stone)).size());
 
 		// A bottom slab to the north covers the lower half of that side: the 8-high element's north quad goes, the full
 		// cube's north quad stays.
 		Map<BlockPos, BlockState> slab = Map.of(BlockPos.ZERO.north(), Blocks.SMOOTH_STONE_SLAB.defaultBlockState());
-		List<Quad> open = emit(model, mesh, Direction.NORTH, ALL, new Level(Map.of()));
-		List<Quad> beside = emit(model, mesh, Direction.NORTH, ALL, new Level(slab));
+		List<Quad> open = emit(model, mesh, OctahedralGroup.IDENTITY, ALL, new Level(Map.of()));
+		List<Quad> beside = emit(model, mesh, OctahedralGroup.IDENTITY, ALL, new Level(slab));
 		assertEquals(open.size() - 1, beside.size());
 		boolean fullNorth = false;
 		for (Quad quad : beside) {
@@ -210,10 +224,14 @@ final class BakedBlocksTest {
 		}
 		assertTrue(fullNorth);
 
-		// Turned east, the model's north side faces east, so the slab must move with it.
+		// Turned to face east, the model's north side is on the east, so the slab must move with it.
 		Map<BlockPos, BlockState> east = Map.of(BlockPos.ZERO.east(), Blocks.SMOOTH_STONE_SLAB.defaultBlockState());
-		assertEquals(open.size() - 1, emit(model, mesh, Direction.EAST, ALL, new Level(east)).size());
-		assertEquals(open.size(), emit(model, mesh, Direction.NORTH, ALL, new Level(east)).size());
+		OctahedralGroup toEast = com.yeyito.littlechemistry.content.DynamicBlockOrientation.of(
+				com.yeyito.littlechemistry.content.DynamicBlockRotation.FACING,
+				net.minecraft.world.level.block.state.properties.AttachFace.WALL, Direction.EAST);
+		assertEquals(Direction.EAST, toEast.rotate(Direction.NORTH));
+		assertEquals(open.size() - 1, emit(model, mesh, toEast, ALL, new Level(east)).size());
+		assertEquals(open.size(), emit(model, mesh, OctahedralGroup.IDENTITY, ALL, new Level(east)).size());
 	}
 
 	@Test
@@ -236,7 +254,7 @@ final class BakedBlocksTest {
 					: assembly.variants().getFirst().cells().getFirst().elements();
 			DynamicBlockMeshes.Mesh mesh = DynamicBlockMeshes.mesh(definition.block().shape(), model, cell,
 					false, false, false, false);
-			for (Direction facing : Direction.Plane.HORIZONTAL) {
+			for (OctahedralGroup facing : OctahedralGroup.values()) {
 				List<Quad> quads = emit(model, mesh, facing, ALL, new Level(Map.of()));
 				assertEquals(quadCount(mesh), quads.size(), definition.name());
 				for (Quad quad : quads) {
@@ -254,7 +272,7 @@ final class BakedBlocksTest {
 	private record Quad(float[] positions, float[] uvs, ChunkSectionLayer layer, Direction side) {
 	}
 
-	private static List<Quad> emit(DynamicBlockModel model, DynamicBlockMeshes.Mesh mesh, Direction facing,
+	private static List<Quad> emit(DynamicBlockModel model, DynamicBlockMeshes.Mesh mesh, OctahedralGroup facing,
 			BakedBlocks.Plan plan, BlockGetter level) {
 		List<Quad> quads = new ArrayList<>();
 		BakedBlocks.Look look = new BakedBlocks.Look(null, model, mesh, facing, null, false);

@@ -22,6 +22,10 @@ public final class TransportValidation {
 		if ((connections != null || transport != null) && type != DynamicContentType.BLOCK) {
 			throw new IllegalArgumentException("Only block content may declare connections or transport");
 		}
+		if ((connections != null || transport != null) && block != null && block.rotation().tilts()) {
+			throw new IllegalArgumentException("Connecting and transport blocks turn only about the vertical: use placement "
+					+ "rotation none or facing, not " + block.rotation().serializedName());
+		}
 		if (connections != null) {
 			if (block.shape() != DynamicBlockShape.CUSTOM || blockModel == null) {
 				throw new IllegalArgumentException("A connecting block needs shape CUSTOM: its model elements are the core "

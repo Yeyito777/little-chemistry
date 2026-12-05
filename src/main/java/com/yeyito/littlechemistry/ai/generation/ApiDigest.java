@@ -39,7 +39,8 @@ final class ApiDigest {
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
 			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe", "DynamicPlayerForm",
 			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec",
-			"DynamicRenderFx", "DynamicBlockConnections", "DynamicTransportSpec");
+			"DynamicRenderFx", "DynamicBlockConnections", "DynamicTransportSpec", "DynamicFxSpec", "DynamicLightSpec",
+			"DynamicScreenEffect", "DynamicFxTrigger", "DynamicFxOverlay");
 
 	private ApiDigest() {
 	}

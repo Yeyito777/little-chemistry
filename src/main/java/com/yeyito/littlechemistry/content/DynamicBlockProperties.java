@@ -20,7 +20,8 @@ public record DynamicBlockProperties(
 		DynamicBlockDrops drops,
 		DynamicBlockAssembly assembly,
 		float blastResistance,
-		boolean climbable
+		boolean climbable,
+		DynamicBlockRules rules
 ) {
 	public static final DynamicBlockProperties DEFAULT = new DynamicBlockProperties(
 			DynamicMaterial.STONE, 1.5F, DynamicTool.NONE, false, DynamicBlockShape.FULL_CUBE,
@@ -46,18 +47,88 @@ public record DynamicBlockProperties(
 				UNSET_BLAST_RESISTANCE, false);
 	}
 
+	/** Compatibility constructor for blocks created before fire, placement, and mining-tier rules. */
+	public DynamicBlockProperties(DynamicMaterial material, float hardness, DynamicTool preferredTool,
+			boolean requiresCorrectTool, DynamicBlockShape shape, boolean directional, Rarity rarity,
+			int redstonePower, int comparatorPower, int lightLevel, boolean visuallyEmissive,
+			List<DynamicParticleEmitter> particles, DynamicBlockDrops drops, DynamicBlockAssembly assembly,
+			float blastResistance, boolean climbable) {
+		this(material, hardness, preferredTool, requiresCorrectTool, shape, directional, rarity,
+				redstonePower, comparatorPower, lightLevel, visuallyEmissive, particles, drops, assembly,
+				blastResistance, climbable, DynamicBlockRules.DEFAULT);
+	}
+
 	/** Resistance to explosions like vanilla's (stone 6, wood 3, glass 0.3, obsidian 1200). */
 	public DynamicBlockProperties withBlastResistance(float value) {
 		return new DynamicBlockProperties(material, hardness, preferredTool, requiresCorrectTool, shape, directional,
 				rarity, redstonePower, comparatorPower, lightLevel, visuallyEmissive, particles, drops, assembly,
-				value, climbable);
+				value, climbable, rules);
 	}
 
 	/** Entities inside the block climb it like a ladder, vine, or scaffolding. */
 	public DynamicBlockProperties withClimbable(boolean value) {
 		return new DynamicBlockProperties(material, hardness, preferredTool, requiresCorrectTool, shape, directional,
 				rarity, redstonePower, comparatorPower, lightLevel, visuallyEmissive, particles, drops, assembly,
-				blastResistance, value);
+				blastResistance, value, rules);
+	}
+
+	private DynamicBlockProperties withRules(DynamicBlockRules value) {
+		return new DynamicBlockProperties(material, hardness, preferredTool, requiresCorrectTool, shape, directional,
+				rarity, redstonePower, comparatorPower, lightLevel, visuallyEmissive, particles, drops, assembly,
+				blastResistance, climbable, value);
+	}
+
+	/**
+	 * Burns like vanilla wood or wool: {@code igniteOdds} is how readily nearby fire catches on it, {@code burnOdds} how
+	 * fast fire destroys it (vanilla planks 5/20, wool 30/60, hay 60/20; 0/0 = fireproof, the default). Lava beside it
+	 * sets it alight. A storage block or workstation that burns drops what it holds.
+	 */
+	public DynamicBlockProperties withFlammability(int igniteOdds, int burnOdds) {
+		return withFlammability(igniteOdds, burnOdds, igniteOdds > 0);
+	}
+
+	/** {@link #withFlammability(int, int)} choosing separately whether lava beside it sets it alight. */
+	public DynamicBlockProperties withFlammability(int igniteOdds, int burnOdds, boolean lavaIgnites) {
+		return withRules(rules.withFlammability(igniteOdds, burnOdds, lavaIgnites));
+	}
+
+	/** Attach faces, placement rotation, needed support, and replaceability; see {@link DynamicBlockPlacement}. */
+	public DynamicBlockProperties withPlacement(DynamicBlockPlacement value) {
+		return withRules(rules.withPlacement(value));
+	}
+
+	/**
+	 * The weakest tool tier of {@code preferredTool} that mines it for drops (e.g. IRON: iron, diamond, netherite
+	 * pickaxes). Needs {@code requiresCorrectTool}; weaker tools mine it slowly and get nothing, like diamond ore.
+	 */
+	public DynamicBlockProperties withMiningTier(DynamicBreakingPower value) {
+		return withRules(rules.withMiningTier(value));
+	}
+
+	public int igniteOdds() { return rules.igniteOdds(); }
+
+	public int burnOdds() { return rules.burnOdds(); }
+
+	public boolean flammable() { return rules.flammable(); }
+
+	public boolean lavaIgnites() { return rules.lavaIgnites(); }
+
+	public DynamicBlockPlacement placement() { return rules.placement(); }
+
+	public DynamicBreakingPower miningTier() { return rules.miningTier(); }
+
+	/** How placement turns the model: the placement rule's, else facing the player for directional blocks and assemblies. */
+	public DynamicBlockRotation rotation() {
+		DynamicBlockPlacement placement = rules.placement();
+		if (placement != null && placement.rotation() != DynamicBlockRotation.NONE) return placement.rotation();
+		return directional || assembly != null ? DynamicBlockRotation.FACING : DynamicBlockRotation.NONE;
+	}
+
+	/** Whether placement takes the horizontal facing from the player (otherwise north, or out of a wall). */
+	public boolean facesPlayer() {
+		DynamicBlockPlacement placement = rules.placement();
+		return directional || placement != null && (placement.rotation() == DynamicBlockRotation.FACING
+				|| placement.rotation() == DynamicBlockRotation.ATTACHED);
 	}
 
 	public boolean hasBlastResistance() {
@@ -123,8 +194,19 @@ public record DynamicBlockProperties(
 			ValidationProblems.report("Block blast resistance must be between 0 and " + (int) MAX_BLAST_RESISTANCE
 					+ " (obsidian)");
 		}
-		if (assembly != null && (shape != DynamicBlockShape.CUSTOM || !directional)) {
-			ValidationProblems.report("Block assemblies require shape=CUSTOM and directional=true");
+		if (rules == null) rules = DynamicBlockRules.DEFAULT;
+		if (assembly != null && shape != DynamicBlockShape.CUSTOM) {
+			ValidationProblems.report("Block assemblies require shape=CUSTOM");
+		}
+		DynamicBlockPlacement placement = rules.placement();
+		if (placement != null && placement.rotation().tilts()
+				&& (assembly != null || shape == DynamicBlockShape.FENCE)) {
+			ValidationProblems.report("Assemblies and fences turn only about the vertical: use placement rotation "
+					+ "none or facing, not " + placement.rotation().serializedName());
+		}
+		if (rules.miningTier() != DynamicBreakingPower.NONE
+				&& (preferredTool == DynamicTool.NONE || !requiresCorrectTool)) {
+			ValidationProblems.report("A block miningTier needs a preferredTool and requiresCorrectTool=true");
 		}
 	}
 }

@@ -3,7 +3,6 @@ package com.yeyito.littlechemistry.client;
 import com.yeyito.littlechemistry.content.DynamicBlockEntity;
 import com.yeyito.littlechemistry.content.DynamicBlockOcclusion;
 import com.yeyito.littlechemistry.content.DynamicBlockTexture;
-import com.yeyito.littlechemistry.content.DynamicCarrierBlock;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import net.fabricmc.fabric.api.client.model.loading.v1.wrapper.WrapperBlockStateModel;
@@ -12,6 +11,8 @@ import net.fabricmc.fabric.api.client.renderer.v1.mesh.ShadeMode;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import com.mojang.math.OctahedralGroup;
+import net.fabricmc.fabric.api.util.TriState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
@@ -21,6 +22,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.joml.Matrix3fc;
 import org.jspecify.annotations.Nullable;
 
 import java.util.function.Predicate;
@@ -57,6 +59,8 @@ final class BakedBlockModel extends WrapperBlockStateModel {
 			}
 			emitter.chunkLayer(layer);
 			emitter.emissive(emissive);
+			// Full-bright like the block-entity renderer drew it: no ambient-occlusion darkening either.
+			emitter.ambientOcclusion(emissive ? TriState.FALSE : TriState.DEFAULT);
 			emitter.shadeMode(axisAligned ? ShadeMode.VANILLA : ShadeMode.ENHANCED);
 			emitter.cullFace(null);
 			emitter.nominalFace(side);
@@ -79,7 +83,8 @@ final class BakedBlockModel extends WrapperBlockStateModel {
 		float[] uvs = new float[8];
 		Culling culling = new Culling(level, pos, state);
 		int emitted = 0;
-		Direction facing = look.facing();
+		OctahedralGroup orientation = look.orientation();
+		float[] turn = TURNS[orientation.ordinal()];
 		for (DynamicBlockMeshes.Group group : look.mesh().groups()) {
 			DynamicBlockTexture texture = DynamicBlockEntityRenderer.textureForState(look.model(), group.textureId(),
 					look.visualState());
@@ -88,25 +93,19 @@ final class BakedBlockModel extends WrapperBlockStateModel {
 			if (slot == null) continue;
 			float[] data = group.vertices();
 			for (int quad = 0; quad + DynamicBlockMeshes.STRIDE * 4 <= data.length; quad += DynamicBlockMeshes.STRIDE * 4) {
-				int cull = (int) data[quad + 9];
-				Direction side = cull < 0 ? null
-						: DynamicCarrierBlock.orientFromNorth(Direction.values()[cull], facing);
-				if (side != null && culling.hidden(side, data, quad, facing)) continue;
 				for (int corner = 0; corner < 4; corner++) {
 					int vertex = quad + corner * DynamicBlockMeshes.STRIDE;
-					float x = data[vertex];
-					float z = data[vertex + 2];
-					positions[corner * 3] = turnX(x, z, facing);
-					positions[corner * 3 + 1] = data[vertex + 1];
-					positions[corner * 3 + 2] = turnZ(x, z, facing);
+					turn(turn, data[vertex], data[vertex + 1], data[vertex + 2], positions, corner * 3);
 					uvs[corner * 2] = BakedBlockAtlas.u(slot, data[vertex + 3]);
 					uvs[corner * 2 + 1] = BakedBlockAtlas.v(slot, data[vertex + 4]);
 				}
+				int cull = (int) data[quad + 9];
+				Direction side = cull < 0 ? null : orientation.rotate(Direction.values()[cull]);
+				if (side != null && culling.hidden(side, positions)) continue;
 				float normalX = data[quad + 5];
 				float normalY = data[quad + 6];
 				float normalZ = data[quad + 7];
-				boolean axisAligned = Math.abs(normalX) + Math.abs(normalY) + Math.abs(normalZ) > 0.999F
-						&& (normalX == 0 ? 0 : 1) + (normalY == 0 ? 0 : 1) + (normalZ == 0 ? 0 : 1) == 1;
+				boolean axisAligned = (normalX == 0 ? 0 : 1) + (normalY == 0 ? 0 : 1) + (normalZ == 0 ? 0 : 1) == 1;
 				sink.quad(positions, uvs, slot.layer(), look.emissive(), axisAligned, side);
 				emitted++;
 			}
@@ -114,23 +113,31 @@ final class BakedBlockModel extends WrapperBlockStateModel {
 		return emitted;
 	}
 
-	/** Model x (north-authored, 0..1) after turning the block to {@code facing} about its centre. */
-	static float turnX(float x, float z, Direction facing) {
-		return switch (facing) {
-			case EAST -> 1 - z;
-			case SOUTH -> 1 - x;
-			case WEST -> z;
-			default -> x;
-		};
+	/** Each orientation's 3x3 matrix, row-major: the same turn the renderer's pose and the block's shapes take. */
+	private static final float[][] TURNS = new float[OctahedralGroup.values().length][];
+
+	static {
+		for (OctahedralGroup group : OctahedralGroup.values()) {
+			Matrix3fc matrix = group.transformation();
+			TURNS[group.ordinal()] = new float[] {
+					matrix.m00(), matrix.m10(), matrix.m20(),
+					matrix.m01(), matrix.m11(), matrix.m21(),
+					matrix.m02(), matrix.m12(), matrix.m22()};
+		}
 	}
 
-	static float turnZ(float x, float z, Direction facing) {
-		return switch (facing) {
-			case EAST -> x;
-			case SOUTH -> 1 - z;
-			case WEST -> 1 - x;
-			default -> z;
-		};
+	/** Model-space point (0..1 in the cell) turned by {@code orientation} about the cell's centre. */
+	static void turn(OctahedralGroup orientation, float x, float y, float z, float[] out, int offset) {
+		turn(TURNS[orientation.ordinal()], x, y, z, out, offset);
+	}
+
+	private static void turn(float[] m, float x, float y, float z, float[] out, int offset) {
+		float dx = x - 0.5F;
+		float dy = y - 0.5F;
+		float dz = z - 0.5F;
+		out[offset] = m[0] * dx + m[1] * dy + m[2] * dz + 0.5F;
+		out[offset + 1] = m[3] * dx + m[4] * dy + m[5] * dz + 0.5F;
+		out[offset + 2] = m[6] * dx + m[7] * dy + m[8] * dz + 0.5F;
 	}
 
 	/** Per-side neighbour occlusion of one block, looked up once per side. */
@@ -150,7 +157,8 @@ final class BakedBlockModel extends WrapperBlockStateModel {
 			this.state = state;
 		}
 
-		boolean hidden(Direction side, float[] data, int quad, Direction facing) {
+		/** True when the quad at {@code positions} (block space, already turned) on world {@code side} is covered. */
+		boolean hidden(Direction side, float[] positions) {
 			int bit = 1 << side.ordinal();
 			if ((known & bit) == 0) {
 				known |= bit;
@@ -159,7 +167,7 @@ final class BakedBlockModel extends WrapperBlockStateModel {
 			if ((fullyHidden & bit) != 0) return true;
 			VoxelShape occluder = partial[side.ordinal()];
 			if (occluder == null) return false;
-			return !Shapes.joinIsNotEmpty(quadShape(side, data, quad, facing), occluder, BooleanOp.ONLY_FIRST);
+			return !Shapes.joinIsNotEmpty(quadShape(side, positions), occluder, BooleanOp.ONLY_FIRST);
 		}
 
 		private void resolve(Direction side) {
@@ -170,7 +178,7 @@ final class BakedBlockModel extends WrapperBlockStateModel {
 				return;
 			}
 			VoxelShape face;
-			if (neighborState.getBlock() instanceof DynamicCarrierBlock) {
+			if (neighborState.getBlock() instanceof com.yeyito.littlechemistry.content.DynamicCarrierBlock) {
 				face = DynamicBlockOcclusion.occluder(level, neighbor.immutable(), neighborState, side.getOpposite())
 						.getFaceShape(side.getOpposite());
 			} else {
@@ -185,13 +193,12 @@ final class BakedBlockModel extends WrapperBlockStateModel {
 		}
 
 		/** The quad's footprint on its side, as a face shape spanning the side's axis like vanilla's. */
-		private static VoxelShape quadShape(Direction side, float[] data, int quad, Direction facing) {
+		private static VoxelShape quadShape(Direction side, float[] positions) {
 			double minX = 1, minY = 1, minZ = 1, maxX = 0, maxY = 0, maxZ = 0;
 			for (int corner = 0; corner < 4; corner++) {
-				int vertex = quad + corner * DynamicBlockMeshes.STRIDE;
-				float x = turnX(data[vertex], data[vertex + 2], facing);
-				float y = data[vertex + 1];
-				float z = turnZ(data[vertex], data[vertex + 2], facing);
+				float x = positions[corner * 3];
+				float y = positions[corner * 3 + 1];
+				float z = positions[corner * 3 + 2];
 				minX = Math.min(minX, x);
 				minY = Math.min(minY, y);
 				minZ = Math.min(minZ, z);

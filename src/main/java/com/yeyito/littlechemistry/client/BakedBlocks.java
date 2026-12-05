@@ -71,9 +71,9 @@ public final class BakedBlocks {
 		}
 	}
 
-	/** What one placed cell draws: its mesh in model space, turned to {@code facing}. */
+	/** What one placed cell draws: its mesh in model space, turned by {@code orientation} about the cell's centre. */
 	record Look(DynamicContentDefinition definition, DynamicBlockModel model, DynamicBlockMeshes.Mesh mesh,
-			Direction facing, @Nullable String visualState, boolean emissive) {
+			com.mojang.math.OctahedralGroup orientation, @Nullable String visualState, boolean emissive) {
 	}
 
 	public static void initialize() {
@@ -132,6 +132,9 @@ public final class BakedBlocks {
 
 	private static Plan buildPlan(DynamicContentDefinition definition) {
 		DynamicBlockModel model = definition.blockModel();
+		// Models reaching into neighbouring cells draw from the globally rendered set, culled by their whole bounds
+		// (DynamicBlockOverhang); a section mesh would lose the overhang whenever the block's own section is culled.
+		if (com.yeyito.littlechemistry.content.DynamicBlockModelBounds.overhangs(definition)) return UNBAKED;
 		for (DynamicBlockTexture texture : model.textures()) {
 			if (BakedBlockAtlas.slot(texture.hash()) == null) return UNBAKED;
 		}
@@ -158,12 +161,15 @@ public final class BakedBlocks {
 		DynamicBlockModel model = definition.blockModel();
 		if (model == null || definition.block() == null) return null;
 		boolean assembled = definition.block().assembly() != null;
-		Direction facing = definition.block().directional() ? state.getValue(DynamicCarrierBlock.FACING) : Direction.NORTH;
+		Direction facing = DynamicCarrierBlock.modelFacing(definition, state);
+		var orientation = DynamicCarrierBlock.modelOrientation(definition, state);
 		List<DynamicBlockModelElement> elements = assembled
 				? DynamicBlockAssemblyRuntime.selectedElements(definition, data.assemblyOffset(), state) : null;
 		if (!assembled && definition.connections() != null) {
-			int links = data.links() <= 0 ? 0
-					: com.yeyito.littlechemistry.transport.ConnectionGeometry.toLocal(data.links(), facing);
+			// As TransportRuntime.localLinks: connections turn with the block's facing only.
+			int links = data.links() <= 0 ? 0 : com.yeyito.littlechemistry.transport.ConnectionGeometry.toLocal(
+					data.links(), definition.block().directional() ? state.getValue(DynamicCarrierBlock.FACING)
+							: Direction.NORTH);
 			elements = com.yeyito.littlechemistry.transport.ConnectionGeometry.elements(
 					model.elements(), definition.connections(), links);
 		}
@@ -184,7 +190,7 @@ public final class BakedBlocks {
 		DynamicBlockMeshes.Mesh mesh = DynamicBlockMeshes.mesh(shape, model, elements, north, east, south, west);
 		var placement = definition.item() == null ? null : definition.item().placement();
 		boolean emissive = definition.block().visuallyEmissive() || placement != null && placement.visuallyEmissive();
-		return new Look(definition, model, mesh, facing, visualState, emissive);
+		return new Look(definition, model, mesh, orientation, visualState, emissive);
 	}
 
 	/** Client tick: follow catalog changes (slots, plans, re-meshes) and write atlas pixels. */
