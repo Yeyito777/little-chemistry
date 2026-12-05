@@ -57,6 +57,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		EntityRendererRegistry.register(DynamicEntityObjects.VEHICLE, DynamicEntityRenderer::new);
 		com.yeyito.littlechemistry.client.vehicle.VehicleClient.initialize();
 		DynamicFluidClient.initialize();
+		PlayerFormRendering.init();
 		ClientCatalogSync.initialize();
 		ClientPlayNetworking.registerGlobalReceiver(DynamicAssetPayload.TYPE,
 					(payload, context) -> applyAsset(context.client(), payload));
@@ -67,6 +68,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 				DynamicContentCatalog.clear();
 				RuntimeTextureStore.clear(client);
+				PlayerFormRendering.clear();
 			});
 	}
 

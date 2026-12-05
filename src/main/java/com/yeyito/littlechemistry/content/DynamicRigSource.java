@@ -51,8 +51,16 @@ public enum DynamicRigSource {
 	DAY_TIME,
 	/** Held item: 1 in a hand (first or third person), 0 on the ground, in a frame, on a head, or in the GUI. */
 	IN_HAND,
-	/** Held item: 1 in the local player's first-person view. */
-	FIRST_PERSON;
+	/** Held item: 1 in the local player's first-person view. Player forms: 1 while posing first-person hands. */
+	FIRST_PERSON,
+	/** Player forms: 1 while sprinting. */
+	SPRINTING,
+	/** Player forms: 1 while swimming (the crawl/swim pose). */
+	SWIMMING,
+	/** Player forms: 1 while flying with flight abilities (creative or a form's {@code fly}). */
+	FLYING,
+	/** Player forms: seconds since this form became active on the player. */
+	FORM_TIME;
 
 	public static final int COUNT = values().length;
 	public static final Set<DynamicRigSource> ENTITY = EnumSet.range(TIME, HEAD_PITCH);
@@ -62,6 +70,10 @@ public enum DynamicRigSource {
 	/** What a held item's model can see from its holder and display context. */
 	public static final Set<DynamicRigSource> ITEM = EnumSet.of(TIME, SPEED, VERTICAL_SPEED, ON_GROUND, IN_WATER, ATTACK,
 			SNEAKING, USING, USE_TIME, PULL, CHARGED, DAY_TIME, IN_HAND, FIRST_PERSON);
+	/** What a player form's pose and body add-ons can see from the player. */
+	public static final Set<DynamicRigSource> PLAYER = EnumSet.of(TIME, WALK, WALK_AMOUNT, IDLE, SPEED, VERTICAL_SPEED,
+			ON_GROUND, IN_WATER, ATTACK, HURT, HEAD_YAW, HEAD_PITCH, SNEAKING, GLIDING, USING, USE_TIME, DAY_TIME,
+			FIRST_PERSON, SPRINTING, SWIMMING, FLYING, FORM_TIME);
 	public static final String STATE_PREFIX = "state.";
 
 	public String serializedName() {

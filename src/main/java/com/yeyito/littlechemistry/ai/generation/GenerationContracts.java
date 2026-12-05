@@ -49,7 +49,8 @@ final class GenerationContracts {
 			rigs, and items (glass, liquids, flames). `preview` renders what the factory builds into PNGs to Read.
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
-			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` is an optional cross-cutting contract.
+			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` is an optional cross-cutting contract, as is `players.md`
+			(player poses, body add-ons, transformations).
 			`live.md` is the cross-cutting contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
 			""";
@@ -64,6 +65,7 @@ final class GenerationContracts {
 			This `ordinary` capability is for an item whose primary gameplay remains in a hand or inventory without native storage
 			or bow/crossbow mechanics. Do not substitute an unrelated passive or particle effect for the interaction naturally
 			promised by the recipe. An item with real depth in hand may add a 3D model: `reference/contracts/held-model.md`.
+			Holding, using, or consuming it may pose or transform its player: `reference/contracts/players.md`.
 			""");
 
 	private static final Contract HELD_MODEL = new Contract("reference/contracts/held-model.md", """
@@ -152,7 +154,8 @@ final class GenerationContracts {
 			the torso (-4,0,-2)..(4,12,2), arms pivot at (+/-5,2,0), legs at (+/-1.9,12,0). `skin` carries the rig's UVs (null
 			samples the 64x32 sheet). Animations may read `time`, `walk`, `walk_amount`, `idle`, `in_water`, `attack`, `hurt`,
 			`head_yaw`, `head_pitch`, `sneaking`, `gliding`. Baby humanoids fall back to the wrapped shell, and trims are
-			omitted for authored geometry.
+			omitted for authored geometry. Wearing it may also pose the player, add animated body parts, or let them glide or
+			fly: `reference/contracts/players.md`.
 			""");
 
 	private static final Contract ENTITY = new Contract("reference/contracts/entity.md", """
@@ -418,6 +421,90 @@ final class GenerationContracts {
 			coherent result of the recipe; the live feature is how that result changes the world.
 			""");
 
+	static final String PLAYERS_CONTRACT_PATH = "reference/contracts/players.md";
+
+	private static final Contract PLAYERS = new Contract(PLAYERS_CONTRACT_PATH, """
+			# Player forms: poses, body add-ons, transformations
+
+			Any result may change how the player who has it looks and moves: `builder.playerForm(form)`. A form is on while
+			one of its triggers holds, on every client (other players see it too):
+
+			| Trigger | On while | For |
+			|---|---|---|
+			| `HELD` | in either hand | item, block |
+			| `MAIN_HAND` | in the main hand | item, block |
+			| `USING` | being used (held right-click, drinking, drawing) | item |
+			| `WORN` | equipped in its armor slot | armor |
+			| `GRANTED` | behavior called `DynamicPlayerForms.grant(player, name, ticks)` (potions, food, blocks, mobs) | any |
+
+			```java
+			var pose = DynamicPlayerPose.builder()
+			        .rotate("right_arm", "-80 + 10 * sin(time * 4)", null, "-20").override("right_arm")
+			        .rotate("right_hand", "-10", "20 * using", null)
+			        .blend("min(1, form_time * 4)").build();
+			var wings = GeneratedContentApi.rig();
+			wings.bone("left_wing", "body").pivot(2, 2, 2).texOffs(0, 0).addBox(0, -2, 0, 14, 12, 1);
+			wings.rotate("left_wing", null, "-70 + 60 * gliding - 8 * sin(time * (2 + 10 * gliding))", null);
+			builder.playerForm(DynamicPlayerForm.when(DynamicPlayerTrigger.WORN)
+			        .withPose(pose)
+			        .withAddOns(wings.build(), GeneratedContentApi.addOnSkin(DynamicTextureSpec.fromPng("textures/<id>/wings.png")))
+			        .withGlowingBones("left_wing")
+			        .withGlide(true));
+			```
+
+			## Pose
+			Channels on the player's six parts `head`, `body`, `right_arm`, `left_arm`, `right_leg`, `left_leg`, layered on
+			Minecraft's own animation every frame: `rotate` adds degrees, `move` adds pixels, `scale` multiplies, using the
+			rig expression language. Space is the player model's: y points down, the head pivots at the neck (0,0,0), arms
+			at (+/-5,2,0) (right is -x), legs at (+/-1.9,12,0). Rotation x -90 points an arm straight forward, -180 up;
+			z rotates outward (right arm z positive away from the body, left arm negative); head x positive looks down.
+			`override(parts...)` replaces vanilla's rotation of those parts instead of adding (a two-handed carry stays still
+			while walking). `blend(expr)` fades the whole pose 0..1 (default 1), e.g. `using`, `sneaking`, `min(1, form_time*3)`.
+			The pose also moves the player's worn armor and add-ons.
+
+			First person: `right_hand` and `left_hand` move each whole hand (arm and held item) on screen through the hand:
+			`move` pixels (x right, y up, z toward the viewer), `rotate` degrees about those axes. Sources there see
+			`first_person` = 1. `firstPersonArms(BOTH)` also draws the empty off-hand arm (two-handed grips), `HIDDEN` draws no
+			bare arms (transformations hide them by default).
+
+			## Body add-ons
+			Wings, tails, horns, backpacks, halos: a rig (entity contract's `DynamicRigBuilder`, as on armor rigs) whose
+			top-level bones name a player part as parent: `head`, `body`, `right_arm`, `left_arm`, `right_leg`, `left_leg`.
+			Anchor-local pixels are vanilla's (head box (-4,-8,-4)..(4,0,4), torso (-4,0,-2)..(4,12,2); +z is the back, so a
+			tail starts near (0,10,2)). Bones follow the posed parts, draw with the player's light, hurt flash and invisibility,
+			and take their own skin (`GeneratedContentApi.addOnSkin`, box UV, up to 128x128, partial alpha translucent).
+			A bone's y rotation swings it about the vertical: a wing reaching sideways from the back folds against it at
+			about +70 (right) / -70 (left). `withGlowingBones` draws bones full-bright. Up to 32 bones and 128 cubes.
+
+			## Transformations
+			`withShape(DynamicPlayerShape.entity("minecraft:slime"))` draws the player as that mob, animated by its own
+			renderer from the player's motion; `"little_chemistry:<generated entity name>"` uses an invented mob, and
+			`GeneratedContentApi.playerShape(rig, skin, width, height)` an inline rig (entity sources). The hitbox, eye height
+			and camera become the shape's (`withSize(width, height, eyeHeight)` overrides them in blocks, 0 = the shape's own;
+			the body is scaled to fit). `withScale(f)` (0.1..8) resizes the player or shape with its hitbox and camera.
+			The newest active shape wins. Forms end when their trigger does, survive relog, and grants end on death.
+
+			## Movement
+			`withGlide(true)`: jump in mid-air to glide like an elytra, without an elytra (`gliding` source). `withFly(true,
+			speed)`: double-jump to fly like creative (`flying` source; speed 0..1, 0 = vanilla 0.05). `withAttribute(
+			"minecraft:movement_speed", Operation.ADD_MULTIPLIED_BASE, 0.3)` adds up to 8 attribute modifiers while on.
+
+			## Sources and states
+			Pose and add-on expressions read `time`, `walk`, `walk_amount`, `idle`, `speed`, `vertical_speed`, `on_ground`,
+			`in_water`, `attack`, `hurt`, `head_yaw`, `head_pitch`, `sneaking`, `gliding`, `using`, `use_time`, `day_time`,
+			`first_person`, `sprinting`, `swimming`, `flying`, `form_time` (seconds since this form came on), and
+			`state.<name>` for each `pose...state(name)` / `rig.state(name)` (8 per form). Behavior sets them on the server with
+			`DynamicPlayerForms.setState(player, name, "charge", 0.5)`; they save with the player and sync to everyone.
+
+			## Behavior API
+			`DynamicPlayerForms.grant(serverPlayer, context.definition().name(), 20 * 60)` (ticks; <= 0 until revoked),
+			`revoke`, `isActive`, `grantTicksLeft`, `setState`/`setBoolean`/`getState`. For a potion or food, give the item a
+			`GRANTED` form and grant it from `FinishUsingBehavior`. Admins: `/littlechemistry form grant|revoke|list`.
+
+			`preview` draws the posed player with add-ons from four sides, mid-motion, the first-person hands, and the shape;
+			`verify` checks parts, sources, anchors, limits, entity ids and attribute ids. Exact signatures end this file.
+			""");
+
 	private static final Contract REJECTION = new Contract("reference/contracts/rejection.md", """
 			# Workstation recipe rejection
 
@@ -433,7 +520,7 @@ final class GenerationContracts {
 
 	static List<Contract> documents() {
 		return List.of(ITEM, HELD_MODEL, BLOCK, ARMOR, ENTITY, WORKSTATION, PROJECTILE, STORAGE, FLUID, PARTICLES, LIVE,
-				REJECTION);
+				PLAYERS, REJECTION);
 	}
 
 	static Contract contractForResult(GenerationRequest request, String encoded) {

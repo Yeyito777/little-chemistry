@@ -15,6 +15,7 @@ import com.yeyito.littlechemistry.content.DynamicBlockModelFace;
 import com.yeyito.littlechemistry.content.DynamicBlockTexture;
 import com.yeyito.littlechemistry.content.DynamicBlockUv;
 import com.yeyito.littlechemistry.content.DynamicParticleFrame;
+import com.yeyito.littlechemistry.content.DynamicPlayerShape;
 import com.yeyito.littlechemistry.content.DynamicItemTexture;
 import com.yeyito.littlechemistry.content.DynamicTextureAsset;
 import com.yeyito.littlechemistry.content.DynamicTextureSpec;
@@ -97,6 +98,17 @@ public final class GeneratedContentApi {
 	/** Format-2 armor geometry on its own skin; pass a null skin to sample the 64x32 equipped sheet. */
 	public static DynamicArmorGeometry armorRig(DynamicRig rig, DynamicTextureSpec skin) throws IOException {
 		return DynamicArmorGeometry.rig(rig, skin == null ? null : modelTexture("skin", skin));
+	}
+
+	/** The skin of a player form's body add-ons ({@code DynamicPlayerForm.withAddOns(rig, addOnSkin(png))}). */
+	public static DynamicBlockTexture addOnSkin(DynamicTextureSpec skin) throws IOException {
+		return modelTexture("addons", skin);
+	}
+
+	/** A transformation into an invented body: a rig on its own skin, with its hitbox width and height in blocks. */
+	public static DynamicPlayerShape playerShape(DynamicRig rig, DynamicTextureSpec skin, float width, float height)
+			throws IOException {
+		return DynamicPlayerShape.model(DynamicEntityModel.rig(rig, modelTexture("shape", skin)), width, height);
 	}
 
 	/**

@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "package": "com.yeyito.littlechemistry.player.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "AvatarDimensionsMixin",
+    "LivingEntityGlideMixin",
+    "PlayerFormMixin"
+  ],
+  "client": [
+    "client.AvatarRendererFormMixin",
+    "client.EntityRenderDispatcherFormMixin",
+    "client.FirstPersonFormMixin",
+    "client.FirstPersonHandsAccessor",
+    "client.PlayerModelFormMixin",
+    "client.WalkAnimationStateAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

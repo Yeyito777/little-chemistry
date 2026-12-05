@@ -26,7 +26,7 @@ import java.util.UUID;
 
 public final class DynamicContentJson {
 	/** Formats 20 and 21 belonged to an abandoned development schema and must be restored from a format-19 backup. */
-	public static final int CURRENT_FORMAT = 29;
+	public static final int CURRENT_FORMAT = 30;
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Gson COMPACT_GSON = new GsonBuilder().create();
 
@@ -85,6 +85,7 @@ public final class DynamicContentJson {
 			entry.add("storage", storage);
 		}
 		if (definition.fluid() != null) entry.add("fluid", encodeFluid(definition.fluid()));
+		if (definition.playerForm() != null) entry.add("playerForm", DynamicPlayerFormJson.encode(definition.playerForm()));
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -212,6 +213,8 @@ public final class DynamicContentJson {
 				DynamicStorageSpec storage = format >= 23 && entry.has("storage")
 						? decodeStorage(entry.getAsJsonObject("storage")) : null;
 		DynamicFluidSpec fluid = format >= 29 && entry.has("fluid") ? decodeFluid(entry.getAsJsonObject("fluid")) : null;
+		DynamicPlayerForm playerForm = format >= 30 && entry.has("playerForm")
+				? DynamicPlayerFormJson.decode(entry.getAsJsonObject("playerForm")) : null;
 		String behaviorSource;
 		if (format >= 9) {
 			if (!entry.has("behaviorSource")) {
@@ -232,7 +235,8 @@ public final class DynamicContentJson {
 		return new DynamicContentDefinition(
 				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
-					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid
+					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+					playerForm
 			);
 	}
 
@@ -654,7 +658,7 @@ public final class DynamicContentJson {
 		return encoded;
 	}
 
-	private static JsonObject encodeEntityModel(DynamicEntityModel model) {
+	static JsonObject encodeEntityModel(DynamicEntityModel model) {
 		JsonObject encoded = new JsonObject();
 		encoded.addProperty("profile", model.profile().serializedName());
 		if (model.usesRig()) {
@@ -670,7 +674,7 @@ public final class DynamicContentJson {
 	}
 
 	/** Format 14 entity branches stored the raw cuboid model; tagged profiles were introduced afterward. */
-	private static DynamicEntityModel decodeCompatibleEntityModel(JsonObject encoded) {
+	static DynamicEntityModel decodeCompatibleEntityModel(JsonObject encoded) {
 		return encoded.has("profile")
 				? decodeEntityModel(encoded)
 				: new DynamicEntityModel(decodeBlockModel(encoded));
@@ -697,7 +701,7 @@ public final class DynamicContentJson {
 		return DynamicEntityModel.vanilla(profile, decodeBlockTexture(encoded.getAsJsonObject("texture")));
 	}
 
-	private static JsonObject encodeBlockTexture(DynamicBlockTexture texture) {
+	static JsonObject encodeBlockTexture(DynamicBlockTexture texture) {
 		JsonObject encoded = new JsonObject();
 		encoded.addProperty("id", texture.id());
 		encoded.addProperty("hash", texture.hash());
@@ -705,7 +709,7 @@ public final class DynamicContentJson {
 		return encoded;
 	}
 
-	private static DynamicBlockTexture decodeBlockTexture(JsonObject encoded) {
+	static DynamicBlockTexture decodeBlockTexture(JsonObject encoded) {
 		return new DynamicBlockTexture(encoded.get("id").getAsString(), encoded.get("hash").getAsString(),
 				decodeTexture(encoded.getAsJsonObject("texture")));
 	}
