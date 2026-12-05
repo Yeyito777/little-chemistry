@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
 /** A real, isolated coding workspace backed by one world's persistent generated-mod source tree. */
 public final class GenerationWorkspace implements AutoCloseable {
 	static final Set<String> SOURCE_DIRECTORIES = Set.of(
-			"blocks", "armors", "items", "entities", "particles", "textures", "workstations", "helpers");
+			"blocks", "armors", "items", "entities", "particles", "textures", "sounds", "workstations", "helpers");
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final int MAX_PUBLISHED_FILES = 2_000;
 	private static final long MAX_PUBLISHED_BYTES = 16L * 1024L * 1024L;
@@ -237,7 +237,7 @@ public final class GenerationWorkspace implements AutoCloseable {
 		try {
 			for (String directory : SOURCE_DIRECTORIES) {
 				if (!directory.equals(primaryCategory) && !Set.of(
-						"textures", "particles", "workstations", "helpers").contains(directory)) continue;
+						"textures", "sounds", "particles", "workstations", "helpers").contains(directory)) continue;
 				Path source = jobRoot.resolve(directory).resolve(identifier);
 				if (!Files.isDirectory(source)) continue;
 				copyTree(source, snapshot.resolve(directory).resolve(identifier),
@@ -319,7 +319,7 @@ public final class GenerationWorkspace implements AutoCloseable {
 				writeText(pendingRoot.resolve("manifest.json"), GSON.toJson(manifest));
 				for (String directory : SOURCE_DIRECTORIES) {
 					if (!directory.equals(primaryCategory) && !Set.of(
-							"textures", "particles", "workstations", "helpers").contains(directory)) continue;
+							"textures", "sounds", "particles", "workstations", "helpers").contains(directory)) continue;
 					Path source = verifiedSource.resolve(directory).resolve(identifier);
 					if (!Files.isDirectory(source)) continue;
 					copyTree(source, pendingRoot.resolve(directory).resolve(identifier),
@@ -706,7 +706,7 @@ public final class GenerationWorkspace implements AutoCloseable {
 		if (request.flexible()) {
 			encoded.addProperty("resultFile", ".littlechemistry/result.json");
 			encoded.addProperty("allowedKinds", "item, block, workstation, helmet, chestplate, leggings, boots, entity");
-			encoded.addProperty("allowedCapabilities", "ordinary, storage, projectile_weapon, fluid, workstation, armor, entity");
+			encoded.addProperty("allowedCapabilities", "ordinary, storage, projectile_weapon, fluid, enchantment, workstation, armor, entity");
 		} else {
 			encoded.addProperty("requestedKind", request.fixedType().serializedName());
 			encoded.addProperty("requestedName", request.fixedDisplayName());
@@ -714,7 +714,7 @@ public final class GenerationWorkspace implements AutoCloseable {
 			if (request.fixedType() == DynamicContentType.ITEM) {
 				encoded.addProperty("resultFile", ".littlechemistry/result.json");
 				encoded.addProperty("allowedKinds", "item");
-				encoded.addProperty("allowedCapabilities", "ordinary, storage, projectile_weapon, fluid");
+				encoded.addProperty("allowedCapabilities", "ordinary, storage, projectile_weapon, fluid, enchantment");
 			} else if (request.fixedType() == DynamicContentType.BLOCK) {
 				encoded.addProperty("resultFile", ".littlechemistry/result.json");
 				encoded.addProperty("allowedKinds", "block, workstation");
@@ -751,6 +751,15 @@ public final class GenerationWorkspace implements AutoCloseable {
 						? contract.content() + "\n" + ApiDigest.live() + "\n" : contract.content();
 				if (contract.path().equals(GenerationContracts.EFFECTS_CONTRACT_PATH)) {
 					content = contract.content() + "\n" + ApiDigest.effects() + "\n";
+				}
+				if (contract.path().equals(GenerationContracts.SOUNDS_CONTRACT_PATH)) {
+					content = contract.content() + "\n" + ApiDigest.sounds() + "\n";
+				}
+				if (contract.path().equals(GenerationContracts.PLAYERS_CONTRACT_PATH)) {
+					content = contract.content() + "\n" + ApiDigest.players() + "\n";
+				}
+				if (contract.path().equals(GenerationContracts.ABILITIES_CONTRACT_PATH)) {
+					content = contract.content() + "\n" + ApiDigest.abilities() + "\n";
 				}
 				writeText(normalized.resolve(contract.path().substring("reference/".length())), content);
 			}
@@ -803,7 +812,7 @@ public final class GenerationWorkspace implements AutoCloseable {
 				    public GeneratedBehaviorImpl() {}
 				}
 				""");
-		for (String support : List.of("textures", "particles", "helpers")) {
+		for (String support : List.of("textures", "sounds", "particles", "helpers")) {
 			Files.createDirectories(root.resolve(support).resolve(id));
 		}
 		return List.of(category + "/" + id + "/" + className + ".java", category + "/" + id + "/GeneratedBehaviorImpl.java");

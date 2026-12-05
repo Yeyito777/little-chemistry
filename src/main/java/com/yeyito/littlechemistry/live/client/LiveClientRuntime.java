@@ -101,7 +101,10 @@ public final class LiveClientRuntime {
 				part.receive(payload.channel(), payload.message());
 			}
 		});
+		ClientPlayNetworking.registerGlobalReceiver(com.yeyito.littlechemistry.network.LocalTimePayload.TYPE,
+				(payload, context) -> com.yeyito.littlechemistry.live.LocalTime.accept(payload));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			com.yeyito.littlechemistry.live.LocalTime.clearClient();
 			catalogGeneration++;
 			RUNNING_HASHES.clear();
 			LiveRuntime.reconcile(LiveRuntime.Side.CLIENT, Map.of());
@@ -328,9 +331,14 @@ public final class LiveClientRuntime {
 		void draw(GuiGraphicsExtractor graphics, DeltaTracker delta) {
 			if (!context.enabled()) return;
 			for (HudDrawer drawer : drawers) {
+				HudDrawState.Mark mark = HudDrawState.mark(graphics);
 				try {
 					drawer.draw(graphics, delta);
+					// A push without its pop (no exception) is fixed the same way, silently.
+					if (!HudDrawState.balanced(graphics, mark)) HudDrawState.restore(graphics, mark);
 				} catch (Throwable failure) {
+					// A drawer that threw between push and pop would leave every later HUD element transformed or clipped.
+					HudDrawState.restore(graphics, mark);
 					context.reportFailure(null, failure);
 				}
 			}

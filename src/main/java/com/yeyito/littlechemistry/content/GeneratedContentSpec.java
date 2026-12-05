@@ -24,8 +24,89 @@ public record GeneratedContentSpec(
 		DynamicArmorGeometry armorGeometry,
 		DynamicFluidSpec fluid,
 		DynamicItemComponents components,
-		DynamicAlchemy alchemy
+		DynamicAlchemy alchemy,
+		List<com.yeyito.littlechemistry.sound.DynamicSound> sounds,
+		DynamicPlayerForm playerForm,
+		com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities,
+		DynamicEnchantmentSpec enchantment,
+		com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen
 ) {
+	/** Compatibility constructor for generated source written before natural world generation. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid,
+			DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<com.yeyito.littlechemistry.sound.DynamicSound> sounds, DynamicPlayerForm playerForm,
+			com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities, DynamicEnchantmentSpec enchantment) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, playerForm, abilities, enchantment, null);
+	}
+
+	/** Compatibility constructor for generated source written before generated enchantments. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid,
+			DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<com.yeyito.littlechemistry.sound.DynamicSound> sounds, DynamicPlayerForm playerForm,
+			com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, playerForm, abilities, null, null);
+	}
+
+	/** Compatibility constructor for generated source written before abilities, meters, and HUD pieces. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid,
+			DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<com.yeyito.littlechemistry.sound.DynamicSound> sounds, DynamicPlayerForm playerForm) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, playerForm, null);
+	}
+
+	/** Compatibility constructor for generated source written before player forms. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid,
+			DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<com.yeyito.littlechemistry.sound.DynamicSound> sounds) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, null);
+	}
+
+	/** Compatibility constructor for generated source written before AI-authored sounds. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid,
+			DynamicItemComponents components, DynamicAlchemy alchemy) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, List.of());
+	}
+
 	/** Compatibility constructor for generated source written before invented effects and potions. */
 	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
 			DynamicItemProperties item, DynamicArmorProperties armor,
@@ -37,7 +118,7 @@ public record GeneratedContentSpec(
 			DynamicItemComponents components) {
 		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
-				components, null);
+				components, (DynamicAlchemy) null);
 	}
 
 	/** Compatibility constructor for generated source written before native item components. */
@@ -62,7 +143,7 @@ public record GeneratedContentSpec(
 			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
 			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry) {
 		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
-				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, null);
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, null, null);
 	}
 
 	/** Compatibility constructor for generated source written before authored equipment geometry. */
@@ -192,6 +273,10 @@ public record GeneratedContentSpec(
 			}
 		}
 		customParticles = DynamicParticleDefinition.validateLibrary(customParticles);
+		DynamicContentType soundType = block != null ? DynamicContentType.BLOCK : item != null ? DynamicContentType.ITEM
+				: armor != null ? DynamicContentType.ARMOR : DynamicContentType.ENTITY;
+		sounds = com.yeyito.littlechemistry.sound.DynamicSound.validateLibrary(sounds, soundType,
+				entity != null && entity.vehicle() != null, fluid != null);
 		if (workstation != null && block == null) {
 			throw new IllegalArgumentException("Only generated blocks may define a workstation");
 		}
@@ -211,6 +296,18 @@ public record GeneratedContentSpec(
 		if (fluid != null) {
 			if (item == null) throw new IllegalArgumentException("Only a generated item (the bucket) may carry a fluid");
 			DynamicContentDefinition.requireBucketItem(item, storage);
+		}
+		if (abilities != null) abilities = abilities.isEmpty() ? null : abilities.validate();
+		if (enchantment != null) {
+			if (item == null) throw new IllegalArgumentException("Only a generated item (the tome) may define an enchantment");
+			DynamicContentDefinition.requireTomeItem(item, storage, fluid);
+		}
+		if (worldgen != null && worldgen.isEmpty()) worldgen = null;
+		if (worldgen != null) {
+			worldgen.validateFor(block != null ? DynamicContentType.BLOCK : entity != null ? DynamicContentType.ENTITY
+					: armor != null ? DynamicContentType.ARMOR : DynamicContentType.ITEM, block, entity,
+					workstation != null || storage != null);
+			if (worldgen.slot() != -1) throw new IllegalArgumentException("Leave the natural slot -1; the engine assigns it");
 		}
 		if (item != null && item.heldType().isNativeProjectileWeapon()
 				&& item.itemType() != DynamicItemType.ITEM) {
@@ -241,6 +338,10 @@ public record GeneratedContentSpec(
 		if (entity != null) {
 			if (armorDisplayTexture != null) throw new IllegalArgumentException("Entities cannot have armor display textures");
 			if (entityModel == null) throw new IllegalArgumentException("Generated entities require a visual model");
+		}
+		if (playerForm != null) {
+			playerForm.validateFor(block != null ? DynamicContentType.BLOCK : item != null ? DynamicContentType.ITEM
+					: armor != null ? DynamicContentType.ARMOR : DynamicContentType.ENTITY);
 		}
 		if (behaviorSource == null || behaviorSource.isBlank()) {
 			throw new IllegalArgumentException("Generated content requires Java behavior source");
