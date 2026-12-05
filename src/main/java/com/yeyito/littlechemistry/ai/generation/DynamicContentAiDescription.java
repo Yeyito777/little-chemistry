@@ -170,6 +170,9 @@ public final class DynamicContentAiDescription {
 		if (definition.transport() != null) {
 			result.add("transport", com.yeyito.littlechemistry.transport.TransportJson.encodeTransport(definition.transport()));
 		}
+		if (!definition.fx().isEmpty()) {
+			result.add("screenFx", com.yeyito.littlechemistry.screenfx.DynamicFxJson.describe(definition.fx()));
+		}
 		if (definition.worldgen() != null) {
 			JsonArray natural = new JsonArray();
 			com.yeyito.littlechemistry.worldgen.WorldgenDescription.lines(definition.worldgen()).forEach(natural::add);

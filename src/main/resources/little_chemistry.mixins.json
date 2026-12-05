@@ -101,7 +101,14 @@
     "DynamicSoundBufferMixin",
     "DynamicBlockBreakSoundMixin",
     "DynamicBlockHitSoundMixin",
-    "RenderFxAnimatedIconMixin"
+    "RenderFxAnimatedIconMixin",
+    "ScreenFxGameRendererMixin",
+    "ScreenFxCameraMixin",
+    "ScreenFxFogMixin",
+    "ScreenFxPostPassMixin",
+    "DynamicLightCoordsMixin",
+    "DynamicLightEntityMixin",
+    "DynamicLightTintMixin"
   ],
   "injectors": {
     "defaultRequire": 1

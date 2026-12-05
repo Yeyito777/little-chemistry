@@ -451,7 +451,8 @@ public final class DynamicContentManager {
 							dataFile.resolveSibling("natural-slots.txt")),
 					generated.renderFx(),
 					generated.connections(),
-					generated.transport()
+					generated.transport(),
+					generated.fx()
 				);
 		if (definition.fluid() == null && generated.fluid() != null) {
 			throw new IllegalStateException("Generated fluid was not carried into its definition");

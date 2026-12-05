@@ -57,6 +57,7 @@ final class GenerationContracts {
 			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts; so are `sounds.md`,
 			`players.md` (player bodies), and `abilities.md`.
 			`renderfx.md` (glow layers, animated textures, beams, arcs, ropes, trails) is another.
+			`screen-fx.md` (light carried content casts; camera and screen effects) is too.
 			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning.
 			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
 			`live.md` is the contract for changing the game itself: any result's behavior may also implement
@@ -100,6 +101,68 @@ final class GenerationContracts {
 
 			Icon states: up to 8 `itemVisuals` textures named after held states; the icon shows the first whose
 			`DynamicHeldState` value is non-zero (lit, full, charged); behavior sets it on the server.
+
+			Light it casts while carried, and effects on the player's view: `reference/contracts/screen-fx.md`.
+			""");
+
+	private static final Contract SCREEN_FX = new Contract("reference/contracts/screen-fx.md", """
+			# Optional screen-fx contract: carried light and camera/screen effects
+
+			Any result may cast real light around it while it is carried and may change how a player sees: camera shake,
+			FOV zoom or pulse, roll, a colour tint or flash, a coloured vignette, a full-screen overlay picture (a helmet
+			visor, frost creeping in, goggle lenses), blur, heat-haze distortion, a colour grade, chromatic aberration, and
+			fog. Use them when the concept is about light or sight (a lantern sword lighting caves, a flashbang, night-vision
+			goggles); do not decorate content whose concept never touches either. The types are in package
+			`com.yeyito.littlechemistry.screenfx` (`DynamicFxSpec`, `DynamicLightSpec`, `DynamicScreenEffect`,
+			`DynamicFxOverlay`, `DynamicFxTrigger`, `DynamicScreenFx`).
+
+			```java
+			builder.fx(DynamicFxSpec.light(DynamicLightSpec.of(13, 0xFFC46B))      // held, worn and dropped
+			        .withOverlay(new DynamicFxOverlay("visor", DynamicTextureSpec.fromPng("textures/<id>/visor.png")))
+			        .withEffect(DynamicScreenEffect.of("visor").whileWorn().envelope(0.3F, 0, 0.3F)
+			                .overlay("visor", 0.9F).grade(0.2F, 1.2F, 0.15F).tint(0x3022FF44))
+			        .withEffect(DynamicScreenEffect.of("blast").envelope(0.02F, 0.15F, 1.2F)
+			                .shake(0.9F, 18).flash(0xFFFFFF, 0.8F).fov(1.12F).blur(4)));
+			// behavior, server side:
+			DynamicScreenFx.playAround(level, context.definition(), "blast", x, y, z, 14);
+			```
+
+			Light (`DynamicLightSpec`): `of(level 1..15[, 0xRRGGBB colour])` shines held (either hand of any player, mob, or
+			armor stand), worn, and dropped (item entities, thrown item projectiles, item frames); `.withWhen(When.HELD, ...)`
+			narrows that. A generated entity glows itself with `new DynamicLightSpec(level, colour, Set.of(When.SELF))`.
+			Torches are 14, lanterns 15. Light falls off one level per block from the carrier and follows it as it moves; it
+			passes walls like other moving-light mods. A colour tints the blocks it dominates (in daylight or next to brighter
+			lamps it fades); keep `0xFFFFFF` for plain light.
+
+			Screen effects (`DynamicScreenEffect.of("id")`, then chain; each call returns a new effect):
+			- `envelope(attack 0..10, hold 0..60, release 0..10)` seconds (default 0.1, 0.5, 0.5); `pulse(hz 0..3, depth 0..1)`
+			- `shake(strength 0..1, frequency 0.5..25 Hz)`, `fov(multiplier 0.5..1.6)` (below 1 zooms in), `roll(degrees -25..25)`
+			- `tint(0xAARRGGBB)` with alpha at most `0xD9`, `flash(0xRRGGBB, strength 0..0.85)`, `vignette(0xRRGGBB, 0..1)`
+			- `overlay("overlayId", alpha 0..1)`: one of this content's overlays, stretched over the screen in first person
+			- world view only (the HUD stays sharp): `blur(radius 0..10)`, `distortion(amount 0..1, speed 0.05..4)`,
+			  `grade(saturation 0..2, contrast 0.5..2, brightness -0.5..0.5)`, `aberration(0..1)`
+			- `fog(0xRRGGBB, start, end)` in blocks (end 1..512); it only ever brings fog nearer
+
+			Triggers. By default an effect is played by behavior: `DynamicScreenFx.play(serverPlayer, definition, "id"[,
+			intensity 0..1])`, `DynamicScreenFx.playAround(serverLevel, definition, "id", x, y, z, radius 1..128)` (full
+			strength at the point, nothing at the radius), `DynamicScreenFx.stop(serverPlayer, definition, "id")` (fades out
+			over release), and `DynamicScreenFx.playLocal(live.name(), "id", intensity)` from a live feature's client half.
+			Pass the context's definition and a literal id. A state trigger instead runs on each viewer's own client with no
+			code, fading in over attack while the state holds and out over release: `whileHeld()`, `whileInMainHand()`,
+			`whileUsing()` (drawing, eating, holding use), `whileWorn()` (armor), `whileInFluid()` (camera inside this
+			bucket's fluid), `whileEffect("minecraft:night_vision")` (any mob effect id).
+
+			Overlays: `new DynamicFxOverlay(id, texture)`, 16x16 up to 256x256, stretched to the screen (draw for 16:9, e.g.
+			256x144); transparent pixels show the world and partial alpha blends. Paint the visor/frost/crack shapes at the
+			edges and keep the centre clear enough to play.
+
+			Limits: 8 effects and 4 overlays per content. Running effects stack (shake and roll add, FOV multiplies, the
+			strongest blur and distortion win, tints and overlays layer) and expire by themselves. Players' Distortion
+			Effects and FOV Effects settings scale motion, distortion and zoom; more than 3 strong flashes a second are
+			dimmed; a player takes at most 8 plays of one effect per second. `preview` writes `screen-fx.png` (each effect on
+			a sample view through its envelope, with its curve) and `light.png` (the lit area around the carrier, top-down
+			and on a cave wall, beside a torch); `verify` checks every range, id, overlay reference, that each trigger fits
+			the content kind, and every literal id passed to `DynamicScreenFx`.
 			""");
 
 	private static final Contract HELD_MODEL = new Contract("reference/contracts/held-model.md", """
@@ -352,6 +415,9 @@ final class GenerationContracts {
 			oxygen, or scale while worn, `DAMAGE_RESISTANT` survives lava, `DynamicContentObjects.ITEM_TAGS` with
 			`ItemTags.PIGLIN_SAFE_ARMOR` or `FREEZE_IMMUNE_WEARABLES` joins those vanilla rules, and `EQUIPPABLE` changes the
 			equip sound or camera overlay (slot and worn artwork stay the armor's).
+
+			Light it casts while worn, and effects on the wearer's view (visors, goggles, tinted lenses):
+			`reference/contracts/screen-fx.md`.
 			""");
 
 	private static final Contract ENTITY = new Contract("reference/contracts/entity.md", """
@@ -494,7 +560,7 @@ final class GenerationContracts {
 			`ProjectileWeaponReleaseBehavior` receive live server context with explicit consume, damage, mark, and launch helpers;
 			ordinary Minecraft APIs remain available. Defaults are conveniences, not restrictions—implement the interaction naturally
 			promised by the recipe. A 3D model in hand may read `pull`, `charged`, and `using`:
-			`reference/contracts/held-model.md`.
+			`reference/contracts/held-model.md`. Scope zoom, recoil shake, impact flashes: `reference/contracts/screen-fx.md`.
 			""");
 
 	private static final Contract STORAGE = new Contract("reference/contracts/storage.md", """
@@ -555,7 +621,8 @@ final class GenerationContracts {
 			`FluidRandomTickBehavior.fluidRandomTick` drives slow change such as cooling into a solid or evaporating. Emptying
 			and filling the bucket are engine-owned; do not implement `UseAirBehavior` or `UseOnBlockBehavior`. `preview`
 			draws a small pool with a stream falling off its edge, and the still and flowing frames. A liquid that afflicts or
-			empowers what bathes in it may invent that status effect: `reference/contracts/effects.md`.
+			empowers what bathes in it may invent that status effect: `reference/contracts/effects.md`. How the view looks from
+			inside it beyond fog colour and distance (blur, distortion, an overlay): `reference/contracts/screen-fx.md`.
 			""");
 
 	static final String EFFECTS_CONTRACT_PATH = "reference/contracts/effects.md";
@@ -1048,6 +1115,7 @@ final class GenerationContracts {
 		return List.of(
 				ITEM,
 				HELD_MODEL,
+				SCREEN_FX,
 				BLOCK,
 				BLOCK_RIG,
 				CONNECTIONS,

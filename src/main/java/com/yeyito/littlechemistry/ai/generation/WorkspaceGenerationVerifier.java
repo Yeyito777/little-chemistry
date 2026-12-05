@@ -478,6 +478,7 @@ final class WorkspaceGenerationVerifier {
 			case ENTITY -> generated.entity() != null;
 		};
 		if (!typeMatches) throw new IllegalArgumentException("Factory property kind does not match the requested result");
+		com.yeyito.littlechemistry.screenfx.ScreenFxVerification.validate(generated.fx(), behaviorSource);
 		validateWorkstationKind(selection.resultKind(), generated.workstation() != null);
 		validateSelectedCapability(selection, generated);
 		if (generated.description().isBlank()) {
