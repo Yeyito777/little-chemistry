@@ -55,11 +55,22 @@ public final class ChunkThreadGuard {
 		}
 	}
 
+	static boolean isOwn(StackTraceElement frame) {
+		String type = frame.getClassName();
+		if (type.startsWith("com.yeyito.littlechemistry.mixin.")) return false;
+		if (type.startsWith("com.yeyito.littlechemistry.") || type.equals("GeneratedBehaviorImpl")
+				|| type.startsWith("GeneratedBehaviorImpl$")) {
+			return true;
+		}
+		String method = frame.getMethodName();
+		return method.contains("littleChemistry$") || method.contains("little_chemistry$");
+	}
+
 	/** The first Little Chemistry or generated frame below the guard, or null when the caller is the game alone. */
 	static StackTraceElement callerFrame(StackTraceElement[] frames) {
 		for (StackTraceElement frame : frames) {
 			if (frame.getClassName().equals(ChunkThreadGuard.class.getName())) continue;
-			if (TickGuard.isOwn(frame) && !frame.getMethodName().contains("littleChemistry$")) return frame;
+			if (isOwn(frame) && !frame.getMethodName().contains("littleChemistry$")) return frame;
 		}
 		return null;
 	}
