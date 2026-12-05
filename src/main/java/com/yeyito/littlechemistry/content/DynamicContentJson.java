@@ -1313,6 +1313,9 @@ public final class DynamicContentJson {
 		}
 		encoded.add("drops", drops);
 		if (entity.vehicle() != null) encoded.add("vehicle", encodeVehicle(entity.vehicle()));
+		if (entity.creature() != null) {
+			encoded.add("creature", com.yeyito.littlechemistry.creature.DynamicCreatureJson.encode(entity.creature()));
+		}
 		return encoded;
 	}
 
@@ -1341,7 +1344,9 @@ public final class DynamicContentJson {
 			JsonObject fuel = new JsonObject();
 			fuel.addProperty("capacity", vehicle.fuel().capacity());
 			fuel.addProperty("burnPerSecond", vehicle.fuel().burnPerSecond());
-			fuel.add("items", encodeFuelItems(vehicle.fuel().items()));
+			JsonObject items = encodeFuelItems(vehicle.fuel().items());
+			new java.util.TreeMap<>(vehicle.fuel().tags()).forEach((tag, energy) -> items.addProperty("#" + tag, energy));
+			fuel.add("items", items);
 			encoded.add("fuel", fuel);
 		}
 		return encoded;
@@ -1368,11 +1373,16 @@ public final class DynamicContentJson {
 		if (encoded.has("fuel")) {
 			JsonObject value = encoded.getAsJsonObject("fuel");
 			Map<Identifier, Double> items = new java.util.LinkedHashMap<>();
+			Map<Identifier, Double> tags = new java.util.LinkedHashMap<>();
 			for (var item : value.getAsJsonObject("items").entrySet()) {
-				items.put(Identifier.parse(item.getKey()), item.getValue().getAsDouble());
+				if (item.getKey().startsWith("#")) {
+					tags.put(Identifier.parse(item.getKey().substring(1)), item.getValue().getAsDouble());
+				} else {
+					items.put(Identifier.parse(item.getKey()), item.getValue().getAsDouble());
+				}
 			}
 			fuel = new DynamicVehicleFuel(value.get("capacity").getAsDouble(),
-					value.get("burnPerSecond").getAsDouble(), items);
+					value.get("burnPerSecond").getAsDouble(), items, tags);
 		}
 		return new DynamicVehicleSpec(
 				DynamicVehicleMode.parse(encoded.get("mode").getAsString()),
@@ -1426,7 +1436,9 @@ public final class DynamicContentJson {
 				Identifier.parse(encoded.get("hurtSound").getAsString()),
 				Identifier.parse(encoded.get("deathSound").getAsString()),
 				drops,
-				encoded.has("vehicle") ? decodeVehicle(encoded.getAsJsonObject("vehicle")) : null);
+				encoded.has("vehicle") ? decodeVehicle(encoded.getAsJsonObject("vehicle")) : null,
+				encoded.has("creature") ? com.yeyito.littlechemistry.creature.DynamicCreatureJson.decode(
+						encoded.getAsJsonObject("creature")) : null);
 	}
 
 	private static void validateUniqueNames(List<DynamicContentDefinition> definitions) {

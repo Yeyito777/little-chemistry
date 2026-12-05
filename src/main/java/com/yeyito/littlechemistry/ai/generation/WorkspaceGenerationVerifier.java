@@ -822,6 +822,7 @@ final class WorkspaceGenerationVerifier {
 	}
 
 	private static void validateEntityRegistries(GeneratedContentSpec generated, String ownName) {
+		com.yeyito.littlechemistry.creature.CreatureVerifier.validate(generated, ownName);
 		boolean vehicleCallback = DynamicBehaviorSource.capabilities(generated.behaviorSource())
 				.contains(DynamicBehaviorCapability.VEHICLE_TICK);
 		if (vehicleCallback && generated.entity().vehicle() == null) {
@@ -884,7 +885,7 @@ final class WorkspaceGenerationVerifier {
 		if (capability == DynamicBehaviorCapability.ABILITY) return true;
 		boolean entity = switch (capability) {
 			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_DAMAGE, ENTITY_ATTACK, ENTITY_DEATH,
-					ENTITY_GOALS,
+					ENTITY_GOALS, CREATURE_EVENT,
 					VEHICLE_TICK -> true;
 			default -> false;
 		};

@@ -40,7 +40,9 @@ final class ApiDigest {
 			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe", "DynamicPlayerForm",
 			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec",
 			"DynamicRenderFx", "DynamicBlockConnections", "DynamicTransportSpec", "DynamicFxSpec", "DynamicLightSpec",
-			"DynamicScreenEffect", "DynamicFxTrigger", "DynamicFxOverlay");
+			"DynamicScreenEffect", "DynamicFxTrigger", "DynamicFxOverlay",
+			"DynamicCreatureSpec", "DynamicBossSpec", "DynamicBossPhase", "DynamicMinions", "DynamicTamingSpec",
+			"DynamicBreedingSpec", "DynamicMountSpec", "DynamicItemMatcher");
 
 	private ApiDigest() {
 	}
@@ -148,6 +150,18 @@ final class ApiDigest {
 		return CACHE.computeIfAbsent("sounds", ignored -> digest("Sound API signatures", List.of(
 				"com.yeyito.littlechemistry.sound.DynamicSounds", "com.yeyito.littlechemistry.sound.DynamicSound",
 				"com.yeyito.littlechemistry.sound.DynamicSoundRole")));
+	}
+
+	/** Creature mechanics (bosses, pets, breeding, mounts, styles), appended to creatures.md. */
+	static String creatures() {
+		return CACHE.computeIfAbsent("creatures", ignored -> digest("Creature API signatures", List.of(
+				"com.yeyito.littlechemistry.creature.DynamicMovementStyle",
+				"com.yeyito.littlechemistry.creature.DynamicBossSpec", "com.yeyito.littlechemistry.creature.DynamicBossPhase",
+				"com.yeyito.littlechemistry.creature.DynamicMinions", "com.yeyito.littlechemistry.creature.DynamicTamingSpec",
+				"com.yeyito.littlechemistry.creature.DynamicBreedingSpec",
+				"com.yeyito.littlechemistry.creature.DynamicMountSpec",
+				"com.yeyito.littlechemistry.behavior.CreatureEventBehavior",
+				"com.yeyito.littlechemistry.behavior.DynamicCreatureEvent")));
 	}
 
 	/** The player-form API, appended to players.md. */

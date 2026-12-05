@@ -166,6 +166,7 @@ public final class ContentPreview {
 		}
 		if (content.enchantment() != null) sheets.addAll(EnchantmentPreview.write(content, directory));
 		sheets.addAll(WorldgenPreview.write(content, directory));
+		sheets.addAll(CreaturePreview.write(content, directory));
 		if (!content.customParticles().isEmpty()) {
 			particles(content.customParticles()).writePng(directory.resolve("particles.png"));
 			sheets.add(new Sheet("particles.png", "custom particle frames enlarged"));

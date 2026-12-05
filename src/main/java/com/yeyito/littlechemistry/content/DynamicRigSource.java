@@ -67,12 +67,21 @@ public enum DynamicRigSource {
 	AGGRESSIVE,
 	/** Player forms: 1 while sprinting. */
 	SPRINTING,
-	/** Player forms: 1 while swimming (the crawl/swim pose). */
+	/** Player forms: 1 while swimming (the crawl/swim pose). Entities: 1 while in water off the ground. */
 	SWIMMING,
-	/** Player forms: 1 while flying with flight abilities (creative or a form's {@code fly}). */
+	/** Player forms: 1 while flying with flight abilities (creative or a form's {@code fly}). Entities: 1 while a
+	 * flying mob or a flying mount is in the air. */
 	FLYING,
 	/** Player forms: seconds since this form became active on the player. */
-	FORM_TIME;
+	FORM_TIME,
+	/** Entity: 1 while a pet sits (its owner's sit command). */
+	SITTING,
+	/** Entity: 1 while it is a baby (breeding creatures). */
+	BABY,
+	/** Entity: 1 while a mount wears a saddle. */
+	SADDLED,
+	/** Entity: a boss's current phase index (0 = first). */
+	BOSS_PHASE;
 
 	public static final int COUNT = values().length;
 	public static final Set<DynamicRigSource> ENTITY = entitySources();
@@ -102,6 +111,12 @@ public enum DynamicRigSource {
 		EnumSet<DynamicRigSource> sources = EnumSet.range(TIME, HEAD_PITCH);
 		sources.add(DAY_TIME);
 		sources.add(AGGRESSIVE);
+		sources.add(SWIMMING);
+		sources.add(FLYING);
+		sources.add(SITTING);
+		sources.add(BABY);
+		sources.add(SADDLED);
+		sources.add(BOSS_PHASE);
 		return sources;
 	}
 
