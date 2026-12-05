@@ -173,6 +173,7 @@ public final class ContentPreview {
 		if (traits != null) sheets.add(new Sheet(traits[0], traits[1]));
 		sheets.addAll(CreaturePreview.write(content, directory));
 		sheets.addAll(WeatherPreview.write(content, directory));
+		sheets.addAll(DimensionPreview.write(content, directory));
 		if (!content.customParticles().isEmpty()) {
 			particles(content.customParticles()).writePng(directory.resolve("particles.png"));
 			sheets.add(new Sheet("particles.png", "custom particle frames enlarged"));

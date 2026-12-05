@@ -575,12 +575,16 @@ final class WorkspaceGenerationVerifier {
 		DynamicContentManager worldgenCatalog = DynamicContentManager.active();
 		com.yeyito.littlechemistry.worldgen.WorldgenValidation.validate(generated, selection.type(),
 				worldgenCatalog == null ? List.of() : worldgenCatalog.definitions());
+		com.yeyito.littlechemistry.dimension.DimensionValidation.validate(generated, selection.type(),
+				worldgenCatalog == null ? List.of() : worldgenCatalog.definitions());
 		com.yeyito.littlechemistry.progression.ProgressionValidation.validate(generated.progression(),
 				DynamicContentManager.normalizeIdentifier(selection.displayName()), selection.type(),
 				worldgenCatalog == null ? List.of() : worldgenCatalog.definitions());
 		validateRenderFx(generated, behaviorSource);
 		com.yeyito.littlechemistry.weather.WeatherValidation.validate(generated, behaviorSource,
-				com.yeyito.littlechemistry.weather.DynamicWeather.server());
+				com.yeyito.littlechemistry.weather.DynamicWeather.server(), generated.dimension() == null ? null
+						: com.yeyito.littlechemistry.dimension.RealmDefinitions.levelKey(
+								DynamicContentManager.normalizeIdentifier(selection.displayName())).identifier().toString());
 		if (generated.fluid() != null) validateFluid(generated, selection, behaviorSource);
 		else if (usesFluidCallbacks(behaviorSource)) {
 			throw new IllegalArgumentException("Fluid callbacks apply only to a bucket with a DynamicFluidSpec");

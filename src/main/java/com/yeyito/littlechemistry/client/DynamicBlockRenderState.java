@@ -39,4 +39,6 @@ public final class DynamicBlockRenderState extends BlockEntityRenderState {
 	/** Glow intensity by texture hash this frame (render effects), or null. */
 	java.util.Map<String, Float> glows;
 	com.yeyito.littlechemistry.content.DynamicContentDefinition definition;
+	/** Whether the static geometry is chunk-meshed; only dynamic layers (and glow-covered textures) draw here. */
+	BakedBlocks.Plan plan = BakedBlocks.plan(null);
 }

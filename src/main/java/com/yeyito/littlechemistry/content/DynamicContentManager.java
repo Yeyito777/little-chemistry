@@ -396,6 +396,13 @@ public final class DynamicContentManager {
 				return com.yeyito.littlechemistry.worldgen.NaturalSlots.assign(worldgen, type, block, workstationOrStorage,
 						definitions, dataFile.resolveSibling("natural-slots.txt"));
 			}
+
+			@Override
+			public com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension(
+					com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension) throws IOException {
+				return com.yeyito.littlechemistry.dimension.RealmSlots.assign(dimension, definitions,
+						dataFile.resolveSibling(com.yeyito.littlechemistry.dimension.RealmSlots.FILE));
+			}
 		};
 	}
 
@@ -577,6 +584,8 @@ public final class DynamicContentManager {
 			}
 		}
 		com.yeyito.littlechemistry.worldgen.NaturalSlots.release(dataFile.resolveSibling("natural-slots.txt"), definitions, removed);
+		com.yeyito.littlechemistry.dimension.RealmSlots.release(
+				dataFile.resolveSibling(com.yeyito.littlechemistry.dimension.RealmSlots.FILE), definitions, removed);
 		DynamicContentSync.Delta delta = sync.prepare(revision + 1, List.of(), removed);
 		persist(delta, updatedDefinitions);
 		DynamicContentCatalog.replace(definitions);

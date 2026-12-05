@@ -46,9 +46,36 @@ public record DynamicContentDefinition(
 		com.yeyito.littlechemistry.weather.DynamicWeatherSpec weather,
 		com.yeyito.littlechemistry.screen.DynamicScreenSpec screens,
 		com.yeyito.littlechemistry.progression.DynamicProgressionSpec progression,
+		com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension,
 		com.yeyito.littlechemistry.npc.DynamicNpcSpec npc
 ) {
 	/** Compatibility constructor for definitions persisted before talking NPCs. */
+	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
+			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
+			String armorDisplayTextureHash, DynamicArmorDisplayTextureSpec armorDisplayTexture,
+			DynamicBlockProperties block, DynamicItemProperties item, DynamicArmorProperties armor,
+			String behaviorSource, DynamicBlockModel blockModel, List<DynamicParticleDefinition> customParticles,
+			DynamicWorkstationSpec workstation, DynamicEntityProperties entity, DynamicEntityModel entityModel,
+			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry,
+			DynamicFluidSpec fluid, DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<DynamicSound> sounds, DynamicPlayerForm playerForm,
+			com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities, DynamicEnchantmentSpec enchantment,
+			com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen, DynamicRenderFx renderFx,
+			com.yeyito.littlechemistry.transport.DynamicBlockConnections connections,
+			com.yeyito.littlechemistry.transport.DynamicTransportSpec transport,
+			com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx,
+			com.yeyito.littlechemistry.weather.DynamicWeatherSpec weather,
+			com.yeyito.littlechemistry.screen.DynamicScreenSpec screens,
+			com.yeyito.littlechemistry.progression.DynamicProgressionSpec progression,
+			com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension) {
+		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
+				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, playerForm, abilities, enchantment, worldgen, renderFx, connections, transport,
+				fx, weather, screens, progression, dimension, null);
+	}
+
+	/** Compatibility constructor for definitions persisted before realms (AI-invented dimensions). */
 	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
 			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
 			String armorDisplayTextureHash, DynamicArmorDisplayTextureSpec armorDisplayTexture,
@@ -531,6 +558,10 @@ public record DynamicContentDefinition(
 			if (enchantment.slot() < 0) throw new IllegalArgumentException("A committed enchantment needs its carrier slot");
 		}
 		if (worldgen != null && worldgen.isEmpty()) worldgen = null;
+		if (dimension != null && dimension.slot() < 0) {
+			throw new IllegalArgumentException("A realm must be bound to a carrier slot");
+		}
+		if (dimension != null) dimension.requireComplete();
 		if (weather != null && weather.isEmpty()) weather = null;
 		screens = com.yeyito.littlechemistry.screen.ScreenRules.forDefinition(screens, type);
 		if (progression != null && progression.isEmpty()) progression = null;
@@ -616,7 +647,7 @@ public record DynamicContentDefinition(
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, source, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, components,
-				alchemy, sounds, playerForm, abilities, enchantment, worldgen, renderFx, connections, transport, fx, weather, screens, progression, npc);
+				alchemy, sounds, playerForm, abilities, enchantment, worldgen, renderFx, connections, transport, fx, weather, screens, progression, dimension, npc);
 	}
 
 	/** The same content with its natural form bound to a carrier slot (-1 when it needs none). */
@@ -625,7 +656,7 @@ public record DynamicContentDefinition(
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, components,
 				alchemy, sounds, playerForm, abilities, enchantment, worldgen == null ? null : worldgen.withSlot(slot),
-				renderFx, connections, transport, fx, weather, screens, progression, npc);
+				renderFx, connections, transport, fx, weather, screens, progression, dimension, npc);
 	}
 
 	/** The same content with its fluid bound to a carrier slot. */
@@ -635,7 +666,7 @@ public record DynamicContentDefinition(
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry,
 				fluid.withSlot(slot), components, alchemy, sounds, playerForm, abilities, enchantment, worldgen,
-				renderFx, connections, transport, fx, weather, screens, progression, npc);
+				renderFx, connections, transport, fx, weather, screens, progression, dimension, npc);
 	}
 
 	/** The same content with its enchantment bound to a carrier slot. */
@@ -645,7 +676,7 @@ public record DynamicContentDefinition(
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
 				components, alchemy, sounds, playerForm, abilities, enchantment.withSlot(slot), worldgen, renderFx,
-				connections, transport, fx, weather, screens, progression, npc);
+				connections, transport, fx, weather, screens, progression, dimension, npc);
 	}
 
 	/** An enchantment's tome: an ordinary regular-held item that stacks to one and is nothing else. */
