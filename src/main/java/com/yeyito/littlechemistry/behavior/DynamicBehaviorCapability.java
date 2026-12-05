@@ -23,6 +23,7 @@ public enum DynamicBehaviorCapability {
 	ENTITY_INSIDE_BLOCK("entityInsideBlock", EntityInsideBlockBehavior.class),
 	RANDOM_TICK_BLOCK("randomTickBlock", RandomTickBlockBehavior.class),
 	SCHEDULED_TICK_BLOCK("scheduledTickBlock", ScheduledTickBlockBehavior.class),
+	BLOCK_TICK("blockTick", BlockTickBehavior.class),
 	NEIGHBOR_CHANGED_BLOCK("neighborChangedBlock", NeighborChangedBlockBehavior.class),
 	PROJECTILE_HIT_BLOCK("projectileHitBlock", ProjectileHitBlockBehavior.class),
 	PROJECTILE_CREATED("projectileCreated", ProjectileCreatedBehavior.class),

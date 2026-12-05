@@ -152,7 +152,8 @@ public final class DynamicCarrierBlockItem extends BlockItem {
 		if (definition.block().directional()) {
 			state = state.setValue(DynamicCarrierBlock.FACING, context.getHorizontalDirection().getOpposite());
 		}
-		return state;
+		return state.setValue(DynamicCarrierBlock.OPAQUE,
+				DynamicBlockStateSync.opaque(definition, state.getValue(DynamicCarrierBlock.FACING)));
 	}
 
 	@Override

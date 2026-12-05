@@ -268,6 +268,14 @@ public final class DynamicBehaviorRegistry {
 		});
 	}
 
+	public static void blockTick(DynamicContentDefinition definition, ServerLevel level, BlockPos position,
+			BlockState state) {
+		invoke(definition, null, BlockTickBehavior.class, null, null, behavior -> {
+			behavior.blockTick(level, position, state, definition);
+			return null;
+		});
+	}
+
 	public static void neighborChangedBlock(DynamicContentDefinition definition, ServerLevel level,
 			BlockPos position, BlockState state, Block neighbor, @Nullable Orientation orientation,
 			boolean movedByPiston) {
