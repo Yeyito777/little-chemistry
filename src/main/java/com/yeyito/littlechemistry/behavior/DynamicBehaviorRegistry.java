@@ -199,6 +199,14 @@ public final class DynamicBehaviorRegistry {
 		});
 	}
 
+	/** The drops a block broken with a generated tool leaves; {@code context.drops()} when unhandled or failing. */
+	public static List<ItemStack> blockDrops(DynamicBlockDropsContext context) {
+		List<ItemStack> result = invoke(context.definition(),
+				context.breaker() instanceof ServerPlayer player ? player : null, BlockDropsBehavior.class,
+				context.drops(), context.drops(), behavior -> behavior.blockDrops(context));
+		return result == null ? context.drops() : result;
+	}
+
 	public static ItemStack finishUsing(DynamicContentDefinition definition, ServerLevel level,
 			LivingEntity consumer, ItemStack originalStack, ItemStack resultStack) {
 		ItemStack result = invoke(definition, consumer instanceof ServerPlayer player ? player : null,

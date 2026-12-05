@@ -12,6 +12,7 @@ public enum DynamicBehaviorCapability {
 	INVENTORY_TICK("inventoryTick", InventoryTickBehavior.class),
 	POST_HURT_ENEMY("postHurtEnemy", PostHurtEnemyBehavior.class),
 	MINE_BLOCK("mineBlock", MineBlockBehavior.class),
+	BLOCK_DROPS("blockDrops", BlockDropsBehavior.class),
 	FINISH_USING("finishUsing", FinishUsingBehavior.class),
 	ITEM_USE_TICK("itemUseTick", ItemUseTickBehavior.class),
 	ITEM_RELEASE("itemReleased", ItemReleaseBehavior.class),

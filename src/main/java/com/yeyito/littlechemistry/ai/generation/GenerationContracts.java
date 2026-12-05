@@ -69,7 +69,9 @@ final class GenerationContracts {
 
 			A weapon that does not mine (dagger, club, whip, scythe) is an ordinary maxStack-1 item with attack damage/speed
 			(per-attack wear needs durability); only mining tools take a tool category. Generated tools enchant like vanilla
-			ones, and axes/shovels/hoes strip, flatten, and till.
+			ones, and axes/shovels/hoes strip, flatten, and till. A tool that changes what blocks drop (auto-smelting, extra
+			or rarer drops, fortune-like bonuses) implements `BlockDropsBehavior` (`context.smeltAll()`,
+			`awardExperience`) rather than hooking `Block.getDrops`.
 
 			Native components: `builder.component(DataComponents.X, value)` puts any saved vanilla data component on every
 			stack, so express what 26.3 expresses as components instead of hooking or patching stacks: a drink
