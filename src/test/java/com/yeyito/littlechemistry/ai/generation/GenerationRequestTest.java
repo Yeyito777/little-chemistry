@@ -132,6 +132,8 @@ final class GenerationRequestTest {
 		assertTrue(index.contains("`particles.md` and `effects.md` (invented status effects and potions) are optional "
 				+ "cross-cutting contracts"));
 		assertTrue(contract("reference/contracts/effects.md").contains("DynamicEffectSpec"));
+		assertTrue(contract("reference/contracts/sounds.md").contains("DynamicSound.fromJson"));
+		assertTrue(contract("reference/contracts/sounds.md").contains("`vehicle.engine` (entity, loop)"));
 		assertTrue(contract("reference/contracts/workstation.md").contains("aiContext"));
 		assertTrue(contract("reference/contracts/workstation.md").contains("cacheDiscriminator"));
 		assertTrue(contract("reference/contracts/workstation.md").contains("visualReferenceDigest"));

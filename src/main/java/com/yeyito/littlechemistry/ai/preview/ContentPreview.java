@@ -37,7 +37,8 @@ public final class ContentPreview {
 	public static List<Sheet> write(GeneratedContentSpec content, Path directory) throws IOException {
 		Files.createDirectories(directory);
 		try (var old = Files.list(directory)) {
-			for (Path file : old.filter(path -> path.toString().endsWith(".png")).toList()) Files.deleteIfExists(file);
+			for (Path file : old.filter(path -> path.toString().endsWith(".png") || path.toString().endsWith(".wav"))
+					.toList()) Files.deleteIfExists(file);
 		}
 		List<Sheet> sheets = new ArrayList<>();
 		if (content.block() != null && content.blockModel() != null) {
@@ -147,6 +148,17 @@ public final class ContentPreview {
 		if (!content.customParticles().isEmpty()) {
 			particles(content.customParticles()).writePng(directory.resolve("particles.png"));
 			sheets.add(new Sheet("particles.png", "custom particle frames enlarged"));
+		}
+		for (com.yeyito.littlechemistry.sound.DynamicSound sound : content.sounds()) {
+			String file = "sound_" + sound.id() + ".png";
+			try {
+				var result = com.yeyito.littlechemistry.sound.SoundPreview.write(sound, directory);
+				sheets.add(new Sheet(file, "sound \"" + sound.id() + "\": waveform with loudness, spectrogram (log "
+						+ "frequency, the loudest pitch traced, onsets ticked), and the audio as " + "sound_" + sound.id()
+						+ ".wav. Report:\n" + result.text()));
+			} catch (IllegalArgumentException invalid) {
+				sheets.add(new Sheet(file, "sound \"" + sound.id() + "\" could not be rendered: " + invalid.getMessage()));
+			}
 		}
 		return sheets;
 	}

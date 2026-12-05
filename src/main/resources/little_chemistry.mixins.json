@@ -47,7 +47,8 @@
     "EntityFluidInteractionMixin",
     "EntityDynamicFluidMixin",
     "LivingEntityDynamicFluidMixin",
-    "BlockStateLightMixin"
+    "BlockStateLightMixin",
+    "DynamicBlockStepSoundMixin"
   ],
   "client": [
     "LoomScreenMixin",
@@ -74,7 +75,11 @@
     "ItemTooltipInfoMixin",
     "ItemModelsAccessor",
     "FogRendererAccessor",
-    "TextureAtlasReloadMixin"
+    "TextureAtlasReloadMixin",
+    "DynamicSoundManagerMixin",
+    "DynamicSoundBufferMixin",
+    "DynamicBlockBreakSoundMixin",
+    "DynamicBlockHitSoundMixin"
   ],
   "injectors": {
     "defaultRequire": 1

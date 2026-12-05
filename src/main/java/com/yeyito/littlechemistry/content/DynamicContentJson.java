@@ -87,6 +87,11 @@ public final class DynamicContentJson {
 		if (definition.fluid() != null) entry.add("fluid", encodeFluid(definition.fluid()));
 		if (!definition.components().isEmpty()) entry.add("components", definition.components().json());
 		if (definition.alchemy() != null) entry.add("alchemy", DynamicAlchemyJson.encode(definition.alchemy()));
+		if (!definition.sounds().isEmpty()) {
+			JsonArray sounds = new JsonArray();
+			definition.sounds().forEach(sound -> sounds.add(sound.encode()));
+			entry.add("sounds", sounds);
+		}
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -219,6 +224,12 @@ public final class DynamicContentJson {
 				? DynamicItemComponents.fromJson(entry.getAsJsonObject("components")) : DynamicItemComponents.NONE;
 		DynamicAlchemy alchemy = format >= 30 && entry.has("alchemy")
 				? DynamicAlchemyJson.decode(entry.getAsJsonObject("alchemy")) : null;
+		List<com.yeyito.littlechemistry.sound.DynamicSound> sounds = new ArrayList<>();
+		if (format >= 30 && entry.has("sounds")) {
+			for (JsonElement sound : entry.getAsJsonArray("sounds")) {
+				sounds.add(com.yeyito.littlechemistry.sound.DynamicSound.decode(sound.getAsJsonObject()));
+			}
+		}
 		String behaviorSource;
 		if (format >= 9) {
 			if (!entry.has("behaviorSource")) {
@@ -240,7 +251,7 @@ public final class DynamicContentJson {
 				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
-					components, alchemy
+					components, alchemy, sounds
 			);
 	}
 

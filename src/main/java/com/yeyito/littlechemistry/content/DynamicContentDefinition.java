@@ -1,6 +1,7 @@
 package com.yeyito.littlechemistry.content;
 
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorSource;
+import com.yeyito.littlechemistry.sound.DynamicSound;
 import net.minecraft.world.item.Rarity;
 
 import java.util.HashSet;
@@ -32,8 +33,24 @@ public record DynamicContentDefinition(
 		DynamicArmorGeometry armorGeometry,
 		DynamicFluidSpec fluid,
 		DynamicItemComponents components,
-		DynamicAlchemy alchemy
+		DynamicAlchemy alchemy,
+		List<DynamicSound> sounds
 ) {
+	/** Compatibility constructor for definitions persisted before AI-authored sounds. */
+	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
+			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
+			String armorDisplayTextureHash, DynamicArmorDisplayTextureSpec armorDisplayTexture,
+			DynamicBlockProperties block, DynamicItemProperties item, DynamicArmorProperties armor,
+			String behaviorSource, DynamicBlockModel blockModel, List<DynamicParticleDefinition> customParticles,
+			DynamicWorkstationSpec workstation, DynamicEntityProperties entity, DynamicEntityModel entityModel,
+			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry,
+			DynamicFluidSpec fluid, DynamicItemComponents components, DynamicAlchemy alchemy) {
+		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
+				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, List.of());
+	}
+
 	/** Compatibility constructor for definitions persisted before invented effects and potions. */
 	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
 			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
@@ -46,7 +63,7 @@ public record DynamicContentDefinition(
 		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
-				components, null);
+				components, (DynamicAlchemy) null);
 	}
 
 	/** Compatibility constructor for definitions persisted before native item components. */
@@ -233,6 +250,7 @@ public record DynamicContentDefinition(
 			throw new IllegalArgumentException("Dynamic behavior source is invalid");
 		}
 		customParticles = DynamicParticleDefinition.validateLibrary(customParticles);
+		sounds = DynamicSound.validateLibrary(sounds, type, entity != null && entity.vehicle() != null, fluid != null);
 		if (type != DynamicContentType.ITEM && !itemVisuals.isEmpty()) {
 			throw new IllegalArgumentException("Only item content may define item visual states");
 		}
@@ -336,7 +354,7 @@ public record DynamicContentDefinition(
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, source, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, components,
-				alchemy);
+				alchemy, sounds);
 	}
 
 	/** The same content with its fluid bound to a carrier slot. */
@@ -345,7 +363,7 @@ public record DynamicContentDefinition(
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry,
-				fluid.withSlot(slot), components, alchemy);
+				fluid.withSlot(slot), components, alchemy, sounds);
 	}
 
 	/** A fluid's carrier is its bucket: an ordinary regular-held item that stacks to one. */
@@ -416,6 +434,11 @@ public record DynamicContentDefinition(
 		Set<String> hashes = new HashSet<>();
 		for (DynamicParticleDefinition particle : customParticles) hashes.addAll(particle.textureHashes());
 		return Set.copyOf(hashes);
+	}
+
+	/** This content's own sound with the given id, or null. */
+	public DynamicSound sound(String id) {
+		return DynamicSound.find(sounds, id);
 	}
 
 	public DynamicParticleDefinition customParticle(String id) {

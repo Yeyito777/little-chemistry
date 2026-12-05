@@ -64,6 +64,8 @@ public final class DynamicCarrierItem extends Item implements DynamicItemCarrier
 	public InteractionResult useOn(UseOnContext context) {
 		ItemStack stack = context.getItemInHand();
 		DynamicContentDefinition definition = DynamicContentObjects.definition(stack);
+		InteractionResult jukebox = insertIntoJukebox(context, definition, stack);
+		if (jukebox != null) return jukebox;
 		if (definition != null && DynamicBehaviorSource.supports(
 				definition.behaviorSource(), DynamicBehaviorCapability.USE_ON_BLOCK)) {
 			if (context.getLevel().isClientSide()) return InteractionResult.SUCCESS;
@@ -71,7 +73,10 @@ public final class DynamicCarrierItem extends Item implements DynamicItemCarrier
 					&& context.getPlayer() instanceof ServerPlayer serverPlayer) {
 				InteractionResult behaviorResult = DynamicBehaviorRegistry.useOnBlock(
 						definition, context, serverLevel, serverPlayer);
-				if (behaviorResult != InteractionResult.PASS) return behaviorResult;
+				if (behaviorResult != InteractionResult.PASS) {
+					playUseSound(serverLevel, serverPlayer, definition, behaviorResult);
+					return behaviorResult;
+				}
 			}
 		}
 		DynamicPlacementProperties placement = definition == null || definition.item() == null
@@ -104,7 +109,14 @@ public final class DynamicCarrierItem extends Item implements DynamicItemCarrier
 			DynamicBehaviorRegistry.placedBlock(
 					definition, serverLevel, context.getPlayer(), position, state, stack);
 		}
-		SoundType sound = state.getSoundType();
+		com.yeyito.littlechemistry.sound.DynamicBlockSounds.enter(definition,
+				com.yeyito.littlechemistry.sound.DynamicSoundRole.BLOCK_PLACE);
+		SoundType sound;
+		try {
+			sound = state.getSoundType();
+		} finally {
+			com.yeyito.littlechemistry.sound.DynamicBlockSounds.exit();
+		}
 		level.playSound(context.getPlayer(), position, sound.getPlaceSound(), SoundSource.BLOCKS,
 				(sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
 		level.gameEvent(GameEvent.BLOCK_PLACE, position, GameEvent.Context.of(context.getPlayer(), state));
@@ -148,10 +160,53 @@ public final class DynamicCarrierItem extends Item implements DynamicItemCarrier
 			if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {
 				InteractionResult behaviorResult = DynamicBehaviorRegistry.useAir(
 						definition, serverLevel, serverPlayer, hand, stack);
-				if (behaviorResult != InteractionResult.PASS) return behaviorResult;
+				if (behaviorResult != InteractionResult.PASS) {
+					playUseSound(serverLevel, serverPlayer, definition, behaviorResult);
+					return behaviorResult;
+				}
 			}
 		}
-		return super.use(level, player, hand);
+		InteractionResult result = super.use(level, player, hand);
+		if (definition != null && level instanceof ServerLevel serverLevel) {
+			playUseSound(serverLevel, player, definition, result);
+		}
+		return result;
+	}
+
+	/** Plays the content's {@code item.use} sound (heard by everyone, the user included) for a use that acted. */
+	private static void playUseSound(ServerLevel level, Player player, DynamicContentDefinition definition,
+			InteractionResult result) {
+		if (!result.consumesAction()) return;
+		com.yeyito.littlechemistry.sound.DynamicSoundEvents.Resolved sound = com.yeyito.littlechemistry.sound
+				.DynamicSoundEvents.role(definition, com.yeyito.littlechemistry.sound.DynamicSoundRole.ITEM_USE);
+		if (sound == null) return;
+		level.playSound(null, player.getX(), player.getY(), player.getZ(), sound.holder(), sound.source(), 1.0F, 1.0F);
+	}
+
+	/**
+	 * Content with a {@code jukebox} sound goes into an empty jukebox like a music disc and plays its own track there
+	 * (vanilla's song player only knows registered songs). Null when this click is not such an insertion.
+	 */
+	private static @Nullable InteractionResult insertIntoJukebox(UseOnContext context,
+			@Nullable DynamicContentDefinition definition, ItemStack stack) {
+		if (definition == null) return null;
+		Level level = context.getLevel();
+		BlockPos pos = context.getClickedPos();
+		BlockState state = level.getBlockState(pos);
+		if (!state.is(net.minecraft.world.level.block.Blocks.JUKEBOX)
+				|| state.getValue(net.minecraft.world.level.block.JukeboxBlock.HAS_RECORD)) return null;
+		com.yeyito.littlechemistry.sound.DynamicSoundEvents.Resolved song = com.yeyito.littlechemistry.sound
+				.DynamicSoundEvents.role(definition, com.yeyito.littlechemistry.sound.DynamicSoundRole.JUKEBOX);
+		if (song == null) return null;
+		if (level instanceof ServerLevel serverLevel
+				&& level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.JukeboxBlockEntity jukebox) {
+			Player player = context.getPlayer();
+			jukebox.setTheItem(stack.consumeAndReturn(1, player));
+			level.gameEvent(GameEvent.BLOCK_CHANGE, pos, GameEvent.Context.of(player, state));
+			if (player != null) player.awardStat(net.minecraft.stats.Stats.PLAY_RECORD);
+			com.yeyito.littlechemistry.sound.DynamicSoundLoops.startJukebox(serverLevel, pos, song);
+		}
+		return InteractionResult.SUCCESS;
 	}
 
 	private static UUID uniqueStorageId(ServerPlayer player, ItemStack carrier) {

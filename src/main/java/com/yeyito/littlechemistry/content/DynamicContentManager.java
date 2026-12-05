@@ -403,7 +403,8 @@ public final class DynamicContentManager {
 					generated.armorGeometry(),
 					assignFluidSlot(generated.fluid()),
 					generated.components(),
-					assignAlchemySlots(generated.alchemy())
+					assignAlchemySlots(generated.alchemy()),
+					generated.sounds()
 				);
 		if (definition.fluid() == null && generated.fluid() != null) {
 			throw new IllegalStateException("Generated fluid was not carried into its definition");
