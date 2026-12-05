@@ -473,6 +473,12 @@ final class GenerationContracts {
 			`live.tooltip((stack, lines, advanced) -> lines.accept(…))` (tooltip lines computed from the stack each time it
 			shows) rather than hooking Little Chemistry's classes. Private and protected game members can be used directly.
 
+			Time effects (freeze, slow, haste) use local time, never hooks on the game's tick methods:
+			`live.timeArea(level, aabb, rate)`, `live.timeAround(entity, radius, rate)` (moves with it, the anchor is
+			exempt) or `live.timeFor(entity, rate)` return a `TimeField`; rate 0 freezes, 0.5 halves, up to 10 speeds up.
+			It covers entities, block entities and random ticks (scheduled ticks only pause), skips players unless
+			`includePlayers(true)`, syncs to clients, and lasts until `close()`, the feature's disable, or the entity's end.
+
 			Other registrations: `live.onServerTick(server -> …)`, `live.schedule(ticks, task)`, `live.command(Commands.literal(…))`,
 			`live.onDisable(cleanup)`, `live.data()` + `live.markDirty()` for persistent world state, and on clients
 			`live.client()`: `onTick`, `onKeyPress(key, …)`/`isKeyDown(key)` with SDL scancodes from

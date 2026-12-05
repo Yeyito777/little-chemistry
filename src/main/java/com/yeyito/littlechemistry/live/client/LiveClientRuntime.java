@@ -101,7 +101,10 @@ public final class LiveClientRuntime {
 				part.receive(payload.channel(), payload.message());
 			}
 		});
+		ClientPlayNetworking.registerGlobalReceiver(com.yeyito.littlechemistry.network.LocalTimePayload.TYPE,
+				(payload, context) -> com.yeyito.littlechemistry.live.LocalTime.accept(payload));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			com.yeyito.littlechemistry.live.LocalTime.clearClient();
 			catalogGeneration++;
 			RUNNING_HASHES.clear();
 			LiveRuntime.reconcile(LiveRuntime.Side.CLIENT, Map.of());

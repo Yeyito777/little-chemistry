@@ -338,6 +338,25 @@ public final class LiveFeatureContext implements Live, HookOwner {
 		LiveContentHooks.register(this);
 	}
 
+	@Override
+	public TimeField timeArea(net.minecraft.server.level.ServerLevel level, net.minecraft.world.phys.AABB area,
+			double rate) {
+		if (validationOnly) return LocalTime.inert(rate);
+		return LocalTime.area(this, level, area, rate);
+	}
+
+	@Override
+	public TimeField timeAround(net.minecraft.world.entity.Entity anchor, double radius, double rate) {
+		if (validationOnly) return LocalTime.inert(rate);
+		return LocalTime.around(this, anchor, radius, rate);
+	}
+
+	@Override
+	public TimeField timeFor(net.minecraft.world.entity.Entity target, double rate) {
+		if (validationOnly) return LocalTime.inert(rate);
+		return LocalTime.target(this, target, rate);
+	}
+
 	void stackCreated(ItemStack stack) {
 		if (!enabled) return;
 		for (Consumer<ItemStack> handler : stackCreated) {
@@ -456,6 +475,7 @@ public final class LiveFeatureContext implements Live, HookOwner {
 		LiveContentHooks.unregister(this);
 		stackCreated.clear();
 		tooltips.clear();
+		LocalTime.closeAll(this);
 		for (Runnable cleanup : disableCallbacks) {
 			try {
 				cleanup.run();

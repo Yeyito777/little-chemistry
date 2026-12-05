@@ -3,6 +3,10 @@
   "package": "com.yeyito.littlechemistry.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "LocalTimeServerLevelMixin",
+    "LocalTimeBlockEntityMixin",
+    "LocalTimeRandomTickMixin",
+    "LocalTimeFluidRandomTickMixin",
     "ExplosionDamageCalculatorMixin",
     "LivingEntityClimbableBlockMixin",
     "AbstractContainerMenuMixin",
@@ -56,6 +60,7 @@
     "LiveTooltipMixin"
   ],
   "client": [
+    "LocalTimeClientLevelMixin",
     "LoomScreenMixin",
     "FluidRendererMixin",
     "AbstractContainerScreenAccessor",
