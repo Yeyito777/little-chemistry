@@ -103,18 +103,19 @@ def conversation_stats(cid):
     with db() as conn:
         row = conn.execute("select created_at, updated_at, last_context_tokens from conversations where id = ?",
                            (cid,)).fetchone()
-        output_tokens = 0
-        turns = 0
+        per_turn = {}
         for (meta,) in conn.execute("select metadata_json from messages where conversation_id = ? and role = 'assistant'",
                                     (cid,)):
             if not meta:
                 continue
             m = json.loads(meta)
-            output_tokens += int(m.get("tokens") or 0)
-            turns += 1
+            # `tokens` is the turn's running output count, repeated on each of its messages: keep each turn's last.
+            turn = m.get("startedAt")
+            per_turn[turn] = max(per_turn.get(turn, 0), int(m.get("tokens") or 0))
+        tokens_total = sum(per_turn.values())
     if not row:
         return {}
-    return {"minutes": round((row[1] - row[0]) / 60000, 1), "contextTokens": row[2], "outputTokens": output_tokens}
+    return {"minutes": round((row[1] - row[0]) / 60000, 1), "contextTokens": row[2], "tokens": tokens_total}
 
 
 def contracts_read(cid):
@@ -254,11 +255,11 @@ def summary(cases, results):
         hits += sum(entry["hit"])
         if entry.get("minutes"):
             minutes.append(entry["minutes"])
-        if entry.get("outputTokens"):
-            out_tokens.append(entry["outputTokens"])
+        if entry.get("tokens"):
+            out_tokens.append(entry["tokens"])
     avg = lambda xs: round(sum(xs) / len(xs), 1) if xs else 0
     return {"cases": len(cases), "done": done, "expected": groups, "hit": hits,
-            "avgMinutes": avg(minutes), "avgOutputTokens": avg(out_tokens)}
+            "avgMinutes": avg(minutes), "avgTokens": avg(out_tokens)}
 
 
 def report(cases, results):
@@ -272,7 +273,7 @@ def report(cases, results):
               f"{', '.join(e.get('contracts', []))} | {e.get('minutes', '')} |")
     s = summary(cases, results)
     print(f"\nscore: {s['hit']}/{s['expected']} expected capabilities used; {s['done']}/{s['cases']} jobs finished; "
-          f"avg {s['avgMinutes']} min, {s['avgOutputTokens']} output tokens per job")
+          f"avg {s['avgMinutes']} min, {s['avgTokens']} output tokens per job")
 
 
 def compare(args):
@@ -290,7 +291,7 @@ def compare(args):
     for label, res in (("before", a), ("after", b)):
         s = summary(cases, res)
         print(f"{label}: {s['hit']}/{s['expected']} hit, {s['done']}/{s['cases']} finished, avg {s['avgMinutes']} min, "
-              f"{s['avgOutputTokens']} output tokens")
+              f"{s['avgTokens']} output tokens")
 
 
 def main():
