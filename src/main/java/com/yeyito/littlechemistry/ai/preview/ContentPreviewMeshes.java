@@ -473,7 +473,7 @@ public final class ContentPreviewMeshes {
 		return sources;
 	}
 
-	private static void element(PreviewMeshBuilder builder, DynamicBlockModel model, DynamicBlockModelElement element,
+	static void element(PreviewMeshBuilder builder, DynamicBlockModel model, DynamicBlockModelElement element,
 			UnaryOperator<String> select) {
 		if (element.rotation() != null) {
 			// DynamicBlockModelRenderer applies the vanilla element rotation in block units; same matrix in pixels.

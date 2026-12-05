@@ -59,6 +59,12 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 		state.assemblyElements = assembled
 				? DynamicBlockAssemblyRuntime.selectedElements(definition, blockEntity.assemblyOffset(), blockEntity.getBlockState())
 				: null;
+		if (definition != null && definition.connections() != null && definition.blockModel() != null && !assembled) {
+			state.assemblyElements = com.yeyito.littlechemistry.transport.ConnectionGeometry.elements(
+					definition.blockModel().elements(), definition.connections(),
+					com.yeyito.littlechemistry.transport.TransportRuntime.localLinks(blockEntity, definition));
+		}
+		state.tank = TransportTankRenderer.extract(blockEntity, definition);
 		state.visualState = blockEntity.visualState();
 		state.definition = definition;
 		state.glows = RenderFxDraw.intensities(definition, RenderFxDraw.seed(blockEntity.getBlockPos().asLong()),
@@ -128,18 +134,23 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 		if (rotated) poseStack.pushPose();
 		try {
 			if (rotated) poseStack.rotateAround(DynamicBlockOverhang.rotation(state.orientation), 0.5F, 0.5F, 0.5F);
+			// Contents first: a translucent glass model drawn before them would hide them behind its depth.
+			int base = 0;
+			if (state.tank != null) {
+				TransportTankRenderer.submit(state.tank, poseStack, nodes, base++, state.faceLightCoords[Direction.UP.ordinal()]);
+			}
 			if (state.model == null) {
 				Identifier texture = RuntimeTextureStore.texture(state.textureHash);
-				nodes.order(0).submitCustomGeometry(
+				nodes.order(base).submitCustomGeometry(
 						poseStack,
 						DynamicTranslucency.entity(state.textureHash, texture),
 						(pose, vertices) -> renderLegacyGeometry(state, pose, vertices)
 				);
 				RenderFxClient.Glow glow = state.glows == null ? null : RenderFxClient.glow(state.definition, state.textureHash);
-				if (glow != null) RenderFxDraw.submit(nodes, 1, poseStack, glow, state.glows.get(state.textureHash),
+				if (glow != null) RenderFxDraw.submit(nodes, base + 1, poseStack, glow, state.glows.get(state.textureHash),
 						(pose, vertices) -> renderLegacyGeometry(state, pose, vertices));
 				} else {
-						int order = 0;
+						int order = base;
 						for (String textureId : renderedTextureIds(state)) {
 						var texture = textureForState(state.model, textureId, state.visualState);
 						nodes.order(order++).submitCustomGeometry(
@@ -155,7 +166,7 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 					}
 				}
 			}
-			int breakOrder = (state.model == null ? 1 : renderedTextureIds(state).size())
+			int breakOrder = base + (state.model == null ? 1 : renderedTextureIds(state).size())
 					+ (state.glows == null ? 0 : state.glows.size());
 			if (state.rig != null) breakOrder = submitRig(state, poseStack, nodes, breakOrder);
 			if (state.breakProgress != null) {
