@@ -846,6 +846,8 @@ public final class DynamicContentJson {
 		encoded.addProperty("visuallyEmissive", block.visuallyEmissive());
 		encoded.add("drops", encodeBlockDrops(block.drops()));
 		if (block.assembly() != null) encoded.add("assembly", encodeBlockAssembly(block.assembly()));
+		if (block.hasBlastResistance()) encoded.addProperty("blastResistance", block.blastResistance());
+		if (block.climbable()) encoded.addProperty("climbable", true);
 		JsonArray particles = new JsonArray();
 		for (DynamicParticleEmitter emitter : block.particles()) {
 			JsonObject particle = new JsonObject();
@@ -982,7 +984,9 @@ public final class DynamicContentJson {
 				encoded.get("visuallyEmissive").getAsBoolean(),
 				particles,
 				encoded.get("drops") instanceof JsonObject drops ? decodeBlockDrops(drops) : DynamicBlockDrops.DEFAULT,
-				encoded.get("assembly") instanceof JsonObject assembly ? decodeBlockAssembly(assembly) : null
+				encoded.get("assembly") instanceof JsonObject assembly ? decodeBlockAssembly(assembly) : null,
+				encoded.has("blastResistance") ? encoded.get("blastResistance").getAsFloat() : -1.0F,
+				encoded.has("climbable") && encoded.get("climbable").getAsBoolean()
 		);
 	}
 

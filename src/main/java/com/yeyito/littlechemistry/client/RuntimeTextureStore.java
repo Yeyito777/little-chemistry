@@ -400,6 +400,7 @@ public final class RuntimeTextureStore {
 		DynamicRigEntityModels.clear();
 		DynamicHeldModels.clear();
 		DynamicBlockModelRenderer.clear();
+		DynamicBlockMeshes.clear();
 		DynamicTranslucency.clear();
 		for (Identifier texture : loadedTextures.values()) safeRelease(client, texture);
 		for (List<Identifier> textures : loadedArmorTextures.values()) {

@@ -158,8 +158,20 @@ final class GenerationContracts {
 				physical variant, independently of the texture-only `visual` state.
 				Read the three assembly record sources before authoring one; this is a general geometry option, not a door preset.
 				An assembly requires `shape` CUSTOM and `directional` true.
-				Custom models take up to 128 elements and 32 textures. `GeneratedContentApi.rotate(element, ox, oy, oz, x, y, z)`
+				Custom models take up to 256 elements and 64 textures. `GeneratedContentApi.rotate(element, ox, oy, oz, x, y, z)`
 				rotates an element by any degrees about an origin like a vanilla element (collision keeps the unrotated box).
+
+			Redstone, light, and physical traits are native; do not hook the carrier block for them. `redstonePower` (weak, every
+			side, like a redstone block), `comparatorPower`, and `lightLevel` are placement defaults. At runtime
+			`DynamicBlockState` drives redstone persistently and updates neighbours: `setRedstone(power)`, `setRedstone(toward,
+			power)`, `setStrongRedstone(toward, power)` (also powers through the block it reaches, like a lever), and
+			`setComparator(n)`/`clearComparator()`; storage and workstations otherwise read their fullness like a chest. Change light
+			with `level.setBlock(pos, state.setValue(DynamicCarrierBlock.LIGHT_LEVEL, n), 3)`. A block whose every side is fully
+			covered by opaque faces blocks light and casts shadows like stone; see-through pixels or gaps let light through.
+			`blastResistance` -1 means stone's 6 (wood 3, glass 0.3, obsidian 1200); `climbable` makes it a ladder, vine, or
+			scaffold for bodies inside it, so give it a non-full collision. Blocks with a non-full collision placed in water stay
+			waterlogged like stairs or chests. `BlockTickBehavior.blockTick` runs every server tick
+			per placed block, like a hopper or furnace (return early when idle); scheduled and random ticks remain for slower work.
 			""");
 
 	private static final Contract ARMOR = new Contract("reference/contracts/armor.md", """
@@ -306,7 +318,8 @@ final class GenerationContracts {
 			Author a visibly distinct `<baseTextureId>_active` model texture. The engine selects `active` while inventory or
 			processing is present; behavior may use `DynamicWorkstationContext.state()` for additional synchronized state. The engine
 				already supplies persistent inventory, the generic screen, recipe locking/cache and transactions, opening, automation,
-				and the `AI Workstation` tooltip marker—use those native capabilities rather than imitating them. A workstation whose
+				and the `AI Workstation` tooltip marker—use those native capabilities rather than imitating them. Comparators read its
+				fullness; `context.state()` drives redstone like any block (`reference/contracts/block.md`). A workstation whose
 				footprint or collision truly changes may also use the general `DynamicBlockAssembly`; inspect its three record sources.
 			""");
 
@@ -341,7 +354,8 @@ final class GenerationContracts {
 			`new DynamicStorageSpec(rows)` gently rejects container-bearing items at the slot boundary. Use the explicit immutable
 				constructor `new DynamicStorageSpec(rows, true)` only when intentional nesting is coherent and safe. A storage block must
 				author a distinct `<baseTextureId>_open` model texture; the engine selects `open` while viewed. Do not fake opening with
-				sounds. If opening changes physical geometry or the object spans cells, block storage may use the general
+				sounds. A `UsePlacedBlockBehavior` runs before the inventory opens (waxing, dials, sneak actions); PASS opens it.
+				If opening changes physical geometry or the object spans cells, block storage may use the general
 				`DynamicBlockAssembly`; inspect its three record sources. A storage item may add a 3D model in hand:
 				`reference/contracts/held-model.md`.
 			""");
