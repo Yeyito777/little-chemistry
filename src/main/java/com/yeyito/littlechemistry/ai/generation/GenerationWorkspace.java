@@ -446,8 +446,14 @@ public final class GenerationWorkspace implements AutoCloseable {
 		deleteTree(worldRoot.resolve(".jobs"));
 		for (String directory : SOURCE_DIRECTORIES) Files.createDirectories(worldRoot.resolve(directory));
 		recoverPending(worldRoot, definitions, recoveryDefinitionDigests);
-		for (DynamicContentDefinition definition : definitions) exportDefinition(worldRoot, definition, false);
+		// Unchanged textures keep their PNGs: re-rendering every definition's PNGs at each start took ~10 s of the
+		// server thread for a 400-invention world. PNG_EXPORT_VERSION re-renders them all when the rendering changes.
+		for (DynamicContentDefinition definition : definitions) exportDefinition(worldRoot, definition, true);
 	}
+
+	/** Bump when exported texture PNGs change, so every world re-renders them once at its next load. */
+	private static final int PNG_EXPORT_VERSION = 1;
+	private static final String PNG_EXPORT_MARKER = ".png-export-v" + PNG_EXPORT_VERSION;
 
 	private static void publishPendingTree(PendingSource pending) throws IOException {
 		long[] totals = {0L, 0L};
@@ -541,15 +547,18 @@ public final class GenerationWorkspace implements AutoCloseable {
 		Path textureDirectory = worldRoot.resolve("textures").resolve(definition.name());
 		Files.createDirectories(textureDirectory);
 		// Rendering the PNGs dominates a commit's export (on the server thread), and a behavior change leaves them as they
-		// are. canonical.json is written only after the PNGs, so a match means they exist; the export at world load
-		// always re-renders, so a change in how PNGs are rendered still reaches every definition.
+		// are. canonical.json and the export marker are written only after the PNGs, so a match means they exist in the
+		// current rendering.
 		String texturesJson = GSON.toJson(textures);
 		Path texturesFile = textureDirectory.resolve("canonical.json");
-		if (!reuseUnchangedTextures || !Files.isDirectory(textureDirectory.resolve("canonical"))
+		Path marker = textureDirectory.resolve("canonical").resolve(PNG_EXPORT_MARKER);
+		if (!reuseUnchangedTextures || !Files.isRegularFile(marker)
 				|| !Files.isRegularFile(texturesFile)
 				|| !texturesJson.equals(Files.readString(texturesFile, StandardCharsets.UTF_8))) {
 			exportTexturePngs(textureDirectory, definition);
 			writeText(texturesFile, texturesJson);
+			Files.createDirectories(marker.getParent());
+			Files.writeString(marker, "");
 		}
 
 		Path particleDirectory = worldRoot.resolve("particles").resolve(definition.name());
