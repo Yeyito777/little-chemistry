@@ -92,7 +92,7 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 				&& DynamicCarrierBlock.connectsFence(blockEntity.getLevel(), blockEntity.getBlockPos(),
 						DynamicCarrierBlock.orientFromNorth(Direction.WEST, state.facing));
 		DynamicBlockRig rig = state.model == null ? null : state.model.rig();
-		if (rig != null) DynamicBlockRigs.extract(blockEntity, rig, state, partialTick, cameraPosition);
+		if (rig != null) DynamicBlockRigs.extract(blockEntity, definition.name(), rig, state, partialTick, cameraPosition);
 		if (state.visuallyEmissive) {
 			Arrays.fill(state.faceLightCoords, LightCoordsUtil.FULL_BRIGHT);
 			return;
@@ -229,6 +229,17 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 	}
 
 	private static void renderModelGeometry(DynamicBlockRenderState state, String textureFilter,
+			PoseStack.Pose pose, VertexConsumer vertices) {
+		if (!DynamicBlockRigs.PROFILE) {
+			drawModelGeometry(state, textureFilter, pose, vertices);
+			return;
+		}
+		long started = System.nanoTime();
+		drawModelGeometry(state, textureFilter, pose, vertices);
+		DynamicBlockRigs.profileStatic(System.nanoTime() - started);
+	}
+
+	private static void drawModelGeometry(DynamicBlockRenderState state, String textureFilter,
 			PoseStack.Pose pose, VertexConsumer vertices) {
 		if (state.assemblyElements != null) {
 			DynamicBlockModelRenderer.renderElements(state.model, state.assemblyElements, textureFilter, pose, vertices,

@@ -74,7 +74,7 @@ public final class DynamicBlockRigItemModel implements ItemModel {
 			wrapped.update(output, stack, resolver, context, level, owner, seed);
 			return;
 		}
-		DynamicBlockRigs.Model rigModel = DynamicBlockRigs.model(rig);
+		DynamicBlockRigs.Model rigModel = DynamicBlockRigs.model(definition.name(), rig);
 		output.appendModelIdentityElement(this);
 		ItemStackRenderState.LayerRenderState layer = output.newLayer();
 		if (stack.hasFoil()) {

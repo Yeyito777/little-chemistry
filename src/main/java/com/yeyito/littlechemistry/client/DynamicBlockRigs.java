@@ -22,7 +22,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -47,7 +46,19 @@ public final class DynamicBlockRigs {
 	/** What {@code player_distance} reads when no player is this close. */
 	static final double FAR_PLAYER = 64;
 
-	private static final Map<DynamicBlockRig, Model> MODELS = new IdentityHashMap<>();
+	/** {@code -Dlittlechemistry.blockRigProfile=true} logs the rigs' per-frame CPU cost every five seconds. */
+	static final boolean PROFILE = Boolean.getBoolean("littlechemistry.blockRigProfile");
+	private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("LittleChemistry/BlockRigs");
+	private static long profileFrames;
+	private static long profileStart;
+	private static long extractNanos;
+	private static long drawNanos;
+	static long staticNanos;
+	private static long rigsDrawn;
+	private static long staticDrawn;
+
+	/** By definition name; a new rig object (repair, catalog delta) replaces its entry instead of piling up. */
+	private static final Map<String, Model> MODELS = new java.util.HashMap<>();
 	private static final Map<DynamicBlockEntity, Animator> ANIMATORS = new WeakHashMap<>();
 	private static long frame;
 
@@ -57,11 +68,43 @@ public final class DynamicBlockRigs {
 	public static void initialize() {
 		com.yeyito.littlechemistry.mixin.ItemModelsAccessor.littleChemistry$idMapper().put(
 				LittleChemistry.id("block_rig"), DynamicBlockRigItemModel.Unbaked.MAP_CODEC);
-		LevelExtractionEvents.END_EXTRACTION.register(context -> frame++);
+		LevelExtractionEvents.END_EXTRACTION.register(context -> {
+			frame++;
+			if (PROFILE) profileFrame();
+		});
 	}
 
-	static synchronized Model model(DynamicBlockRig rig) {
-		return MODELS.computeIfAbsent(rig, Model::new);
+	private static void profileFrame() {
+		long now = System.nanoTime();
+		if (profileStart == 0) profileStart = now;
+		profileFrames++;
+		if (now - profileStart < 5_000_000_000L) return;
+		double frames = Math.max(1, profileFrames);
+		LOGGER.info("block rigs: {} fps, {} rigs/frame ({} animators): extract {} us/frame, draw {} us/frame; "
+						+ "static LC block draws {} /frame, {} us/frame",
+				String.format(java.util.Locale.ROOT, "%.1f", profileFrames / ((now - profileStart) / 1e9)),
+				String.format(java.util.Locale.ROOT, "%.0f", rigsDrawn / frames), animatorCount(),
+				String.format(java.util.Locale.ROOT, "%.0f", extractNanos / frames / 1000),
+				String.format(java.util.Locale.ROOT, "%.0f", drawNanos / frames / 1000),
+				String.format(java.util.Locale.ROOT, "%.0f", staticDrawn / frames),
+				String.format(java.util.Locale.ROOT, "%.0f", staticNanos / frames / 1000));
+		profileStart = now;
+		profileFrames = 0;
+		extractNanos = drawNanos = staticNanos = rigsDrawn = staticDrawn = 0;
+	}
+
+	static void profileStatic(long nanos) {
+		staticNanos += nanos;
+		staticDrawn++;
+	}
+
+	static synchronized Model model(String name, DynamicBlockRig rig) {
+		Model model = MODELS.get(name);
+		if (model == null || model.rig != rig) {
+			model = new Model(rig);
+			MODELS.put(name, model);
+		}
+		return model;
 	}
 
 	public static synchronized void clear() {
@@ -78,8 +121,18 @@ public final class DynamicBlockRigs {
 	 * Fills the render state's rig for one placed cell, or leaves it null when another cell of the same assembly already
 	 * drew it this frame, its root is not loaded, or it is too far to see.
 	 */
-	static synchronized void extract(DynamicBlockEntity blockEntity, DynamicBlockRig rig, DynamicBlockRenderState state,
-			float partialTick, Vec3 camera) {
+	static synchronized void extract(DynamicBlockEntity blockEntity, String name, DynamicBlockRig rig,
+			DynamicBlockRenderState state, float partialTick, Vec3 camera) {
+		long started = PROFILE ? System.nanoTime() : 0;
+		extractRig(blockEntity, name, rig, state, partialTick, camera);
+		if (PROFILE) {
+			extractNanos += System.nanoTime() - started;
+			if (state.rig != null) rigsDrawn++;
+		}
+	}
+
+	private static void extractRig(DynamicBlockEntity blockEntity, String name, DynamicBlockRig rig,
+			DynamicBlockRenderState state, float partialTick, Vec3 camera) {
 		Level level = blockEntity.getLevel();
 		if (level == null) return;
 		BlockPos offset = blockEntity.assemblyOffset();
@@ -88,7 +141,7 @@ public final class DynamicBlockRigs {
 		if (root == null) return;
 		Animator animator = ANIMATORS.get(root);
 		if (animator == null || animator.model.rig != rig) {
-			animator = new Animator(model(rig), root.getBlockPos());
+			animator = new Animator(model(name, rig), root.getBlockPos());
 			ANIMATORS.put(root, animator);
 		}
 		if (animator.claimed == frame) return;
@@ -165,6 +218,13 @@ public final class DynamicBlockRigs {
 
 		/** Poses the shared parts with {@code pose} and draws one pass; render thread, one block at a time. */
 		void draw(PoseStack.Pose pose, VertexConsumer vertices, float[] posed, int light, int overlay, boolean glowPass) {
+			long started = PROFILE ? System.nanoTime() : 0;
+			drawPosed(pose, vertices, posed, light, overlay, glowPass);
+			if (PROFILE) drawNanos += System.nanoTime() - started;
+		}
+
+		private void drawPosed(PoseStack.Pose pose, VertexConsumer vertices, float[] posed, int light, int overlay,
+				boolean glowPass) {
 			parts.applyPose(posed == null ? restPose : posed);
 			if (rig.glows()) {
 				for (int index = 0; index < glowing.length; index++) parts.parts[index].skipDraw = glowing[index] != glowPass;
