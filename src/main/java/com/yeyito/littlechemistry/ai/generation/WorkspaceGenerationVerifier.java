@@ -582,6 +582,8 @@ final class WorkspaceGenerationVerifier {
 		List<String> componentProblems = com.yeyito.littlechemistry.content.DynamicItemComponentsCheck.problems(
 				selection.type(), generated);
 		if (!componentProblems.isEmpty()) throw new IllegalArgumentException(String.join("; ", componentProblems));
+		List<String> traitProblems = com.yeyito.littlechemistry.trait.TraitVerification.problems(generated);
+		if (!traitProblems.isEmpty()) throw new IllegalArgumentException(String.join("; ", traitProblems));
 		AlchemyVerification.validate(DynamicContentManager.normalizeIdentifier(selection.displayName()), generated,
 				behaviorSource);
 	}
@@ -824,6 +826,7 @@ final class WorkspaceGenerationVerifier {
 	}
 
 	private static void validateEntityRegistries(GeneratedContentSpec generated, String ownName) {
+		com.yeyito.littlechemistry.creature.CreatureVerifier.validate(generated, ownName);
 		boolean vehicleCallback = DynamicBehaviorSource.capabilities(generated.behaviorSource())
 				.contains(DynamicBehaviorCapability.VEHICLE_TICK);
 		if (vehicleCallback && generated.entity().vehicle() == null) {
@@ -886,7 +889,7 @@ final class WorkspaceGenerationVerifier {
 		if (capability == DynamicBehaviorCapability.ABILITY) return true;
 		boolean entity = switch (capability) {
 			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_DAMAGE, ENTITY_ATTACK, ENTITY_DEATH,
-					ENTITY_GOALS,
+					ENTITY_GOALS, CREATURE_EVENT,
 					VEHICLE_TICK -> true;
 			default -> false;
 		};
@@ -901,7 +904,7 @@ final class WorkspaceGenerationVerifier {
 		if (type == DynamicContentType.BLOCK) return true;
 		return switch (capability) {
 			case USE_AIR, USE_ON_BLOCK, INTERACT_LIVING_ENTITY, INVENTORY_TICK, POST_HURT_ENEMY,
-					MINE_BLOCK, FINISH_USING, ITEM_USE_TICK, ITEM_RELEASE, CRAFTED, PROJECTILE_CREATED, PROJECTILE_IMPACT,
+					MINE_BLOCK, TOOL_DROPS, FINISH_USING, ITEM_USE_TICK, ITEM_RELEASE, CRAFTED, PROJECTILE_CREATED, PROJECTILE_IMPACT,
 					PROJECTILE_WEAPON_RELEASE, PROJECTILE_WEAPON_USE_TICK -> true;
 			default -> false;
 		};

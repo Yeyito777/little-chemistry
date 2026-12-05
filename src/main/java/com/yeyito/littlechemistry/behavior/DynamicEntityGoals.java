@@ -30,8 +30,28 @@ public final class DynamicEntityGoals {
 		LOOK_AROUND,
 		/** Target 1: whoever hurt it (neutral and hostile only). */
 		RETALIATE,
-		/** Target 2: the nearest player (hostile only). */
-		HUNT_PLAYERS
+		/** Target 2: the nearest player (hostile only, never once tamed). */
+		HUNT_PLAYERS,
+		/** Creatures that tame or breed, passive only. 1: run from what hurt it. */
+		PANIC,
+		/** Pets. 1: sit while its owner ordered it to. */
+		SIT,
+		/** Pets. 5: follow the owner, teleporting to them when left far behind (follow command only). */
+		FOLLOW_OWNER,
+		/** Pets (neutral and hostile). Target 1: whoever hurt its owner. */
+		DEFEND_OWNER,
+		/** Pets (neutral and hostile). Target 2: whatever its owner attacks. */
+		ASSIST_OWNER,
+		/** Guarding pets. Target 3: hostile mobs within 16 blocks of its post (guard command only). */
+		GUARD,
+		/** Taming or breeding creatures. 4: follow a player holding its taming (untamed) or breeding items. */
+		TEMPT,
+		/** Breeding creatures. 3: walk to a partner in love and breed. */
+		BREED,
+		/** Breeding creatures. 5: babies follow an adult of their kind. */
+		FOLLOW_PARENT,
+		/** Bosses with an arena. 3: walk back into the arena when out of it with no target. */
+		RETURN_TO_ARENA
 	}
 
 	private final DynamicGeneratedEntityContext context;

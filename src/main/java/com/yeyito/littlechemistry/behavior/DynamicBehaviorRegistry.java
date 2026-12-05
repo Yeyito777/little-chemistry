@@ -199,6 +199,14 @@ public final class DynamicBehaviorRegistry {
 		});
 	}
 
+	/** The drops a block broken with a generated tool leaves; {@code context.drops()} when unhandled or failing. */
+	public static List<ItemStack> toolDrops(DynamicToolDropsContext context) {
+		List<ItemStack> result = invoke(context.definition(),
+				context.breaker() instanceof ServerPlayer player ? player : null, ToolDropsBehavior.class,
+				context.drops(), context.drops(), behavior -> behavior.toolDrops(context));
+		return result == null ? context.drops() : result;
+	}
+
 	public static ItemStack finishUsing(DynamicContentDefinition definition, ServerLevel level,
 			LivingEntity consumer, ItemStack originalStack, ItemStack resultStack) {
 		ItemStack result = invoke(definition, consumer instanceof ServerPlayer player ? player : null,
@@ -512,6 +520,15 @@ public final class DynamicBehaviorRegistry {
 	public static @Nullable DynamicBehavior behavior(String name) {
 		Loaded loaded = loaded(name);
 		return loaded == null ? null : loaded.behavior;
+	}
+
+	public static void creatureEvent(DynamicContentDefinition definition, ServerLevel level, DynamicCarrierEntity entity,
+			DynamicEntityState state, DynamicCreatureEvent event) {
+		invoke(definition, event.player() instanceof ServerPlayer player ? player : null, CreatureEventBehavior.class,
+				null, null, behavior -> {
+					behavior.creatureEvent(entityContext(definition, level, entity, state), event);
+					return null;
+				});
 	}
 
 	public static void entityGoals(DynamicContentDefinition definition, DynamicEntityGoals goals) {
