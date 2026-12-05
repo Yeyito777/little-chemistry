@@ -24,6 +24,8 @@
     "FurnaceMenuMixin",
     "GrindstoneMenuMixin",
     "ItemCooldownsMixin",
+    "ItemStackTagsMixin",
+    "EnchantmentCarrierMixin",
     "LoomMenuMixin",
     "PistonStructureResolverMixin",
     "PlayerProjectileMixin",

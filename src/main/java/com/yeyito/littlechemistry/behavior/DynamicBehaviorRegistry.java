@@ -207,6 +207,22 @@ public final class DynamicBehaviorRegistry {
 		return result == null ? resultStack : result;
 	}
 
+	public static void itemUseTick(DynamicContentDefinition definition, DynamicItemUsingContext context) {
+		invoke(definition, context.user() instanceof ServerPlayer player ? player : null, ItemUseTickBehavior.class,
+				null, null, behavior -> {
+					behavior.itemUseTick(context);
+					return null;
+				});
+	}
+
+	public static void itemReleased(DynamicContentDefinition definition, DynamicItemUsingContext context) {
+		invoke(definition, context.user() instanceof ServerPlayer player ? player : null, ItemReleaseBehavior.class,
+				null, null, behavior -> {
+					behavior.itemReleased(context);
+					return null;
+				});
+	}
+
 	public static void crafted(DynamicContentDefinition definition, ServerLevel level, ServerPlayer player,
 			ItemStack stack) {
 		invoke(definition, player, CraftedBehavior.class, null, null, behavior -> {

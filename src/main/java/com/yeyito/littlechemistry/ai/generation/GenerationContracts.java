@@ -40,14 +40,15 @@ final class GenerationContracts {
 			| `CHICKEN_AMBIENT` | `CHICKEN_SOUNDS` variant map; many sounds are `Holder<SoundEvent>` |
 			| `FarmBlock`, `AxeItem` | `FarmlandBlock`; axes are plain `Item`s |
 
-			Native `Rarity` must equal `DynamicRarity.vanillaRarity()`.
+			Native `Rarity` must equal `DynamicRarity.vanillaRarity()`. Any result's stacks may carry native item components
+			(`builder.component(DataComponents.X, value)`, see `item.md`).
 
 			Textures: draw PNG files under `textures/<id>/` and load them with `DynamicTextureSpec.fromPng("textures/<id>/x.png")`
 			(`DynamicArmorDisplayTextureSpec.fromPng` for armor sheets); `fromArgb` and palette/rows text also work. Up to 256
 			colours and 256x256 pixels; one model's textures share a 65,536-pixel budget. Icons are 16x16 and equipped armor
 			is 64x32. Use the hash-producing `GeneratedContentApi` helpers or `DynamicTextureAsset.sha256(texture.renderPng())`
 			so persisted hashes are exact. Pixels with partial alpha (0 < a < 255) render translucent on blocks, entities, worn
-			rigs, and items (glass, liquids, flames). `preview` renders what the factory builds into PNGs to Read.
+			armor, and items (glass, liquids, flames). `preview` renders what the factory builds into PNGs to Read.
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
 			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` is an optional cross-cutting contract.
@@ -65,6 +66,30 @@ final class GenerationContracts {
 			This `ordinary` capability is for an item whose primary gameplay remains in a hand or inventory without native storage
 			or bow/crossbow mechanics. Do not substitute an unrelated passive or particle effect for the interaction naturally
 			promised by the recipe. An item with real depth in hand may add a 3D model: `reference/contracts/held-model.md`.
+
+			A weapon that does not mine (dagger, club, whip, scythe) is an ordinary maxStack-1 item with attack damage/speed
+			(per-attack wear needs durability); only mining tools take a tool category. Generated tools enchant like vanilla
+			ones, and axes/shovels/hoes strip, flatten, and till.
+
+			Native components: `builder.component(DataComponents.X, value)` puts any saved vanilla data component on every
+			stack, so express what 26.3 expresses as components instead of hooking or patching stacks: a drink
+			(`CONSUMABLE` from `Consumables.defaultDrink()`, its sound and effects; it overrides food's eating), `USE_REMAINDER`
+			(empty bowl or bottle), `DAMAGE_RESISTANT` (fireproof), `ATTRIBUTE_MODIFIERS` (speed, step height, safe fall,
+			mining speed...; added to the engine's attack/reach ones), `EQUIPPABLE` (hats, masks, wearable non-armor),
+			`GLIDER` (glides like elytra while worn), `BLOCKS_ATTACKS` (shield), `KINETIC_WEAPON`, `REPAIRABLE`,
+			`USE_COOLDOWN`, `DEATH_PROTECTION`, `TOOL` (custom mining rules), `BLOCK_TRANSFORMER`. Read a component's record
+			with `class_source`. Little Chemistry adds four (`DynamicContentObjects.X`):
+			- `USE`, `DynamicItemUse.hold(ItemUseAnimation.BOW)` or `.timed(animation, seconds)`: holding use uses the item
+			  without consuming it (beams, charge-ups, horns). `ItemUseTickBehavior` runs every server tick of use,
+			  `ItemReleaseBehavior` on an early release, `FinishUsingBehavior` when a timed use completes.
+			- `ITEM_BAR`, `new DynamicItemBar(state, max, rgb)`: the slot bar shows `DynamicHeldState` value `state` out of
+			  `max` (fuel, heat, charge) instead of durability.
+			- `ITEM_TAGS`, `DynamicItemTags.of(ItemTags.PIGLIN_LOVED, ...)`: vanilla item-tag membership.
+			- `CRAFT_REMAINDER`, `new ItemStackTemplate(Items.GLASS_BOTTLE)`: left in the grid when a recipe consumes it.
+			Size, durability, rarity, name, enchantability, and glint come from the properties; `verify` names what it rejects.
+
+			Icon states: up to 8 `itemVisuals` textures named after held states; the icon shows the first whose
+			`DynamicHeldState` value is non-zero (lit, full, charged); behavior sets it on the server.
 			""");
 
 	private static final Contract HELD_MODEL = new Contract("reference/contracts/held-model.md", """
@@ -154,6 +179,12 @@ final class GenerationContracts {
 			samples the 64x32 sheet). Animations may read `time`, `walk`, `walk_amount`, `idle`, `in_water`, `attack`, `hurt`,
 			`head_yaw`, `head_pitch`, `sneaking`, `gliding`. Baby humanoids fall back to the wrapped shell, and trims are
 			omitted for authored geometry.
+
+			Native item components work on armor as on items (`builder.component`, see `item.md`): `GLIDER` on a chestplate
+			glides like elytra, `ATTRIBUTE_MODIFIERS` in the armor's slot group add movement speed, step height, safe fall,
+			oxygen, or scale while worn, `DAMAGE_RESISTANT` survives lava, `DynamicContentObjects.ITEM_TAGS` with
+			`ItemTags.PIGLIN_SAFE_ARMOR` or `FREEZE_IMMUNE_WEARABLES` joins those vanilla rules, and `EQUIPPABLE` changes the
+			equip sound or camera overlay (slot and worn artwork stay the armor's).
 			""");
 
 	private static final Contract ENTITY = new Contract("reference/contracts/entity.md", """

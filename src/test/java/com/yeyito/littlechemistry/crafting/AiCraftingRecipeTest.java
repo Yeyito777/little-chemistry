@@ -71,6 +71,24 @@ final class AiCraftingRecipeTest {
 	}
 
 	@Test
+	void generatedContainersLeaveTheirDeclaredRemainderWhenConsumedOrByDefault() {
+		if (com.yeyito.littlechemistry.content.DynamicContentObjects.CRAFT_REMAINDER == null) {
+			com.yeyito.littlechemistry.content.DynamicContentObjects.CRAFT_REMAINDER =
+					net.minecraft.core.component.DataComponentType.<net.minecraft.world.item.ItemStackTemplate>builder()
+							.persistent(net.minecraft.world.item.ItemStackTemplate.CODEC).build();
+		}
+		ItemStack cordial = new ItemStack(Items.STRING);
+		cordial.set(com.yeyito.littlechemistry.content.DynamicContentObjects.CRAFT_REMAINDER,
+				new net.minecraft.world.item.ItemStackTemplate(Items.BUCKET));
+
+		assertEquals(Items.BUCKET, AiCraftingRecipe.craftingRemainder(cordial, CraftingIngredientUse.CONSUME).getItem());
+		assertEquals(Items.BUCKET, AiCraftingRecipe.craftingRemainder(cordial, CraftingIngredientUse.DEFAULT).getItem());
+		assertTrue(AiCraftingRecipe.craftingRemainder(new ItemStack(Items.STRING), CraftingIngredientUse.CONSUME).isEmpty());
+		assertEquals(Items.BUCKET, AiCraftingRecipe.craftingRemainder(new ItemStack(Items.WATER_BUCKET),
+				CraftingIngredientUse.DEFAULT).getItem());
+	}
+
+	@Test
 	void utilityImplementBreaksWhenItsLastDurabilityIsSpent() {
 		ItemStack shears = new ItemStack(Items.SHEARS);
 		shears.setDamageValue(shears.getMaxDamage() - 1);
