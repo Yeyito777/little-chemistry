@@ -13,6 +13,7 @@ final class GenerationContracts {
 			+ "artwork, read `reference/contracts/particles.md`; otherwise use an appropriate vanilla particle or none.";
 
 	static final String LIVE_CONTRACT_PATH = "reference/contracts/live.md";
+	static final String SOUNDS_CONTRACT_PATH = "reference/contracts/sounds.md";
 
 	static final String API_INDEX = """
 			# Generated Java API index
@@ -51,7 +52,8 @@ final class GenerationContracts {
 			armor, and items (glass, liquids, flames). `preview` renders what the factory builds into PNGs to Read.
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
-			`workstation.md`, `projectile-weapon.md`, `storage.md`, `fluid.md`, and `enchantment.md`. `particles.md` is an optional cross-cutting contract.
+			`workstation.md`, `projectile-weapon.md`, `storage.md`, `fluid.md`, and `enchantment.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts; so are `sounds.md`
+			and `players.md` (player bodies).
 			`live.md` is the cross-cutting contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
 			""";
@@ -66,6 +68,9 @@ final class GenerationContracts {
 			This `ordinary` capability is for an item whose primary gameplay remains in a hand or inventory without native storage
 			or bow/crossbow mechanics. Do not substitute an unrelated passive or particle effect for the interaction naturally
 			promised by the recipe. An item with real depth in hand may add a 3D model: `reference/contracts/held-model.md`.
+			Food, drinks, and brewing ingredients whose effect no vanilla status effect expresses invent it (and its potions):
+			`reference/contracts/effects.md`.
+			Holding, using, or consuming it may pose or transform its player: `reference/contracts/players.md`.
 
 			A weapon that does not mine (dagger, club, whip, scythe) is an ordinary maxStack-1 item with attack damage/speed
 			(per-attack wear needs durability); only mining tools take a tool category. Generated tools enchant like vanilla
@@ -156,8 +161,62 @@ final class GenerationContracts {
 				physical variant, independently of the texture-only `visual` state.
 				Read the three assembly record sources before authoring one; this is a general geometry option, not a door preset.
 				An assembly requires `shape` CUSTOM and `directional` true.
-				Custom models take up to 128 elements and 32 textures. `GeneratedContentApi.rotate(element, ox, oy, oz, x, y, z)`
+				Custom models take up to 256 elements and 64 textures. `GeneratedContentApi.rotate(element, ox, oy, oz, x, y, z)`
 				rotates an element by any degrees about an origin like a vanilla element (collision keeps the unrotated box).
+				Parts that move (spin, open, sway, bob, slide): `reference/contracts/block-rig.md`.
+
+			Redstone, light, and physical traits are native; do not hook the carrier block for them. `redstonePower` (weak, every
+			side, like a redstone block), `comparatorPower`, and `lightLevel` are placement defaults. At runtime
+			`DynamicBlockState` drives redstone persistently and updates neighbours: `setRedstone(power)`, `setRedstone(toward,
+			power)`, `setStrongRedstone(toward, power)` (also powers through the block it reaches, like a lever), and
+			`setComparator(n)`/`clearComparator()`; storage and workstations otherwise read their fullness like a chest. Change light
+			with `level.setBlock(pos, state.setValue(DynamicCarrierBlock.LIGHT_LEVEL, n), 3)`. A block whose every side is fully
+			covered by opaque faces blocks light and casts shadows like stone; see-through pixels or gaps let light through.
+			`blastResistance` -1 means stone's 6 (wood 3, glass 0.3, obsidian 1200); `climbable` makes it a ladder, vine, or
+			scaffold for bodies inside it, so give it a non-full collision. Blocks with a non-full collision placed in water stay
+			waterlogged like stairs or chests. `BlockTickBehavior.blockTick` runs every server tick
+			per placed block, like a hopper or furnace (return early when idle); scheduled and random ticks remain for slower work.
+			""");
+
+	private static final Contract BLOCK_RIG = new Contract("reference/contracts/block-rig.md", """
+			# Optional block-rig contract (moving parts)
+
+			A placed block (also storage, workstation, and assembly blocks) may add a rig whose bones animate: a spinning
+			wheel, gear, fan, or clock hand, a lid or door that opens, a piston, swaying leaves, a bobbing crystal. Keep
+			whatever does not move as ordinary elements (they also give collision); put only moving parts in the rig.
+
+			```java
+			var rig = GeneratedContentApi.rig();
+			rig.bone("wheel", null).pivot(0, 8, 0).texOffs(0, 0).addBox(-7, -7, -1, 14, 14, 2);
+			rig.bone("lid", null).pivot(0, 4, 7).texOffs(0, 16).addBox(-7, -2, -14, 14, 2, 14);
+			rig.rotate("wheel", null, null, "time * 90 + spin.flow * 360").state("flow");
+			rig.rotate("lid", "state.open * -80", null, null).state("open");
+			model = model.withRig(GeneratedContentApi.blockRig(rig.build(), DynamicTextureSpec.fromPng("textures/<id>/rig.png"))
+			        .withEase("open", 0.4F).withEase("flow", 1.5F).withGlowingBones("wheel"));
+			```
+
+			Rig space is the entity rig's, standing in the cell and facing the block's front (north as authored): x -8..8
+			with +x to the west, y 0..16 measured downward from the cell's top (16 is the floor), z -8..8 with -z the front.
+			A rig point (x, y, z) is element point (8 - x, 16 - y, 8 + z); a pivot at (0, 8, 0) is the cell's centre. Bones,
+			pivots, degree rotations, box UV, `face`, `mirror`, `inflate`, and the expression language are
+			`DynamicRigBuilder`'s; the skin is one model texture (id `rig`, up to 128x128, sharing the model's pixel
+			budget; a `rig_<visual>` texture of the same size swaps in with the `visual` state). Assemblies anchor the rig
+			at the root cell and draw it once; the block's item shows the static model and the rig together (scaled into
+			one block when larger), animating by `time` in hand and resting in the inventory.
+
+			Sources: `time` (s), `day_time` (0..1, 0 = noon), `powered` (0/1), `signal` (0..15) at the root cell,
+			`player_distance` (blocks to the nearest player, 64 when none), `seed` (fixed 0..1 per position, to
+			desynchronize neighbours), `opened` (1 while the block's `visual` is `open`, e.g. a storage block being viewed),
+			`state.<name>` for each `rig.state(name)`: the block's persistent state of that name as a number (true = 1), set
+			by behavior with `DynamicBlockState.at(level, pos).setDouble/setBoolean(name, ...)` (`persistentState()` on use,
+			`context.state()` on workstations), saved and synced to every client. `withEase(name, seconds)` makes every
+			client glide to a new value (smoothstep) instead of snapping. `spin.<name>` is the running integral of
+			`state.<name>` over seconds, so `spin.speed * 360` turns one revolution per second at speed 1 and speeds up or
+			stops smoothly. Up to 8 states.
+
+			Limits: 32 bones, 128 cubes, 128 channels; the rest pose must stay over the reserved cells plus one block on each
+			side. `preview` adds the rig to `block.png` at rest, `block-moving.png` mid-animation, `block-motion.png` at four
+			times, and the item; `verify` checks every limit above.
 			""");
 
 	private static final Contract ARMOR = new Contract("reference/contracts/armor.md", """
@@ -178,7 +237,9 @@ final class GenerationContracts {
 			the torso (-4,0,-2)..(4,12,2), arms pivot at (+/-5,2,0), legs at (+/-1.9,12,0). `skin` carries the rig's UVs (null
 			samples the 64x32 sheet). Animations may read `time`, `walk`, `walk_amount`, `idle`, `in_water`, `attack`, `hurt`,
 			`head_yaw`, `head_pitch`, `sneaking`, `gliding`. Baby humanoids fall back to the wrapped shell, and trims are
-			omitted for authored geometry.
+			omitted for authored geometry. Wearing it may also pose the player, add animated body parts, or let them glide or
+			fly: `reference/contracts/players.md`.
+
 
 			Native item components work on armor as on items (`builder.component`, see `item.md`): `GLIDER` on a chestplate
 			glides like elytra, `ATTRIBUTE_MODIFIERS` in the armor's slot group add movement speed, step height, safe fall,
@@ -299,8 +360,10 @@ final class GenerationContracts {
 			Author a visibly distinct `<baseTextureId>_active` model texture. The engine selects `active` while inventory or
 			processing is present; behavior may use `DynamicWorkstationContext.state()` for additional synchronized state. The engine
 				already supplies persistent inventory, the generic screen, recipe locking/cache and transactions, opening, automation,
-				and the `AI Workstation` tooltip marker—use those native capabilities rather than imitating them. A workstation whose
+				and the `AI Workstation` tooltip marker—use those native capabilities rather than imitating them. Comparators read its
+				fullness; `context.state()` drives redstone like any block (`reference/contracts/block.md`). A workstation whose
 				footprint or collision truly changes may also use the general `DynamicBlockAssembly`; inspect its three record sources.
+				Moving parts: `reference/contracts/block-rig.md`.
 			""");
 
 	private static final Contract PROJECTILE = new Contract("reference/contracts/projectile-weapon.md", """
@@ -334,8 +397,10 @@ final class GenerationContracts {
 			`new DynamicStorageSpec(rows)` gently rejects container-bearing items at the slot boundary. Use the explicit immutable
 				constructor `new DynamicStorageSpec(rows, true)` only when intentional nesting is coherent and safe. A storage block must
 				author a distinct `<baseTextureId>_open` model texture; the engine selects `open` while viewed. Do not fake opening with
-				sounds. If opening changes physical geometry or the object spans cells, block storage may use the general
-				`DynamicBlockAssembly`; inspect its three record sources. A storage item may add a 3D model in hand:
+				sounds. A `UsePlacedBlockBehavior` runs before the inventory opens (waxing, dials, sneak actions); PASS opens it.
+				If opening changes physical geometry or the object spans cells, block storage may use the general
+				`DynamicBlockAssembly`; inspect its three record sources. A lid that opens can be a rig reading `opened`:
+				`reference/contracts/block-rig.md`. A storage item may add a 3D model in hand:
 				`reference/contracts/held-model.md`.
 			""");
 
@@ -376,7 +441,67 @@ final class GenerationContracts {
 			fluid that no contact rule covers (return the block this fluid becomes, or null), and
 			`FluidRandomTickBehavior.fluidRandomTick` drives slow change such as cooling into a solid or evaporating. Emptying
 			and filling the bucket are engine-owned; do not implement `UseAirBehavior` or `UseOnBlockBehavior`. `preview`
-			draws a small pool with a stream falling off its edge, and the still and flowing frames.
+			draws a small pool with a stream falling off its edge, and the still and flowing frames. A liquid that afflicts or
+			empowers what bathes in it may invent that status effect: `reference/contracts/effects.md`.
+			""");
+
+	static final String EFFECTS_CONTRACT_PATH = "reference/contracts/effects.md";
+
+	private static final Contract EFFECTS = new Contract(EFFECTS_CONTRACT_PATH, """
+			# Invented status effects and potions (cross-cutting)
+
+			Any result (food, drink, fluid bucket, armor, weapon, block, workstation, entity, brewing ingredient) may own up to 4
+			new status effects and 8 potion types, when no vanilla effect says what the concept does ("Quicksilver
+			Poisoning", "Clockwork Haste", "Featherweight"). They are real Minecraft effects and potions: an icon in the HUD
+			and inventory, particles, `/effect give @s little_chemistry:<id>`, milk cures them, they save with the entity,
+			and its potions brew in a real brewing stand as drinkable, splash, and lingering bottles and tipped arrows. The
+			engine binds each to a pre-registered carrier: no slot, registry, or client code is yours to write. Prefer a
+			vanilla effect (`minecraft:poison`, `minecraft:speed`) when one already fits.
+
+			Effects: `builder.effect(DynamicEffectSpec.harmful|beneficial|neutral(id, "Display Name", 0xRRGGBB, icon))` and
+			refine with `with...`:
+			- `id` is `[a-z][a-z0-9_]{0,47}`, unique in the world (`existing/` lists ids already taken). Other content and
+			  commands name it `little_chemistry:<id>`.
+			- `icon` is an 18x18 status icon (`DynamicTextureSpec.fromPng("textures/<id>/effect.png")`; a 9x9 one is drawn
+			  doubled). Vanilla's are a bold single symbol with a dark 1-px outline on a transparent background, centred,
+			  readable at 18 px (speed: a running boot; poison: a green drop); the HUD draws it in a small grey square.
+			- `color` tints the swirl particles and, blended over the effects, the potion liquid. `withParticle("flame")` or
+			  `withParticle("custom:<id>")` (this content's particles) replaces the swirl.
+			- `withAttribute(attribute, amount, operation)`: any registered attribute while active, amount x (amplifier + 1):
+			  `scale` (add_multiplied_base -0.5 halves size), `gravity` (base 0.08; add_multiplied_base -0.5 floats),
+			  `movement_speed` (add_multiplied_total 0.2 = +20%/level), `attack_damage`, `attack_speed`, `armor`,
+			  `armor_toughness`, `max_health`, `jump_strength`, `step_height`, `safe_fall_distance`, `fall_damage_multiplier`,
+			  `knockback_resistance`, `block_interaction_range`, `entity_interaction_range`, `block_break_speed`,
+			  `mining_efficiency`, `oxygen_bonus`, `water_movement_efficiency`, `burning_time`, `luck`, ...
+			- `withPulse(health, lethal)` + `withTickInterval(ticks)`: health change every interval, x (amplifier + 1); positive
+			  heals, negative is magic damage (poison is -1 every 25 ticks; it stops at half a heart unless `lethal`).
+			- `asInstant()`: no duration, applies once when drunk or splashed (like Instant Health).
+			Behavior hooks (implement on `GeneratedBehaviorImpl`; `effect.id()` says which effect): `EffectTickBehavior`
+			(`boolean effectTick(DynamicEffectContext)`, every tick interval; return false to end it), `EffectStartedBehavior`,
+			`EffectEndedBehavior` (expired, cured, or `died`), `EffectHurtBehavior` (`float effectHurt(effect, source, damage)`:
+			return the damage the affected entity takes) and `EffectAttackBehavior` (`float effectAttack(effect, target, source,
+			damage)`: return the damage it deals). For anything wider (flight, blocks reacting, AI targeting), add a live feature
+			that checks `DynamicEffects.has(entity, "<id>")`.
+
+			Applying effects: food lists them like vanilla ones, `new DynamicFoodEffect(Identifier.parse(
+			"little_chemistry:<id>"), seconds, amplifier, probability, false, true, true)`. From any behavior (fluid inside,
+			armor inventoryTick, weapon postHurtEnemy, workstation, entity): `DynamicEffects.apply(living, "<id>", ticks,
+			amplifier)`; also `has`, `amplifier`, `duration`, `remove`, `instance`, `potionStack(id, Items.SPLASH_POTION)`.
+
+			Potions: `builder.potion(DynamicPotionSpec.of(id, "Clockwork Haste", new DynamicPotionEffect("<effect id>" or
+			"minecraft:speed", ticks, amplifier), ...).brewedFrom("minecraft:awkward", "little_chemistry:<this content's
+			name>"))`. Bottles read "Potion of <name>", "Splash Potion of <name>", "Lingering Potion of <name>", "Arrow of
+			<name>". `brewedFrom(base, reagent)`: base is a potion id (`minecraft:awkward`, `minecraft:water`,
+			`minecraft:mundane`, `minecraft:thick`, any vanilla potion, or another invented potion's id) and the reagent an
+			item id or `little_chemistry:<content name>`; it works for all three bottle kinds, and gunpowder / dragon's breath
+			convert invented potions like vanilla's. Add longer or stronger versions as separate potions with the same name
+			brewed from this one with `minecraft:redstone` / `minecraft:glowstone_dust` (vanilla: 3:00 -> 8:00, level I ->
+			II at half duration). Colour blends the effects' colours; `withColor(rgb)` overrides it. A brewing ingredient that
+			exists to make a potion is an ordinary item that declares the potion with itself as the reagent.
+
+			`preview` writes `effects.png`: each icon at real size and enlarged, the HUD square and inventory row, and each
+			potion's drinkable, splash, and lingering bottles and arrow in its colour. `verify` checks ids, icons, attributes,
+			particles, effect and potion references, recipe bases and reagents, and free carriers.
 			""");
 
 	private static final Contract ENCHANTMENT = new Contract("reference/contracts/enchantment.md", """
@@ -467,6 +592,101 @@ final class GenerationContracts {
 			""");
 
 
+	private static final Contract SOUNDS = new Contract(SOUNDS_CONTRACT_PATH, """
+			# Optional custom-sound contract
+
+			Give a result its own sounds when they express it: a machine's running loop, a creature's calls, an
+			instrument's or music box's melody, a disc's song, an engine. Vanilla sounds (`minecraft:...`) stay fine for
+			anything ordinary. Each sound is a synthesis recipe in `sounds/<id>/<name>.json`; every client renders it to audio
+			in the background (no resource files) and plays it through Minecraft's sound engine: positional, attenuated by
+			distance, under its volume slider, with a subtitle. Attach the library with
+			`builder.sounds(DynamicSound.fromJson("sounds/<id>/hum.json"), ...)`: up to 12 sounds, 360 s in total.
+			`preview` renders every sound to `preview/sound_<name>.wav` plus a `.png` (waveform, spectrogram with the pitch
+			track, onsets) and a numeric report (loudness over time, attack, spectrum bands, the pitches heard as note names,
+			loop seam); Read the PNG and report and fix what is off. `verify` renders each recipe and checks length, size,
+			and CPU cost.
+
+			## File
+			```json
+			{"id": "running", "subtitle": "Steam engine chugs", "category": "block", "range": 20,
+			 "roles": ["block.loop"], "when": "running",
+			 "duration": 1.2, "loop": true, "seed": 1, "peak": 0.9,
+			 "voices": [
+			   {"comment": "exhaust chuffs", "wave": "pink", "gain": 2.0,
+			    "filter": {"type": "lowpass", "cutoff": [[0, 2500], [0.18, 400]], "q": 1.2},
+			    "env": {"attack": 0.008, "decay": 0.17, "sustain": 0, "release": 0.05},
+			    "repeat": {"every": 0.3, "count": 4, "gainJitter": 0.25, "jitter": 0.01}},
+			   {"comment": "boiler rumble", "wave": "saw", "freq": 55, "gain": 0.12,
+			    "filter": {"type": "lowpass", "cutoff": 180}, "tremolo": {"rate": 3.33, "depth": 0.5}},
+			   {"comment": "piston clank", "wave": "sine", "freq": 620, "gain": 0.22,
+			    "fm": {"ratio": 2.76, "index": [[0, 4], [0.08, 0.5]]},
+			    "env": {"attack": 0.001, "decay": 0.12, "sustain": 0},
+			    "repeat": {"every": 0.6, "count": 2, "pitchJitter": 0.3}}],
+			 "reverb": {"room": 0.3, "damp": 0.5, "mix": 0.15}}
+			```
+			- `id` `[a-z][a-z0-9_]{0,31}`; `subtitle` up to 60 chars; `category` block|hostile|neutral|player|ambient|
+			  weather|record|music|voice (which volume slider; default block, jukebox songs record); `range` in blocks
+			  (default 16, jukebox 64).
+			- `duration` seconds: up to 30, or 180 for music/record categories and jukebox songs. `loop: true` renders a
+			  seamless loop: tails wrap around, and voices that span the whole loop (no `at`, `length`, `repeat`, `notes`)
+			  are drones whose frequency, FM, vibrato and tremolo rates are fitted to whole cycles (their `env` is ignored).
+			- `peak` (0.05-1, default 0.9) is the final normalized peak; voice gains are relative to each other.
+			- `echo` {delay s, feedback 0-0.95, mix} and `reverb` {room, damp, mix 0-1} act on the mix.
+
+			## Voices (up to 32, summed)
+			- `wave`: sine, triangle, saw, square, pulse (`width` 0.01-0.99), harmonics (`harmonics`: up to 32 partial
+			  amplitudes -1..1, partial n at n times freq), noise (white), pink, brown, crackle (random clicks, `freq` = clicks
+			  per second, default 40).
+			- `freq` Hz (tonal voices need it or `notes`); `pitch` semitone offset; `vibrato` {rate Hz, depth semitones};
+			  `fm` {ratio, index, wave}: phase modulation by a modulator at ratio x freq (bells, metal, growls); `tremolo`
+			  {rate Hz, depth 0-1}; `drive` 0-1 soft clipping.
+			- `at` start (s, default 0); `length` (s, default to the end, or one `every` when repeating).
+			- `env` {attack, decay, sustain 0-1, release} (default 0.005/0/1/0.03) or a gain curve `[[t, v], ...]`; with
+			  sustain 0 the voice ends after attack + decay.
+			- `gain` (default 0.5); `filter` {type lowpass|highpass|bandpass|notch, cutoff Hz, q (default 0.707)}.
+			- Any of `freq`, `pitch`, `gain`, `width`, `fm.index`, `filter.cutoff` may be a curve `[[t, v], ...]`:
+			  piecewise linear over each play's own time in seconds, holding the last value (glides, sweeps, swells).
+			- `repeat` {every s, count, jitter s, pitchJitter semitones, gainJitter 0-1}: replays the voice (footsteps,
+			  chuffs, ticks, rain); jitters are seeded by `seed`, so the result is identical everywhere.
+			- `notes` plays a melody instead of `freq`: tokens `PITCH[:BEATS][@VELOCITY]` separated by spaces, e.g.
+			  `"E5:0.5 G5:0.5 C6:1@0.8 r:0.5 C4+E4+G4:2 | ..."`. Note names have octaves (C4 is middle C, `F#5`, `Bb3`),
+			  `+` makes a chord, `r` rests, BEATS are quarter notes (`0.5`, `1/3`, default 1), `|` is ignored. With `tempo`
+			  (BPM, default 120), `legato` (0.05-1 of each note sounding, default 0.9), and `transpose` (semitones). `env`
+			  shapes every note; give each instrument its own voice (melody, bass, percussion via noise voices with notes).
+			Craft with intent: pitched voices for calls and melodies, filtered noise for steam, wind, fire and impacts, FM
+			for bells and metal, slow LFOs and curves for life. Keep one-shots short and loops 1-4 s unless music.
+
+			## Roles: sounds the engine plays by itself
+			A sound with `roles` replaces the vanilla sound the engine would use for that event; each role is filled by
+			at most one sound. Loop roles need `"loop": true` and fade in and out as they start and stop.
+			%ROLES%
+			`when` (loop roles only) limits a loop: on a block, a generated-state key that is true or non-zero (`"running"`)
+			or `"key=value"`, set from behavior with `DynamicBlockEntity.setGeneratedState(key, value)` (a workstation with
+			`_active` textures has `visual=active` while it works); on an entity, a rig state that is non-zero; on an item,
+			`"using"`. Without it the loop always plays.
+
+			## Playing from behavior
+			`com.yeyito.littlechemistry.sound.DynamicSounds`, on the server (all nearby players hear it) or the client
+			(only that player): `play(level, x, y, z, definition, "clank", volume, pitch)`, `play(level, pos, ...)`,
+			`play(entity, definition, "roar", volume, pitch)` (follows the entity), and sustained sounds
+			`loop(entity|level+pos, definition, "hum", volume, pitch)` / `stopLoop(...)`. Call `loop` again each tick or at
+			least every second to keep it going and to change its volume or pitch; it stops by itself about 1.5 s after the
+			last call or when the entity or block is gone. A sound is this result's id (`"hum"`), another result's
+			(`"steam_engine/hum"`), or for one-shots any registered sound (`"minecraft:block.anvil.land"`). Volume 0-4
+			(above 1 only widens the range), pitch 0.5-2. `exists(definition, "hum")` checks one; missing sounds are
+			skipped with one warning.
+			""".replace("%ROLES%", soundRoles()));
+
+	private static String soundRoles() {
+		StringBuilder roles = new StringBuilder();
+		for (com.yeyito.littlechemistry.sound.DynamicSoundRole role
+				: com.yeyito.littlechemistry.sound.DynamicSoundRole.values()) {
+			roles.append("- `").append(role.serializedName()).append("` (").append(role.kinds())
+					.append(role.requiresLoop() ? ", loop" : "").append("): ").append(role.description()).append('\n');
+		}
+		return roles.toString().stripTrailing();
+	}
+
 	private static final Contract LIVE = new Contract(LIVE_CONTRACT_PATH, """
 			# Live features: change the game itself
 
@@ -534,6 +754,90 @@ final class GenerationContracts {
 			coherent result of the recipe; the live feature is how that result changes the world.
 			""");
 
+	static final String PLAYERS_CONTRACT_PATH = "reference/contracts/players.md";
+
+	private static final Contract PLAYERS = new Contract(PLAYERS_CONTRACT_PATH, """
+			# Player forms: poses, body add-ons, transformations
+
+			Any result may change how the player who has it looks and moves: `builder.playerForm(form)`. A form is on while
+			one of its triggers holds, on every client (other players see it too):
+
+			| Trigger | On while | For |
+			|---|---|---|
+			| `HELD` | in either hand | item, block |
+			| `MAIN_HAND` | in the main hand | item, block |
+			| `USING` | being used (held right-click, drinking, drawing) | item |
+			| `WORN` | equipped in its armor slot | armor |
+			| `GRANTED` | behavior called `DynamicPlayerForms.grant(player, name, ticks)` (potions, food, blocks, mobs) | any |
+
+			```java
+			var pose = DynamicPlayerPose.builder()
+			        .rotate("right_arm", "-80 + 10 * sin(time * 4)", null, "-20").override("right_arm")
+			        .rotate("right_hand", "-10", "20 * using", null)
+			        .blend("min(1, form_time * 4)").build();
+			var wings = GeneratedContentApi.rig();
+			wings.bone("left_wing", "body").pivot(2, 2, 2).texOffs(0, 0).addBox(0, -2, 0, 14, 12, 1);
+			wings.rotate("left_wing", null, "-70 + 60 * gliding - 8 * sin(time * (2 + 10 * gliding))", null);
+			builder.playerForm(DynamicPlayerForm.when(DynamicPlayerTrigger.WORN)
+			        .withPose(pose)
+			        .withAddOns(wings.build(), GeneratedContentApi.addOnSkin(DynamicTextureSpec.fromPng("textures/<id>/wings.png")))
+			        .withGlowingBones("left_wing")
+			        .withGlide(true));
+			```
+
+			## Pose
+			Channels on the player's six parts `head`, `body`, `right_arm`, `left_arm`, `right_leg`, `left_leg`, layered on
+			Minecraft's own animation every frame: `rotate` adds degrees, `move` adds pixels, `scale` multiplies, using the
+			rig expression language. Space is the player model's: y points down, the head pivots at the neck (0,0,0), arms
+			at (+/-5,2,0) (right is -x), legs at (+/-1.9,12,0). Rotation x -90 points an arm straight forward, -180 up;
+			z rotates outward (right arm z positive away from the body, left arm negative); head x positive looks down.
+			`override(parts...)` replaces vanilla's rotation of those parts instead of adding (a two-handed carry stays still
+			while walking). `blend(expr)` fades the whole pose 0..1 (default 1), e.g. `using`, `sneaking`, `min(1, form_time*3)`.
+			The pose also moves the player's worn armor and add-ons.
+
+			First person: `right_hand` and `left_hand` move each whole hand (arm and held item) on screen through the hand:
+			`move` pixels (x right, y up, z toward the viewer), `rotate` degrees about those axes. Sources there see
+			`first_person` = 1. `firstPersonArms(BOTH)` also draws the empty off-hand arm (two-handed grips), `HIDDEN` draws no
+			bare arms (transformations hide them by default).
+
+			## Body add-ons
+			Wings, tails, horns, backpacks, halos: a rig (entity contract's `DynamicRigBuilder`, as on armor rigs) whose
+			top-level bones name a player part as parent: `head`, `body`, `right_arm`, `left_arm`, `right_leg`, `left_leg`.
+			Anchor-local pixels are vanilla's (head box (-4,-8,-4)..(4,0,4), torso (-4,0,-2)..(4,12,2); +z is the back, so a
+			tail starts near (0,10,2)). Bones follow the posed parts, draw with the player's light, hurt flash and invisibility,
+			and take their own skin (`GeneratedContentApi.addOnSkin`, box UV, up to 128x128, partial alpha translucent).
+			A bone's y rotation swings it about the vertical: a wing reaching sideways from the back folds against it at
+			about +70 (right) / -70 (left). `withGlowingBones` draws bones full-bright. Up to 32 bones and 128 cubes.
+
+			## Transformations
+			`withShape(DynamicPlayerShape.entity("minecraft:slime"))` draws the player as that mob, animated by its own
+			renderer from the player's motion; `"little_chemistry:<generated entity name>"` uses an invented mob, and
+			`GeneratedContentApi.playerShape(rig, skin, width, height)` an inline rig (entity sources). The hitbox, eye height
+			and camera become the shape's (`withSize(width, height, eyeHeight)` overrides them in blocks, 0 = the shape's own;
+			the body is scaled to fit). `withScale(f)` (0.1..8) resizes the player or shape with its hitbox and camera.
+			The newest active shape wins. Forms end when their trigger does, survive relog, and grants end on death.
+
+			## Movement
+			`withGlide(true)`: jump in mid-air to glide like an elytra, without an elytra (`gliding` source). `withFly(true,
+			speed)`: double-jump to fly like creative (`flying` source; speed 0..1, 0 = vanilla 0.05). `withAttribute(
+			"minecraft:movement_speed", Operation.ADD_MULTIPLIED_BASE, 0.3)` adds up to 8 attribute modifiers while on.
+
+			## Sources and states
+			Pose and add-on expressions read `time`, `walk`, `walk_amount`, `idle`, `speed`, `vertical_speed`, `on_ground`,
+			`in_water`, `attack`, `hurt`, `head_yaw`, `head_pitch`, `sneaking`, `gliding`, `using`, `use_time`, `day_time`,
+			`first_person`, `sprinting`, `swimming`, `flying`, `form_time` (seconds since this form came on), and
+			`state.<name>` for each `pose...state(name)` / `rig.state(name)` (8 per form). Behavior sets them on the server with
+			`DynamicPlayerForms.setState(player, name, "charge", 0.5)`; they save with the player and sync to everyone.
+
+			## Behavior API
+			`DynamicPlayerForms.grant(serverPlayer, context.definition().name(), 20 * 60)` (ticks; <= 0 until revoked),
+			`revoke`, `isActive`, `grantTicksLeft`, `setState`/`setBoolean`/`getState`. For a potion or food, give the item a
+			`GRANTED` form and grant it from `FinishUsingBehavior`. Admins: `/littlechemistry form grant|revoke|list`.
+
+			`preview` draws the posed player with add-ons from four sides, mid-motion, the first-person hands, and the shape;
+			`verify` checks parts, sources, anchors, limits, entity ids and attribute ids. Exact signatures end this file.
+			""");
+
 	private static final Contract REJECTION = new Contract("reference/contracts/rejection.md", """
 			# Workstation recipe rejection
 
@@ -548,7 +852,24 @@ final class GenerationContracts {
 	}
 
 	static List<Contract> documents() {
-		return List.of(ITEM, HELD_MODEL, BLOCK, ARMOR, ENTITY, WORKSTATION, PROJECTILE, STORAGE, FLUID, ENCHANTMENT, PARTICLES, LIVE,
+		// One contract per line (keeps parallel feature merges conflict-free); LIVE and REJECTION stay last.
+		return List.of(
+				ITEM,
+				HELD_MODEL,
+				BLOCK,
+				BLOCK_RIG,
+				ARMOR,
+				ENTITY,
+				WORKSTATION,
+				PROJECTILE,
+				STORAGE,
+				FLUID,
+				ENCHANTMENT,
+				PARTICLES,
+				EFFECTS,
+				SOUNDS,
+				PLAYERS,
+				LIVE,
 				REJECTION);
 	}
 

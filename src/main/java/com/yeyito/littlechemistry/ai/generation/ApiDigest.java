@@ -37,7 +37,8 @@ final class ApiDigest {
 			"DynamicBlockModel", "DynamicWorkstationSpec", "DynamicStorageSpec", "DynamicEntityProperties",
 			"DynamicEntityModel", "DynamicArmorProperties", "DynamicArmorDisplayTextureSpec", "DynamicArmorGeometry",
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
-			"DynamicFluidSpec", "DynamicEnchantmentSpec");
+			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe", "DynamicPlayerForm",
+			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicEnchantmentSpec");
 
 	private ApiDigest() {
 	}
@@ -98,11 +99,43 @@ final class ApiDigest {
 		return digest("Signatures for " + kind + " (" + capability + ")", roots);
 	}
 
+	/** Invented effects and potions: specs, effect callbacks, and the DynamicEffects helpers, appended to effects.md. */
+	static String effects() {
+		return CACHE.computeIfAbsent("effects", ignored -> digest("Effect and potion API signatures", List.of(
+				"com.yeyito.littlechemistry.content.DynamicEffectSpec", "com.yeyito.littlechemistry.content.DynamicPotionSpec",
+				"com.yeyito.littlechemistry.content.DynamicPotionEffect",
+				"com.yeyito.littlechemistry.content.DynamicBrewingRecipe",
+				"com.yeyito.littlechemistry.behavior.DynamicEffectContext",
+				"com.yeyito.littlechemistry.behavior.EffectTickBehavior",
+				"com.yeyito.littlechemistry.behavior.EffectStartedBehavior",
+				"com.yeyito.littlechemistry.behavior.EffectEndedBehavior",
+				"com.yeyito.littlechemistry.behavior.EffectHurtBehavior",
+				"com.yeyito.littlechemistry.behavior.EffectAttackBehavior",
+				"com.yeyito.littlechemistry.effect.DynamicEffects")));
+	}
+
 	/** The live-feature API (Live, Hook, HookCall, ClientLive), appended to live.md. */
 	static String live() {
 		return CACHE.computeIfAbsent("live", ignored -> digest("Live API signatures", List.of(
 				"com.yeyito.littlechemistry.live.Live", "com.yeyito.littlechemistry.live.Hook",
 				"com.yeyito.littlechemistry.live.HookCall", "com.yeyito.littlechemistry.live.client.ClientLive")));
+	}
+
+	/** The behavior sound API, appended to sounds.md. */
+	static String sounds() {
+		return CACHE.computeIfAbsent("sounds", ignored -> digest("Sound API signatures", List.of(
+				"com.yeyito.littlechemistry.sound.DynamicSounds", "com.yeyito.littlechemistry.sound.DynamicSound",
+				"com.yeyito.littlechemistry.sound.DynamicSoundRole")));
+	}
+
+	/** The player-form API, appended to players.md. */
+	static String players() {
+		return CACHE.computeIfAbsent("players", ignored -> digest("Player form API signatures", List.of(
+				"com.yeyito.littlechemistry.content.DynamicPlayerForm",
+				"com.yeyito.littlechemistry.content.DynamicPlayerPose",
+				"com.yeyito.littlechemistry.content.DynamicPlayerShape",
+				"com.yeyito.littlechemistry.content.DynamicPlayerTrigger",
+				"com.yeyito.littlechemistry.content.DynamicPlayerForms")));
 	}
 
 	private static String digest(String title, List<String> roots) {
@@ -144,6 +177,7 @@ final class ApiDigest {
 		}
 		if (callback.name().startsWith("FLUID_")) return capability.equals("fluid");
 		if (callback.name().startsWith("ENCHANTMENT_")) return capability.equals("enchantment");
+		if (callback.name().startsWith("EFFECT_")) return false; // Listed in effects.md's own digest.
 		if (capability.equals("fluid") && (callback == DynamicBehaviorCapability.USE_AIR
 				|| callback == DynamicBehaviorCapability.USE_ON_BLOCK)) return false;
 		try {

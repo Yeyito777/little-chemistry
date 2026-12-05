@@ -1,0 +1,26 @@
+{
+  "id": "running",
+  "subtitle": "Steam engine chugs",
+  "category": "block",
+  "roles": ["block.loop"],
+  "when": "running",
+  "range": 20,
+  "duration": 1.2,
+  "loop": true,
+  "voices": [
+    {"comment": "exhaust chuffs: pink noise burst through a falling low-pass",
+     "wave": "pink", "filter": {"type": "lowpass", "cutoff": [[0, 2500], [0.18, 400]], "q": 1.2},
+     "env": {"attack": 0.008, "decay": 0.17, "sustain": 0, "release": 0.05}, "gain": 2.0,
+     "repeat": {"every": 0.3, "count": 4, "gainJitter": 0.25, "jitter": 0.01}},
+    {"comment": "hiss",
+     "wave": "noise", "filter": {"type": "highpass", "cutoff": 4000, "q": 0.7}, "gain": 0.05},
+    {"comment": "boiler rumble",
+     "wave": "saw", "freq": 55, "filter": {"type": "lowpass", "cutoff": 180, "q": 1}, "gain": 0.12,
+     "tremolo": {"rate": 3.3333, "depth": 0.5}},
+    {"comment": "piston clank twice per loop",
+     "wave": "sine", "freq": 620, "fm": {"ratio": 2.76, "index": [[0, 4], [0.08, 0.5]]},
+     "env": {"attack": 0.001, "decay": 0.12, "sustain": 0, "release": 0.04}, "gain": 0.22,
+     "repeat": {"every": 0.6, "count": 2, "pitchJitter": 0.3}}
+  ],
+  "reverb": {"room": 0.3, "damp": 0.5, "mix": 0.15}
+}

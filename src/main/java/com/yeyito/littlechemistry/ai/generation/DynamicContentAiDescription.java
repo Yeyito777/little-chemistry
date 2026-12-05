@@ -124,6 +124,7 @@ public final class DynamicContentAiDescription {
 					storage.addProperty("acceptsContainerItems", definition.storage().acceptsContainerItems());
 				result.add("storage", storage);
 			}
+		if (definition.alchemy() != null) result.add("alchemy", describeAlchemy(definition.alchemy()));
 		if (definition.fluid() != null) {
 			var spec = definition.fluid();
 			JsonObject fluid = new JsonObject();
@@ -366,5 +367,44 @@ public final class DynamicContentAiDescription {
 		}
 		result.add("implementedCallbacks", callbacks);
 		return result;
+	}
+
+	/** Invented effects and potions, by the ids other content and commands use. */
+	private static JsonObject describeAlchemy(com.yeyito.littlechemistry.content.DynamicAlchemy alchemy) {
+		JsonObject encoded = new JsonObject();
+		JsonArray effects = new JsonArray();
+		for (var effect : alchemy.effects()) {
+			JsonObject value = new JsonObject();
+			value.addProperty("id", "little_chemistry:" + effect.id());
+			value.addProperty("name", effect.displayName());
+			value.addProperty("category", effect.category().serializedName());
+			value.addProperty("color", String.format(java.util.Locale.ROOT, "%06X", effect.color()));
+			JsonArray attributes = new JsonArray();
+			for (var attribute : effect.attributes()) {
+				attributes.add(attribute.attribute() + " " + attribute.operation() + " " + attribute.amount() + " per level");
+			}
+			value.add("attributes", attributes);
+			if (effect.pulse() != 0) value.addProperty("pulse", effect.pulse() + " health every " + effect.tickInterval() + " ticks per level");
+			if (effect.instant()) value.addProperty("instant", true);
+			effects.add(value);
+		}
+		encoded.add("effects", effects);
+		JsonArray potions = new JsonArray();
+		for (var potion : alchemy.potions()) {
+			JsonObject value = new JsonObject();
+			value.addProperty("id", "little_chemistry:" + potion.id());
+			value.addProperty("name", "Potion of " + potion.displayName());
+			JsonArray effectsGiven = new JsonArray();
+			for (var effect : potion.effects()) {
+				effectsGiven.add(effect.effect() + " " + effect.durationTicks() + " ticks, amplifier " + effect.amplifier());
+			}
+			value.add("effects", effectsGiven);
+			JsonArray recipes = new JsonArray();
+			for (var recipe : potion.recipes()) recipes.add(recipe.base() + " + " + recipe.reagent());
+			value.add("brewedFrom", recipes);
+			potions.add(value);
+		}
+		encoded.add("potions", potions);
+		return encoded;
 	}
 }

@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "package": "com.yeyito.littlechemistry.effect.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "MappedRegistryAliasMixin",
+    "LivingEntityEffectHooksMixin",
+    "PotionContentsDynamicMixin",
+    "PotionBrewingRecipeMixin",
+    "BrewingStandInventedPotionsMixin"
+  ],
+  "client": [
+    "GuiAtlasEffectIconsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

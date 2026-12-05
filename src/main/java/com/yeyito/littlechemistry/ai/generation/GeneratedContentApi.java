@@ -7,6 +7,7 @@ import com.yeyito.littlechemistry.content.DynamicBlockDrops;
 import com.yeyito.littlechemistry.content.DynamicBlockElementRotation;
 import com.yeyito.littlechemistry.content.DynamicBlockModelElement;
 import com.yeyito.littlechemistry.content.DynamicEntityModel;
+import com.yeyito.littlechemistry.content.DynamicBlockRig;
 import com.yeyito.littlechemistry.content.DynamicHeldModel;
 import com.yeyito.littlechemistry.content.DynamicRig;
 import com.yeyito.littlechemistry.content.DynamicRigBuilder;
@@ -15,6 +16,7 @@ import com.yeyito.littlechemistry.content.DynamicBlockModelFace;
 import com.yeyito.littlechemistry.content.DynamicBlockTexture;
 import com.yeyito.littlechemistry.content.DynamicBlockUv;
 import com.yeyito.littlechemistry.content.DynamicParticleFrame;
+import com.yeyito.littlechemistry.content.DynamicPlayerShape;
 import com.yeyito.littlechemistry.content.DynamicItemTexture;
 import com.yeyito.littlechemistry.content.DynamicTextureAsset;
 import com.yeyito.littlechemistry.content.DynamicTextureSpec;
@@ -99,6 +101,17 @@ public final class GeneratedContentApi {
 		return DynamicArmorGeometry.rig(rig, skin == null ? null : modelTexture("skin", skin));
 	}
 
+	/** The skin of a player form's body add-ons ({@code DynamicPlayerForm.withAddOns(rig, addOnSkin(png))}). */
+	public static DynamicBlockTexture addOnSkin(DynamicTextureSpec skin) throws IOException {
+		return modelTexture("addons", skin);
+	}
+
+	/** A transformation into an invented body: a rig on its own skin, with its hitbox width and height in blocks. */
+	public static DynamicPlayerShape playerShape(DynamicRig rig, DynamicTextureSpec skin, float width, float height)
+			throws IOException {
+		return DynamicPlayerShape.model(DynamicEntityModel.rig(rig, modelTexture("shape", skin)), width, height);
+	}
+
 	/**
 	 * A 3D model for an item in hands, on the ground and in frames: a rig on one skin (box UV in its texels), in the
 	 * icon's pixel grid (x column, y row downward, icon plane at z 7.5..8.5, lower z toward the inventory's view).
@@ -106,6 +119,15 @@ public final class GeneratedContentApi {
 	 */
 	public static DynamicHeldModel heldModel(DynamicRig rig, DynamicTextureSpec skin) throws IOException {
 		return new DynamicHeldModel(rig, modelTexture("held", skin));
+	}
+
+	/**
+	 * Moving parts for a placed block: a rig on its own skin texture {@code "rig"}, in the cell's rig space (x -8..8 with
+	 * +x west, y 0..16 downward from the top, z -8..8 with -z the front; element point = (8 - x, 16 - y, 8 + z)).
+	 * Attach with {@code model.withRig(...)}; see {@code reference/contracts/block-rig.md}.
+	 */
+	public static DynamicBlockRig blockRig(DynamicRig rig, DynamicTextureSpec skin) throws IOException {
+		return new DynamicBlockRig(rig, modelTexture(DynamicBlockRig.DEFAULT_SKIN_ID, skin));
 	}
 
 	/** One view's placement: rotation degrees X/Y/Z, translation in pixels, uniform scale (Minecraft display terms). */

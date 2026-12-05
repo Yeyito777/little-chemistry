@@ -38,6 +38,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
@@ -83,6 +84,12 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 	private int storageOpeners;
 	private @Nullable String transientVisualState;
 	private boolean assemblyStateNeedsReconcile;
+	/** Runtime redstone this cell emits toward each world direction: weak in [0, 6), strong in [6, 12). */
+	private final byte[] redstoneOutput = new byte[12];
+	/** Runtime comparator reading, or -1 for the definition's (or the inventory's fullness). */
+	private int comparatorOutput = -1;
+	/** The definition this block's state properties were last reconciled with (server only). */
+	private @Nullable DynamicContentDefinition reconciledDefinition;
 
 	public DynamicBlockEntity(BlockPos position, BlockState state) {
 		super(DynamicContentObjects.BLOCK_ENTITY_TYPE, position, state);
@@ -165,7 +172,8 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 	}
 
 	public static void serverTick(ServerLevel level, BlockPos position, BlockState state, DynamicBlockEntity entity) {
-		if (entity.contentId != null && DynamicContentCatalog.find(entity.contentId) == null) {
+		DynamicContentDefinition current = entity.contentId == null ? null : DynamicContentCatalog.find(entity.contentId);
+		if (entity.contentId != null && current == null) {
 			entity.removeUnavailableDynamicStacks();
 			if (!entity.isEmpty()) {
 				net.minecraft.world.Containers.dropContents(level, position, entity.drainWorkstationItems());
@@ -173,12 +181,19 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 			level.removeBlock(position, false);
 			return;
 		}
+		if (current != entity.reconciledDefinition && current != null) {
+			DynamicContentDefinition previous = entity.reconciledDefinition;
+			entity.reconciledDefinition = current;
+			DynamicBlockStateSync.reconcile(level, position, state, previous, current);
+		}
 		if (!entity.assemblyOffset.equals(BlockPos.ZERO)) return;
 		if (entity.assemblyStateNeedsReconcile) {
 			entity.assemblyStateNeedsReconcile = false;
 			DynamicBlockAssemblyRuntime.setVariant(level, entity, entity.generatedState.get("geometry"));
 			DynamicBlockAssemblyRuntime.synchronizeVisualState(level, entity, entity.generatedState.get("visual"));
 		}
+		if (current != null && current.block() != null) DynamicBehaviorRegistry.blockTick(current, level, position, state);
+		if (entity.isRemoved() || level.getBlockEntity(position) != entity) return;
 		DynamicContentDefinition definition = entity.workstationDefinition();
 		if (definition == null) return;
 		entity.ensureWorkstationState(definition.workstation());
@@ -229,7 +244,12 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		if (capturingRecipe) throw new IllegalStateException("Recursive workstation recipe capture is not allowed");
 		capturingRecipe = true;
 		try {
-			return DynamicBehaviorRegistry.createWorkstationRecipe(definition, workstationContext(), player);
+			WorkstationRecipeRequest request =
+					DynamicBehaviorRegistry.createWorkstationRecipe(definition, workstationContext(), player);
+			if (request == null) return null;
+			List<ItemStack> inputs = new java.util.ArrayList<>();
+			for (DynamicWorkstationSlot slot : definition.workstation().slots()) inputs.add(stack(slot.id()));
+			return com.yeyito.littlechemistry.crafting.ItemIdentity.scrub(request, inputs);
 		} finally {
 			capturingRecipe = false;
 		}
@@ -504,6 +524,97 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 			serverLevel.sendParticles(effect.vanillaParticle(), x, y, z, effect.count(),
 					effect.horizontalSpread(), effect.verticalSpread(), effect.horizontalSpread(), effect.speed());
 		}
+	}
+
+	/** Runtime redstone power (0-15) this cell sends toward {@code toward}; strong power also drives that block. */
+	public int redstoneOutput(Direction toward, boolean strong) {
+		return redstoneOutput[toward.ordinal() + (strong ? 6 : 0)];
+	}
+
+	public boolean hasRuntimeRedstone() {
+		for (byte power : redstoneOutput) if (power != 0) return true;
+		return false;
+	}
+
+	/**
+	 * Sets the runtime redstone this cell emits toward one world direction and updates what it powers, like a lever or
+	 * button does. Weak power reaches the neighbour (dust, lamps, pistons, repeaters); strong power also makes that
+	 * neighbour a source for the blocks around it.
+	 */
+	public void setRedstoneOutput(Direction toward, int power, boolean strong) {
+		assertRuntimeMutable();
+		if (toward == null) throw new IllegalArgumentException("Redstone direction is required");
+		if (power < 0 || power > 15) throw new IllegalArgumentException("Redstone power must be between 0 and 15");
+		int index = toward.ordinal() + (strong ? 6 : 0);
+		if (redstoneOutput[index] == power) return;
+		redstoneOutput[index] = (byte) power;
+		super.setChanged();
+		if (level != null && !level.isClientSide()) {
+			Block block = getBlockState().getBlock();
+			level.updateNeighborsAt(worldPosition, block);
+			if (strong) level.updateNeighborsAt(worldPosition.relative(toward), block);
+		}
+	}
+
+	/** Weak runtime power out of every side at once, like a redstone block; strong outputs are cleared. */
+	public void setRedstoneOutputEverywhere(int power) {
+		assertRuntimeMutable();
+		if (power < 0 || power > 15) throw new IllegalArgumentException("Redstone power must be between 0 and 15");
+		boolean changed = false;
+		boolean hadStrong = false;
+		for (int index = 0; index < redstoneOutput.length; index++) {
+			int wanted = index < 6 ? power : 0;
+			if (redstoneOutput[index] == wanted) continue;
+			if (index >= 6) hadStrong = true;
+			redstoneOutput[index] = (byte) wanted;
+			changed = true;
+		}
+		if (!changed) return;
+		super.setChanged();
+		if (level != null && !level.isClientSide()) {
+			Block block = getBlockState().getBlock();
+			level.updateNeighborsAt(worldPosition, block);
+			if (hadStrong) for (Direction side : Direction.values()) level.updateNeighborsAt(worldPosition.relative(side), block);
+		}
+	}
+
+	/** The comparator reading set at runtime, or -1 when none is. */
+	public int comparatorOutput() {
+		return comparatorOutput;
+	}
+
+	/** Sets the comparator reading (0-15), or -1 to return to the definition's value or the inventory's fullness. */
+	public void setComparatorOutput(int value) {
+		DynamicBlockEntity root = inventoryRoot();
+		if (root != null && root != this) {
+			root.setComparatorOutput(value);
+			return;
+		}
+		assertRuntimeMutable();
+		if (value < -1 || value > 15) throw new IllegalArgumentException("Comparator output must be between 0 and 15, or -1");
+		if (comparatorOutput == value) return;
+		comparatorOutput = value;
+		super.setChanged();
+	}
+
+	/** Vanilla's container fullness reading over this block's real slots (a workstation's declared ones). */
+	public int inventoryComparatorOutput() {
+		DynamicBlockEntity root = inventoryRoot();
+		if (root != null && root != this) return root.inventoryComparatorOutput();
+		DynamicContentDefinition storage = storageDefinition();
+		DynamicContentDefinition workstation = storage == null ? workstationDefinition() : null;
+		if (storage == null && workstation == null) return 0;
+		int slots = storage != null ? storage.storage().slots() : workstation.workstation().slots().size();
+		if (slots <= 0) return 0;
+		float total = 0.0F;
+		for (int slot = 0; slot < slots && slot < workstationItems.size(); slot++) {
+			ItemStack stack = workstationItems.get(slot);
+			if (stack.isEmpty()) continue;
+			int limit = Math.min(getMaxStackSize(stack), stack.getMaxStackSize());
+			if (workstation != null) limit = Math.min(limit, workstation.workstation().slots().get(slot).maxStack());
+			total += (float) stack.getCount() / Math.max(1, limit);
+		}
+		return net.minecraft.util.Mth.lerpDiscrete(Math.min(1.0F, total / slots), 0, 15);
 	}
 
 	/**
@@ -1025,6 +1136,12 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		if (generatedState.size() > MAX_PERSISTENT_KEYS || generatedState.toString().length() > 16_384) {
 			generatedState.clear();
 		}
+		java.util.Arrays.fill(redstoneOutput, (byte) 0);
+		List<Integer> redstone = input.read("redstone", Codec.INT.listOf()).orElse(List.of());
+		for (int index = 0; index < redstone.size() && index < redstoneOutput.length; index++) {
+			redstoneOutput[index] = (byte) Math.clamp(redstone.get(index), 0, 15);
+		}
+		comparatorOutput = Math.clamp(input.read("comparator", Codec.INT).orElse(-1), -1, 15);
 		storageOpeners = 0;
 		transientVisualState = input.read("transient_visual", Codec.STRING).orElse(null);
 		assemblyStateNeedsReconcile = true;
@@ -1048,6 +1165,12 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		if (!persistentState.isEmpty()) output.store("workstation_state", LONG_STATE_CODEC, Map.copyOf(persistentState));
 		if (!uiState.isEmpty()) output.store("workstation_ui", UI_STATE_CODEC, Map.copyOf(uiState));
 		if (!generatedState.isEmpty()) output.store("generated_state", GENERATED_STATE_CODEC, Map.copyOf(generatedState));
+		if (hasRuntimeRedstone()) {
+			List<Integer> redstone = new ArrayList<>(redstoneOutput.length);
+			for (byte power : redstoneOutput) redstone.add((int) power);
+			output.store("redstone", Codec.INT.listOf(), redstone);
+		}
+		if (comparatorOutput >= 0) output.store("comparator", Codec.INT, comparatorOutput);
 	}
 
 	@Override

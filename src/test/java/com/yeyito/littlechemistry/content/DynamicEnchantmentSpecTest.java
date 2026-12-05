@@ -35,7 +35,7 @@ public class DynamicEnchantmentSpecTest {
 				DynamicRarity.RARE, 0L, "0".repeat(64), DynamicFluidSpecTest.frame(16, "00000000", "6040A0FF"), null, null,
 				null, DynamicItemProperties.ordinary(1, Rarity.RARE, true, 0, 0), null,
 				DynamicBehaviorSource.completeLegacySource(null), null, List.of(), null, null, null,
-				DynamicItemVisuals.NONE, null, null, null, DynamicItemComponents.NONE, spec);
+				DynamicItemVisuals.NONE, null, null, null, DynamicItemComponents.NONE, null, List.of(), null, spec);
 	}
 
 	@Test
@@ -95,7 +95,7 @@ public class DynamicEnchantmentSpecTest {
 				"Tome", "A tome.", DynamicRarity.RARE, 0L, "0".repeat(64), DynamicFluidSpecTest.frame(16, "00000000", "6040A0FF"),
 				null, null, null, DynamicItemProperties.ordinary(16, Rarity.RARE, true, 0, 0), null,
 				DynamicBehaviorSource.completeLegacySource(null), null, List.of(), null, null, null,
-				DynamicItemVisuals.NONE, null, null, null, DynamicItemComponents.NONE, magnetism().withSlot(0)));
+				DynamicItemVisuals.NONE, null, null, null, DynamicItemComponents.NONE, null, List.of(), null, magnetism().withSlot(0)));
 	}
 
 	@Test

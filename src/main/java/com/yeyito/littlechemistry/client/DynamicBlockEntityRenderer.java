@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.SheetedDecalTextureGenerator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.yeyito.littlechemistry.content.DynamicBlockEntity;
+import com.yeyito.littlechemistry.content.DynamicBlockRig;
 import com.yeyito.littlechemistry.content.DynamicBlockShape;
 import com.yeyito.littlechemistry.content.DynamicBlockAssemblyRuntime;
 import com.yeyito.littlechemistry.content.DynamicCarrierBlock;
@@ -90,6 +91,12 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 				&& blockEntity.getLevel() != null
 				&& DynamicCarrierBlock.connectsFence(blockEntity.getLevel(), blockEntity.getBlockPos(),
 						DynamicCarrierBlock.orientFromNorth(Direction.WEST, state.facing));
+		state.hiddenSides = state.model == null || blockEntity.getLevel() == null ? 0
+				: hiddenSides(blockEntity.getLevel(), blockEntity.getBlockPos(), state.facing);
+		state.mesh = state.model == null ? null : DynamicBlockMeshes.mesh(state.shape, state.model,
+				state.assemblyElements, state.fenceNorth, state.fenceEast, state.fenceSouth, state.fenceWest);
+		DynamicBlockRig rig = state.model == null ? null : state.model.rig();
+		if (rig != null) DynamicBlockRigs.extract(blockEntity, definition.name(), rig, state, partialTick, cameraPosition);
 		if (state.visuallyEmissive) {
 			Arrays.fill(state.faceLightCoords, LightCoordsUtil.FULL_BRIGHT);
 			return;
@@ -140,9 +147,10 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 					);
 				}
 			}
+			int breakOrder = state.model == null ? 1 : renderedTextureIds(state).size();
+			if (state.rig != null) breakOrder = submitRig(state, poseStack, nodes, breakOrder);
 			if (state.breakProgress != null) {
 				int progress = Math.clamp(state.breakProgress.progress(), 0, ModelBakery.DESTROY_TYPES.size() - 1);
-						int breakOrder = state.model == null ? 1 : renderedTextureIds(state).size();
 				nodes.order(breakOrder).submitCustomGeometry(
 						poseStack,
 						ModelBakery.DESTROY_TYPES.get(progress),
@@ -153,18 +161,76 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 							else renderModelGeometry(state, null, pose, decal);
 						}
 				);
+				if (state.rig != null) {
+					poseStack.pushPose();
+					rigSpace(state, poseStack);
+					nodes.order(breakOrder).submitCustomGeometry(poseStack, ModelBakery.DESTROY_TYPES.get(progress),
+							(pose, vertices) -> state.rig.draw(pose, new SheetedDecalTextureGenerator(vertices,
+									state.breakProgress.cameraPose(), 1.0F), state.rigPose, state.lightCoords,
+									OverlayTexture.NO_OVERLAY, false));
+					poseStack.popPose();
+				}
 			}
 		} finally {
 			if (rotated) poseStack.popPose();
 		}
 	}
 
+	/** Moving parts in their rig space, skin swapped by the visual state like any model texture; returns the next order. */
+	private static int submitRig(DynamicBlockRenderState state, PoseStack poseStack, SubmitNodeCollector nodes, int order) {
+		DynamicBlockRigs.Model rig = state.rig;
+		float[] posed = state.rigPose;
+		var skin = textureForState(state.model, rig.rig.skin().id(), state.visualState);
+		var type = DynamicTranslucency.entity(skin.hash(), RuntimeTextureStore.texture(skin.hash()));
+		int light = state.visuallyEmissive ? LightCoordsUtil.FULL_BRIGHT : state.lightCoords;
+		for (int value : state.faceLightCoords) light = LightCoordsUtil.max(light, value);
+		int drawLight = light;
+		poseStack.pushPose();
+		rigSpace(state, poseStack);
+		nodes.order(order++).submitCustomGeometry(poseStack, type,
+				(pose, vertices) -> rig.draw(pose, vertices, posed, drawLight, OverlayTexture.NO_OVERLAY, false));
+		if (rig.glows()) {
+			nodes.order(order++).submitCustomGeometry(poseStack, type,
+					(pose, vertices) -> rig.draw(pose, vertices, posed, drawLight, OverlayTexture.NO_OVERLAY, true));
+		}
+		poseStack.popPose();
+		return order;
+	}
+
+	/** Cell space (0..1, already turned to the block's facing) to the rig's: element = (8 - x, 16 - y, 8 + z) pixels. */
+	static void rigSpace(DynamicBlockRenderState state, PoseStack poseStack) {
+		poseStack.translate(0.5F - state.rigOffsetX, 1.0F - state.rigOffsetY, 0.5F - state.rigOffsetZ);
+		poseStack.scale(-1.0F, -1.0F, 1.0F);
+	}
+
+	/**
+	 * Model-space sides whose world neighbour is a solid opaque block, like vanilla's face culling: a wall of generated
+	 * blocks then draws its outer skin instead of every face of every block.
+	 */
+	static int hiddenSides(net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos position,
+			Direction facing) {
+		int hidden = 0;
+		for (Direction direction : Direction.values()) {
+			net.minecraft.core.BlockPos neighbor = position.relative(DynamicCarrierBlock.orientFromNorth(direction, facing));
+			net.minecraft.world.level.block.state.BlockState state = level.getBlockState(neighbor);
+			if (state.isSolidRender() || state.getBlock() instanceof DynamicCarrierBlock
+					&& state.getValue(DynamicCarrierBlock.OPAQUE)) {
+				hidden |= 1 << direction.ordinal();
+			}
+		}
+		return hidden;
+	}
+
 	static java.util.List<String> renderedTextureIds(DynamicBlockRenderState state) {
-		if (state.assemblyElements == null) return state.model.referencedTextureIds().stream().sorted().toList();
-		return state.assemblyElements.stream()
-				.flatMap(element -> element.faces().values().stream())
-				.map(com.yeyito.littlechemistry.content.DynamicBlockModelFace::texture)
-				.distinct().sorted().toList();
+		return mesh(state).textureIds();
+	}
+
+	private static DynamicBlockMeshes.Mesh mesh(DynamicBlockRenderState state) {
+		if (state.mesh == null) {
+			state.mesh = DynamicBlockMeshes.mesh(state.shape, state.model, state.assemblyElements,
+					state.fenceNorth, state.fenceEast, state.fenceSouth, state.fenceWest);
+		}
+		return state.mesh;
 	}
 
 	static com.yeyito.littlechemistry.content.DynamicBlockTexture textureForState(
@@ -190,13 +256,18 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 
 	private static void renderModelGeometry(DynamicBlockRenderState state, String textureFilter,
 			PoseStack.Pose pose, VertexConsumer vertices) {
-		if (state.assemblyElements != null) {
-			DynamicBlockModelRenderer.renderElements(state.model, state.assemblyElements, textureFilter, pose, vertices,
-					state.faceLightCoords, OverlayTexture.NO_OVERLAY);
-		} else {
-			DynamicBlockModelRenderer.render(state.shape, state.model, textureFilter, pose, vertices,
-					state.faceLightCoords, OverlayTexture.NO_OVERLAY, state.fenceNorth, state.fenceEast,
-					state.fenceSouth, state.fenceWest);
+		if (!DynamicBlockRigs.PROFILE) {
+			drawModelGeometry(state, textureFilter, pose, vertices);
+			return;
 		}
+		long started = System.nanoTime();
+		drawModelGeometry(state, textureFilter, pose, vertices);
+		DynamicBlockRigs.profileStatic(System.nanoTime() - started);
+	}
+
+	private static void drawModelGeometry(DynamicBlockRenderState state, String textureFilter,
+			PoseStack.Pose pose, VertexConsumer vertices) {
+		DynamicBlockMeshes.draw(mesh(state), textureFilter, pose, vertices, state.faceLightCoords, OverlayTexture.NO_OVERLAY,
+				state.hiddenSides);
 	}
 }

@@ -9,16 +9,24 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Runtime visual model: named texture assets, preset-model face materials, and optional custom cuboids. */
+/**
+ * Runtime visual model: named texture assets, preset-model face materials, optional custom cuboids, and an optional
+ * animated {@link DynamicBlockRig} whose skin is one of the textures.
+ */
 public record DynamicBlockModel(
 		List<DynamicBlockTexture> textures,
 		String particleTexture,
 		Map<Direction, DynamicBlockModelFace> faces,
-		List<DynamicBlockModelElement> elements
+		List<DynamicBlockModelElement> elements,
+		DynamicBlockRig rig
 ) {
-	public static final int MAX_TEXTURES = 32;
-	/** Elements render every frame through the block-entity renderer, so this bounds per-block vertex cost. */
-	public static final int MAX_ELEMENTS = 128;
+	/** State variants ({@code <id>_active}, {@code _open}, ...) are textures too; the shared pixel budget is the real bound. */
+	public static final int MAX_TEXTURES = 64;
+	/**
+	 * Elements render every frame through the block-entity renderer from a mesh cached per model, so this bounds
+	 * per-block vertex cost: 256 replayed elements cost about what 64 did before the cache.
+	 */
+	public static final int MAX_ELEMENTS = 256;
 
 	public DynamicBlockModel {
 		textures = List.copyOf(textures);
@@ -49,6 +57,26 @@ public record DynamicBlockModel(
 		for (DynamicBlockModelElement element : elements) {
 			for (DynamicBlockModelFace face : element.faces().values()) validateTextureReference(face, textureIds);
 		}
+		if (rig != null && !textures.contains(rig.skin())) {
+			throw new IllegalArgumentException("Block rig skin '" + rig.skin().id() + "' must be one of the model's textures");
+		}
+	}
+
+	public DynamicBlockModel(List<DynamicBlockTexture> textures, String particleTexture,
+			Map<Direction, DynamicBlockModelFace> faces, List<DynamicBlockModelElement> elements) {
+		this(textures, particleTexture, faces, elements, null);
+	}
+
+	/**
+	 * Same model with moving parts: adds (or replaces) the rig's skin among the textures under its id. Null removes the
+	 * rig and keeps the textures.
+	 */
+	public DynamicBlockModel withRig(DynamicBlockRig value) {
+		if (value == null) return new DynamicBlockModel(textures, particleTexture, faces, elements, null);
+		List<DynamicBlockTexture> next = new java.util.ArrayList<>();
+		for (DynamicBlockTexture texture : textures) if (!texture.id().equals(value.skin().id())) next.add(texture);
+		next.add(value.skin());
+		return new DynamicBlockModel(next, particleTexture, faces, elements, value);
 	}
 
 	public DynamicBlockTexture texture(String id) {

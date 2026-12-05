@@ -307,6 +307,14 @@ public final class DynamicBehaviorRegistry {
 		});
 	}
 
+	public static void blockTick(DynamicContentDefinition definition, ServerLevel level, BlockPos position,
+			BlockState state) {
+		invoke(definition, null, BlockTickBehavior.class, null, null, behavior -> {
+			behavior.blockTick(level, position, state, definition);
+			return null;
+		});
+	}
+
 	public static void neighborChangedBlock(DynamicContentDefinition definition, ServerLevel level,
 			BlockPos position, BlockState state, Block neighbor, @Nullable Orientation orientation,
 			boolean movedByPiston) {
@@ -514,10 +522,32 @@ public final class DynamicBehaviorRegistry {
 		});
 	}
 
+	public static boolean effectTick(DynamicEffectContext effect) {
+		Boolean keep = invoke(effect.definition(), effect.entity() instanceof ServerPlayer player ? player : null,
+				EffectTickBehavior.class, true, true, behavior -> behavior.effectTick(effect));
+		return keep == null || keep;
+	}
+
+	public static void effectStarted(DynamicEffectContext effect) {
+		invoke(effect.definition(), effect.entity() instanceof ServerPlayer player ? player : null,
+				EffectStartedBehavior.class, null, null, behavior -> {
+					behavior.effectStarted(effect);
+					return null;
+				});
+	}
+
 	public static void enchantmentTick(DynamicEnchantmentContext enchantment) {
 		invoke(enchantment.definition(), enchantment.owner() instanceof ServerPlayer player ? player : null,
 				EnchantmentTickBehavior.class, null, null, behavior -> {
 					behavior.enchantmentTick(enchantment);
+					return null;
+				});
+	}
+
+	public static void effectEnded(DynamicEffectContext effect, boolean died) {
+		invoke(effect.definition(), effect.entity() instanceof ServerPlayer player ? player : null,
+				EffectEndedBehavior.class, null, null, behavior -> {
+					behavior.effectEnded(effect, died);
 					return null;
 				});
 	}
@@ -528,6 +558,20 @@ public final class DynamicBehaviorRegistry {
 					behavior.enchantmentAttack(enchantment, victim, source);
 					return null;
 				});
+	}
+
+	public static float effectHurt(DynamicEffectContext effect, DamageSource source, float damage) {
+		Float result = invoke(effect.definition(), effect.entity() instanceof ServerPlayer player ? player : null,
+				EffectHurtBehavior.class, damage, damage, behavior -> behavior.effectHurt(effect, source, damage));
+		return result == null || !Float.isFinite(result) ? damage : Math.max(0, result);
+	}
+
+	public static float effectAttack(DynamicEffectContext effect, LivingEntity target, DamageSource source,
+			float damage) {
+		Float result = invoke(effect.definition(), effect.entity() instanceof ServerPlayer player ? player : null,
+				EffectAttackBehavior.class, damage, damage,
+				behavior -> behavior.effectAttack(effect, target, source, damage));
+		return result == null || !Float.isFinite(result) ? damage : Math.max(0, result);
 	}
 
 	public static void enchantmentHurt(DynamicEnchantmentContext enchantment, DamageSource source, float damage) {

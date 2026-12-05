@@ -511,6 +511,10 @@ final class WorkspaceGenerationVerifier {
 		if (generated.entity() != null) {
 			validateEntityRegistries(generated, DynamicContentManager.normalizeIdentifier(selection.displayName()));
 		}
+		if (generated.playerForm() != null) {
+			validatePlayerForm(generated.playerForm(), DynamicContentManager.normalizeIdentifier(selection.displayName()),
+					behaviorSource);
+		}
 		for (DynamicParticleDefinition particle : generated.customParticles()) {
 			for (DynamicParticleFrame frame : particle.frames()) {
 				String actual = DynamicTextureAsset.sha256(frame.texture().renderPng());
@@ -526,11 +530,12 @@ final class WorkspaceGenerationVerifier {
 				throw new IllegalArgumentException("Behavior references undefined custom particle: " + referenced);
 			}
 		}
+		com.yeyito.littlechemistry.sound.DynamicSoundVerifier.verify(generated.sounds(), behaviorSource);
 		if (generated.workstation() != null) {
 			validateWorkstationDesign(generated.workstation());
 			requireVisualVariant(generated.blockModel(), "active", "Generated workstations");
 		}
-		if (generated.storage() != null && generated.block() != null) {
+		if (generated.storage() != null && generated.block() != null && !rigShowsOpening(generated.blockModel())) {
 			requireVisualVariant(generated.blockModel(), "open", "Generated storage blocks");
 		}
 		if (generated.fluid() != null) validateFluid(generated, selection, behaviorSource);
@@ -545,12 +550,47 @@ final class WorkspaceGenerationVerifier {
 		List<String> componentProblems = com.yeyito.littlechemistry.content.DynamicItemComponentsCheck.problems(
 				selection.type(), generated);
 		if (!componentProblems.isEmpty()) throw new IllegalArgumentException(String.join("; ", componentProblems));
+		AlchemyVerification.validate(DynamicContentManager.normalizeIdentifier(selection.displayName()), generated,
+				behaviorSource);
 	}
 
 	private static boolean usesFluidCallbacks(String behaviorSource) {
 		return DynamicBehaviorSource.supports(behaviorSource, DynamicBehaviorCapability.FLUID_ENTITY_INSIDE)
 				|| DynamicBehaviorSource.supports(behaviorSource, DynamicBehaviorCapability.FLUID_CONTACT)
 				|| DynamicBehaviorSource.supports(behaviorSource, DynamicBehaviorCapability.FLUID_RANDOM_TICK);
+	}
+
+	/** Shapes name a real living mob or an invented entity, attributes exist, and skins are exact. */
+	static void validatePlayerForm(com.yeyito.littlechemistry.content.DynamicPlayerForm form, String ownName,
+			String behaviorSource) throws IOException {
+		validateModelTextures(form.textures());
+		var shape = form.shape();
+		if (shape != null && shape.entity() != null) {
+			if (shape.generatedEntity()) {
+				String name = shape.generatedEntityName();
+				var definition = DynamicContentCatalog.find(name);
+				if (!name.equals(ownName) && (definition == null || definition.entity() == null)) {
+					throw new IllegalArgumentException("Player shape " + shape.entity() + " is not an invented entity");
+				}
+			} else {
+				var type = BuiltInRegistries.ENTITY_TYPE.getOptional(net.minecraft.resources.Identifier.parse(shape.entity()))
+						.orElse(null);
+				if (type == null) throw new IllegalArgumentException("Unknown player shape entity: " + shape.entity());
+				if (!net.minecraft.world.entity.ai.attributes.DefaultAttributes.hasSupplier(type)) {
+					throw new IllegalArgumentException("Player shape " + shape.entity() + " must be a living mob");
+				}
+			}
+		}
+		for (var attribute : form.attributes()) {
+			if (!BuiltInRegistries.ATTRIBUTE.containsKey(net.minecraft.resources.Identifier.parse(attribute.attribute()))) {
+				throw new IllegalArgumentException("Unknown attribute in player form: " + attribute.attribute());
+			}
+		}
+		if (form.triggers().equals(Set.of(com.yeyito.littlechemistry.content.DynamicPlayerTrigger.GRANTED))
+				&& !behaviorSource.contains("DynamicPlayerForms")) {
+			throw new IllegalArgumentException("A player form whose only trigger is GRANTED needs behavior that calls "
+					+ "DynamicPlayerForms.grant(player, name, ticks)");
+		}
 	}
 
 	/** Contact blocks and particles must exist, the bucket must place it, and the world needs a free fluid carrier. */
@@ -660,6 +700,18 @@ final class WorkspaceGenerationVerifier {
 			case "armor", "entity" -> { }
 			default -> throw new IllegalArgumentException("Unknown selected capability: " + selection.capability());
 		}
+	}
+
+	/** A block rig that animates by {@code opened} already shows a storage block being open. */
+	private static boolean rigShowsOpening(DynamicBlockModel model) {
+		if (model == null || model.rig() == null) return false;
+		for (var animation : model.rig().rig().animations()) {
+			for (int axis = 0; axis < 3; axis++) {
+				String expression = animation.axis(axis);
+				if (expression != null && expression.matches("(?s).*\\bopened\\b.*")) return true;
+			}
+		}
+		return false;
 	}
 
 	private static void requireVisualVariant(DynamicBlockModel model, String state, String subject) {
@@ -779,6 +831,7 @@ final class WorkspaceGenerationVerifier {
 
 	private static boolean allows(DynamicContentType type, DynamicBehaviorCapability capability) {
 		if (capability == DynamicBehaviorCapability.LIVE) return true;
+		if (capability.name().startsWith("EFFECT_")) return true; // Any content may own invented effects.
 		boolean entity = switch (capability) {
 			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_ATTACK, ENTITY_DEATH, ENTITY_GOALS,
 					VEHICLE_TICK -> true;
