@@ -55,7 +55,7 @@ final class GenerationContracts {
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
 			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts; so are `sounds.md`,
-			`players.md` (player bodies), and `abilities.md`.
+			`players.md` (player bodies), `abilities.md`, and `traits.md` (shared traits, wireless redstone, sensors).
 			`renderfx.md` (glow layers, animated textures, beams, arcs, ropes, trails) is another.
 			`screen-fx.md` (light carried content casts; camera and screen effects) is too.
 			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning.
@@ -102,6 +102,8 @@ final class GenerationContracts {
 			  recipes' tag ingredients (`ItemTags.PLANKS` crafts sticks and chests, `ItemTags.COALS` torches).
 			- `CRAFT_REMAINDER`, `new ItemStackTemplate(Items.GLASS_BOTTLE)`: left behind when a recipe, workstation,
 			  furnace (burnt as fuel), or brewing stand consumes it.
+			Shared traits (`DynamicTraits.COMPONENT`: magnetic, metal, fuel, heat_source...) let other inventions react to
+			this one, and behavior react to any invention's traits: `reference/contracts/traits.md`.
 			Size, durability, rarity, name, enchantability, and glint come from the properties; `verify` names what it rejects.
 
 			Icon states: up to 8 `itemVisuals` textures named after held states; the icon shows the first whose
@@ -271,6 +273,8 @@ final class GenerationContracts {
 			waterlogged like stairs or chests. `BlockTickBehavior.blockTick` runs every server tick
 			per placed block, like a hopper or furnace (return early when idle); scheduled and random ticks remain for slower work.
 			A natural material, plant, or ruin may also generate in the world: `reference/contracts/worldgen.md`.
+			Shared traits other inventions react to, wireless channels, sensors, logic, observers, pulses, and timers:
+			`reference/contracts/traits.md`.
 
 			A block that joins its neighbours (fence, wall, pane, rail, hedge, pipe) reads `reference/contracts/connections.md`;
 			one that generates, stores, carries, or uses energy, fluids, or items reads `reference/contracts/transport.md`.
@@ -454,6 +458,7 @@ final class GenerationContracts {
 			in the world. Its inventory carrier is a native spawner item that creates `DynamicCarrierEntity`; do not substitute
 			an ordinary held item that merely manipulates a pre-existing entity. Define dimensions, movement/disposition, a
 			complete `DynamicEntityModel`, and actual interaction/lifecycle behavior such as mounting where the concept requires it.
+			Shared traits (a fiery mob's `heat_source`, a robot's `metal`/`magnetic`): `reference/contracts/traits.md`.
 			One behavior instance serves every entity: keep per-entity state in `DynamicEntityState`, and declare only static
 			final primitive/String constants as fields. `EntityDamageBehavior.entityDamage` returns the damage actually taken:
 			resist, amplify, or return 0 to ignore a hit (or handle it yourself, e.g. drop parts, `discard()`, return 0).
@@ -530,6 +535,7 @@ final class GenerationContracts {
 			```
 
 			A creature that belongs in the wild may spawn naturally or come with a lair: `reference/contracts/worldgen.md`.
+			Swimming and flying styles, bosses, pets, breeding, and mounts (rideable creatures): `reference/contracts/creatures.md`.
 			A character players talk to (merchant, sage, guard): `reference/contracts/npc.md`.
 			""");
 
@@ -1164,6 +1170,8 @@ final class GenerationContracts {
 				PLAYERS,
 				ABILITIES,
 				WorldgenContract.document(),
+				TraitsContract.document(),
+				CreaturesContract.document(),
 				NpcContract.document(),
 				RENDER_FX,
 				LIVE,

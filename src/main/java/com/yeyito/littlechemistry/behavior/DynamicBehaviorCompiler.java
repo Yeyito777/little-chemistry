@@ -382,6 +382,7 @@ public final class DynamicBehaviorCompiler {
 				|| EntityAttackBehavior.class.isAssignableFrom(generated)
 				|| EntityDeathBehavior.class.isAssignableFrom(generated)
 				|| EntityGoalsBehavior.class.isAssignableFrom(generated)
+				|| CreatureEventBehavior.class.isAssignableFrom(generated)
 				|| VehicleBehavior.class.isAssignableFrom(generated);
 		if (entityBehavior && hasMutableFields(model)) {
 			throw new IllegalArgumentException(GENERATED_CLASS_NAME + " may only declare static final primitive or String "

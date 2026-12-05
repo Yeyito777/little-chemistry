@@ -522,6 +522,15 @@ public final class DynamicBehaviorRegistry {
 		return loaded == null ? null : loaded.behavior;
 	}
 
+	public static void creatureEvent(DynamicContentDefinition definition, ServerLevel level, DynamicCarrierEntity entity,
+			DynamicEntityState state, DynamicCreatureEvent event) {
+		invoke(definition, event.player() instanceof ServerPlayer player ? player : null, CreatureEventBehavior.class,
+				null, null, behavior -> {
+					behavior.creatureEvent(entityContext(definition, level, entity, state), event);
+					return null;
+				});
+	}
+
 	public static void entityGoals(DynamicContentDefinition definition, DynamicEntityGoals goals) {
 		invoke(definition, null, EntityGoalsBehavior.class, null, null, behavior -> {
 			behavior.entityGoals(goals);

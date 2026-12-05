@@ -47,7 +47,8 @@ final class NpcContract {
 			abs(sin(time*720))*12", null, null)` and an arm `rotate("arm_r", "state.emote == 1 ? -150 + sin(time*900)*20 :
 			0", null, null)`. During a conversation the NPC stops wandering and faces the player; behavior code keeps
 			working (an `EntityInteractBehavior` that returns anything but PASS takes the right-click first; sneak-right-click
-			always goes to it).
+			always goes to it). On a creature, an item in hand feeds, tames or saddles first, and a rideable creature is
+			ridden on right-click; players talk to it with the Talk key.
 
 			Players see a chat screen with the history, a typing indicator and the offered trades; nearby players hear
 			its lines in chat and as a speech bubble. Each NPC remembers each player across conversations (its own notes).

@@ -586,6 +586,8 @@ final class WorkspaceGenerationVerifier {
 		List<String> componentProblems = com.yeyito.littlechemistry.content.DynamicItemComponentsCheck.problems(
 				selection.type(), generated);
 		if (!componentProblems.isEmpty()) throw new IllegalArgumentException(String.join("; ", componentProblems));
+		List<String> traitProblems = com.yeyito.littlechemistry.trait.TraitVerification.problems(generated);
+		if (!traitProblems.isEmpty()) throw new IllegalArgumentException(String.join("; ", traitProblems));
 		AlchemyVerification.validate(DynamicContentManager.normalizeIdentifier(selection.displayName()), generated,
 				behaviorSource);
 	}
@@ -828,6 +830,7 @@ final class WorkspaceGenerationVerifier {
 	}
 
 	private static void validateEntityRegistries(GeneratedContentSpec generated, String ownName) {
+		com.yeyito.littlechemistry.creature.CreatureVerifier.validate(generated, ownName);
 		boolean vehicleCallback = DynamicBehaviorSource.capabilities(generated.behaviorSource())
 				.contains(DynamicBehaviorCapability.VEHICLE_TICK);
 		if (vehicleCallback && generated.entity().vehicle() == null) {
@@ -890,7 +893,7 @@ final class WorkspaceGenerationVerifier {
 		if (capability == DynamicBehaviorCapability.ABILITY) return true;
 		boolean entity = switch (capability) {
 			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_DAMAGE, ENTITY_ATTACK, ENTITY_DEATH,
-					ENTITY_GOALS,
+					ENTITY_GOALS, CREATURE_EVENT,
 					VEHICLE_TICK -> true;
 			default -> false;
 		};
