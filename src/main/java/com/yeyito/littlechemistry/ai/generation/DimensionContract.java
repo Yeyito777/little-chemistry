@@ -63,6 +63,9 @@ final class DimensionContract {
 			  `consumingActivation()`. Entering it leads to the realm, where a return portal of the same frame is built
 			  beside the arrival and leads back to where the traveller left. A portal is optional.
 			- `withPlatform(block)`: what a safe arrival platform is made of when nowhere is standable (void, ocean, solid rock).
+			- Weather (`weather.md`) can be the realm's own: `builder.weather(...)` events
+			  `.in(DynamicBiomeFilter.dimension("little_chemistry:<result id>"))` and sky objects
+			  `.withSkyIn("little_chemistry:<result id>")`. Without them a realm shares the overworld's rain and thunder.
 			- Behaviors travel with `DynamicDimensions.travel(player, context.definition())` (to this realm, or home from
 			  it), `DynamicDimensions.teleport(entity, "<realm result id>")`, `DynamicDimensions.returnHome(entity)`, and
 			  `DynamicDimensions.isRealm(level)` / `realmOf(level)`. Arrivals land on safe ground near x/z 0 or the portal.

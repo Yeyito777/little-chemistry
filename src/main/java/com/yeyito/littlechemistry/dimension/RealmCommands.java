@@ -26,7 +26,6 @@ import static net.minecraft.commands.Commands.literal;
  */
 final class RealmCommands {
 	private static final PermissionNode<Boolean> PERMISSION = PermissionNode.of(LittleChemistry.id("command.settings"));
-	private static int benchOffset;
 
 	private RealmCommands() {
 	}
@@ -111,8 +110,8 @@ final class RealmCommands {
 			reply(context, "No live realm " + realm);
 			return 0;
 		}
-		benchOffset += 1;
-		int base = 20_000 + benchOffset * 64;
+		// A random square each run, so neither level reads back chunks an earlier bench (or boot) already saved.
+		int base = 20_000 + java.util.concurrent.ThreadLocalRandom.current().nextInt(20_000) * 64;
 		double realmMs = generate(level, base, chunks);
 		double overworldMs = generate(server.overworld(), base, chunks);
 		String message = String.format(Locale.ROOT, "Chunk generation, %d new chunks each: realm %s %.1f ms/chunk, "
