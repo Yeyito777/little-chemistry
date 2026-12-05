@@ -294,6 +294,7 @@ public final class DynamicWeather {
 						long extended = end < 0 || running.end() < 0 ? -1 : Math.max(running.end(), end);
 						ACTIVE.set(i, running.withEnd(extended));
 						changed = true;
+						dirty = true;
 						return running.uid();
 					}
 				}
