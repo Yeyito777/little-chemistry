@@ -489,6 +489,8 @@ final class WorkspaceGenerationVerifier {
 		}
 		validateProjectileVisuals(generated);
 		validateSemanticCapabilities(selection, generated, behaviorSource);
+		com.yeyito.littlechemistry.ability.AbilityVerifier.validate(generated, behaviorSource, selection.type(),
+				DynamicContentManager.normalizeIdentifier(selection.displayName()));
 		if (generated.block() == null) validateIcon(generated.texture());
 		else generated.block().drops().validateNewTargets(
 				DynamicContentManager.normalizeIdentifier(selection.displayName()), DynamicContentCatalog::find);
@@ -745,7 +747,7 @@ final class WorkspaceGenerationVerifier {
 	}
 
 	private static boolean allows(DynamicContentType type, DynamicBehaviorCapability capability) {
-		if (capability == DynamicBehaviorCapability.LIVE) return true;
+		if (capability == DynamicBehaviorCapability.LIVE || capability == DynamicBehaviorCapability.ABILITY) return true;
 		boolean entity = switch (capability) {
 			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_ATTACK, ENTITY_DEATH,
 					VEHICLE_TICK -> true;

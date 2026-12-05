@@ -37,7 +37,7 @@ final class ApiDigest {
 			"DynamicBlockModel", "DynamicWorkstationSpec", "DynamicStorageSpec", "DynamicEntityProperties",
 			"DynamicEntityModel", "DynamicArmorProperties", "DynamicArmorDisplayTextureSpec", "DynamicArmorGeometry",
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
-			"DynamicFluidSpec");
+			"DynamicFluidSpec", "DynamicAbilitySpec");
 
 	private ApiDigest() {
 	}
@@ -81,7 +81,7 @@ final class ApiDigest {
 			roots.add("com.yeyito.littlechemistry.content.DynamicProjectileWeaponSpec");
 		}
 		for (DynamicBehaviorCapability callback : DynamicBehaviorCapability.values()) {
-			if (callback == DynamicBehaviorCapability.LIVE) continue;
+			if (callback == DynamicBehaviorCapability.LIVE || callback == DynamicBehaviorCapability.ABILITY) continue;
 			if (!applies(type, kind, capability, callback)) continue;
 			roots.add(callback.interfaceClass().getName());
 		}
@@ -94,6 +94,15 @@ final class ApiDigest {
 		return CACHE.computeIfAbsent("live", ignored -> digest("Live API signatures", List.of(
 				"com.yeyito.littlechemistry.live.Live", "com.yeyito.littlechemistry.live.Hook",
 				"com.yeyito.littlechemistry.live.HookCall", "com.yeyito.littlechemistry.live.client.ClientLive")));
+	}
+
+	/** The abilities/meters/HUD API, appended to abilities.md. */
+	static String abilities() {
+		return CACHE.computeIfAbsent("abilities", ignored -> digest("Ability API signatures", List.of(
+				"com.yeyito.littlechemistry.ability.DynamicAbilitySpec", "com.yeyito.littlechemistry.ability.DynamicMeter",
+				"com.yeyito.littlechemistry.ability.DynamicAbility", "com.yeyito.littlechemistry.ability.DynamicHudElement",
+				"com.yeyito.littlechemistry.ability.Abilities", "com.yeyito.littlechemistry.behavior.AbilityBehavior",
+				"com.yeyito.littlechemistry.behavior.DynamicAbilityContext")));
 	}
 
 	private static String digest(String title, List<String> roots) {

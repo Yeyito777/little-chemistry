@@ -81,6 +81,11 @@ public final class PreviewImage {
 		drawText(text, x, y, 0xFFFFFFFF);
 	}
 
+	/** The built-in 3x5 glyph of a character as 15 '0'/'1' cells, row by row (unknown characters are blank). */
+	public static String glyph(char character) {
+		return Font.glyph(Character.toUpperCase(character));
+	}
+
 	public static int labelHeight() {
 		return 5 * LABEL_SCALE + LABEL_SCALE;
 	}

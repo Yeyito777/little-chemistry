@@ -123,6 +123,9 @@ public final class DynamicContentAiDescription {
 					storage.addProperty("acceptsContainerItems", definition.storage().acceptsContainerItems());
 				result.add("storage", storage);
 			}
+		if (definition.abilities() != null) {
+			result.add("abilities", com.yeyito.littlechemistry.ability.AbilityDescriptions.describe(definition));
+		}
 		if (definition.fluid() != null) {
 			var spec = definition.fluid();
 			JsonObject fluid = new JsonObject();

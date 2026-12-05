@@ -13,6 +13,7 @@ final class GenerationContracts {
 			+ "artwork, read `reference/contracts/particles.md`; otherwise use an appropriate vanilla particle or none.";
 
 	static final String LIVE_CONTRACT_PATH = "reference/contracts/live.md";
+	static final String ABILITIES_CONTRACT_PATH = "reference/contracts/abilities.md";
 
 	static final String API_INDEX = """
 			# Generated Java API index
@@ -49,7 +50,8 @@ final class GenerationContracts {
 			rigs, and items (glass, liquids, flames). `preview` renders what the factory builds into PNGs to Read.
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
-			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` is an optional cross-cutting contract.
+			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` is an optional cross-cutting contract,
+			and so is `abilities.md` (abilities on keys, per-player meters, HUD bars, dials, compasses, radars).
 			`live.md` is the cross-cutting contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
 			""";
@@ -418,6 +420,73 @@ final class GenerationContracts {
 			coherent result of the recipe; the live feature is how that result changes the world.
 			""");
 
+	private static final Contract ABILITIES = new Contract(ABILITIES_CONTRACT_PATH, """
+			# Abilities, meters, keybinds, and HUD (optional, any result)
+
+			Any item, armor piece, block, or entity may give players named abilities, per-player meters, and built-in HUD
+			pieces when its concept has an active power or a resource worth watching (a staff that casts, armor that heats
+			up, a compass gadget, a mount that breathes fire, food that grants a temporary power). The engine owns keys,
+			cooldowns, costs, saving, syncing, and drawing; you declare data and write one callback:
+
+			```java
+			var mana = DynamicMeter.of("mana", "Mana", 0, 100).withInitial(100).withRegen(6).withRegenDelay(30);
+			builder.abilities(DynamicAbilitySpec.create()
+			        .meter(mana)
+			        .ability(DynamicAbility.of("fireball", "Fireball").withKey(1).withUse().withCooldown(30).withCost("mana", 25))
+			        .ability(DynamicAbility.of("blink", "Blink").withKey(2).withCooldown(100).withCost("mana", 40))
+			        .hud(DynamicHudElement.bar("meter:mana").withColor(0xFF3A7BFF).withLabel("Mana {meter:mana}")
+			                .withIcon(DynamicTextureSpec.fromPng("textures/<id>/mana.png"))));
+			// GeneratedBehaviorImpl implements com.yeyito.littlechemistry.behavior.AbilityBehavior:
+			public boolean activateAbility(DynamicAbilityContext c) {
+			    if (c.ability().equals("fireball")) { /* spawn it from c.eyePosition() along c.look() */ return true; }
+			    return blinkTo(c);   // false = nothing happened: no cost paid, no cooldown
+			}
+			```
+
+			Abilities (`DynamicAbility.of(id, name)`; ids `[a-z][a-z0-9_]{0,31}`): `withKey(1..4)` binds one of the four
+			rebindable *Little Chemistry Abilities* keys (defaults G, Z, H, J; players see the letter in the ability bar);
+			`withUse()` fires on right-click (ordinary items only, then no `UseAirBehavior`); with neither, behavior fires it
+			with `Abilities.activate(player, definition, id)`. `withCooldown(ticks)`, `withCost(meter, amount)` (all costs
+			must be affordable; paid only when the callback returns true), `withDescription`, `withIcon(texture <= 32x32)`
+			(default: the content's icon), `withScope(...)`. Scopes (`DynamicAbilityScope`): `NATURAL` (default: items
+			`HELD`, armor `WORN`, blocks `CARRIED`, entities `RIDING`), `HELD`, `WORN`, `CARRIED`, `RIDING`, `GRANTED`, `ALWAYS`.
+			`Abilities.grant(player, definition, id, ticks)` (0 = until `revoke`) makes any ability usable regardless of scope:
+			the way food, potions, effects, and transformations give powers. Usable abilities appear as icons right of the
+			hotbar with their key and a cooldown sweep; the server checks everything and tells the player why one failed.
+
+			Meters (`DynamicMeter.of(id, label, min, max)` starts at min): `withInitial`, `withRegen(perSecond)` (positive
+			refills toward max, negative drains toward min: heat cooling, charge leaking), `withRegenDelay(ticks)` (pause
+			after the value moves away from that bound), `withResetOnDeath(true)`. Values save with the player and sync to
+			their client. Read and write from any callback or live feature with `Abilities.meter/setMeter/addMeter/spend`
+			(or the context's `meter/addMeter/setMeter`). Another invention's meter is `"<content>:<id>"` (a ring that
+			refills `mana_staff:mana`); `existing/` holds every content's source to find them.
+
+			Keys without an ability: `Abilities.isKeyDown(player, slot)` (hold-to-charge, thrust while held), server side.
+			HUD values: `Abilities.setValue(player, definition, name, number)`, `setText(..., string)`,
+			`setTimer(..., ticks)` (counts down on its own).
+
+			HUD pieces (`DynamicHudElement`), at most 12: `bar(binding)`, `gauge(binding)` (270-degree dial),
+			`compass(target)` (round dial, or a heading strip when `withSize` is at least twice as wide as tall),
+			`radar(rangeBlocks, filters)`, `timer(binding)` (clock with seconds), `text(template)`, `icon(texture, binding)`.
+			Bindings: `meter:<m>`, `meter_max:<m>`, `meter_min:<m>`, `cooldown:<ability>`, `value:<n>`, `timer:<n>`,
+			`held:<DynamicHeldState name>`, `item:durability|damage|max_damage|count` (this content's stack in hand or
+			worn), `player:health|max_health|food|saturation|air|armor|level|xp|x|y|z|speed|light|time`; any may name
+			another content as `<content>:<id>`. Labels are templates: `"Heat {meter:heat}%"`, `"{value:charge|1}"`
+			(decimals), `"{text:mode}"`. Compass targets: `north`, `spawn`, `death`, `point:<p>` (values `<p>_x`, `<p>_z`
+			you set), `nearest:<filter>`. Radar filters: `hostile`, `passive`, `player`, `item`, `any`, or entity ids
+			(`minecraft:creeper`, `little_chemistry:<entity content>`). Refine with `at(DynamicHudAnchor, dx, dy)`
+			(`HOTBAR` default, centred above health/food; `HOTBAR_LEFT`, `HOTBAR_RIGHT`, `CROSSHAIR`, `TOP_LEFT`, `TOP`,
+			`TOP_RIGHT`, `LEFT`, `RIGHT`, `BOTTOM_LEFT`, `BOTTOM_RIGHT`; pieces on one anchor stack without overlapping),
+			`withSize(w, h)` (GUI pixels; bars default 81x5, dials 32, radar 48, dials at most 96), `withColor`,
+			`withBackground`, `withBorder` (ARGB, 0 = none), `withTexture` (bar fill stretched and cropped to the value, or a
+			dial face; up to 128x128), `withIcon`, `withLabel`, `withSegments(n)`, `withVertical(true)`, `withRange(min,
+			max)` (for values and held states, else 0..1), `withRange(blocks)`, `withWhen(scope)` (who sees it; default the
+			content's natural scope, and always while one of its abilities is granted), `withHideAtRest(true)` (hide a full
+			mana bar, a cold heat gauge, a ready cooldown). Draw icon PNGs like any texture and Read `preview/hud.png`: the
+			pieces and ability bar on a game screen with sample values. `verify` checks ids, keys, costs, bindings,
+			references to other content, scopes, and textures.
+			""");
+
 	private static final Contract REJECTION = new Contract("reference/contracts/rejection.md", """
 			# Workstation recipe rejection
 
@@ -433,7 +502,7 @@ final class GenerationContracts {
 
 	static List<Contract> documents() {
 		return List.of(ITEM, HELD_MODEL, BLOCK, ARMOR, ENTITY, WORKSTATION, PROJECTILE, STORAGE, FLUID, PARTICLES, LIVE,
-				REJECTION);
+				ABILITIES, REJECTION);
 	}
 
 	static Contract contractForResult(GenerationRequest request, String encoded) {
