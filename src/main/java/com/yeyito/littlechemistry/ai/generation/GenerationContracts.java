@@ -59,6 +59,7 @@ final class GenerationContracts {
 			`renderfx.md` (glow layers, animated textures, beams, arcs, ropes, trails) is another.
 			`screen-fx.md` (light carried content casts; camera and screen effects) is too.
 			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning.
+			`npc.md` (optional) makes an entity a character players talk to.
 			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
 			`live.md` is the contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
@@ -529,6 +530,7 @@ final class GenerationContracts {
 			```
 
 			A creature that belongs in the wild may spawn naturally or come with a lair: `reference/contracts/worldgen.md`.
+			A character players talk to (merchant, sage, guard): `reference/contracts/npc.md`.
 			""");
 
 	private static final Contract WORKSTATION = new Contract("reference/contracts/workstation.md", """
@@ -1162,6 +1164,7 @@ final class GenerationContracts {
 				PLAYERS,
 				ABILITIES,
 				WorldgenContract.document(),
+				NpcContract.document(),
 				RENDER_FX,
 				LIVE,
 				REJECTION);

@@ -66,6 +66,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		DynamicFluidClient.initialize();
 		com.yeyito.littlechemistry.client.screenfx.ScreenFxClient.initialize();
 		com.yeyito.littlechemistry.client.screenfx.DynamicLights.initialize();
+		com.yeyito.littlechemistry.client.npc.NpcClient.register();
 		com.yeyito.littlechemistry.client.sound.DynamicSoundClient.initialize();
 		DynamicEffectIcons.initialize();
 		PlayerFormRendering.init();

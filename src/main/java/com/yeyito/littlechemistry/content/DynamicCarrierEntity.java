@@ -321,6 +321,7 @@ public class DynamicCarrierEntity extends PathfinderMob {
 					definition, serverLevel, this, dynamicState, serverPlayer, hand, player.getItemInHand(hand));
 			if (result != InteractionResult.PASS) return result;
 		}
+		if (com.yeyito.littlechemistry.npc.NpcInteraction.talk(player, hand, this, definition)) return InteractionResult.SUCCESS;
 		return super.mobInteract(player, hand);
 	}
 

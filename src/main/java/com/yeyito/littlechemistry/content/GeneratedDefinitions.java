@@ -188,10 +188,14 @@ public final class GeneratedDefinitions {
 				generated.renderFx(),
 				generated.connections(),
 				generated.transport(),
-				generated.fx()
+				generated.fx(),
+				generated.npc()
 		);
 		if (definition.fluid() == null && generated.fluid() != null) {
 			throw new IllegalStateException("Generated fluid was not carried into its definition");
+		}
+		if (definition.npc() == null && generated.npc() != null) {
+			throw new IllegalStateException("Generated NPC persona was not carried into its definition");
 		}
 		if (definition.enchantment() == null && generated.enchantment() != null) {
 			throw new IllegalStateException("Generated enchantment was not carried into its definition");

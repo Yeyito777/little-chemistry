@@ -501,6 +501,12 @@ final class WorkspaceGenerationVerifier {
 		};
 		if (!typeMatches) throw new IllegalArgumentException("Factory property kind does not match the requested result");
 		com.yeyito.littlechemistry.screenfx.ScreenFxVerification.validate(generated.fx(), behaviorSource);
+		if (generated.npc() != null) {
+			List<String> npcProblems = com.yeyito.littlechemistry.npc.NpcVerification.problems(generated.npc(),
+					generated.entityModel(), DynamicContentManager.normalizeIdentifier(selection.displayName()),
+					com.yeyito.littlechemistry.npc.NpcItems::exists);
+			if (!npcProblems.isEmpty()) throw new IllegalArgumentException(String.join("\n", npcProblems));
+		}
 		validateWorkstationKind(selection.resultKind(), generated.workstation() != null);
 		validateSelectedCapability(selection, generated);
 		if (generated.description().isBlank()) {

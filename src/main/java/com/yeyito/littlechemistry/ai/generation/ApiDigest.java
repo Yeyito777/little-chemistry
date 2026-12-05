@@ -40,7 +40,8 @@ final class ApiDigest {
 			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe", "DynamicPlayerForm",
 			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec",
 			"DynamicRenderFx", "DynamicBlockConnections", "DynamicTransportSpec", "DynamicFxSpec", "DynamicLightSpec",
-			"DynamicScreenEffect", "DynamicFxTrigger", "DynamicFxOverlay");
+			"DynamicScreenEffect", "DynamicFxTrigger", "DynamicFxOverlay",
+			"DynamicNpcSpec", "DynamicNpcTrade", "DynamicNpcGift", "DynamicNpcStack");
 
 	private ApiDigest() {
 	}
@@ -126,6 +127,13 @@ final class ApiDigest {
 				"com.yeyito.littlechemistry.live.Live", "com.yeyito.littlechemistry.live.Hook",
 				"com.yeyito.littlechemistry.live.HookCall", "com.yeyito.littlechemistry.live.TimeField",
 				"com.yeyito.littlechemistry.live.client.ClientLive")));
+	}
+
+	/** The talking-NPC persona API, appended to npc.md. */
+	static String npc() {
+		return CACHE.computeIfAbsent("npc", ignored -> digest("NPC API signatures", List.of(
+				"com.yeyito.littlechemistry.npc.DynamicNpcSpec", "com.yeyito.littlechemistry.npc.DynamicNpcTrade",
+				"com.yeyito.littlechemistry.npc.DynamicNpcGift", "com.yeyito.littlechemistry.npc.DynamicNpcStack")));
 	}
 
 	/** The natural-occurrence API, appended to worldgen.md. */
