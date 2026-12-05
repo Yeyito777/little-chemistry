@@ -85,6 +85,41 @@ public interface Live {
 	/** True when the block at the position is a placed block of this generated content. */
 	boolean isPlacedAt(BlockGetter level, BlockPos position);
 
+	/**
+	 * Runs every time a stack of this content is created (crafted, smelted, given, creative tab, recipe viewer, block
+	 * drop), on the server and on every client, on whatever thread creates it. Set data components on the stack here
+	 * (drink, use remainder, enchantments, custom data); do not touch the world.
+	 */
+	void onStackCreated(Consumer<ItemStack> handler);
+
+	/**
+	 * Adds lines to this content's tooltip, computed each time it is shown, so they can follow the stack's components
+	 * or state ("Water: 2 / 3 buckets"). Runs where tooltips are drawn (clients and single-player).
+	 */
+	void tooltip(Tooltip tooltip);
+
+	@FunctionalInterface
+	interface Tooltip {
+		/** {@code advanced} is true when the player turned on advanced tooltips (F3+H). */
+		void lines(ItemStack stack, Consumer<net.minecraft.network.chat.Component> lines, boolean advanced);
+	}
+
+	// ---- Local time (server) ----
+
+	/**
+	 * Time in this box runs at {@code rate}: 0 freezes, 0.5 is half speed, 3 is triple speed (at most
+	 * {@link TimeField#MAX_RATE}). Covers entities, block entities, random ticks and (paused only) scheduled ticks;
+	 * players are left alone unless {@link TimeField#includePlayers}. Use this instead of hooking the game's tick
+	 * methods. A single block: {@code timeArea(level, new AABB(pos), rate)}.
+	 */
+	TimeField timeArea(net.minecraft.server.level.ServerLevel level, net.minecraft.world.phys.AABB area, double rate);
+
+	/** A sphere that moves with {@code anchor} (the anchor itself keeps normal time). Ends when the anchor goes. */
+	TimeField timeAround(net.minecraft.world.entity.Entity anchor, double radius, double rate);
+
+	/** One entity (and its passengers) at {@code rate}, wherever it goes. Ends when it dies or unloads. */
+	TimeField timeFor(net.minecraft.world.entity.Entity target, double rate);
+
 	// ---- Persistent world data (server) ----
 
 	/** This feature's persistent tag, saved with the world. Call {@link #markDirty()} after changing it. */
