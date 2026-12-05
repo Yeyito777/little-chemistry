@@ -54,13 +54,23 @@ public final class DynamicBlockStateSync {
 
 	/** {@link #opaque(BlockGetter, BlockPos, BlockState)} for a single-cell block about to be placed facing {@code facing}. */
 	public static boolean opaque(DynamicContentDefinition definition, Direction facing) {
+		return opaque(definition, definition == null || definition.block() == null ? null
+				: DynamicBlockOrientation.of(definition.block().rotation(),
+						net.minecraft.world.level.block.state.properties.AttachFace.FLOOR, facing));
+	}
+
+	/** {@link #opaque(BlockGetter, BlockPos, BlockState)} for a single-cell block about to be placed as {@code state}. */
+	public static boolean opaque(DynamicContentDefinition definition, BlockState state) {
+		return opaque(definition, DynamicBlockOrientation.of(definition, state));
+	}
+
+	private static boolean opaque(DynamicContentDefinition definition, com.mojang.math.OctahedralGroup orientation) {
 		if (definition == null || definition.block() == null || definition.block().assembly() != null
 				|| definition.block().shape() == DynamicBlockShape.FENCE) {
 			return false;
 		}
-		Direction modelFacing = definition.block().directional() ? facing : Direction.NORTH;
 		for (Direction side : Direction.values()) {
-			if (!Block.isFaceFull(DynamicBlockOcclusion.occluder(definition, modelFacing, side), side)) return false;
+			if (!Block.isFaceFull(DynamicBlockOcclusion.occluder(definition, orientation, side), side)) return false;
 		}
 		return true;
 	}

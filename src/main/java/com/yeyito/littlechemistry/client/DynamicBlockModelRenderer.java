@@ -233,7 +233,7 @@ final class DynamicBlockModelRenderer {
 			float autoU0, float autoV0, float autoU1, float autoV1) {
 		if (!matches(face, textureFilter)) return;
 		DynamicBlockUv uv = face.uv() == null
-				? new DynamicBlockUv(autoU0, autoV0, autoU1, autoV1) : face.uv();
+				? DynamicBlockUv.auto(autoU0, autoV0, autoU1, autoV1) : face.uv();
 		quad(pose, vertices, faceLight == null ? uniformLight : faceLight[direction.ordinal()], overlay,
 				x0 / 16, y0 / 16, z0 / 16, x1 / 16, y1 / 16, z1 / 16,
 				x2 / 16, y2 / 16, z2 / 16, x3 / 16, y3 / 16, z3 / 16,

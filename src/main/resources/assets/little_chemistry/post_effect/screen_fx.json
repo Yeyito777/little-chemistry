@@ -1,0 +1,136 @@
+{
+    "targets": {
+        "swap": {},
+        "swap2": {}
+    },
+    "passes": [
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "little_chemistry:post/fx_blur",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "minecraft:main",
+                    "bilinear": true
+                }
+            ],
+            "output": "swap",
+            "uniforms": {
+                "LcBlurDir": [
+                    {
+                        "name": "BlurDir",
+                        "type": "vec2",
+                        "value": [
+                            1.0,
+                            0.0
+                        ]
+                    }
+                ],
+                "LcScreenFx": [
+                    {
+                        "name": "Grade",
+                        "type": "vec4",
+                        "value": [
+                            1.0,
+                            1.0,
+                            0.0,
+                            0.0
+                        ]
+                    },
+                    {
+                        "name": "Wobble",
+                        "type": "vec4",
+                        "value": [
+                            0.0,
+                            1.0,
+                            0.0,
+                            0.0
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "little_chemistry:post/fx_blur",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "swap",
+                    "bilinear": true
+                }
+            ],
+            "output": "swap2",
+            "uniforms": {
+                "LcBlurDir": [
+                    {
+                        "name": "BlurDir",
+                        "type": "vec2",
+                        "value": [
+                            0.0,
+                            1.0
+                        ]
+                    }
+                ],
+                "LcScreenFx": [
+                    {
+                        "name": "Grade",
+                        "type": "vec4",
+                        "value": [
+                            1.0,
+                            1.0,
+                            0.0,
+                            0.0
+                        ]
+                    },
+                    {
+                        "name": "Wobble",
+                        "type": "vec4",
+                        "value": [
+                            0.0,
+                            1.0,
+                            0.0,
+                            0.0
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "little_chemistry:post/fx_grade",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "swap2",
+                    "bilinear": true
+                }
+            ],
+            "output": "minecraft:main",
+            "uniforms": {
+                "LcScreenFx": [
+                    {
+                        "name": "Grade",
+                        "type": "vec4",
+                        "value": [
+                            1.0,
+                            1.0,
+                            0.0,
+                            0.0
+                        ]
+                    },
+                    {
+                        "name": "Wobble",
+                        "type": "vec4",
+                        "value": [
+                            0.0,
+                            1.0,
+                            0.0,
+                            0.0
+                        ]
+                    }
+                ]
+            }
+        }
+    ]
+}

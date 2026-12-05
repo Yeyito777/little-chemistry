@@ -59,6 +59,8 @@ public final class DynamicHeldItemModel implements ItemModel {
 				|| context == ItemDisplayContext.GUI && !model.guiModel()
 				|| !RuntimeTextureStore.areTexturesReady(definition.renderTextureHashes())) {
 			flat.update(output, stack, resolver, context, level, owner, seed);
+			// Pulsing glows and animated icons change without a new stack: the GUI must not cache them.
+			if (RenderFxClient.animates(definition)) output.setAnimated();
 			return;
 		}
 		DynamicHeldModels.Entry entry = DynamicHeldModels.find(definition.name(), model, definition.item().heldType());
@@ -79,22 +81,28 @@ public final class DynamicHeldItemModel implements ItemModel {
 			DynamicHeldModels.fillSources(sources, model, stack, context, level, owner);
 			output.setAnimated();
 		}
-		Argument argument = new Argument(entry, model.skin().hash(), sources);
+		RenderFxClient.Glow glow = RenderFxClient.glow(definition, model.skin().hash());
+		float glowIntensity = glow == null ? 0 : glow.intensity(0, RenderFxDraw.stackState(stack));
+		if (RenderFxClient.animates(definition)) output.setAnimated();
+		Argument argument = new Argument(entry, model.skin().hash(), sources, glowIntensity > 0.004F ? glow : null,
+				glowIntensity);
 		layer.setupSpecialModel(RENDERER, argument);
 		output.appendModelIdentityElement(argument);
 	}
 
 	/** One frame's draw: the cached model and, for animated models, the inputs to pose it with. */
-	record Argument(DynamicHeldModels.Entry entry, String skinHash, double[] sources) {
+	record Argument(DynamicHeldModels.Entry entry, String skinHash, double[] sources, RenderFxClient.Glow glow,
+			float glowIntensity) {
 		@Override
 		public boolean equals(Object other) {
 			return this == other || other instanceof Argument argument && entry == argument.entry
-					&& Arrays.equals(sources, argument.sources);
+					&& Arrays.equals(sources, argument.sources) && glow == argument.glow
+					&& glowIntensity == argument.glowIntensity;
 		}
 
 		@Override
 		public int hashCode() {
-			return 31 * System.identityHashCode(entry) + Arrays.hashCode(sources);
+			return 31 * (31 * System.identityHashCode(entry) + Arrays.hashCode(sources)) + Float.hashCode(glowIntensity);
 		}
 	}
 
@@ -119,6 +127,12 @@ public final class DynamicHeldItemModel implements ItemModel {
 			if (entry.glows()) {
 				nodes.order(1).submitCustomGeometry(poseStack, type,
 						(pose, vertices) -> entry.draw(pose, vertices, sources, light, overlay, true));
+			}
+			if (argument.glow() != null) {
+				RenderFxDraw.submit(nodes, 2, poseStack, argument.glow(), argument.glowIntensity(), (pose, vertices) -> {
+					entry.draw(pose, vertices, sources, light, overlay, false);
+					if (entry.glows()) entry.draw(pose, vertices, sources, light, overlay, true);
+				});
 			}
 			poseStack.popPose();
 		}

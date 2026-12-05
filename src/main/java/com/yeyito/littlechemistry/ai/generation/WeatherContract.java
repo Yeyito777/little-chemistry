@@ -100,6 +100,9 @@ final class WeatherContract {
 			`randomSurface(count, range)` gives random exposed top blocks near players (erode, ignite, freeze, drop ore);
 			`exposedPlayers()`, `exposedEntities(Class)`, `affects(pos)`, `exposed(entity)`, `isZone()`, `center()`,
 			`radius()`, `ticksLeft()`, `random()`, `stop()`. Keep work small: a few blocks or entities per call.
+			Weather tints the whole world's sky and fog; for an effect on a player's own view (camera shake at a meteor impact,
+			a sting of colour when acid hits) play a screen effect from a callback with `DynamicScreenFx.play`/`playAround`
+			(`screen-fx.md`); it layers over the weather.
 
 			```java
 			public void weatherTick(DynamicWeatherContext context) {

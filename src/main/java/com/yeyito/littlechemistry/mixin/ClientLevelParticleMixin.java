@@ -29,6 +29,13 @@ public abstract class ClientLevelParticleMixin {
 		}
 	}
 
+	/** Generated blocks whose model reaches past their cell draw from the globally rendered set. */
+	@Inject(method = "onBlockEntityAdded", at = @At("TAIL"))
+	private void littleChemistry$trackOverhangingBlock(net.minecraft.world.level.block.entity.BlockEntity blockEntity,
+			CallbackInfo callback) {
+		com.yeyito.littlechemistry.client.DynamicBlockOverhang.track(blockEntity);
+	}
+
 	@Inject(method = "addDestroyBlockEffect", at = @At("HEAD"), cancellable = true)
 	private void littleChemistry$dynamicDestroyParticles(BlockPos position, BlockState state, CallbackInfo callback) {
 		if (!state.is(DynamicContentObjects.BLOCK)) return;

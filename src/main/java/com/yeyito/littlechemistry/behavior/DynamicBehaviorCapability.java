@@ -51,6 +51,7 @@ public enum DynamicBehaviorCapability {
 	EFFECT_ENDED("effectEnded", EffectEndedBehavior.class),
 	EFFECT_HURT("effectHurt", EffectHurtBehavior.class),
 	EFFECT_ATTACK("effectAttack", EffectAttackBehavior.class),
+	TRANSPORT_TICK("transportTick", TransportTickBehavior.class),
 	ENCHANTMENT_TICK("enchantmentTick", EnchantmentTickBehavior.class),
 	ENCHANTMENT_ATTACK("enchantmentAttack", EnchantmentAttackBehavior.class),
 	ENCHANTMENT_HURT("enchantmentHurt", EnchantmentHurtBehavior.class),
