@@ -31,6 +31,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 				(options, level, x, y, z, velocityX, velocityY, velocityZ, random) ->
 						new RuntimeCustomParticle(level, options, x, y, z, velocityX, velocityY, velocityZ));
 		ClientTickEvents.END_CLIENT_TICK.register(RuntimeTextureStore::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(NaturalBlockTextures::tick);
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
 				com.yeyito.littlechemistry.content.DynamicRegistryAccess.clientJoined(handler.registryAccess()));
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
@@ -46,6 +47,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 				LittleChemistry.id("held"),
 				DynamicHeldItemModel.Unbaked.MAP_CODEC
 		);
+		DynamicBlockRigs.initialize();
 		SpecialModelRenderers.ID_MAPPER.put(
 				LittleChemistry.id("dynamic"),
 				DynamicSpecialItemRenderer.Unbaked.MAP_CODEC
@@ -60,7 +62,12 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		EntityRendererRegistry.register(DynamicEntityObjects.FLYING_MONSTER, DynamicEntityRenderer::new);
 		EntityRendererRegistry.register(DynamicEntityObjects.VEHICLE, DynamicEntityRenderer::new);
 		com.yeyito.littlechemistry.client.vehicle.VehicleClient.initialize();
+		com.yeyito.littlechemistry.client.ability.AbilityClient.initialize();
 		DynamicFluidClient.initialize();
+		com.yeyito.littlechemistry.client.sound.DynamicSoundClient.initialize();
+		DynamicEffectIcons.initialize();
+		PlayerFormRendering.init();
+		DynamicEnchantmentClient.initialize();
 		ClientCatalogSync.initialize();
 		ClientPlayNetworking.registerGlobalReceiver(DynamicAssetPayload.TYPE,
 					(payload, context) -> applyAsset(context.client(), payload));
@@ -71,6 +78,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 				DynamicContentCatalog.clear();
 				RuntimeTextureStore.clear(client);
+				PlayerFormRendering.clear();
 			});
 	}
 

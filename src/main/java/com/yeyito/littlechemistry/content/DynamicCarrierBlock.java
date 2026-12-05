@@ -148,7 +148,7 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 
 	@Override
 	protected SoundType getSoundType(BlockState state) {
-		return state.getValue(MATERIAL).soundType();
+		return com.yeyito.littlechemistry.sound.DynamicBlockSounds.soundType(state.getValue(MATERIAL).soundType());
 	}
 
 	@Override
@@ -474,6 +474,9 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 
 	@Override
 	public BlockState playerWillDestroy(Level level, BlockPos position, BlockState state, Player player) {
+		if (player.preventsBlockDrops() && level instanceof net.minecraft.server.level.ServerLevel server) {
+			KeptBlockContents.creativeBreak(server, position);
+		}
 		if (!DynamicBlockAssemblyRuntime.removing()
 				&& level.getBlockEntity(position) instanceof DynamicBlockEntity member) {
 			DynamicContentDefinition definition = DynamicContentCatalog.find(member.contentId());
@@ -685,15 +688,30 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 	@Override
 	protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
 		BlockEntity blockEntity = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
-		DynamicContentDefinition definition = blockEntity instanceof DynamicBlockEntity dynamic
-				? DynamicContentCatalog.find(dynamic.contentId()) : null;
+		DynamicBlockEntity dynamic = blockEntity instanceof DynamicBlockEntity entity ? entity : null;
+		DynamicContentDefinition definition = dynamic != null ? DynamicContentCatalog.find(dynamic.contentId()) : null;
+		List<ItemStack> drops;
 		if (definition != null && definition.item() != null && definition.item().placement() != null) {
-			return List.of(DynamicContentObjects.createStack(definition));
+			drops = List.of(DynamicContentObjects.createStack(definition));
+		} else if (definition != null && definition.block() != null) {
+			drops = DynamicBlockDropEvaluator.evaluate(definition, params);
+		} else {
+			return super.getDrops(state, params);
 		}
-		if (definition != null && definition.block() != null) {
-			return DynamicBlockDropEvaluator.evaluate(definition, params);
+		drops = new java.util.ArrayList<>(drops);
+		KeptBlockContents.claim(dynamic, drops, definition);
+		if (DynamicBehaviorRegistry.supports(definition, com.yeyito.littlechemistry.behavior.DynamicBehaviorCapability.BLOCK_DROPS)) {
+			net.minecraft.world.phys.Vec3 origin = params.getOptionalParameter(LootContextParams.ORIGIN);
+			BlockPos position = origin == null ? dynamic.getBlockPos() : BlockPos.containing(origin);
+			ItemStack tool = params.getOptionalParameter(LootContextParams.TOOL) instanceof ItemStack held ? held : ItemStack.EMPTY;
+			DynamicBehaviorRegistry.blockDrops(definition, new com.yeyito.littlechemistry.behavior.DynamicBlockDrops(
+					params.getLevel(), position, state, dynamic, params.getOptionalParameter(LootContextParams.THIS_ENTITY),
+					tool,
+					params.getOptionalParameter(LootContextParams.EXPLOSION_RADIUS) != null,
+					dynamic.generatedStateSnapshot(), drops, definition));
+			drops.removeIf(stack -> stack == null || stack.isEmpty());
 		}
-		return super.getDrops(state, params);
+		return drops;
 	}
 
 	@Override

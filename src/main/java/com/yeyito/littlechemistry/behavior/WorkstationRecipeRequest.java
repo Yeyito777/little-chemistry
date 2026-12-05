@@ -24,10 +24,10 @@ import java.util.Objects;
  */
 public final class WorkstationRecipeRequest {
 	public static final int MAX_INGREDIENTS = 54;
-	public static final int MAX_AI_CONTEXT_CHARACTERS = 8_192;
+	public static final int MAX_AI_CONTEXT_CHARACTERS = 16_384;
 	public static final int MAX_AI_CONTEXT_DEPTH = 8;
-	public static final int MAX_AI_CONTEXT_VALUES = 128;
-	public static final int MAX_AI_STRING_CHARACTERS = 1_024;
+	public static final int MAX_AI_CONTEXT_VALUES = 256;
+	public static final int MAX_AI_STRING_CHARACTERS = 4_096;
 	public static final int MAX_CACHE_DISCRIMINATOR_CHARACTERS = 256;
 
 	private final String processId;
@@ -208,9 +208,10 @@ public final class WorkstationRecipeRequest {
 	private static JsonObject validateAiContext(JsonObject context) {
 		ValidationBudget budget = new ValidationBudget();
 		validateAiElement(context, 1, budget);
-		if (context.toString().length() > MAX_AI_CONTEXT_CHARACTERS) {
-			throw new IllegalArgumentException("AI context may contain at most " + MAX_AI_CONTEXT_CHARACTERS
-					+ " serialized characters");
+		int length = context.toString().length();
+		if (length > MAX_AI_CONTEXT_CHARACTERS) {
+			throw new IllegalArgumentException("AI context is " + length + " characters as JSON; at most "
+					+ MAX_AI_CONTEXT_CHARACTERS + " fit. Summarize it instead of passing raw state");
 		}
 		return context.deepCopy();
 	}
@@ -232,10 +233,13 @@ public final class WorkstationRecipeRequest {
 			for (JsonElement value : array) validateAiElement(value, depth + 1, budget);
 		} else if (element.isJsonPrimitive()) {
 			JsonPrimitive primitive = element.getAsJsonPrimitive();
-			if (primitive.isString() && (primitive.getAsString().length() > MAX_AI_STRING_CHARACTERS
-					|| primitive.getAsString().indexOf('\0') >= 0)) {
-				throw new IllegalArgumentException("AI context strings may contain at most "
-						+ MAX_AI_STRING_CHARACTERS + " characters and no NUL characters");
+			if (primitive.isString() && primitive.getAsString().length() > MAX_AI_STRING_CHARACTERS) {
+				throw new IllegalArgumentException("AI context string is " + primitive.getAsString().length()
+						+ " characters; one string may hold at most " + MAX_AI_STRING_CHARACTERS
+						+ " (split it into several keys or summarize it)");
+			}
+			if (primitive.isString() && primitive.getAsString().indexOf('\0') >= 0) {
+				throw new IllegalArgumentException("AI context strings may not contain NUL characters");
 			}
 			if (primitive.isNumber()) {
 				double number;

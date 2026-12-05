@@ -26,7 +26,8 @@ public final class RecipeIngredient {
 
 	public static ItemStack normalize(ItemStack stack) {
 		if (stack.isEmpty()) return ItemStack.EMPTY;
-		ItemStack normalized = stack.copyWithCount(1);
+		// Player-written names, lore, and book text never make a different ingredient.
+		ItemStack normalized = ItemIdentity.withoutPlayerText(stack.copyWithCount(1));
 		if (normalized.has(DataComponents.DAMAGE)) normalized.setDamageValue(0);
 		if (PORTABLE_CRAFTING_TABLE_ID.equals(BuiltInRegistries.ITEM.getKey(normalized.getItem()))) {
 			normalized.remove(PortableCraftingComponents.TABLE_ID);
@@ -89,7 +90,8 @@ public final class RecipeIngredient {
 			return;
 		}
 		destination.addProperty("itemId", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
-		destination.addProperty("displayName", stack.getHoverName().getString());
+		// The real name, never a custom (anvil) name: a renamed stack must not tell the AI it is something else.
+		destination.addProperty("displayName", ItemIdentity.realName(stack));
 		Identifier itemModel = stack.get(DataComponents.ITEM_MODEL);
 		if (itemModel != null) destination.addProperty("itemModelId", itemModel.toString());
 		var equippable = stack.get(DataComponents.EQUIPPABLE);

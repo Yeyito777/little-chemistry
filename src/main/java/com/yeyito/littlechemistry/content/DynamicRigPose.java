@@ -49,7 +49,7 @@ public final class DynamicRigPose {
 				channelAxes[index][axis] = expression == null ? null : table.parse(expression);
 			}
 		}
-		sourceCount = DynamicRigSource.COUNT + rig.states().size();
+		sourceCount = DynamicRigSource.COUNT + rig.states().size() * (DynamicRigSource.integrates(allowed) ? 2 : 1);
 	}
 
 	public static DynamicRigPose compile(DynamicRig rig, Set<DynamicRigSource> allowed) {
@@ -112,11 +112,12 @@ public final class DynamicRigPose {
 			for (int axis = 0; axis < 3; axis++) {
 				DynamicRigExpression expression = channelAxes[channel][axis];
 				if (expression == null) continue;
-				float value = (float) expression.evaluate(sources);
+				double value = expression.evaluate(sources);
 				switch (channelTarget[channel]) {
-					case ROTATION -> pose[base + 3 + axis] += (float) Math.toRadians(value);
-					case POSITION -> pose[base + axis] += value;
-					case SCALE -> pose[base + 6 + axis] = value;
+					// Reduced in double first: time*360 after hours of world time would otherwise step by whole degrees.
+					case ROTATION -> pose[base + 3 + axis] += (float) Math.toRadians(value % 360.0);
+					case POSITION -> pose[base + axis] += (float) value;
+					case SCALE -> pose[base + 6 + axis] = (float) value;
 				}
 			}
 		}

@@ -16,7 +16,9 @@ public record DynamicFoodEffect(
 		boolean showIcon
 ) {
 	public DynamicFoodEffect {
-		if (effect == null || BuiltInRegistries.MOB_EFFECT.get(effect).isEmpty()) {
+		// Invented effects (little_chemistry:<id>) may be defined by the same content, so they resolve when applied.
+		if (effect == null || !com.yeyito.littlechemistry.LittleChemistry.MOD_ID.equals(effect.getNamespace())
+				&& BuiltInRegistries.MOB_EFFECT.get(effect).isEmpty()) {
 			throw new IllegalArgumentException("Unknown Minecraft status effect: " + effect);
 		}
 		if (!Float.isFinite(durationSeconds) || durationSeconds < 0.05F || durationSeconds > 86_400.0F) {
@@ -28,9 +30,14 @@ public record DynamicFoodEffect(
 		}
 	}
 
+	/** The effect instance, or null for an invented effect that is not (or no longer) defined. */
 	public MobEffectInstance instance() {
-		Holder<MobEffect> holder = BuiltInRegistries.MOB_EFFECT.get(effect)
-				.orElseThrow(() -> new IllegalStateException("Status effect disappeared from the registry: " + effect));
+		Holder<MobEffect> holder = BuiltInRegistries.MOB_EFFECT.get(effect).map(found -> (Holder<MobEffect>) found)
+				.orElse(null);
+		if (holder == null) {
+			if (com.yeyito.littlechemistry.LittleChemistry.MOD_ID.equals(effect.getNamespace())) return null;
+			throw new IllegalStateException("Status effect disappeared from the registry: " + effect);
+		}
 		int ticks = Math.max(1, Math.round(durationSeconds * 20.0F));
 		return new MobEffectInstance(holder, ticks, amplifier, ambient, showParticles, showIcon);
 	}

@@ -48,6 +48,30 @@ final class GenerationContractsTest {
 		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("DynamicFluidSpec"));
 	}
 
+	@Test
+	void enchantmentCapabilitySelectsTheEnchantmentContractAndKeepsItOutOfTheSystemPrompt() {
+		GenerationRequest request = GenerationRequest.fixed(DynamicContentType.ITEM, null, "Tome of Magnetism", 1, null);
+		assertEquals("reference/contracts/enchantment.md", GenerationContracts.contractForResult(request,
+				"{\"kind\":\"item\",\"capability\":\"enchantment\"}").path());
+		String enchantment = contract("reference/contracts/enchantment.md");
+		assertTrue(enchantment.contains("DynamicEnchantmentSpec"));
+		assertTrue(enchantment.contains("EnchantmentTickBehavior"));
+		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("DynamicEnchantmentSpec"));
+	}
+
+	@Test
+	void playerFormsLiveInTheirOwnContractWithItsSignatures() {
+		String players = contract(GenerationContracts.PLAYERS_CONTRACT_PATH);
+		assertTrue(players.contains("DynamicPlayerForms.grant"));
+		assertTrue(players.contains("withAddOns"));
+		assertTrue(GenerationContracts.API_INDEX.contains("players.md"));
+		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("DynamicPlayerForm"));
+		String digest = ApiDigest.players();
+		assertTrue(digest.contains("DynamicPlayerPose"), digest);
+		assertTrue(digest.contains("grant("), digest);
+		assertFalse(ApiDigest.forResult("item", "ordinary", DynamicContentType.ITEM).contains("record DynamicPlayerPose"));
+	}
+
 	private static String contract(String path) {
 		return GenerationContracts.documents().stream()
 				.filter(contract -> contract.path().equals(path))
