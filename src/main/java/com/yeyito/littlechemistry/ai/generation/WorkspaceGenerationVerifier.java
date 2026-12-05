@@ -523,6 +523,7 @@ final class WorkspaceGenerationVerifier {
 				throw new IllegalArgumentException("Behavior references undefined custom particle: " + referenced);
 			}
 		}
+		com.yeyito.littlechemistry.screenfx.ScreenFxVerification.validate(generated.fx(), behaviorSource);
 		if (generated.workstation() != null) {
 			validateWorkstationDesign(generated.workstation());
 			requireVisualVariant(generated.blockModel(), "active", "Generated workstations");

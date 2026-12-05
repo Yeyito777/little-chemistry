@@ -39,6 +39,7 @@ public final class GeneratedContentBuilder {
 	private DynamicArmorGeometry armorGeometry;
 	private DynamicHeldModel heldModel;
 	private DynamicFluidSpec fluid;
+	private com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx;
 
 	private GeneratedContentBuilder() {
 	}
@@ -70,10 +71,13 @@ public final class GeneratedContentBuilder {
 	public GeneratedContentBuilder heldModel(DynamicHeldModel value) { heldModel = value; return this; }
 	/** Makes this item a bucket of a real placeable fluid (see the fluid contract). */
 	public GeneratedContentBuilder fluid(DynamicFluidSpec value) { fluid = value; return this; }
+	/** Camera/screen effects and carried light (see the screen-fx contract). */
+	public GeneratedContentBuilder fx(com.yeyito.littlechemistry.screenfx.DynamicFxSpec value) { fx = value; return this; }
 
 	public GeneratedContentSpec build(String behaviorSource) {
 		DynamicItemVisuals visuals = heldModel == null ? itemVisuals : itemVisuals.withHeldModel(heldModel);
 		return new GeneratedContentSpec(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel,
-				rarity, description, particles, workstation, entity, entityModel, visuals, storage, armorGeometry, fluid);
+				rarity, description, particles, workstation, entity, entityModel, visuals, storage, armorGeometry, fluid,
+				fx);
 	}
 }

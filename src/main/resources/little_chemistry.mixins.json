@@ -68,7 +68,14 @@
     "ItemTooltipInfoMixin",
     "ItemModelsAccessor",
     "FogRendererAccessor",
-    "TextureAtlasReloadMixin"
+    "TextureAtlasReloadMixin",
+    "ScreenFxGameRendererMixin",
+    "ScreenFxCameraMixin",
+    "ScreenFxFogMixin",
+    "ScreenFxPostPassMixin",
+    "DynamicLightCoordsMixin",
+    "DynamicLightEntityMixin",
+    "DynamicLightTintMixin"
   ],
   "injectors": {
     "defaultRequire": 1

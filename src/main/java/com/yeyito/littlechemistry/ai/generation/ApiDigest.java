@@ -37,7 +37,8 @@ final class ApiDigest {
 			"DynamicBlockModel", "DynamicWorkstationSpec", "DynamicStorageSpec", "DynamicEntityProperties",
 			"DynamicEntityModel", "DynamicArmorProperties", "DynamicArmorDisplayTextureSpec", "DynamicArmorGeometry",
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
-			"DynamicFluidSpec");
+			"DynamicFluidSpec", "DynamicFxSpec", "DynamicLightSpec", "DynamicScreenEffect", "DynamicFxTrigger",
+			"DynamicFxOverlay");
 
 	private ApiDigest() {
 	}

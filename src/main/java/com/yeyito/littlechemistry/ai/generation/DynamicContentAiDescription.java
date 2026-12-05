@@ -151,6 +151,9 @@ public final class DynamicContentAiDescription {
 			fluid.add("contacts", contacts);
 			result.add("fluid", fluid);
 		}
+		if (!definition.fx().isEmpty()) {
+			result.add("screenFx", com.yeyito.littlechemistry.screenfx.DynamicFxJson.describe(definition.fx()));
+		}
 		if (definition.workstation() != null) {
 			JsonObject workstation = new JsonObject();
 			workstation.addProperty("processDescription", definition.workstation().processDescription());

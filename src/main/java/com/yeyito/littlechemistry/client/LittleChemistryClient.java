@@ -57,6 +57,8 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		EntityRendererRegistry.register(DynamicEntityObjects.VEHICLE, DynamicEntityRenderer::new);
 		com.yeyito.littlechemistry.client.vehicle.VehicleClient.initialize();
 		DynamicFluidClient.initialize();
+		com.yeyito.littlechemistry.client.screenfx.ScreenFxClient.initialize();
+		com.yeyito.littlechemistry.client.screenfx.DynamicLights.initialize();
 		ClientCatalogSync.initialize();
 		ClientPlayNetworking.registerGlobalReceiver(DynamicAssetPayload.TYPE,
 					(payload, context) -> applyAsset(context.client(), payload));

@@ -22,8 +22,21 @@ public record GeneratedContentSpec(
 		DynamicItemVisuals itemVisuals,
 		DynamicStorageSpec storage,
 		DynamicArmorGeometry armorGeometry,
-		DynamicFluidSpec fluid
+		DynamicFluidSpec fluid,
+		com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx
 ) {
+	/** Compatibility constructor for generated source written before screen effects and carried light. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, null);
+	}
+
 	/** Compatibility constructor for generated source written before generated fluids. */
 	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
 			DynamicItemProperties item, DynamicArmorProperties armor,
@@ -177,6 +190,9 @@ public record GeneratedContentSpec(
 						"Portable storage must be an ordinary regular-held, non-food, non-placeable item with maxStack 1");
 			}
 		}
+		fx = fx == null ? com.yeyito.littlechemistry.screenfx.DynamicFxSpec.NONE : fx;
+		fx.validateFor(block != null ? DynamicContentType.BLOCK : entity != null ? DynamicContentType.ENTITY
+				: armor != null ? DynamicContentType.ARMOR : DynamicContentType.ITEM, fluid != null);
 		if (fluid != null) {
 			if (item == null) throw new IllegalArgumentException("Only a generated item (the bucket) may carry a fluid");
 			DynamicContentDefinition.requireBucketItem(item, storage);
