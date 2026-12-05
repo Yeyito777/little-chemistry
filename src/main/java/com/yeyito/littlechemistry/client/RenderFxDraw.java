@@ -57,13 +57,17 @@ public final class RenderFxDraw {
 	/** Draws {@code geometry} again over the base with the glow texture, full-bright at {@code intensity}. */
 	static void submit(SubmitNodeCollector nodes, int order, PoseStack poseStack, RenderFxClient.Glow glow,
 			float intensity, BiConsumer<PoseStack.Pose, VertexConsumer> geometry) {
-		nodes.order(order).submitCustomGeometry(poseStack, glow.renderType(),
-				(pose, vertices) -> geometry.accept(pose, GlowVertexConsumer.of(vertices, intensity)));
+		nodes.order(order).submitCustomGeometry(poseStack, glow.renderType(), (pose, vertices) -> {
+			long started = RenderFxStats.ENABLED ? System.nanoTime() : 0;
+			geometry.accept(pose, GlowVertexConsumer.of(vertices, intensity));
+			if (RenderFxStats.ENABLED) RenderFxStats.glow(System.nanoTime() - started);
+		});
 	}
 
 	/** Same for a vanilla-model draw (entity profiles, rigs, worn armor). */
 	static <S> void submitModel(SubmitNodeCollector nodes, int order, Model<? super S> model, S state,
 			PoseStack poseStack, RenderFxClient.Glow glow, float intensity, int outlineColor) {
+		if (RenderFxStats.ENABLED) RenderFxStats.glow(0);
 		nodes.order(order).submitModel(model, state, poseStack, glow.renderType(), GlowVertexConsumer.FULL_BRIGHT,
 				OverlayTexture.NO_OVERLAY, ARGB.color(Math.round(intensity * 255.0F), 0xFFFFFF), null, outlineColor);
 	}

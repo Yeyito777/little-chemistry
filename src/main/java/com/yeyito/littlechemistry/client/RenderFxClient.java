@@ -60,11 +60,14 @@ public final class RenderFxClient {
 			rebuild(client, catalog);
 		}
 		uploadsLastTick = 0;
-		if (ENTRIES.isEmpty()) return;
-		long time = client.level == null ? 0 : client.level.getGameTime();
-		for (Entry entry : ENTRIES.values()) {
-			for (Animation animation : entry.animations) uploadsLastTick += animation.advance(client, time) ? 1 : 0;
+		long started = RenderFxStats.ENABLED ? System.nanoTime() : 0;
+		if (!ENTRIES.isEmpty()) {
+			long time = client.level == null ? 0 : client.level.getGameTime();
+			for (Entry entry : ENTRIES.values()) {
+				for (Animation animation : entry.animations) uploadsLastTick += animation.advance(client, time) ? 1 : 0;
+			}
 		}
+		if (RenderFxStats.ENABLED) RenderFxStats.tick(client, uploadsLastTick, System.nanoTime() - started);
 	}
 
 	public static void clear(Minecraft client) {

@@ -250,6 +250,7 @@ public final class RenderFxBeams {
 		}
 		lastFrameQuads = quads;
 		lastFrameNanos = System.nanoTime() - started;
+		RenderFxStats.frame(lastFrameNanos, quads);
 	}
 
 	/** A camera-facing band along a polyline: color and width run from start to end. */
@@ -301,6 +302,7 @@ public final class RenderFxBeams {
 			float alphaFactor = layerAlpha[layer] * alpha;
 			RenderType type = glow ? RenderTypes.entityTranslucentEmissive(texture) : RenderTypes.entityTranslucent(texture);
 			nodes.order(layer).submitCustomGeometry(poseStack, type, (pose, vertices) -> {
+				long emitStarted = RenderFxStats.ENABLED ? System.nanoTime() : 0;
 				for (int index = 0; index < count - 1; index++) {
 					for (int corner = 0; corner < 4; corner++) {
 						int point = corner == 0 || corner == 3 ? index : index + 1;
@@ -317,6 +319,7 @@ public final class RenderFxBeams {
 								a << 24 | color & 0xFFFFFF, u, sign < 0 ? 0 : 1, light);
 					}
 				}
+				if (RenderFxStats.ENABLED) RenderFxStats.emit(System.nanoTime() - emitStarted);
 			});
 			quads += count - 1;
 		}
@@ -355,6 +358,7 @@ public final class RenderFxBeams {
 		Identifier texture = texture(style.texture());
 		RenderType type = style.glow() ? RenderTypes.entityTranslucentEmissive(texture) : RenderTypes.entityTranslucent(texture);
 		nodes.order(1).submitCustomGeometry(poseStack, type, (pose, vertices) -> {
+			long emitStarted = RenderFxStats.ENABLED ? System.nanoTime() : 0;
 			for (int i = 0; i < count - 1; i++) {
 				for (int corner = 0; corner < 4; corner++) {
 					int point = corner < 2 ? i : i + 1;
@@ -365,6 +369,7 @@ public final class RenderFxBeams {
 							(float) (source[point * 3 + 2] - camera.z), color, (float) ages[point], tip ? 0.5F : 0.0F, light);
 				}
 			}
+			if (RenderFxStats.ENABLED) RenderFxStats.emit(System.nanoTime() - emitStarted);
 		});
 		return count - 1;
 	}
