@@ -540,6 +540,8 @@ final class WorkspaceGenerationVerifier {
 		List<String> componentProblems = com.yeyito.littlechemistry.content.DynamicItemComponentsCheck.problems(
 				selection.type(), generated);
 		if (!componentProblems.isEmpty()) throw new IllegalArgumentException(String.join("; ", componentProblems));
+		AlchemyVerification.validate(DynamicContentManager.normalizeIdentifier(selection.displayName()), generated,
+				behaviorSource);
 	}
 
 	private static boolean usesFluidCallbacks(String behaviorSource) {
@@ -765,6 +767,7 @@ final class WorkspaceGenerationVerifier {
 
 	private static boolean allows(DynamicContentType type, DynamicBehaviorCapability capability) {
 		if (capability == DynamicBehaviorCapability.LIVE) return true;
+		if (capability.name().startsWith("EFFECT_")) return true; // Any content may own invented effects.
 		boolean entity = switch (capability) {
 			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_ATTACK, ENTITY_DEATH, ENTITY_GOALS,
 					VEHICLE_TICK -> true;

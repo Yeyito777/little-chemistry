@@ -116,6 +116,13 @@ public final class ContentPreview {
 			sheets.add(new Sheet("fluid-frames.png", "tinted still frames (surface of sources) and flowing frames "
 					+ "(streams and falls), enlarged"));
 		}
+		if (content.alchemy() != null) {
+			EffectPreview.sheet(content.alchemy()).writePng(directory.resolve("effects.png"));
+			sheets.add(new Sheet("effects.png", "each invented effect's icon enlarged, at 1x and 4x in the HUD square, "
+					+ "and in the inventory effect row (frames approximate vanilla's, icon pixels exact), with its colour, "
+					+ "attributes, and pulse; each potion's drinkable, splash, and lingering bottles and tipped arrow in "
+					+ "its exact liquid colour (bottle shapes approximate), effects, and brewing recipes"));
+		}
 		if (!content.customParticles().isEmpty()) {
 			particles(content.customParticles()).writePng(directory.resolve("particles.png"));
 			sheets.add(new Sheet("particles.png", "custom particle frames enlarged"));
