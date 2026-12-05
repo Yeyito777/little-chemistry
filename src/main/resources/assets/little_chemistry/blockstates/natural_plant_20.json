@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "stage=0": {
+      "model": "little_chemistry:block/natural/plant_20_0"
+    },
+    "stage=1": {
+      "model": "little_chemistry:block/natural/plant_20_1"
+    },
+    "stage=2": {
+      "model": "little_chemistry:block/natural/plant_20_2"
+    },
+    "stage=3": {
+      "model": "little_chemistry:block/natural/plant_20_3"
+    },
+    "stage=4": {
+      "model": "little_chemistry:block/natural/plant_20_4"
+    },
+    "stage=5": {
+      "model": "little_chemistry:block/natural/plant_20_5"
+    },
+    "stage=6": {
+      "model": "little_chemistry:block/natural/plant_20_6"
+    },
+    "stage=7": {
+      "model": "little_chemistry:block/natural/plant_20_7"
+    }
+  }
+}

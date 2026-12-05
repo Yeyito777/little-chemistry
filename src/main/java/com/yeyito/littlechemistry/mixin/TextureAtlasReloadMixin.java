@@ -15,6 +15,7 @@ public abstract class TextureAtlasReloadMixin {
 	private void littleChemistry$rewriteFluidSlots(SpriteLoader.Preparations preparations, CallbackInfo callback) {
 		if (((TextureAtlas) (Object) this).location().equals(TextureAtlas.LOCATION_BLOCKS)) {
 			DynamicFluidTextures.atlasReloaded();
+			com.yeyito.littlechemistry.client.NaturalBlockTextures.atlasReloaded();
 		}
 	}
 }

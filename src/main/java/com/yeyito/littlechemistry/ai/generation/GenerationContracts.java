@@ -50,6 +50,7 @@ final class GenerationContracts {
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
 			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` is an optional cross-cutting contract.
+			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning.
 			`live.md` is the cross-cutting contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
 			""";
@@ -132,6 +133,7 @@ final class GenerationContracts {
 				An assembly requires `shape` CUSTOM and `directional` true.
 				Custom models take up to 128 elements and 32 textures. `GeneratedContentApi.rotate(element, ox, oy, oz, x, y, z)`
 				rotates an element by any degrees about an origin like a vanilla element (collision keeps the unrotated box).
+				A natural material, plant, or ruin may also generate in the world: `reference/contracts/worldgen.md`.
 			""");
 
 	private static final Contract ARMOR = new Contract("reference/contracts/armor.md", """
@@ -221,6 +223,8 @@ final class GenerationContracts {
 			    jet.state().setDouble("prop", (jet.state().getDouble("prop", 0) + jet.throttle() * 50) % 360);
 			}
 			```
+
+			A creature that belongs in the wild may spawn naturally or come with a lair: `reference/contracts/worldgen.md`.
 			""");
 
 	private static final Contract WORKSTATION = new Contract("reference/contracts/workstation.md", """
@@ -433,7 +437,7 @@ final class GenerationContracts {
 
 	static List<Contract> documents() {
 		return List.of(ITEM, HELD_MODEL, BLOCK, ARMOR, ENTITY, WORKSTATION, PROJECTILE, STORAGE, FLUID, PARTICLES, LIVE,
-				REJECTION);
+				REJECTION, WorldgenContract.document());
 	}
 
 	static Contract contractForResult(GenerationRequest request, String encoded) {

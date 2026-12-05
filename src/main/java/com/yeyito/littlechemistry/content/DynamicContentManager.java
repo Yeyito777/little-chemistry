@@ -401,7 +401,10 @@ public final class DynamicContentManager {
 					generated.itemVisuals(),
 					generated.storage(),
 					generated.armorGeometry(),
-					assignFluidSlot(generated.fluid())
+					assignFluidSlot(generated.fluid()),
+					com.yeyito.littlechemistry.worldgen.NaturalSlots.assign(generated.worldgen(), type, generated.block(),
+							generated.workstation() != null || generated.storage() != null, definitions,
+							dataFile.resolveSibling("natural-slots.txt"))
 				);
 		if (definition.fluid() == null && generated.fluid() != null) {
 			throw new IllegalStateException("Generated fluid was not carried into its definition");
@@ -555,6 +558,7 @@ public final class DynamicContentManager {
 				LittleChemistry.LOGGER.warn("Could not record freed fluid carriers", error);
 			}
 		}
+		com.yeyito.littlechemistry.worldgen.NaturalSlots.release(dataFile.resolveSibling("natural-slots.txt"), definitions, removed);
 		DynamicContentSync.Delta delta = sync.prepare(revision + 1, List.of(), removed);
 		persist(delta, updatedDefinitions);
 		DynamicContentCatalog.replace(definitions);

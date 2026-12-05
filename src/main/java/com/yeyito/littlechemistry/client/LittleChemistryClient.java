@@ -31,6 +31,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 				(options, level, x, y, z, velocityX, velocityY, velocityZ, random) ->
 						new RuntimeCustomParticle(level, options, x, y, z, velocityX, velocityY, velocityZ));
 		ClientTickEvents.END_CLIENT_TICK.register(RuntimeTextureStore::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(NaturalBlockTextures::tick);
 		com.yeyito.littlechemistry.live.client.LiveClientRuntime.initialize();
 		StationScreenButton.register();
 		InventoryTweaks.register();

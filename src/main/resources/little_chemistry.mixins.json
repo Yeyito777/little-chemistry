@@ -41,7 +41,8 @@
     "EntityFluidInteractionMixin",
     "EntityDynamicFluidMixin",
     "LivingEntityDynamicFluidMixin",
-    "BlockStateLightMixin"
+    "BlockStateLightMixin",
+    "NaturalBlockLightMixin"
   ],
   "client": [
     "LoomScreenMixin",

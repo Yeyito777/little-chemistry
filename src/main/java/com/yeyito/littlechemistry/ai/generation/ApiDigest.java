@@ -37,7 +37,7 @@ final class ApiDigest {
 			"DynamicBlockModel", "DynamicWorkstationSpec", "DynamicStorageSpec", "DynamicEntityProperties",
 			"DynamicEntityModel", "DynamicArmorProperties", "DynamicArmorDisplayTextureSpec", "DynamicArmorGeometry",
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
-			"DynamicFluidSpec");
+			"DynamicFluidSpec", "DynamicWorldgenSpec");
 
 	private ApiDigest() {
 	}
@@ -94,6 +94,12 @@ final class ApiDigest {
 		return CACHE.computeIfAbsent("live", ignored -> digest("Live API signatures", List.of(
 				"com.yeyito.littlechemistry.live.Live", "com.yeyito.littlechemistry.live.Hook",
 				"com.yeyito.littlechemistry.live.HookCall", "com.yeyito.littlechemistry.live.client.ClientLive")));
+	}
+
+	/** The natural-occurrence API, appended to worldgen.md. */
+	static String worldgen() {
+		return CACHE.computeIfAbsent("worldgen", ignored -> digest("Worldgen API signatures", List.of(
+				"com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec")));
 	}
 
 	private static String digest(String title, List<String> roots) {

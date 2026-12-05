@@ -140,8 +140,10 @@ public final class DynamicCarrierBlockItem extends BlockItem {
 
 	@Override
 	protected @Nullable BlockState getPlacementState(BlockPlaceContext context) {
-		BlockState state = super.getPlacementState(context);
 		DynamicContentDefinition definition = DynamicContentObjects.definition(context.getItemInHand());
+		BlockState planted = com.yeyito.littlechemistry.worldgen.NaturalWorldgen.plantingState(definition, context);
+		if (planted != null) return planted;
+		BlockState state = super.getPlacementState(context);
 		if (state == null || definition == null || definition.block() == null) {
 			return state;
 		}
@@ -158,7 +160,9 @@ public final class DynamicCarrierBlockItem extends BlockItem {
 	@Override
 	protected boolean canPlace(BlockPlaceContext context, BlockState stateForPlacement) {
 		DynamicContentDefinition definition = DynamicContentObjects.definition(context.getItemInHand());
-		if (definition == null || definition.block() == null) return super.canPlace(context, stateForPlacement);
+		if (definition == null || definition.block() == null || !(stateForPlacement.getBlock() instanceof DynamicCarrierBlock)) {
+			return super.canPlace(context, stateForPlacement);
+		}
 		BlockPos position = context.getClickedPos();
 		DynamicBlockAssembly assembly = definition.block().assembly();
 		if (assembly != null) {

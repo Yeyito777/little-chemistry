@@ -151,6 +151,11 @@ public final class DynamicContentAiDescription {
 			fluid.add("contacts", contacts);
 			result.add("fluid", fluid);
 		}
+		if (definition.worldgen() != null) {
+			JsonArray natural = new JsonArray();
+			com.yeyito.littlechemistry.worldgen.WorldgenDescription.lines(definition.worldgen()).forEach(natural::add);
+			result.add("naturalOccurrence", natural);
+		}
 		if (definition.workstation() != null) {
 			JsonObject workstation = new JsonObject();
 			workstation.addProperty("processDescription", definition.workstation().processDescription());
