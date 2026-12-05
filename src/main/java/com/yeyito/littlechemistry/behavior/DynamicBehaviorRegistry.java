@@ -463,11 +463,11 @@ public final class DynamicBehaviorRegistry {
 		});
 	}
 
-	/** A generated AI goal threw: disable the behavior that made it, as for a throwing callback. */
+	/** A generated AI goal threw: that goal stops and it counts as a failing callback of the behavior that made it. */
 	static void goalFailed(@Nullable DynamicContentDefinition definition, DynamicBehavior owner, Throwable error) {
 		if (definition == null) return;
 		Loaded loaded = loaded(definition.name());
-		if (loaded != null && loaded.behavior == owner) disableAfterFailure(definition, loaded, null, error);
+		if (loaded != null && loaded.behavior == owner) failed(definition, loaded, EntityGoalsBehavior.class, null, error);
 	}
 
 	public static void vehicleTick(DynamicContentDefinition definition, DynamicVehicleContext context) {
