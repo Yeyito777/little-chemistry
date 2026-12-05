@@ -31,7 +31,7 @@ final class CapabilityMap {
 
 	private static final List<Capability> CAPABILITIES = List.of(
 			of("abilities.md", "an active power on a key (cast, shoot, dash, thrust, breathe fire), cooldowns, a mana/heat meter, HUD", "staff wand spell cast caster fireball firebolt mana magic magical "
-					+ "sorcerer wizard dash blink jetpack thruster ability power superpower cooldown breathing",
+					+ "sorcerer wizard dash blink jetpack thruster ability power superpower cooldown",
 					"DynamicAbilitySpec|\\.abilities\\(", "armor"),
 			of("sounds.md", "its own sounds: music, instruments, radios, engines, machine hums, alarms, creature calls",
 					"music musical song radio jukebox instrument kazoo flute guitar drum horn bell whistle trumpet violin "
@@ -65,7 +65,7 @@ final class CapabilityMap {
 							+ "ghost innkeeper bartender butler mentor storyteller gossip riddle",
 					"DynamicNpcSpec|\\.npc\\(", ""),
 			of("worldgen.md", "found in nature: ores, growing plants, mushrooms, crystals, ruins, shrines, wild spawns",
-					"ore mineral vein deposit geode crystal mushroom fungus flower herb plant sapling berry bush grow "
+					"ore mineral vein deposit geode mushroom fungus flower herb plant sapling berry bush grow "
 							+ "grows growing wild ruin shrine temple nest fossil meteorite",
 					"DynamicWorldgenSpec", ""),
 			of("dimension.md", "a way into another world: portal, gate, key, rift, pocket realm",
@@ -84,7 +84,7 @@ final class CapabilityMap {
 							+ "conductive heater",
 					"DynamicTraits\\b", ""),
 			of("transport.md", "energy, fluids, or items moving between blocks: cables, pipes, pumps, generators, batteries",
-					"pipe pump cable conveyor generator battery dynamo solar duct tube turbine reactor",
+					"pipe pump cable conveyor generator battery dynamo solar duct tube turbine",
 					"DynamicTransportSpec|\\.transport\\(", ""),
 			of("connections.md", "a block joining its neighbours: pipes, fences, railings, walls, cables",
 					"pipe fence railing rail wall hedge cable tube duct conveyor",
