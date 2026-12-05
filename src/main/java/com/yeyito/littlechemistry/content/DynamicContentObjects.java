@@ -54,6 +54,8 @@ public final class DynamicContentObjects {
 	public static DataComponentType<DynamicItemBar> ITEM_BAR;
 	/** Item tags this stack belongs to beyond its carrier's (see {@link DynamicItemTags}). */
 	public static DataComponentType<DynamicItemTags> ITEM_TAGS;
+	/** What a generated ingredient leaves in the grid when a recipe consumes it (an empty bottle, bucket, or mold). */
+	public static DataComponentType<net.minecraft.world.item.ItemStackTemplate> CRAFT_REMAINDER;
 	public static DynamicCarrierItem ITEM;
 	public static DynamicCarrierItem TOOL_HELD_ITEM;
 	private static final Map<DynamicHeldType, Item> HELD_ITEMS = new EnumMap<>(DynamicHeldType.class);
@@ -109,6 +111,11 @@ public final class DynamicContentObjects {
 		ITEM_TAGS = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, LittleChemistry.id("item_tags"),
 				DataComponentType.<DynamicItemTags>builder().persistent(DynamicItemTags.CODEC)
 						.networkSynchronized(DynamicItemTags.STREAM_CODEC).build());
+
+		CRAFT_REMAINDER = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, LittleChemistry.id("craft_remainder"),
+				DataComponentType.<net.minecraft.world.item.ItemStackTemplate>builder()
+						.persistent(net.minecraft.world.item.ItemStackTemplate.CODEC)
+						.networkSynchronized(net.minecraft.world.item.ItemStackTemplate.STREAM_CODEC).build());
 
 		ITEM = registerHeldCarrier(DynamicHeldType.REGULAR, "dynamic_item",
 				DynamicCarrierItem::new, UnaryOperator.identity());
@@ -495,6 +502,15 @@ public final class DynamicContentObjects {
 			case LEGGINGS -> ARMOR_LEGGINGS;
 			case BOOTS -> ARMOR_BOOTS;
 		};
+	}
+
+	/** The remainder a consumed ingredient leaves: a generated stack's own, else its item's vanilla one; null for none. */
+	public static net.minecraft.world.item.ItemStackTemplate craftingRemainder(ItemStack stack) {
+		if (CRAFT_REMAINDER != null) {
+			net.minecraft.world.item.ItemStackTemplate own = stack.get(CRAFT_REMAINDER);
+			if (own != null) return own;
+		}
+		return stack.getItem().getCraftingRemainder();
 	}
 
 	public static ItemStack createBlockStack(Identifier contentId) {

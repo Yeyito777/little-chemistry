@@ -77,13 +77,14 @@ final class GenerationContracts {
 			mining speed...; added to the engine's attack/reach ones), `EQUIPPABLE` (hats, masks, wearable non-armor),
 			`GLIDER` (glides like elytra while worn), `BLOCKS_ATTACKS` (shield), `KINETIC_WEAPON`, `REPAIRABLE`,
 			`USE_COOLDOWN`, `DEATH_PROTECTION`, `TOOL` (custom mining rules), `BLOCK_TRANSFORMER`. Read a component's record
-			with `class_source`. Little Chemistry adds three (`DynamicContentObjects.X`):
+			with `class_source`. Little Chemistry adds four (`DynamicContentObjects.X`):
 			- `USE`, `DynamicItemUse.hold(ItemUseAnimation.BOW)` or `.timed(animation, seconds)`: holding use uses the item
 			  without consuming it (beams, charge-ups, horns). `ItemUseTickBehavior` runs every server tick of use,
 			  `ItemReleaseBehavior` on an early release, `FinishUsingBehavior` when a timed use completes.
 			- `ITEM_BAR`, `new DynamicItemBar(state, max, rgb)`: the slot bar shows `DynamicHeldState` value `state` out of
 			  `max` (fuel, heat, charge) instead of durability.
 			- `ITEM_TAGS`, `DynamicItemTags.of(ItemTags.PIGLIN_LOVED, ...)`: vanilla item-tag membership.
+			- `CRAFT_REMAINDER`, `new ItemStackTemplate(Items.GLASS_BOTTLE)`: left in the grid when a recipe consumes it.
 			Size, durability, rarity, name, enchantability, and glint come from the properties; `verify` names what it rejects.
 
 			Icon states: up to 8 `itemVisuals` textures named after held states; the icon shows the first whose
