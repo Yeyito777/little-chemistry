@@ -47,8 +47,9 @@ public final class ContentPreview {
 					+ "inventory angle), enlarged and on a slot at 2x 3x 4x"));
 		} else if (content.texture() != null) {
 			item(content).writePng(directory.resolve("item.png"));
-			sheets.add(new Sheet("item.png", "inventory icon enlarged (checkerboard = transparent), at inventory "
-					+ "sizes on a slot, and any item state frames"));
+			sheets.add(new Sheet("item.png", "inventory icon (" + content.texture().width() + "x"
+					+ content.texture().height() + ") enlarged (checkerboard = transparent), in a slot at GUI scale 2, 3, "
+					+ "and 4 (an icon of any size fills the slot), and any item state frames"));
 		}
 		if (content.item() != null && content.itemVisuals().heldModel() != null) {
 			var held = content.itemVisuals().heldModel();
@@ -166,6 +167,7 @@ public final class ContentPreview {
 		}
 		sheets.addAll(ScreenPreview.write(content, directory));
 		if (content.enchantment() != null) sheets.addAll(EnchantmentPreview.write(content, directory));
+		if (content.art() != null) sheets.addAll(ArtPreview.write(content, directory));
 		sheets.addAll(WorldgenPreview.write(content, directory));
 		sheets.addAll(ProgressionPreview.write(content, directory));
 		String[] traits = com.yeyito.littlechemistry.trait.TraitPreview.write(content, directory);
@@ -201,7 +203,7 @@ public final class ContentPreview {
 			int size = 16 * scale;
 			int x = (ICON_CELL - size) / 2;
 			slot.fill(x - scale, y - scale, size + 2 * scale, size + 2 * scale, SLOT_GREY);
-			slot.texture(ContentPreviewMeshes.texture("icon", content.texture()), x, y, scale, false);
+			ArtPreview.fit(slot, ContentPreviewMeshes.texture("icon", content.texture()), x, y, size);
 			y += size + 24;
 		}
 		slot.label("in slot 2x 3x 4x", 6, 6);

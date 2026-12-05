@@ -38,7 +38,34 @@ public record GeneratedContentSpec(
 		com.yeyito.littlechemistry.screen.DynamicScreenSpec screens,
 		com.yeyito.littlechemistry.progression.DynamicProgressionSpec progression,
 		com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension
+,
+		com.yeyito.littlechemistry.art.DynamicArtSpec art
 ) {
+	/** Compatibility constructor for generated source written before invented paintings and banner patterns. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid,
+			DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<com.yeyito.littlechemistry.sound.DynamicSound> sounds, DynamicPlayerForm playerForm,
+			com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities, DynamicEnchantmentSpec enchantment,
+			com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen, DynamicRenderFx renderFx,
+			com.yeyito.littlechemistry.transport.DynamicBlockConnections connections,
+			com.yeyito.littlechemistry.transport.DynamicTransportSpec transport,
+			com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx,
+			com.yeyito.littlechemistry.weather.DynamicWeatherSpec weather,
+			com.yeyito.littlechemistry.screen.DynamicScreenSpec screens,
+			com.yeyito.littlechemistry.progression.DynamicProgressionSpec progression,
+			com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, playerForm, abilities, enchantment, worldgen, renderFx, connections, transport,
+				fx, weather, screens, progression, dimension, null);
+	}
+
 	/** Compatibility constructor for generated source written before realms (AI-invented dimensions). */
 	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
 			DynamicItemProperties item, DynamicArmorProperties armor,
@@ -460,6 +487,20 @@ public record GeneratedContentSpec(
 			if (item == null) throw new IllegalArgumentException("Only a generated item (the tome) may define an enchantment");
 			DynamicContentDefinition.requireTomeItem(item, storage, fluid);
 		}
+		if (art != null && art.isEmpty()) art = null;
+		if (art != null) {
+			if (item == null) throw new IllegalArgumentException("Only a generated item may define paintings or banner patterns");
+			if (!art.paintings().isEmpty() && (item.placement() != null || storage != null || fluid != null)) {
+				throw new IllegalArgumentException("An item that places a painting cannot also place a block, store items, "
+						+ "or carry a fluid");
+			}
+			for (var painting : art.paintings()) {
+				if (painting.slot() != -1) throw new IllegalArgumentException("Leave painting slots -1; the engine assigns them");
+			}
+			for (var pattern : art.patterns()) {
+				if (pattern.slot() != -1) throw new IllegalArgumentException("Leave banner pattern slots -1; the engine assigns them");
+			}
+		}
 		if (worldgen != null && worldgen.isEmpty()) worldgen = null;
 		if (dimension != null && dimension.slot() != -1) {
 			throw new IllegalArgumentException("Leave the realm slot -1; the engine assigns it");
@@ -489,7 +530,7 @@ public record GeneratedContentSpec(
 			if (block.assembly() != null) block.assembly().validateTextures(blockModel);
 		} else {
 			if (blockModel != null) throw new IllegalArgumentException("Only generated blocks may have a block model");
-			texture.requireDimensions(DynamicTextureAsset.WIDTH, DynamicTextureAsset.HEIGHT);
+			DynamicIconSizes.require(texture);
 		}
 		if ((armor == null) != (armorDisplayTexture == null)) {
 			throw new IllegalArgumentException("Generated armor requires a separate 64x32 display texture");

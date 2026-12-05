@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "package": "com.yeyito.littlechemistry.art.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "BannerLayerNameMixin",
+    "LoomArtPatternMixin",
+    "PaintingArtItemMixin",
+    "PaintingUnboundCarrierMixin"
+  ],
+  "client": [
+    "client.ArtAtlasReloadMixin",
+    "client.LoomArtTooltipMixin",
+    "client.PaintingArtRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

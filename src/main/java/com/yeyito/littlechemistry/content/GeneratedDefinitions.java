@@ -42,6 +42,9 @@ public final class GeneratedDefinitions {
 				com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension) throws IOException {
 			return dimension;
 		}
+
+		com.yeyito.littlechemistry.art.DynamicArtSpec art(com.yeyito.littlechemistry.art.DynamicArtSpec art)
+				throws IOException;
 	}
 
 	/** Rendered texture assets of a generated spec, checked against their declared hashes. */
@@ -198,7 +201,8 @@ public final class GeneratedDefinitions {
 				generated.weather(),
 				generated.screens(),
 				generated.progression(),
-				slots.dimension(generated.dimension())
+				slots.dimension(generated.dimension()),
+				slots.art(generated.art())
 		);
 		if (definition.fluid() == null && generated.fluid() != null) {
 			throw new IllegalStateException("Generated fluid was not carried into its definition");
@@ -208,6 +212,9 @@ public final class GeneratedDefinitions {
 		}
 		if (definition.progression() == null && generated.progression() != null) {
 			throw new IllegalStateException("Generated progression was not carried into its definition");
+		}
+		if (definition.art() == null && generated.art() != null && !generated.art().isEmpty()) {
+			throw new IllegalStateException("Generated paintings and banner patterns were not carried into their definition");
 		}
 		return definition;
 	}
@@ -283,6 +290,11 @@ public final class GeneratedDefinitions {
 				int slot = com.yeyito.littlechemistry.dimension.RealmSlots.choose(catalog, dimension.openSky(), List.of());
 				if (slot < 0) throw new IllegalArgumentException(com.yeyito.littlechemistry.dimension.RealmSlots.full(dimension.openSky()));
 				return dimension.withSlot(slot);
+			}
+
+			@Override
+			public com.yeyito.littlechemistry.art.DynamicArtSpec art(com.yeyito.littlechemistry.art.DynamicArtSpec art) {
+				return com.yeyito.littlechemistry.art.DynamicArtSlots.assignDryRun(catalog, art);
 			}
 		};
 	}

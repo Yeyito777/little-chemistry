@@ -43,7 +43,8 @@ final class ApiDigest {
 			"DynamicScreenEffect", "DynamicFxTrigger", "DynamicFxOverlay",
 			"DynamicCreatureSpec", "DynamicBossSpec", "DynamicBossPhase", "DynamicMinions", "DynamicTamingSpec",
 			"DynamicBreedingSpec", "DynamicMountSpec", "DynamicItemMatcher",
-			"DynamicWeatherSpec", "DynamicScreenSpec", "DynamicProgressionSpec", "DynamicDimensionSpec");
+			"DynamicWeatherSpec", "DynamicScreenSpec", "DynamicProgressionSpec", "DynamicDimensionSpec",
+			"DynamicArtSpec", "DynamicPaintingSpec", "DynamicBannerPatternSpec");
 
 	private ApiDigest() {
 	}
@@ -68,6 +69,8 @@ final class ApiDigest {
 				roots.add("com.yeyito.littlechemistry.content.DynamicHeldModel");
 				roots.add("com.yeyito.littlechemistry.content.DynamicHeldView");
 				roots.add("com.yeyito.littlechemistry.content.DynamicHeldState");
+				roots.add("com.yeyito.littlechemistry.art.DynamicPaintingSpec");
+				roots.add("com.yeyito.littlechemistry.art.DynamicBannerPatternSpec");
 			}
 			case BLOCK -> {
 				roots.add("com.yeyito.littlechemistry.content.DynamicBlockProperties");
