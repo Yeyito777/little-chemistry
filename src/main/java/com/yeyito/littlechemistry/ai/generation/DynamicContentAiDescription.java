@@ -156,6 +156,20 @@ public final class DynamicContentAiDescription {
 			fluid.add("contacts", contacts);
 			result.add("fluid", fluid);
 		}
+		if (definition.connections() != null) {
+			JsonObject connections = new JsonObject();
+			JsonArray rules = new JsonArray();
+			definition.connections().connectTo().forEach(rules::add);
+			connections.add("connectTo", rules);
+			JsonArray traits = new JsonArray();
+			definition.connections().traits().forEach(traits::add);
+			connections.add("traits", traits);
+			connections.addProperty("sides", definition.connections().sides().name());
+			result.add("connections", connections);
+		}
+		if (definition.transport() != null) {
+			result.add("transport", com.yeyito.littlechemistry.transport.TransportJson.encodeTransport(definition.transport()));
+		}
 		if (definition.worldgen() != null) {
 			JsonArray natural = new JsonArray();
 			com.yeyito.littlechemistry.worldgen.WorldgenDescription.lines(definition.worldgen()).forEach(natural::add);

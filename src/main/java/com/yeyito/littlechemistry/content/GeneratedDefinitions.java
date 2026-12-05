@@ -182,7 +182,9 @@ public final class GeneratedDefinitions {
 				generated.abilities(),
 				slots.enchantment(generated.enchantment()),
 				slots.worldgen(generated.worldgen(), type, generated.block(), workstationOrStorage),
-				generated.renderFx()
+				generated.renderFx(),
+				generated.connections(),
+				generated.transport()
 		);
 		if (definition.fluid() == null && generated.fluid() != null) {
 			throw new IllegalStateException("Generated fluid was not carried into its definition");
