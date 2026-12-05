@@ -34,15 +34,22 @@ public final class DynamicFluidPhysics {
 
 	/** Strongest pull down inside any fluid, as a fraction of gravity: lava's g/4, so swimming up always works. */
 	public static final double MAX_SINK = 0.25;
+	/**
+	 * Strongest push up, as a fraction of gravity. Buoyancy in a very dense fluid (mercury is 13.5 times water) would
+	 * otherwise build enough speed under the surface to launch a body out of it; capped, the body rises at a steady
+	 * pace and settles floating at the surface.
+	 */
+	public static final double MAX_LIFT = 0.5;
 
 	/**
 	 * Net vertical acceleration (blocks/tick², up positive): gravity against buoyancy of the submerged part of the body.
 	 * {@code submerged} is 0..1 of the body's height under the surface. A body sinks no faster than {@link #MAX_SINK}
-	 * of gravity, as in lava, so even a fluid far lighter than a body can be swum out of.
+	 * of gravity, as in lava, so even a fluid far lighter than a body can be swum out of, and is lifted no harder than
+	 * {@link #MAX_LIFT}.
 	 */
 	public static double verticalAcceleration(double gravity, int density, double submerged) {
 		double fraction = Math.max(0.0, Math.min(1.0, submerged));
-		return gravity * Math.max(-MAX_SINK, fraction * density / BODY_DENSITY - 1.0);
+		return gravity * Math.clamp(fraction * density / BODY_DENSITY - 1.0, -MAX_SINK, MAX_LIFT);
 	}
 
 	/** Current push scale, as vanilla's 0.014 for water and 0.0023 for lava. */
