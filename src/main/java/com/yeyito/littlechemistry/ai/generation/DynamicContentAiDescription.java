@@ -115,6 +115,7 @@ public final class DynamicContentAiDescription {
 			customParticles.add(encoded);
 		}
 		result.add("customParticles", customParticles);
+		if (!definition.components().isEmpty()) result.add("nativeComponents", definition.components().json());
 			result.addProperty("isWorkstation", definition.workstation() != null);
 			if (definition.storage() != null) {
 				JsonObject storage = new JsonObject();
@@ -248,6 +249,13 @@ public final class DynamicContentAiDescription {
 		}
 		if (item.itemType() != DynamicItemType.TOOL && item.durability() > 0) {
 			result.addProperty("durability", item.durability());
+		}
+		if (item.itemType() != DynamicItemType.TOOL && (item.hasAttack() || item.damagePerAttack() > 0)) {
+			JsonObject weapon = new JsonObject();
+			weapon.addProperty("attackDamage", item.attackDamage());
+			weapon.addProperty("attackSpeed", item.attackSpeed());
+			weapon.addProperty("damagePerAttack", item.damagePerAttack());
+			result.add("weapon", weapon);
 		}
 		if (item.food() != null) result.add("food", describeFood(item.food()));
 		if (item.placement() != null) result.add("placement", describePlacement(item.placement()));

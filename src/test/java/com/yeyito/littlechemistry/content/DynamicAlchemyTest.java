@@ -53,7 +53,7 @@ public class DynamicAlchemyTest {
 				DynamicRarity.COMMON, 0L, "0".repeat(64), icon(16), null, null,
 				null, DynamicItemProperties.ordinary(64, Rarity.COMMON, false, 0, 0), null,
 				DynamicBehaviorSource.completeLegacySource(null), null, List.of(), null, null, null,
-				DynamicItemVisuals.NONE, null, null, null, alchemy);
+				DynamicItemVisuals.NONE, null, null, null, DynamicItemComponents.NONE, alchemy);
 	}
 
 	public static DynamicAlchemy bound(int effectSlot, int potionSlot) {

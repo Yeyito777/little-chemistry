@@ -40,6 +40,7 @@ public final class GeneratedContentBuilder {
 	private DynamicHeldModel heldModel;
 	private DynamicFluidSpec fluid;
 	private com.yeyito.littlechemistry.content.DynamicAlchemy alchemy = com.yeyito.littlechemistry.content.DynamicAlchemy.NONE;
+	private net.minecraft.core.component.DataComponentPatch.Builder components;
 
 	private GeneratedContentBuilder() {
 	}
@@ -82,10 +83,32 @@ public final class GeneratedContentBuilder {
 		return this;
 	}
 
+	/**
+	 * Puts a native Minecraft data component on every stack of this content (see the item contract): e.g.
+	 * {@code DataComponents.GLIDER}, {@code CONSUMABLE}, {@code USE_REMAINDER}, {@code DAMAGE_RESISTANT},
+	 * {@code ATTRIBUTE_MODIFIERS}, {@code EQUIPPABLE}, {@code BLOCKS_ATTACKS}, or Little Chemistry's
+	 * {@code DynamicContentObjects.USE}, {@code ITEM_BAR}, and {@code ITEM_TAGS}.
+	 */
+	public <T> GeneratedContentBuilder component(net.minecraft.core.component.DataComponentType<T> type, T value) {
+		if (components == null) components = net.minecraft.core.component.DataComponentPatch.builder();
+		components.set(type, value);
+		return this;
+	}
+
+	/** Removes a component the engine would otherwise give the stack (for example a tool's default block transformer). */
+	public <T> GeneratedContentBuilder removeComponent(net.minecraft.core.component.DataComponentType<T> type) {
+		if (components == null) components = net.minecraft.core.component.DataComponentPatch.builder();
+		components.remove(type);
+		return this;
+	}
+
 	public GeneratedContentSpec build(String behaviorSource) {
 		DynamicItemVisuals visuals = heldModel == null ? itemVisuals : itemVisuals.withHeldModel(heldModel);
 		return new GeneratedContentSpec(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel,
 				rarity, description, particles, workstation, entity, entityModel, visuals, storage, armorGeometry, fluid,
+				components == null ? com.yeyito.littlechemistry.content.DynamicItemComponents.NONE
+						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
+								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
 				alchemy);
 	}
 }

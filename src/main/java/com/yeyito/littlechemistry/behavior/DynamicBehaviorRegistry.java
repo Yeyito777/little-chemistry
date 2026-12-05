@@ -58,9 +58,22 @@ public final class DynamicBehaviorRegistry {
 			return thread;
 		});
 		List<Future<DynamicBehaviorCompiler.Compiled>> compiles = new ArrayList<>();
+		CompiledBehaviorCache cache = cache();
+		java.util.concurrent.atomic.AtomicInteger fromCache = new java.util.concurrent.atomic.AtomicInteger();
 		try {
 			for (DynamicContentDefinition definition : ordered) {
-				compiles.add(workers.submit(() -> DynamicBehaviorCompiler.compile(definition.behaviorSource())));
+				compiles.add(workers.submit(() -> {
+					String source = definition.behaviorSource();
+					if (cache == null) return DynamicBehaviorCompiler.compile(source);
+					DynamicBehaviorCompiler.Compiled cached = cache.load(source);
+					if (cached != null) {
+						fromCache.incrementAndGet();
+						return cached;
+					}
+					DynamicBehaviorCompiler.Compiled compiled = DynamicBehaviorCompiler.compile(source);
+					cache.store(source, compiled.classFiles());
+					return compiled;
+				}));
 			}
 		} finally {
 			workers.shutdown();
@@ -70,14 +83,14 @@ public final class DynamicBehaviorRegistry {
 			try {
 				DynamicBehaviorCompiler.Compiled compiled = compiled(compiles.get(index));
 				replacement.put(definition.name(), new Loaded(compiled.instantiate(), compiled.classLoader()));
-			} catch (RuntimeException error) {
+			} catch (RuntimeException | LinkageError | StackOverflowError error) {
 				LittleChemistry.LOGGER.error("Could not load generated behavior for {}", definition.name(), error);
 				com.yeyito.littlechemistry.live.FeatureFailures.report(definition.name(),
 						"compiling GeneratedBehaviorImpl when the world loaded", error);
 			}
 		}
-		LittleChemistry.LOGGER.info("Compiled {}/{} generated behaviors in {} ms", replacement.size(), ordered.size(),
-				(System.nanoTime() - started) / 1_000_000);
+		LittleChemistry.LOGGER.info("Compiled {}/{} generated behaviors in {} ms ({} from the class cache)",
+				replacement.size(), ordered.size(), (System.nanoTime() - started) / 1_000_000, fromCache.get());
 		LOADED.clear();
 		LOADED.putAll(replacement);
 		syncLiveFeatures();
@@ -91,6 +104,16 @@ public final class DynamicBehaviorRegistry {
 			DynamicBehavior behavior) {
 		LOADED.put(name, new Loaded(behavior, compiled.classLoader()));
 		syncLiveFeatures();
+		CompiledBehaviorCache.storeForServer(compiled.source(), compiled.classFiles());
+	}
+
+	/** Tests and tools without a Fabric loader run without the class cache. */
+	private static CompiledBehaviorCache cache() {
+		try {
+			return CompiledBehaviorCache.forServer();
+		} catch (RuntimeException | LinkageError noLoader) {
+			return null;
+		}
 	}
 
 	public static synchronized void remove(Set<String> names) {
@@ -184,6 +207,22 @@ public final class DynamicBehaviorRegistry {
 		return result == null ? resultStack : result;
 	}
 
+	public static void itemUseTick(DynamicContentDefinition definition, DynamicItemUsingContext context) {
+		invoke(definition, context.user() instanceof ServerPlayer player ? player : null, ItemUseTickBehavior.class,
+				null, null, behavior -> {
+					behavior.itemUseTick(context);
+					return null;
+				});
+	}
+
+	public static void itemReleased(DynamicContentDefinition definition, DynamicItemUsingContext context) {
+		invoke(definition, context.user() instanceof ServerPlayer player ? player : null, ItemReleaseBehavior.class,
+				null, null, behavior -> {
+					behavior.itemReleased(context);
+					return null;
+				});
+	}
+
 	public static void crafted(DynamicContentDefinition definition, ServerLevel level, ServerPlayer player,
 			ItemStack stack) {
 		invoke(definition, player, CraftedBehavior.class, null, null, behavior -> {
@@ -268,6 +307,14 @@ public final class DynamicBehaviorRegistry {
 		});
 	}
 
+	public static void blockTick(DynamicContentDefinition definition, ServerLevel level, BlockPos position,
+			BlockState state) {
+		invoke(definition, null, BlockTickBehavior.class, null, null, behavior -> {
+			behavior.blockTick(level, position, state, definition);
+			return null;
+		});
+	}
+
 	public static void neighborChangedBlock(DynamicContentDefinition definition, ServerLevel level,
 			BlockPos position, BlockState state, Block neighbor, @Nullable Orientation orientation,
 			boolean movedByPiston) {
@@ -326,7 +373,7 @@ public final class DynamicBehaviorRegistry {
 
 	/**
 	 * Captures the generated recipe description for the current workstation inventory.
-	 * A thrown callback disables this definition's shared behavior and is treated as no recipe.
+	 * A thrown callback is treated as no recipe and reported for repair.
 	 */
 	public static @Nullable WorkstationRecipeRequest createWorkstationRecipe(DynamicContentDefinition definition,
 			DynamicWorkstationContext context, @Nullable ServerPlayer requester) {
@@ -344,7 +391,7 @@ public final class DynamicBehaviorRegistry {
 
 	/**
 	 * Applies an optional player slot override. A missing capability preserves the declarative rule; a throwing
-	 * capability fails closed after disabling the generated behavior.
+	 * capability fails closed for that call and is reported for repair.
 	 */
 	public static boolean canUseWorkstationSlot(DynamicContentDefinition definition,
 			DynamicWorkstationContext context, ServerPlayer player, String slotId, ItemStack stack,
@@ -365,7 +412,7 @@ public final class DynamicBehaviorRegistry {
 
 	/**
 	 * Applies an optional sided-automation override. A missing capability preserves the declarative rule; a throwing
-	 * capability fails closed after disabling the generated behavior.
+	 * capability fails closed for that call and is reported for repair.
 	 */
 	public static boolean canAutomateWorkstationSlot(DynamicContentDefinition definition,
 			DynamicWorkstationContext context, String slotId, ItemStack stack, WorkstationSlotAction action,
@@ -425,6 +472,26 @@ public final class DynamicBehaviorRegistry {
 					behavior.entityDeath(entityContext(definition, level, entity, state), source);
 					return null;
 				});
+	}
+
+	/** The loaded behavior singleton for a definition, or null when it has none or it was disabled. */
+	public static @Nullable DynamicBehavior behavior(String name) {
+		Loaded loaded = loaded(name);
+		return loaded == null ? null : loaded.behavior;
+	}
+
+	public static void entityGoals(DynamicContentDefinition definition, DynamicEntityGoals goals) {
+		invoke(definition, null, EntityGoalsBehavior.class, null, null, behavior -> {
+			behavior.entityGoals(goals);
+			return null;
+		});
+	}
+
+	/** A generated AI goal threw: that goal stops and it counts as a failing callback of the behavior that made it. */
+	static void goalFailed(@Nullable DynamicContentDefinition definition, DynamicBehavior owner, Throwable error) {
+		if (definition == null) return;
+		Loaded loaded = loaded(definition.name());
+		if (loaded != null && loaded.behavior == owner) failed(definition, loaded, EntityGoalsBehavior.class, null, error);
 	}
 
 	public static void vehicleTick(DynamicContentDefinition definition, DynamicVehicleContext context) {
@@ -508,11 +575,11 @@ public final class DynamicBehaviorRegistry {
 			@Nullable ServerPlayer player, Class<B> capability, T unhandledResult, T failureResult,
 			BehaviorCall<B, T> call) {
 		Loaded loaded = loaded(definition.name());
-		if (loaded == null || !capability.isInstance(loaded.behavior)) return unhandledResult;
+		if (loaded == null || loaded.failures.disabled || !capability.isInstance(loaded.behavior)) return unhandledResult;
 		try {
 			return call.invoke(capability.cast(loaded.behavior));
 		} catch (Throwable error) {
-			disableAfterFailure(definition, loaded, player, error);
+			failed(definition, loaded, capability, player, error);
 			return failureResult;
 		}
 	}
@@ -535,18 +602,50 @@ public final class DynamicBehaviorRegistry {
 		}
 	}
 
-	private static void disableAfterFailure(DynamicContentDefinition definition, Loaded failed,
+	/**
+	 * One failing call fails only that call and is reported for repair; the content keeps working for every case its
+	 * code handles (Dec 2026: one villager without attack damage switched a glaive off until a repair landed). Only a
+	 * burst of failures switches the content's callbacks off until a repair or restart installs new behavior.
+	 */
+	private static void failed(DynamicContentDefinition definition, Loaded loaded, Class<?> capability,
 			@Nullable ServerPlayer player, Throwable error) {
-		synchronized (DynamicBehaviorRegistry.class) {
-			if (LOADED.get(definition.name()) == failed) LOADED.remove(definition.name());
+		boolean disable = loaded.failures.record(System.nanoTime());
+		int logged = loaded.failures.logged.getAndIncrement();
+		if (logged < LOGGED_FAILURES) {
+			LittleChemistry.LOGGER.error("Generated behavior {} failed in {}", definition.name(),
+					capability.getSimpleName(), error);
 		}
+		com.yeyito.littlechemistry.live.FeatureFailures.report(definition.name(), "content callback "
+				+ capability.getSimpleName() + (disable ? " (its callbacks were switched off after repeated failures "
+				+ "until repaired)" : " (that call failed; the content keeps running)"), error);
+		if (!disable) return;
 		String message = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
-		LittleChemistry.LOGGER.error("Disabled generated behavior for {} after a runtime failure", definition.name(), error);
-		com.yeyito.littlechemistry.live.FeatureFailures.report(definition.name(), "content callback (the callback "
-				+ "behavior was disabled until repaired)", error);
+		LittleChemistry.LOGGER.error("Switched off generated behavior for {} after {} failures in {} s",
+				definition.name(), FAILURE_LIMIT, FAILURE_WINDOW_NANOS / 1_000_000_000L);
 		if (player != null) {
-			player.sendSystemMessage(Component.literal("[Little Chemistry] Disabled broken behavior for " +
-					definition.displayName() + ": " + message).withStyle(ChatFormatting.RED));
+			player.sendSystemMessage(Component.literal("[Little Chemistry] Switched off broken behavior for " +
+					definition.displayName() + " until it is repaired: " + message).withStyle(ChatFormatting.RED));
+		}
+	}
+
+	private static final int FAILURE_LIMIT = 40;
+	private static final long FAILURE_WINDOW_NANOS = 10_000_000_000L;
+	private static final int LOGGED_FAILURES = 5;
+
+	/** Recent failures of one loaded behavior; the callbacks switch off at {@link #FAILURE_LIMIT} per window. */
+	static final class Failures {
+		private final java.util.ArrayDeque<Long> recent = new java.util.ArrayDeque<>();
+		final java.util.concurrent.atomic.AtomicInteger logged = new java.util.concurrent.atomic.AtomicInteger();
+		volatile boolean disabled;
+
+		synchronized boolean record(long now) {
+			recent.addLast(now);
+			while (!recent.isEmpty() && now - recent.peekFirst() > FAILURE_WINDOW_NANOS) recent.removeFirst();
+			if (!disabled && recent.size() >= FAILURE_LIMIT) {
+				disabled = true;
+				return true;
+			}
+			return false;
 		}
 	}
 
@@ -557,9 +656,9 @@ public final class DynamicBehaviorRegistry {
 
 	/** One shared, stateless generated behavior singleton per loaded content definition. */
 	private record Loaded(DynamicBehavior behavior, ClassLoader classLoader,
-			Set<DynamicBehaviorCapability> capabilities) {
+			Set<DynamicBehaviorCapability> capabilities, Failures failures) {
 		private Loaded(DynamicBehavior behavior, ClassLoader classLoader) {
-			this(behavior, classLoader, DynamicBehaviorCapability.discover(behavior));
+			this(behavior, classLoader, DynamicBehaviorCapability.discover(behavior), new Failures());
 		}
 	}
 }

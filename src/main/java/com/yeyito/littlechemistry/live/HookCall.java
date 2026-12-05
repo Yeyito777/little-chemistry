@@ -56,6 +56,12 @@ public final class HookCall {
 		return cancelled;
 	}
 
+	/** Undoes a cancel whose handler failed or returned an unusable value, so the original body runs. */
+	void uncancel() {
+		cancelled = false;
+		returnValue = null;
+	}
+
 	/** The value about to be returned: the original result in {@code after} handlers. */
 	@SuppressWarnings("unchecked")
 	public <T> T returnValue() {

@@ -48,6 +48,14 @@ public final class DynamicContentObjects {
 	public static DataComponentType<Identifier> CONTENT_ID;
 	public static DataComponentType<UUID> STORAGE_ID;
 	public static DataComponentType<DynamicHeldState> HELD_STATE;
+	/** Hold-to-use for ordinary generated items: animation and duration (see {@link DynamicItemUse}). */
+	public static DataComponentType<DynamicItemUse> USE;
+	/** A gauge bar under the slot driven by a held-state value (see {@link DynamicItemBar}). */
+	public static DataComponentType<DynamicItemBar> ITEM_BAR;
+	/** Item tags this stack belongs to beyond its carrier's (see {@link DynamicItemTags}). */
+	public static DataComponentType<DynamicItemTags> ITEM_TAGS;
+	/** What a generated ingredient leaves in the grid when a recipe consumes it (an empty bottle, bucket, or mold). */
+	public static DataComponentType<net.minecraft.world.item.ItemStackTemplate> CRAFT_REMAINDER;
 	public static DynamicCarrierItem ITEM;
 	public static DynamicCarrierItem TOOL_HELD_ITEM;
 	private static final Map<DynamicHeldType, Item> HELD_ITEMS = new EnumMap<>(DynamicHeldType.class);
@@ -64,6 +72,10 @@ public final class DynamicContentObjects {
 	}
 
 	public static void register() {
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTING.register(
+				DynamicRegistryAccess::serverStarted);
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(
+				stopped -> DynamicRegistryAccess.serverStopped());
 		CONTENT_ID = Registry.register(
 				BuiltInRegistries.DATA_COMPONENT_TYPE,
 				LittleChemistry.id("content_id"),
@@ -89,6 +101,21 @@ public final class DynamicContentObjects {
 						.networkSynchronized(DynamicHeldState.STREAM_CODEC)
 						.build()
 		);
+
+		USE = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, LittleChemistry.id("use"),
+				DataComponentType.<DynamicItemUse>builder().persistent(DynamicItemUse.CODEC)
+						.networkSynchronized(DynamicItemUse.STREAM_CODEC).build());
+		ITEM_BAR = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, LittleChemistry.id("item_bar"),
+				DataComponentType.<DynamicItemBar>builder().persistent(DynamicItemBar.CODEC)
+						.networkSynchronized(DynamicItemBar.STREAM_CODEC).build());
+		ITEM_TAGS = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, LittleChemistry.id("item_tags"),
+				DataComponentType.<DynamicItemTags>builder().persistent(DynamicItemTags.CODEC)
+						.networkSynchronized(DynamicItemTags.STREAM_CODEC).build());
+
+		CRAFT_REMAINDER = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, LittleChemistry.id("craft_remainder"),
+				DataComponentType.<net.minecraft.world.item.ItemStackTemplate>builder()
+						.persistent(net.minecraft.world.item.ItemStackTemplate.CODEC)
+						.networkSynchronized(net.minecraft.world.item.ItemStackTemplate.STREAM_CODEC).build());
 
 		ITEM = registerHeldCarrier(DynamicHeldType.REGULAR, "dynamic_item",
 				DynamicCarrierItem::new, UnaryOperator.identity());
@@ -174,7 +201,7 @@ public final class DynamicContentObjects {
 					stack.remove(DataComponents.DAMAGE);
 				}
 			}
-			stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, properties.foil());
+			setFoil(stack, properties.foil());
 			if (properties.enchantability() > 0) {
 				stack.set(DataComponents.ENCHANTABLE, new Enchantable(properties.enchantability()));
 			} else stack.remove(DataComponents.ENCHANTABLE);
@@ -193,12 +220,14 @@ public final class DynamicContentObjects {
 				stack.set(DataComponents.DAMAGE, 0);
 			}
 			if (properties.tool() != DynamicTool.NONE) {
-				List<Tool.Rule> rules = new ArrayList<>();
-				rules.add(Tool.Rule.deniesDrops(BuiltInRegistries.BLOCK.getOrThrow(properties.breakingPower().incorrectBlocks())));
-				rules.add(Tool.Rule.minesAndDrops(BuiltInRegistries.BLOCK.getOrThrow(properties.tool().mineableBlocks()), properties.breakingSpeed()));
-				stack.set(DataComponents.TOOL, new Tool(List.copyOf(rules), 1.0F, properties.damagePerBlock(), true));
+				stack.set(DataComponents.TOOL, tool(properties));
 				stack.set(DataComponents.MAX_DAMAGE, properties.durability());
 				stack.set(DataComponents.DAMAGE, 0);
+				// Axes knock a raised shield down for 5 seconds, as vanilla axes do.
+				stack.set(DataComponents.WEAPON, new Weapon(properties.damagePerAttack(),
+						properties.tool() == DynamicTool.AXE ? 5.0F : 0.0F));
+				setBlockTransformer(stack, properties.tool());
+			} else if (properties.itemType() != DynamicItemType.TOOL && properties.damagePerAttack() > 0) {
 				stack.set(DataComponents.WEAPON, new Weapon(properties.damagePerAttack()));
 			}
 				ItemAttributeModifiers attributes = attributes(properties);
@@ -211,7 +240,7 @@ public final class DynamicContentObjects {
 		if (definition.armor() != null) {
 			DynamicArmorProperties armor = definition.armor();
 			stack.set(DataComponents.MAX_STACK_SIZE, 1);
-			stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, armor.foil());
+			setFoil(stack, armor.foil());
 			if (armor.enchantability() > 0) {
 				stack.set(DataComponents.ENCHANTABLE, new Enchantable(armor.enchantability()));
 			}
@@ -225,7 +254,83 @@ public final class DynamicContentObjects {
 		if (definition.entity() != null) {
 			stack.set(DataComponents.MAX_STACK_SIZE, 64);
 		}
+		applyGeneratedComponents(stack, definition, DynamicRegistryAccess.current());
 		return stack;
+	}
+
+	/**
+	 * Applies the definition's native components over the engine's. Attribute modifiers add to the engine's (attack,
+	 * reach, armor) rather than replacing them; armor keeps its slot and worn artwork.
+	 */
+	static void applyGeneratedComponents(ItemStack stack, DynamicContentDefinition definition,
+			net.minecraft.core.HolderLookup.Provider registries) {
+		if (definition.components().isEmpty()) return;
+		net.minecraft.core.component.DataComponentPatch patch = definition.components().patch(registries);
+		if (patch.isEmpty()) return;
+		ItemAttributeModifiers engineModifiers = stack.get(DataComponents.ATTRIBUTE_MODIFIERS);
+		stack.applyComponents(patch);
+		ItemAttributeModifiers generated = stack.get(DataComponents.ATTRIBUTE_MODIFIERS);
+		if (engineModifiers != null && generated != null && generated != engineModifiers) {
+			stack.set(DataComponents.ATTRIBUTE_MODIFIERS, withEngineModifiers(generated, engineModifiers));
+		}
+		if (definition.armor() != null) {
+			Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
+			var asset = java.util.Optional.of(armorAsset(definition.effectiveArmorDisplayTextureHash()));
+			var slot = definition.armor().slot().equipmentSlot();
+			if (equippable != null && (equippable.slot() != slot || !equippable.assetId().equals(asset))) {
+				stack.set(DataComponents.EQUIPPABLE, new Equippable(slot, equippable.equipSound(), asset,
+						equippable.cameraOverlay(), equippable.allowedEntities(), equippable.dispensable(),
+						equippable.swappable(), equippable.damageOnHurt(), equippable.equipOnInteract(),
+						equippable.canBeSheared(), equippable.shearingSound()));
+			}
+		}
+	}
+
+	/** {@code current} with every engine-owned modifier (matched by attribute and ID) present at its engine value. */
+	static ItemAttributeModifiers withEngineModifiers(ItemAttributeModifiers current, ItemAttributeModifiers engine) {
+		List<ItemAttributeModifiers.Entry> merged = new ArrayList<>(current.modifiers().size() + engine.modifiers().size());
+		outer:
+		for (ItemAttributeModifiers.Entry entry : current.modifiers()) {
+			for (ItemAttributeModifiers.Entry owned : engine.modifiers()) {
+				if (entry.matches(owned.attribute(), owned.modifier().id())) continue outer;
+			}
+			merged.add(entry);
+		}
+		merged.addAll(engine.modifiers());
+		return new ItemAttributeModifiers(List.copyOf(merged));
+	}
+
+	/** Mining rules a vanilla tool of the same kind has; swords keep vanilla's cobweb and instant-break rules. */
+	private static Tool tool(DynamicItemProperties properties) {
+		List<Tool.Rule> rules = new ArrayList<>();
+		if (properties.tool() == DynamicTool.SWORD) {
+			rules.add(Tool.Rule.minesAndDrops(net.minecraft.core.HolderSet.direct(
+					net.minecraft.world.level.block.Blocks.COBWEB.builtInRegistryHolder()),
+					Math.max(15.0F, properties.breakingSpeed())));
+			rules.add(Tool.Rule.overrideSpeed(BuiltInRegistries.BLOCK.getOrThrow(
+					net.minecraft.tags.BlockTags.SWORD_INSTANTLY_MINES), Float.MAX_VALUE));
+			rules.add(Tool.Rule.overrideSpeed(BuiltInRegistries.BLOCK.getOrThrow(properties.tool().mineableBlocks()),
+					properties.breakingSpeed()));
+			return new Tool(List.copyOf(rules), 1.0F, properties.damagePerBlock(), false);
+		}
+		rules.add(Tool.Rule.deniesDrops(BuiltInRegistries.BLOCK.getOrThrow(properties.breakingPower().incorrectBlocks())));
+		rules.add(Tool.Rule.minesAndDrops(BuiltInRegistries.BLOCK.getOrThrow(properties.tool().mineableBlocks()),
+				properties.breakingSpeed()));
+		return new Tool(List.copyOf(rules), 1.0F, properties.damagePerBlock(), true);
+	}
+
+	/** Axes strip and scrape, shovels flatten paths, hoes till: 26.3 does these through a block-transformer component. */
+	private static void setBlockTransformer(ItemStack stack, DynamicTool tool) {
+		var key = switch (tool) {
+			case AXE -> net.minecraft.world.item.component.BlockTransformers.AXE;
+			case SHOVEL -> net.minecraft.world.item.component.BlockTransformers.SHOVEL;
+			case HOE -> net.minecraft.world.item.component.BlockTransformers.HOE;
+			default -> null;
+		};
+		var registries = DynamicRegistryAccess.current();
+		if (key == null || registries == null) return;
+		registries.lookup(Registries.BLOCK_TRANSFORMER).flatMap(lookup -> lookup.get(key))
+				.ifPresent(holder -> stack.set(DataComponents.BLOCK_TRANSFORMER, holder));
 	}
 
 	/** A tellraw-style item link with the custom tier color and vanilla item hover event. */
@@ -278,23 +383,54 @@ public final class DynamicContentObjects {
 				}
 			}
 		}
+		if (definition.item() != null && definition.item().tool() != DynamicTool.NONE
+				&& !stack.has(DataComponents.BLOCK_TRANSFORMER)
+				&& !definition.components().sets(DataComponents.BLOCK_TRANSFORMER)) {
+			setBlockTransformer(stack, definition.item().tool());
+		}
+		// Stacks made before foil stopped forcing the glint off: enchanted generated gear shows the glint again.
+		if (Boolean.FALSE.equals(stack.get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE))) {
+			stack.remove(DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
+		}
 		ItemAttributeModifiers expected = definition.armor() != null
 				? attributes(definition.armor())
 				: definition.item() != null ? attributes(definition.item()) : null;
 		if (expected == null) return;
+		// Only the engine's own modifiers are enforced: generated components and behavior may add their own.
 		ItemAttributeModifiers current = stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
-		if (!expected.equals(current)) stack.set(DataComponents.ATTRIBUTE_MODIFIERS, expected);
+		if (!hasEngineModifiers(current, expected)) {
+			stack.set(DataComponents.ATTRIBUTE_MODIFIERS, withEngineModifiers(current, expected));
+		}
+	}
+
+	/** Foil forces the glint on; otherwise the glint follows enchantments as on vanilla items. */
+	private static void setFoil(ItemStack stack, boolean foil) {
+		if (foil) stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+		else stack.remove(DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
+	}
+
+	private static boolean hasEngineModifiers(ItemAttributeModifiers current, ItemAttributeModifiers engine) {
+		for (ItemAttributeModifiers.Entry owned : engine.modifiers()) {
+			if (!current.modifiers().contains(owned)) return false;
+		}
+		return true;
+	}
+
+	/** Total attack damage; an ordinary item that only sets attack speed hits like a fist. */
+	private static double attackDamage(DynamicItemProperties properties) {
+		return properties.itemType() != DynamicItemType.TOOL && properties.attackDamage() == 0.0
+				? Attributes.ATTACK_DAMAGE.value().getDefaultValue() : properties.attackDamage();
 	}
 
 	private static ItemAttributeModifiers attributes(DynamicItemProperties properties) {
 		ItemAttributeModifiers.Builder builder = ItemAttributeModifiers.builder();
 		boolean hasAttributes = false;
-		if (properties.itemType() == DynamicItemType.TOOL) {
+		if (properties.itemType() == DynamicItemType.TOOL || properties.hasAttack()) {
 			double baseAttackDamage = Attributes.ATTACK_DAMAGE.value().getDefaultValue();
 			double baseAttackSpeed = Attributes.ATTACK_SPEED.value().getDefaultValue();
 			builder
 					.add(Attributes.ATTACK_DAMAGE,
-							new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, properties.attackDamage() - baseAttackDamage, AttributeModifier.Operation.ADD_VALUE),
+							new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, attackDamage(properties) - baseAttackDamage, AttributeModifier.Operation.ADD_VALUE),
 							EquipmentSlotGroup.MAINHAND)
 					.add(Attributes.ATTACK_SPEED,
 							new AttributeModifier(Item.BASE_ATTACK_SPEED_ID, properties.attackSpeed() - baseAttackSpeed, AttributeModifier.Operation.ADD_VALUE),
@@ -377,6 +513,15 @@ public final class DynamicContentObjects {
 			case LEGGINGS -> ARMOR_LEGGINGS;
 			case BOOTS -> ARMOR_BOOTS;
 		};
+	}
+
+	/** The remainder a consumed ingredient leaves: a generated stack's own, else its item's vanilla one; null for none. */
+	public static net.minecraft.world.item.ItemStackTemplate craftingRemainder(ItemStack stack) {
+		if (CRAFT_REMAINDER != null) {
+			net.minecraft.world.item.ItemStackTemplate own = stack.get(CRAFT_REMAINDER);
+			if (own != null) return own;
+		}
+		return stack.getItem().getCraftingRemainder();
 	}
 
 	public static ItemStack createBlockStack(Identifier contentId) {

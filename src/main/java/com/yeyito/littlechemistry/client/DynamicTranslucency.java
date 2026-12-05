@@ -19,6 +19,27 @@ public final class DynamicTranslucency {
 	private DynamicTranslucency() {
 	}
 
+	private static final Map<String, Boolean> TRANSLUCENT_ARMOR = new ConcurrentHashMap<>();
+
+	/** Worn 64x32 sheets are keyed apart: a legacy armor piece uses its icon hash for both. */
+	static void scanArmor(String hash, NativeImage image) {
+		TRANSLUCENT_ARMOR.put(hash, hasPartialAlpha(image));
+	}
+
+	public static boolean isTranslucentArmor(String hash) {
+		return hash != null && TRANSLUCENT_ARMOR.getOrDefault(hash, false);
+	}
+
+	private static boolean hasPartialAlpha(NativeImage image) {
+		for (int y = 0; y < image.getHeight(); y++) {
+			for (int x = 0; x < image.getWidth(); x++) {
+				int alpha = (image.getPixel(x, y) >>> 24) & 0xFF;
+				if (alpha != 0 && alpha != 0xFF) return true;
+			}
+		}
+		return false;
+	}
+
 	static void scan(String hash, NativeImage image) {
 		boolean translucent = false;
 		for (int y = 0; y < image.getHeight() && !translucent; y++) {
@@ -44,5 +65,6 @@ public final class DynamicTranslucency {
 
 	static void clear() {
 		TRANSLUCENT.clear();
+		TRANSLUCENT_ARMOR.clear();
 	}
 }

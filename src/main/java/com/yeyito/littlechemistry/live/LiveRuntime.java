@@ -31,10 +31,16 @@ public final class LiveRuntime {
 		Object create(LiveFeatureContext context, boolean validationOnly);
 
 		void disable(Object clientPart);
+
+		/** Shows a red chat line to the local player (once the player exists). */
+		default void tellPlayer(String message) {
+		}
 	}
 
 	private static final Map<String, Active> ACTIVE = new LinkedHashMap<>();
 	private static final Set<String> DISABLE_REQUESTS = ConcurrentHashMap.newKeySet();
+	/** Player UUID + environment verdict already explained to that player this server run. */
+	private static final Set<String> TOLD_PLAYERS = ConcurrentHashMap.newKeySet();
 	private static volatile MinecraftServer server;
 	private static volatile ClientBridge clientBridge;
 
@@ -56,17 +62,20 @@ public final class LiveRuntime {
 				(payload, context) -> {
 					FeatureFailures.Sink sink = serverSink;
 					String player = context.player().getPlainTextName();
+					LiveFailureTriage.Verdict verdict = LiveFailureTriage.classify(payload.report());
 					if (payload.report().contains("Where: " + REMOTE_COMPILE)
-							|| LiveFailureTriage.classify(payload.report()) == LiveFailureTriage.Verdict.BROKEN_CLASSPATH) {
-						// The server verified this source, so a client that cannot compile it has an environment
-						// fault; tell that player instead of "repairing" correct code.
-						LiveLog.LOGGER.warn("{} could not compile {} on their client; not repairing verified code",
-								player, payload.name());
-						if (LiveFailureTriage.classify(payload.report()) == LiveFailureTriage.Verdict.BROKEN_CLASSPATH) {
-							context.player().sendSystemMessage(net.minecraft.network.chat.Component.literal(
-									"[Little Chemistry] " + payload.name() + " cannot run on your game: "
-											+ LiveFailureTriage.brokenClasspathAdvice())
-									.withStyle(net.minecraft.ChatFormatting.RED));
+							|| LiveFailureTriage.isEnvironmentFault(verdict)) {
+						// The server verified this source, so a client that cannot compile or hook it has an
+						// environment fault; tell that player (once per fault) instead of "repairing" correct code.
+						if (TOLD_PLAYERS.add(context.player().getUUID() + "|" + verdict)) {
+							LiveLog.LOGGER.warn("{} cannot run {} on their client ({}); not repairing verified code",
+									player, payload.name(), verdict);
+							if (LiveFailureTriage.isEnvironmentFault(verdict)) {
+								context.player().sendSystemMessage(net.minecraft.network.chat.Component.literal(
+										"[Little Chemistry] Live features cannot run on your game: "
+												+ LiveFailureTriage.advice(verdict))
+										.withStyle(net.minecraft.ChatFormatting.RED));
+							}
 						}
 						return;
 					}
@@ -232,11 +241,36 @@ public final class LiveRuntime {
 
 	private static Active failed(Side side, String name, LiveFeature feature, LiveFeatureContext context,
 			Throwable failure) {
+		if (agentUnavailable(failure)) {
+			// The same environment fault for every hooking feature; no source change can fix it, so it is never sent
+			// for repair. Features without hooks still run.
+			if (AGENT_FAILURE_TOLD.compareAndSet(false, true)) {
+				LiveLog.LOGGER.error("Live features that hook game code are off in this game: {}", failure.getMessage());
+				String advice = LiveFailureTriage.noHookAgentAdvice();
+				notifyOperators("Live features cannot run on this server: " + advice);
+				ClientBridge bridge = clientBridge;
+				if (bridge != null) bridge.tellPlayer("Live features cannot run on your game: " + advice);
+			}
+			LiveLog.LOGGER.warn("Live feature {} is off: live hooks are unavailable", name);
+			disableContext(context);
+			return new Active(side, feature, context, true);
+		}
 		LiveLog.LOGGER.error("Could not enable live feature {}", name, failure);
 		FeatureFailures.report(name, "LiveFeature.enable (" + side.name().toLowerCase() + " side)", failure);
 		notifyOperators("Live feature " + name + " could not be enabled: " + failure.getMessage());
 		disableContext(context);
 		return new Active(side, feature, context, true);
+	}
+
+	private static final java.util.concurrent.atomic.AtomicBoolean AGENT_FAILURE_TOLD =
+			new java.util.concurrent.atomic.AtomicBoolean();
+
+	static boolean agentUnavailable(Throwable failure) {
+		for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+			if (cause instanceof LiveInstrumentation.UnavailableException) return true;
+			if (cause.getCause() == cause) break;
+		}
+		return false;
 	}
 
 	private static void disable(Active active) {
