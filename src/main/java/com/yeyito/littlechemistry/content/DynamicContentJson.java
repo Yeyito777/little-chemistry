@@ -96,6 +96,9 @@ public final class DynamicContentJson {
 			entry.add("sounds", sounds);
 		}
 		if (definition.playerForm() != null) entry.add("playerForm", DynamicPlayerFormJson.encode(definition.playerForm()));
+		if (definition.enchantment() != null) {
+			entry.add("enchantment", DynamicEnchantmentJson.encode(definition.enchantment()));
+		}
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -159,6 +162,7 @@ public final class DynamicContentJson {
 		DynamicBlockDrops.validateCatalog(definitions);
 		DynamicFluidSlots.validateCatalog(definitions);
 		DynamicAlchemySlots.validateCatalog(definitions);
+		com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.validateCatalog(definitions);
 		return new Decoded(format, serverId, revision, List.copyOf(definitions), Map.copyOf(recoveryDefinitionDigests));
 	}
 
@@ -238,6 +242,8 @@ public final class DynamicContentJson {
 				? DynamicPlayerFormJson.decode(entry.getAsJsonObject("playerForm")) : null;
 		com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities = format >= 30 && entry.has("abilities")
 				? com.yeyito.littlechemistry.ability.AbilityJson.decode(entry.getAsJsonObject("abilities")) : null;
+		DynamicEnchantmentSpec enchantment = format >= 30 && entry.has("enchantment")
+				? DynamicEnchantmentJson.decode(entry.getAsJsonObject("enchantment")) : null;
 		String behaviorSource;
 		if (format >= 9) {
 			if (!entry.has("behaviorSource")) {
@@ -259,8 +265,7 @@ public final class DynamicContentJson {
 				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
-					components, alchemy, sounds, playerForm,
-					abilities
+					components, alchemy, sounds, playerForm, abilities, enchantment
 			);
 	}
 
@@ -411,6 +416,7 @@ public final class DynamicContentJson {
 			DynamicBlockDrops.validateCatalog(result);
 			DynamicFluidSlots.validateCatalog(result);
 			DynamicAlchemySlots.validateCatalog(result);
+			com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.validateCatalog(result);
 			return List.copyOf(result);
 		}
 	}

@@ -39,6 +39,7 @@ public final class GeneratedContentBuilder {
 	private DynamicArmorGeometry armorGeometry;
 	private DynamicHeldModel heldModel;
 	private DynamicFluidSpec fluid;
+	private com.yeyito.littlechemistry.content.DynamicEnchantmentSpec enchantment;
 	private List<com.yeyito.littlechemistry.sound.DynamicSound> sounds = List.of();
 	private com.yeyito.littlechemistry.content.DynamicAlchemy alchemy = com.yeyito.littlechemistry.content.DynamicAlchemy.NONE;
 	private com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities;
@@ -99,6 +100,11 @@ public final class GeneratedContentBuilder {
 		abilities = value;
 		return this;
 	}
+	/** Makes this item the tome of a real enchantment (see the enchantment contract). */
+	public GeneratedContentBuilder enchantment(com.yeyito.littlechemistry.content.DynamicEnchantmentSpec value) {
+		enchantment = value;
+		return this;
+	}
 
 	/**
 	 * Puts a native Minecraft data component on every stack of this content (see the item contract): e.g.
@@ -133,6 +139,6 @@ public final class GeneratedContentBuilder {
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
 								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
 				alchemy, sounds, playerForm,
-				abilities);
+				abilities, enchantment);
 	}
 }

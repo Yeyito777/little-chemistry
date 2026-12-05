@@ -66,6 +66,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		com.yeyito.littlechemistry.client.sound.DynamicSoundClient.initialize();
 		DynamicEffectIcons.initialize();
 		PlayerFormRendering.init();
+		DynamicEnchantmentClient.initialize();
 		ClientCatalogSync.initialize();
 		ClientPlayNetworking.registerGlobalReceiver(DynamicAssetPayload.TYPE,
 					(payload, context) -> applyAsset(context.client(), payload));

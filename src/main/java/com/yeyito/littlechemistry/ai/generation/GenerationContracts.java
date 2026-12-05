@@ -55,6 +55,7 @@ final class GenerationContracts {
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
 			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts; so are `sounds.md`,
 			`players.md` (player bodies), and `abilities.md`.
+			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
 			`live.md` is the contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
 			""";
@@ -505,6 +506,74 @@ final class GenerationContracts {
 			particles, effect and potion references, recipe bases and reagents, and free carriers.
 			""");
 
+	private static final Contract ENCHANTMENT = new Contract("reference/contracts/enchantment.md", """
+			# Enchantment contract
+
+			A real enchantment: the result is its tome (an ordinary item with maxStack 1, e.g. "Tome of Magnetism"), and
+			`GeneratedContentBuilder.enchantment(DynamicEnchantmentSpec)` defines the enchantment itself. The engine binds it to
+			one of a fixed pool of enchantment carriers (no `slot`, registry, datapack, or client code is yours to write), so
+			at once and for every player it is offered by the enchanting table, appears on librarian enchanted books and
+			random loot, combines on anvils, and shows "<name> <level>" in tooltips. The tome works exactly like an enchanted
+			book holding the enchantment at `bookLevel` (anvil it onto an item or a book; it glints). The 16x16 icon is the
+			tome's; draw a book (`read_texture` `item/enchanted_book`, `item/book`) themed to the enchantment.
+
+			Build the spec with `DynamicEnchantmentSpec.of(name, maxLevel, supportedItems, slots)` and refine with `with...`:
+			- `name` is the enchantment's own name ("Magnetism"), no level or "Tome of". `maxLevel` 1-10.
+			- Item targets (strings): vanilla item tags `#minecraft:enchantable/sword|sharp_weapon|weapon|melee_weapon|mining|
+			  mining_loot|durability|armor|head_armor|chest_armor|leg_armor|foot_armor|bow|crossbow|trident|mace|fishing|
+			  vanishing|equippable` or any vanilla item tag (`#minecraft:swords`, `#minecraft:foot_armor`); generated items answer
+			  vanilla tags themselves (generated swords, tools, bows, crossbows, and armor, plus tags an item declares in
+			  `ITEM_TAGS`), vanilla items `minecraft:shears`, or one generated item `little_chemistry:<content name>`.
+			  `supportedItems` is where anvils may put it; `withPrimaryItems(...)` narrows what the table offers it for.
+			- `slots`: equipment slot groups where its effects and hooks are live: `mainhand`, `offhand`, `hand`, `head`,
+			  `chest`, `legs`, `feet`, `armor`, `body`, `any`. Weapons and tools use `mainhand`; armor uses its piece or `armor`.
+			- Rarity: `withWeight(w)`: vanilla common 10 (Sharpness), uncommon 5 (Fire Aspect), rare 2 (Infinity), very rare 1.
+			- Enchanting power: `withCosts(minBase, minPerLevel, maxBase, maxPerLevel)`: level L rolls when the table's
+			  modified power is between minBase+minPer*(L-1) and maxBase+maxPer*(L-1). A level-30 table gives power about 26-43
+			  for iron tools (26-36 for books), a level-1 option about 2-9. Sharpness is (1,11,21,11), Fire Aspect (10,20,60,20), Mending (25,25,75,25).
+			  Defaults: (5,10,55,10). `withAnvilCost(n)`: vanilla 1 (common) to 8 (very rare).
+			- Availability: by default offered by the table, librarians, and random loot. `asTreasure()` keeps it out of the
+			  table (loot, librarians, and the tome only; double trade price) like Mending. `asCurse()` makes it a curse: red
+			  name, the grindstone keeps it; vanilla curses are `asCurse().asTreasure()` with weight 1. `withAvailability(table,
+			  librarianTrades, loot)` sets the three directly. `withTags(...)` joins other existing enchantment tags (e.g.
+			  `minecraft:smelts_loot`, `minecraft:prevents_ice_melting`, `minecraft:exclusive_set/damage`).
+			- `withExclusive(...)`: enchantments it cannot share an item with: vanilla ids (`minecraft:mending`), tags
+			  (`#minecraft:exclusive_set/damage`, `/armor`, `/mining`, `/bow`, `/crossbow`, `/riptide`, `/boots`), or another
+			  generated tome (`little_chemistry:<its content name>`).
+			- `withBookLevel(n)`: the level stored in this tome (default 1).
+			- Effects: `withEffects(json)` takes the vanilla datapack `effects` object, exactly as in
+			  `data/minecraft/enchantment/*.json`; every vanilla enchantment is written as JSON under
+			  `reference/enchantments/` when you call `contract`: read similar ones first. Components: `damage`,
+			  `damage_protection`, `damage_immunity`, `smash_damage_per_fallen_block`, `knockback`, `armor_effectiveness`,
+			  `post_attack` (with `enchanted`/`affected`: attacker|victim|damaging_entity), `post_piercing_attack`,
+			  `hit_block`, `item_damage`, `equipment_drops`, `location_changed`, `tick`, `ammo_use`, `projectile_piercing`,
+			  `projectile_spawned`, `projectile_spread`, `projectile_count`, `trident_return_acceleration`,
+			  `fishing_time_reduction`, `fishing_luck_bonus`, `block_experience`, `mob_experience`, `repair_with_xp`,
+			  `attributes` (modifier ids must be unique, e.g. `little_chemistry:enchantment.<content name>`),
+			  `crossbow_charge_time`, `crossbow_charging_sounds`, `trident_sound`, `prevent_equipment_drop`,
+			  `prevent_armor_change`, `trident_spin_attack_strength`. Entity effects include `apply_mob_effect`,
+			  `damage_entity`, `ignite`, `explode`, `apply_impulse`, `apply_exhaustion`, `play_sound`, `replace_block`,
+			  `replace_disk`, `set_block_properties`, `spawn_particles`, `summon_entity`, `change_item_damage`, `all_of`;
+			  values use level-based amounts (`{"type":"minecraft:linear","base":1,"per_level_above_first":0.5}`) and
+			  conditions are loot predicates (`requirements`). Prefer these: they are vanilla-exact and cost nothing extra.
+
+			Use behavior for what effect components cannot say. `DynamicEnchantmentContext` gives the level, the enchanted
+			stack, its enchantment level, the slot, the owner (holder/wearer), the tome definition, and `damageItem(n)`:
+			- `EnchantmentTickBehavior.enchantmentTick`: every server tick while an entity has it in one of its slots
+			  (pulling items, auras, regeneration; keep it cheap, e.g. act every 5-20 ticks with `level.getGameTime()`).
+			- `EnchantmentAttackBehavior.enchantmentAttack(ctx, victim, source)`: after a melee hit with it.
+			- `EnchantmentHurtBehavior.enchantmentHurt(ctx, source, damage)`: after its wearer/holder takes damage.
+			- `EnchantmentBlockBrokenBehavior.enchantmentBlockBroken(ctx, pos, state)`: after a player breaks a block with it.
+			- `EnchantmentProjectileHitBehavior.enchantmentProjectileHit(ctx, projectile, hit)`: when an arrow, bolt, or
+			  trident fired from the enchanted weapon hits an entity or block.
+			These callbacks receive the enchanted item, not the tome; the tome's own item callbacks are unusual. Effects and
+			hooks scale with `ctx.enchantmentLevel()`; keep every level meaningful up to `maxLevel`.
+
+			`preview` draws the tome with its glint, the tome's and an enchanted target's tooltips, and a table of which
+			enchanting-table levels can roll each level. `verify` decodes the effects with the game's own codecs and checks
+			every item target, tag, and exclusive entry.
+			""");
+
 	private static final Contract PARTICLES = new Contract("reference/contracts/particles.md", """
 			# Optional custom-particle contract
 
@@ -864,6 +933,7 @@ final class GenerationContracts {
 				PROJECTILE,
 				STORAGE,
 				FLUID,
+				ENCHANTMENT,
 				PARTICLES,
 				EFFECTS,
 				SOUNDS,
@@ -882,6 +952,7 @@ final class GenerationContracts {
 			case "item:storage", "block:storage" -> STORAGE;
 			case "item:projectile_weapon" -> PROJECTILE;
 			case "item:fluid" -> FLUID;
+			case "item:enchantment" -> ENCHANTMENT;
 			case "block:ordinary" -> BLOCK;
 			case "workstation:workstation" -> WORKSTATION;
 			case "helmet:armor", "chestplate:armor", "leggings:armor", "boots:armor" -> ARMOR;

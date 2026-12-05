@@ -38,7 +38,7 @@ final class ApiDigest {
 			"DynamicEntityModel", "DynamicArmorProperties", "DynamicArmorDisplayTextureSpec", "DynamicArmorGeometry",
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
 			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe", "DynamicPlayerForm",
-			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec");
+			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec");
 
 	private ApiDigest() {
 	}
@@ -82,6 +82,10 @@ final class ApiDigest {
 		if (kind.equals("workstation")) roots.add("com.yeyito.littlechemistry.content.DynamicWorkstationSpec");
 		if (capability.equals("storage")) roots.add("com.yeyito.littlechemistry.content.DynamicStorageSpec");
 		if (capability.equals("fluid")) roots.add("com.yeyito.littlechemistry.content.DynamicFluidSpec");
+		if (capability.equals("enchantment")) {
+			roots.add("com.yeyito.littlechemistry.content.DynamicEnchantmentSpec");
+			roots.add("com.yeyito.littlechemistry.behavior.DynamicEnchantmentContext");
+		}
 		if (capability.equals("projectile_weapon")) {
 			roots.add("com.yeyito.littlechemistry.content.DynamicItemVisuals");
 			roots.add("com.yeyito.littlechemistry.content.DynamicProjectileWeaponSpec");
@@ -181,6 +185,7 @@ final class ApiDigest {
 			return capability.equals("projectile_weapon");
 		}
 		if (callback.name().startsWith("FLUID_")) return capability.equals("fluid");
+		if (callback.name().startsWith("ENCHANTMENT_")) return capability.equals("enchantment");
 		if (callback.name().startsWith("EFFECT_")) return false; // Listed in effects.md's own digest.
 		if (capability.equals("fluid") && (callback == DynamicBehaviorCapability.USE_AIR
 				|| callback == DynamicBehaviorCapability.USE_ON_BLOCK)) return false;

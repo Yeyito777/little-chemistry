@@ -48,7 +48,10 @@
     "EntityDynamicFluidMixin",
     "LivingEntityDynamicFluidMixin",
     "BlockStateLightMixin",
-    "DynamicBlockStepSoundMixin"
+    "DynamicBlockStepSoundMixin",
+    "GeneratedEnchantmentMixin",
+    "TomeEnchantmentComponentMixin",
+    "ItemEnchantmentsTooltipMixin"
   ],
   "client": [
     "AnvilScreenMixin",

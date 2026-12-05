@@ -428,7 +428,7 @@ final class WorkspaceGenerationVerifier {
 
 	private static void validateKindCapability(String kind, String capability) {
 		boolean valid = switch (kind) {
-			case "item" -> Set.of("ordinary", "storage", "projectile_weapon", "fluid").contains(capability);
+			case "item" -> Set.of("ordinary", "storage", "projectile_weapon", "fluid", "enchantment").contains(capability);
 			case "block" -> Set.of("ordinary", "storage").contains(capability);
 			case "workstation" -> capability.equals("workstation");
 			case "helmet", "chestplate", "leggings", "boots" -> capability.equals("armor");
@@ -544,6 +544,11 @@ final class WorkspaceGenerationVerifier {
 		else if (usesFluidCallbacks(behaviorSource)) {
 			throw new IllegalArgumentException("Fluid callbacks apply only to a bucket with a DynamicFluidSpec");
 		}
+		if (generated.enchantment() != null) {
+			com.yeyito.littlechemistry.enchantment.DynamicEnchantmentVerification.validate(generated, selection.outputCount());
+		} else if (com.yeyito.littlechemistry.enchantment.DynamicEnchantmentVerification.usesCallbacks(behaviorSource)) {
+			throw new IllegalArgumentException("Enchantment callbacks apply only to a tome with a DynamicEnchantmentSpec");
+		}
 		List<String> componentProblems = com.yeyito.littlechemistry.content.DynamicItemComponentsCheck.problems(
 				selection.type(), generated);
 		if (!componentProblems.isEmpty()) throw new IllegalArgumentException(String.join("; ", componentProblems));
@@ -656,10 +661,19 @@ final class WorkspaceGenerationVerifier {
 				if (generated.fluid() != null) {
 					throw new IllegalArgumentException("A bucket carrying a DynamicFluidSpec uses capability fluid");
 				}
+				if (generated.enchantment() != null) {
+					throw new IllegalArgumentException("A tome carrying a DynamicEnchantmentSpec uses capability enchantment");
+				}
 			}
 			case "fluid" -> {
 				if (generated.fluid() == null) {
 					throw new IllegalArgumentException("Fluid capability requires a DynamicFluidSpec (GeneratedContentBuilder.fluid)");
+				}
+			}
+			case "enchantment" -> {
+				if (generated.enchantment() == null) {
+					throw new IllegalArgumentException(
+							"Enchantment capability requires a DynamicEnchantmentSpec (GeneratedContentBuilder.enchantment)");
 				}
 			}
 			case "storage" -> {
@@ -833,6 +847,7 @@ final class WorkspaceGenerationVerifier {
 			default -> false;
 		};
 		if (fluid) return type == DynamicContentType.ITEM;
+		if (capability.name().startsWith("ENCHANTMENT_")) return type == DynamicContentType.ITEM;
 		if (type == DynamicContentType.BLOCK) return true;
 		return switch (capability) {
 			case USE_AIR, USE_ON_BLOCK, INTERACT_LIVING_ENTITY, INVENTORY_TICK, POST_HURT_ENEMY,

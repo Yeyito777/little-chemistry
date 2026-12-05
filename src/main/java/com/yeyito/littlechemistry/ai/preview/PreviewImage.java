@@ -86,6 +86,16 @@ public final class PreviewImage {
 		return Font.glyph(Character.toUpperCase(character));
 	}
 
+	/** Draws text in a colour with a dark shadow, in the same 3x5 font as labels. */
+	public void text(String text, int x, int y, int rgb) {
+		drawText(text, x + LABEL_SCALE, y + LABEL_SCALE, 0xFF202020);
+		drawText(text, x, y, rgb);
+	}
+
+	public static int textWidth(String text) {
+		return text.length() * 4 * LABEL_SCALE;
+	}
+
 	public static int labelHeight() {
 		return 5 * LABEL_SCALE + LABEL_SCALE;
 	}
