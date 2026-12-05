@@ -67,7 +67,7 @@ final class DynamicPlayerFormTest {
 		DynamicContentDefinition definition = new DynamicContentDefinition(DynamicContentType.ITEM, "spin_staff",
 				"Spin Staff", "Spins.", DynamicRarity.COMMON, 0L, "0".repeat(64), null, null, null, null,
 				DynamicItemProperties.DEFAULT, null, DynamicBehaviorSource.completeLegacySource(null), null, List.of(),
-				null, null, null, null, null, null, null, staff);
+				null, null, null, null, null, null, null, DynamicItemComponents.NONE, staff);
 		byte[] encoded = DynamicContentJson.encode(UUID.randomUUID(), 1, List.of(definition));
 		DynamicContentJson.Decoded catalog = DynamicContentJson.decode(encoded);
 		assertEquals(30, catalog.format());

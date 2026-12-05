@@ -53,6 +53,14 @@ public final class FeatureFailures {
 	/** Reports one failure; repeated failures of the same content within a short window become one report. */
 	public static void report(String name, String where, Throwable failure) {
 		if (name == null) return;
+		// A hot hook can fail thousands of times a second; only the first failure of a burst is formatted.
+		Burst running = BURSTS.get(name);
+		if (running != null) {
+			synchronized (running) {
+				running.count++;
+			}
+			return;
+		}
 		String side = Thread.currentThread().getName().contains("Render") ? "client (render thread)"
 				: Thread.currentThread().getName().contains("Server") ? "server thread" : Thread.currentThread().getName();
 		String report = "Where: " + where + "\nThread: " + side + "\n" + stackTrace(failure);

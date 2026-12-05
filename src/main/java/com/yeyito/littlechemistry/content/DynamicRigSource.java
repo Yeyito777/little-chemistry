@@ -53,6 +53,8 @@ public enum DynamicRigSource {
 	IN_HAND,
 	/** Held item: 1 in the local player's first-person view. Player forms: 1 while posing first-person hands. */
 	FIRST_PERSON,
+	/** Entity: 1 while the mob is fighting (vanilla's aggressive flag, set while chasing a target), else 0. */
+	AGGRESSIVE,
 	/** Player forms: 1 while sprinting. */
 	SPRINTING,
 	/** Player forms: 1 while swimming (the crawl/swim pose). */
@@ -63,7 +65,7 @@ public enum DynamicRigSource {
 	FORM_TIME;
 
 	public static final int COUNT = values().length;
-	public static final Set<DynamicRigSource> ENTITY = EnumSet.range(TIME, HEAD_PITCH);
+	public static final Set<DynamicRigSource> ENTITY = entitySources();
 	/** What a worn piece can see from the wearer's render state. */
 	public static final Set<DynamicRigSource> ARMOR = EnumSet.of(TIME, WALK, WALK_AMOUNT, IDLE, IN_WATER, ATTACK, HURT,
 			HEAD_YAW, HEAD_PITCH, SNEAKING, GLIDING);
@@ -75,6 +77,13 @@ public enum DynamicRigSource {
 			ON_GROUND, IN_WATER, ATTACK, HURT, HEAD_YAW, HEAD_PITCH, SNEAKING, GLIDING, USING, USE_TIME, DAY_TIME,
 			FIRST_PERSON, SPRINTING, SWIMMING, FLYING, FORM_TIME);
 	public static final String STATE_PREFIX = "state.";
+
+	private static Set<DynamicRigSource> entitySources() {
+		EnumSet<DynamicRigSource> sources = EnumSet.range(TIME, HEAD_PITCH);
+		sources.add(DAY_TIME);
+		sources.add(AGGRESSIVE);
+		return sources;
+	}
 
 	public String serializedName() {
 		return name().toLowerCase(Locale.ROOT);

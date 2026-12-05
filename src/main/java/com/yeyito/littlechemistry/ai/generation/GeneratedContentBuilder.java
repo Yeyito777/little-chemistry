@@ -39,6 +39,7 @@ public final class GeneratedContentBuilder {
 	private DynamicArmorGeometry armorGeometry;
 	private DynamicHeldModel heldModel;
 	private DynamicFluidSpec fluid;
+	private net.minecraft.core.component.DataComponentPatch.Builder components;
 	private com.yeyito.littlechemistry.content.DynamicPlayerForm playerForm;
 
 	private GeneratedContentBuilder() {
@@ -72,6 +73,25 @@ public final class GeneratedContentBuilder {
 	/** Makes this item a bucket of a real placeable fluid (see the fluid contract). */
 	public GeneratedContentBuilder fluid(DynamicFluidSpec value) { fluid = value; return this; }
 
+	/**
+	 * Puts a native Minecraft data component on every stack of this content (see the item contract): e.g.
+	 * {@code DataComponents.GLIDER}, {@code CONSUMABLE}, {@code USE_REMAINDER}, {@code DAMAGE_RESISTANT},
+	 * {@code ATTRIBUTE_MODIFIERS}, {@code EQUIPPABLE}, {@code BLOCKS_ATTACKS}, or Little Chemistry's
+	 * {@code DynamicContentObjects.USE}, {@code ITEM_BAR}, and {@code ITEM_TAGS}.
+	 */
+	public <T> GeneratedContentBuilder component(net.minecraft.core.component.DataComponentType<T> type, T value) {
+		if (components == null) components = net.minecraft.core.component.DataComponentPatch.builder();
+		components.set(type, value);
+		return this;
+	}
+
+	/** Removes a component the engine would otherwise give the stack (for example a tool's default block transformer). */
+	public <T> GeneratedContentBuilder removeComponent(net.minecraft.core.component.DataComponentType<T> type) {
+		if (components == null) components = net.minecraft.core.component.DataComponentPatch.builder();
+		components.remove(type);
+		return this;
+	}
+
 	/** Changes how the player looks and moves while held, used, worn, or granted (see the players contract). */
 	public GeneratedContentBuilder playerForm(com.yeyito.littlechemistry.content.DynamicPlayerForm value) {
 		playerForm = value;
@@ -82,6 +102,9 @@ public final class GeneratedContentBuilder {
 		DynamicItemVisuals visuals = heldModel == null ? itemVisuals : itemVisuals.withHeldModel(heldModel);
 		return new GeneratedContentSpec(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel,
 				rarity, description, particles, workstation, entity, entityModel, visuals, storage, armorGeometry, fluid,
+				components == null ? com.yeyito.littlechemistry.content.DynamicItemComponents.NONE
+						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
+								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
 				playerForm);
 	}
 }

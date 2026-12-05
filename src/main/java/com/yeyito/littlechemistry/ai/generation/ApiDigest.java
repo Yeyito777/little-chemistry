@@ -55,6 +55,10 @@ final class ApiDigest {
 		switch (type) {
 			case ITEM -> {
 				roots.add("com.yeyito.littlechemistry.content.DynamicItemProperties");
+				roots.add("com.yeyito.littlechemistry.content.DynamicItemUse");
+				roots.add("com.yeyito.littlechemistry.content.DynamicItemBar");
+				roots.add("com.yeyito.littlechemistry.content.DynamicItemTags");
+				roots.add("com.yeyito.littlechemistry.behavior.DynamicItemUsingContext");
 				roots.add("com.yeyito.littlechemistry.content.DynamicHeldModel");
 				roots.add("com.yeyito.littlechemistry.content.DynamicHeldView");
 				roots.add("com.yeyito.littlechemistry.content.DynamicHeldState");
@@ -67,6 +71,7 @@ final class ApiDigest {
 				roots.add("com.yeyito.littlechemistry.content.DynamicArmorProperties");
 				roots.add("com.yeyito.littlechemistry.content.DynamicArmorDisplayTextureSpec");
 				roots.add("com.yeyito.littlechemistry.content.DynamicArmorGeometry");
+				roots.add("com.yeyito.littlechemistry.content.DynamicItemTags");
 			}
 			case ENTITY -> {
 				roots.add("com.yeyito.littlechemistry.content.DynamicEntityProperties");

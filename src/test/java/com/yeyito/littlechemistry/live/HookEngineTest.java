@@ -193,11 +193,50 @@ class HookEngineTest {
 		IllegalArgumentException missingMethod = assertThrows(IllegalArgumentException.class,
 				() -> HookManager.resolve(fixture(), "missing", null));
 		assertTrue(missingMethod.getMessage().contains("declares no method named missing"));
+		IllegalArgumentException inherited = assertThrows(IllegalArgumentException.class,
+				() -> HookManager.resolve("com.yeyito.littlechemistry.livefixture.HookFixtureChild", "add", null));
+		assertTrue(inherited.getMessage().contains("inherits it from " + fixture()), inherited.getMessage());
 		IllegalArgumentException wrongDescriptor = assertThrows(IllegalArgumentException.class,
 				() -> HookManager.resolve(fixture(), "add", "()V"));
 		assertTrue(wrongDescriptor.getMessage().contains("(II)I"));
 		assertThrows(IllegalArgumentException.class, () -> HookManager.resolve("no.such.Type", "x", null));
 		assertThrows(IllegalArgumentException.class, () -> HookManager.resolve("java.lang.String", "length", null));
 		assertNull(LiveHooks.slot(-1));
+	}
+
+	/** Wrong-typed results or arguments would throw ClassCastException inside the game method (a crash). */
+	@Test
+	void wrongTypedValuesKeepTheOriginalAndAreReported() {
+		HookFixtures fixture = new HookFixtures();
+		TestOwner owner = owner();
+		hook(owner, fixture(), "greet", null, true, call -> {
+			String name = call.arg(0);
+			if (name.equals("cancel")) call.cancel(42);
+			else if (name.equals("arg")) call.setArg(0, 7);
+		});
+		hook(owner, fixture(), "flag", null, true, call -> call.cancel("yes"));
+		hook(owner, fixture(), "add", null, false, call -> call.setReturnValue(java.util.List.of()));
+		assertEquals("hi cancel", fixture.greet("cancel"));
+		assertEquals("hi arg", fixture.greet("arg"));
+		assertEquals(false, fixture.flag());
+		assertEquals(5, fixture.add(2, 3));
+		assertEquals(4, owner.failures.size());
+		for (Throwable failure : owner.failures) {
+			assertTrue(failure instanceof ClassCastException, failure.toString());
+			assertTrue(failure.getMessage().contains("is expected"), failure.getMessage());
+		}
+	}
+
+	@Test
+	void compatibleValuesStillPassIncludingLenientPrimitives() {
+		HookFixtures fixture = new HookFixtures();
+		TestOwner owner = owner();
+		hook(owner, fixture(), "greet", null, true, call -> call.setArg(0, "there"));
+		hook(owner, fixture(), "add", null, true, call -> call.cancel(7L));
+		hook(owner, fixture(), "flag", null, false, call -> call.setReturnValue(1));
+		assertEquals("hi there", fixture.greet("you"));
+		assertEquals(7, fixture.add(1, 1));
+		assertEquals(true, fixture.flag());
+		assertTrue(owner.failures.isEmpty(), owner.failures.toString());
 	}
 }
