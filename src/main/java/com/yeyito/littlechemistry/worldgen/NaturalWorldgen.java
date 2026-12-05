@@ -54,6 +54,13 @@ public final class NaturalWorldgen {
 	/** Guarded by {@link #pendingSweep}. */
 	private static boolean sweepRequested;
 	private static final Deque<PendingChunk> pendingChunks = new ArrayDeque<>();
+	/** Server thread only: chunks still to clean, worked through a few milliseconds per tick. */
+	private static final Deque<SweepChunk> sweepQueue = new ArrayDeque<>();
+	private static final long SWEEP_BUDGET_NANOS = 3_000_000L;
+	private static int sweepReverted;
+	private static int sweepChunks;
+	private static int sweepTicks;
+	private static long sweepNanos;
 
 	private NaturalWorldgen() {
 	}
@@ -64,6 +71,9 @@ public final class NaturalWorldgen {
 	}
 
 	private record PendingChunk(ServerLevel level, ChunkPos chunk) {
+	}
+
+	private record SweepChunk(ServerLevel level, ChunkPos chunk, Set<Block> rebound) {
 	}
 
 	public static void register() {
@@ -96,6 +106,7 @@ public final class NaturalWorldgen {
 				pendingChunks.clear();
 				sweepRequested = false;
 			}
+			sweepQueue.clear();
 		});
 		ServerChunkEvents.CHUNK_LOAD.register(NaturalWorldgen::chunkLoaded);
 		ServerTickEvents.END_SERVER_TICK.register(NaturalWorldgen::serverTick);
@@ -167,7 +178,6 @@ public final class NaturalWorldgen {
 		return PLANTS[slot];
 	}
 
-	/** Light of a natural block's state: its definition's light level (read through the block-state light mixin). */
 	/**
 	 * Planting a growing invention's item puts its natural plant at stage 0 instead of a carrier block, so it grows.
 	 * Null when the definition is not a growing plant bound to a slot.
@@ -181,6 +191,7 @@ public final class NaturalWorldgen {
 		return plant(slot).getStateForPlacement(context);
 	}
 
+	/** Light of a natural block's state: its definition's light level (read through the block-state light mixin). */
 	public static int lightEmission(Block block, int original) {
 		DynamicContentDefinition definition = block instanceof NaturalCubeBlock cube ? cube.definition()
 				: block instanceof NaturalPlantBlock plant ? plant.definition() : null;
@@ -235,29 +246,40 @@ public final class NaturalWorldgen {
 			chunks = new ArrayList<>(pendingChunks);
 			pendingChunks.clear();
 		}
-		if (sweep) sweepAll(rebound);
-		for (PendingChunk pending : chunks) {
-			LevelChunk chunk = pending.level().getChunkSource().getChunkNow(pending.chunk().x(), pending.chunk().z());
-			if (chunk != null) revertUnbound(pending.level(), chunk, Set.of());
+		// Freshly loaded chunks first (players are near them), then the sweep of everything that was loaded.
+		for (PendingChunk pending : chunks) sweepQueue.addFirst(new SweepChunk(pending.level(), pending.chunk(), Set.of()));
+		if (sweep) sweepAll(running, rebound);
+		if (sweepQueue.isEmpty()) return;
+		long started = System.nanoTime();
+		do {
+			SweepChunk next = sweepQueue.pollFirst();
+			LevelChunk chunk = next.level().getChunkSource().getChunkNow(next.chunk().x(), next.chunk().z());
+			if (chunk != null) sweepReverted += revertUnbound(next.level(), chunk, next.rebound());
+			sweepChunks++;
+		} while (!sweepQueue.isEmpty() && System.nanoTime() - started < SWEEP_BUDGET_NANOS);
+		sweepNanos += System.nanoTime() - started;
+		sweepTicks++;
+		if (sweepQueue.isEmpty()) {
+			if (sweepReverted > 0) {
+				LittleChemistry.LOGGER.info("Reverted {} natural blocks of deleted inventions in {} chunks ({} ms over {} ticks)",
+						sweepReverted, sweepChunks, sweepNanos / 1_000_000, sweepTicks);
+			}
+			sweepReverted = 0;
+			sweepChunks = 0;
+			sweepTicks = 0;
+			sweepNanos = 0;
 		}
 	}
 
-	/** Reverts unbound natural blocks, and every block of {@code rebound} slots, in all loaded chunks. */
-	private static void sweepAll(Set<Block> rebound) {
-		MinecraftServer running = server;
-		if (running == null) return;
-		long started = System.nanoTime();
-		int reverted = 0;
-		int scanned = 0;
+	/**
+	 * Queues every loaded chunk to revert unbound natural blocks and every block of {@code rebound} slots; the tick
+	 * works through the queue a few milliseconds at a time so a deletion never stalls the server.
+	 */
+	private static void sweepAll(MinecraftServer running, Set<Block> rebound) {
 		for (ServerLevel level : running.getAllLevels()) {
-			List<LevelChunk> chunks = new ArrayList<>();
-			level.getChunkSource().chunkMap.forEachReadyToSendChunk(chunks::add);
-			for (LevelChunk chunk : chunks) reverted += revertUnbound(level, chunk, rebound);
-			scanned += chunks.size();
-		}
-		if (reverted > 0) {
-			LittleChemistry.LOGGER.info("Reverted {} natural blocks of deleted inventions in {} loaded chunks ({} ms)",
-					reverted, scanned, (System.nanoTime() - started) / 1_000_000);
+			List<LevelChunk> loaded = new ArrayList<>();
+			level.getChunkSource().chunkMap.forEachReadyToSendChunk(loaded::add);
+			for (LevelChunk chunk : loaded) sweepQueue.addLast(new SweepChunk(level, chunk.getPos(), rebound));
 		}
 	}
 
