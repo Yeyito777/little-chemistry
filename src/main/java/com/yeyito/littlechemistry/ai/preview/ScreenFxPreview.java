@@ -365,7 +365,7 @@ public final class ScreenFxPreview {
 
 	private static PreviewImage lightCell(String title, int level, int color, String when) {
 		int blocks = 33, scale = 8;
-		PreviewImage cell = new PreviewImage(blocks * scale + 8, blocks * scale + 16 * scale + 56, 0xFF202020);
+		PreviewImage cell = new PreviewImage(blocks * scale + 8, blocks * scale + 16 * scale + 72, 0xFF202020);
 		DynamicLightField field = new DynamicLightField(new double[] {16.5}, new double[] {1.6}, new double[] {16.5},
 				new int[] {level}, new int[] {color}, 1);
 		// Floor (y = 0 blocks) seen from above; the carrier stands at the centre.
