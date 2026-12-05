@@ -98,4 +98,18 @@ class NpcBrainTest {
 		assertEquals(null, NpcBrain.parseMemory("anything", 0));
 		assertTrue(NpcBrain.parseMemory("{\"notes\":\"" + "a ".repeat(200) + "\"}", 50).length() <= 51);
 	}
+
+	@Test
+	void questGiversListTheirQuestsAndRepliesCarryQuestActions() {
+		String prompt = NpcBrain.systemPrompt(DynamicNpcSpec.of("Ann", "oracle", "Hm.").withKnowledge("Fate."),
+				List.of(new NpcBrain.Quest("lost_ring", "The Lost Ring", "Find the ring in the marsh.")), "Alex", "", "",
+				280);
+		assertTrue(prompt.contains("\"do\":\"quest\""));
+		assertTrue(prompt.contains("lost_ring: The Lost Ring (Find the ring in the marsh.)"));
+		assertFalse(NpcBrain.systemPrompt(DynamicNpcSpec.of("Ann", "oracle", "Hm."), "Alex", "", "", 280)
+				.contains("\"do\":\"quest\""));
+		NpcBrain.Reply reply = NpcBrain.parse("{\"say\":\"Go.\",\"actions\":[{\"do\":\"quest\",\"quest\":\"lost_ring\"}]}",
+				280);
+		assertEquals("quest lost_ring", reply.actions().getFirst().describe());
+	}
 }

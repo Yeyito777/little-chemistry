@@ -5,6 +5,10 @@ import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentType;
 import com.yeyito.littlechemistry.network.NpcChatPayload;
+import com.yeyito.littlechemistry.progression.DynamicProgressionSpec;
+import com.yeyito.littlechemistry.progression.DynamicQuest;
+import com.yeyito.littlechemistry.progression.DynamicQuestStart;
+import com.yeyito.littlechemistry.progression.Progression;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
@@ -273,6 +277,12 @@ public final class NpcConversations {
 			facts.add("open offers: " + String.join(", ", session.offers) + "; the player can pay for: "
 					+ (affordable.isEmpty() ? "none" : String.join(", ", affordable)));
 		}
+		List<NpcBrain.Quest> quests = quests(session.content);
+		if (!quests.isEmpty()) {
+			List<String> states = new ArrayList<>();
+			for (NpcBrain.Quest quest : quests) states.add(quest.id() + " " + questState(session, quest.id()));
+			facts.add("your quests for " + session.player.getScoreboardName() + ": " + String.join(", ", states));
+		}
 		for (String outcome : session.outcomes) facts.add(outcome);
 		return facts;
 	}
@@ -346,6 +356,19 @@ public final class NpcConversations {
 				String what = count + " " + NpcItems.stack(gift.item(), 1).getHoverName().getString();
 				note(session, spec.name() + " gave you " + what + ".");
 				return "you gave " + player.getScoreboardName() + " " + what;
+			}
+			case "quest" -> {
+				NpcBrain.Quest quest = quests(session.content).stream()
+						.filter(candidate -> candidate.id().equals(action.quest())).findFirst().orElse(null);
+				if (quest == null) return "you tried to give quest '" + action.quest() + "' but you have no such quest";
+				String state = questState(session, quest.id());
+				if (!state.equals("not given")) return "quest " + quest.id() + " is already " + state;
+				DynamicContentDefinition definition = DynamicContentCatalog.find(session.content);
+				if (definition == null || !Progression.startQuest(player, definition, quest.id())) {
+					return "quest " + quest.id() + " cannot start yet (the quests it needs are not finished)";
+				}
+				note(session, "New quest: " + quest.title() + ".");
+				return "you gave " + player.getScoreboardName() + " your quest " + quest.id();
 			}
 			case "follow" -> {
 				if (!spec.follow()) return "you cannot follow anyone";
@@ -676,8 +699,31 @@ public final class NpcConversations {
 	void prepare(Session session) {
 		String notes = memory.notes(session.content, session.player.getUUID());
 		String world = session.spec.worldKnowledge() ? worldSummary(config.worldSummaryEntries()) : "";
-		session.systemPrompt = NpcBrain.systemPrompt(session.spec, session.player.getScoreboardName(), notes, world,
-				config.maxReplyChars());
+		session.systemPrompt = NpcBrain.systemPrompt(session.spec, quests(session.content),
+				session.player.getScoreboardName(), notes, world, config.maxReplyChars());
+	}
+
+	/** The quests this NPC may hand out: its invention's quests that start from code (quest givers). */
+	static List<NpcBrain.Quest> quests(String content) {
+		DynamicContentDefinition definition = DynamicContentCatalog.find(content);
+		return definition == null ? List.of() : quests(definition.progression());
+	}
+
+	public static List<NpcBrain.Quest> quests(DynamicProgressionSpec progression) {
+		if (progression == null) return List.of();
+		List<NpcBrain.Quest> quests = new ArrayList<>();
+		for (DynamicQuest quest : progression.quests()) {
+			if (quest.start() == DynamicQuestStart.CODE) {
+				quests.add(new NpcBrain.Quest(quest.id(), quest.title(), quest.description()));
+			}
+		}
+		return quests;
+	}
+
+	private static String questState(Session session, String id) {
+		String quest = session.content + "/" + id;
+		if (Progression.isQuestComplete(session.player, quest)) return "complete";
+		return Progression.isQuestActive(session.player, quest) ? "in progress" : "not given";
 	}
 
 	/** One line per invented thing (up to {@code entries}): name, kind, and the start of its description. */

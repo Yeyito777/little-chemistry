@@ -16,17 +16,22 @@ import java.util.Locale;
  * the server checks again.
  */
 public final class NpcBrain {
-	public static final List<String> ACTIONS = List.of("offer", "shop", "give", "follow", "stay", "end");
+	public static final List<String> ACTIONS = List.of("offer", "shop", "give", "quest", "follow", "stay", "end");
 
 	private NpcBrain() {
 	}
 
 	/** One action a reply asks for; the server decides whether it happens. */
-	public record Action(String kind, String trade, String item, int count) {
+	public record Action(String kind, String trade, String item, int count, String quest) {
+		public Action(String kind, String trade, String item, int count) {
+			this(kind, trade, item, count, null);
+		}
+
 		public String describe() {
 			return switch (kind) {
 				case "offer" -> "offer " + trade;
 				case "give" -> "give " + count + " " + item;
+				case "quest" -> "quest " + quest;
 				default -> kind;
 			};
 		}
@@ -35,9 +40,19 @@ public final class NpcBrain {
 	public record Reply(String say, NpcEmote emote, List<Action> actions) {
 	}
 
+	/** A quest the NPC may hand out: one of its own invention's quests that start from code. */
+	public record Quest(String id, String title, String description) {
+	}
+
 	/** The NPC model's system prompt: who it is, what it may do, and how to answer. */
 	public static String systemPrompt(DynamicNpcSpec npc, String playerName, String memory, String worldSummary,
 			int maxReplyChars) {
+		return systemPrompt(npc, List.of(), playerName, memory, worldSummary, maxReplyChars);
+	}
+
+	/** The system prompt for an NPC that may also hand out {@code quests}. */
+	public static String systemPrompt(DynamicNpcSpec npc, List<Quest> quests, String playerName, String memory,
+			String worldSummary, int maxReplyChars) {
 		StringBuilder prompt = new StringBuilder();
 		prompt.append("You are ").append(npc.name()).append(", ").append(npc.role())
 				.append(", a character living in a Minecraft world. Stay in character.\n");
@@ -66,6 +81,17 @@ public final class NpcBrain {
 			prompt.append("- give a gift for free, only when it fits your character: {\"do\":\"give\",\"item\":\"<id>\","
 					+ "\"count\":n}. You may give:\n");
 			for (DynamicNpcGift gift : npc.gifts()) prompt.append("  - ").append(gift.describe()).append('\n');
+		}
+		if (!quests.isEmpty()) {
+			prompt.append("- give the player one of your quests (it goes into their quest log; the game tracks it and "
+					+ "pays its rewards): {\"do\":\"quest\",\"quest\":\"<id>\"}. Your quests:\n");
+			for (Quest quest : quests) {
+				prompt.append("  - ").append(quest.id()).append(": ").append(quest.title());
+				if (quest.description() != null && !quest.description().isBlank()) {
+					prompt.append(" (").append(quest.description().strip()).append(')');
+				}
+				prompt.append('\n');
+			}
 		}
 		if (npc.follow()) {
 			prompt.append("- follow the player: {\"do\":\"follow\"}; stop and stay here: {\"do\":\"stay\"}\n");
@@ -191,7 +217,7 @@ public final class NpcBrain {
 				count = 1;
 			}
 		}
-		return new Action(kind, string(json, "trade"), string(json, "item"), count);
+		return new Action(kind, string(json, "trade"), string(json, "item"), count, string(json, "quest"));
 	}
 
 	private static String string(JsonObject json, String key) {

@@ -44,11 +44,12 @@ public final class NpcPreview {
 		PreviewImage entity = content.entityModel() == null ? null : PreviewRenderer.sheet(
 				ContentPreviewMeshes.entity(content.entityModel(), content.entity().width(), content.entity().height()),
 				List.of(new PreviewRenderer.View("front", 0, 8)), 300, 1);
-		sheet(npc, entity).writePng(directory.resolve("npc.png"));
-		Files.writeString(prompt, promptFor(npc), StandardCharsets.UTF_8);
+		List<NpcBrain.Quest> quests = NpcConversations.quests(content.progression());
+		sheet(npc, quests, entity).writePng(directory.resolve("npc.png"));
+		Files.writeString(prompt, promptFor(npc, quests), StandardCharsets.UTF_8);
 		return List.of(
 				new ContentPreview.Sheet("npc.png", "talking-NPC persona card (the entity from the front, name, role, "
-						+ "trades, gifts, follow) and a mock of the chat screen a player opens with it: your greeting, a "
+						+ "trades, gifts, quests it gives, follow) and a mock of the chat screen a player opens with it: your greeting, a "
 						+ "sample player line, the typing indicator and the trade rows with their Trade buttons. The font "
 						+ "here is approximate (upper case); in game it is Minecraft's"),
 				new ContentPreview.Sheet("npc-prompt.txt", "the exact character sheet the chat model gets (for a player "
@@ -57,12 +58,20 @@ public final class NpcPreview {
 
 	/** The system prompt a first conversation with {@link #SAMPLE_PLAYER} gets, with the current world summary. */
 	public static String promptFor(DynamicNpcSpec npc) {
+		return promptFor(npc, List.of());
+	}
+
+	public static String promptFor(DynamicNpcSpec npc, List<NpcBrain.Quest> quests) {
 		NpcConfig config = NpcConfig.DEFAULTS;
 		String world = npc.worldKnowledge() ? NpcConversations.worldSummary(config.worldSummaryEntries()) : "";
-		return NpcBrain.systemPrompt(npc, SAMPLE_PLAYER, "", world, config.maxReplyChars()) + "\n";
+		return NpcBrain.systemPrompt(npc, quests, SAMPLE_PLAYER, "", world, config.maxReplyChars()) + "\n";
 	}
 
 	static PreviewImage sheet(DynamicNpcSpec npc, PreviewImage entity) {
+		return sheet(npc, List.of(), entity);
+	}
+
+	static PreviewImage sheet(DynamicNpcSpec npc, List<NpcBrain.Quest> quests, PreviewImage entity) {
 		List<String> card = new ArrayList<>();
 		card.add("ROLE: " + npc.role());
 		card.add("FOLLOWS: " + (npc.follow() ? "YES" : "NO") + "   WORLD NEWS: " + (npc.worldKnowledge() ? "YES" : "NO"));
@@ -72,6 +81,10 @@ public final class NpcPreview {
 		for (DynamicNpcTrade trade : npc.trades()) card.add(" " + trade.describe().replace(" -> ", " FOR "));
 		card.add("GIFTS:" + (npc.gifts().isEmpty() ? " NONE" : ""));
 		for (DynamicNpcGift gift : npc.gifts()) card.add(" " + gift.describe());
+		if (!quests.isEmpty()) {
+			card.add("QUESTS IT GIVES:");
+			for (NpcBrain.Quest quest : quests) card.add(" " + quest.id() + ": " + quest.title());
+		}
 		int textWidth = WIDTH - 340;
 		List<String> cardRows = wrap(card, textWidth);
 
