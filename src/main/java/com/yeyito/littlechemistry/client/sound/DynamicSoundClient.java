@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.Sound;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -22,11 +23,13 @@ import net.minecraft.util.valueproviders.ConstantFloat;
 import net.minecraft.world.entity.Entity;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -42,6 +45,7 @@ public final class DynamicSoundClient {
 	private static final double PREWARM_SECONDS = 12.0;
 	private static final Map<Identifier, Cached> EVENTS = new ConcurrentHashMap<>();
 	private static final Map<String, Integer> PLAY_LOGS = new ConcurrentHashMap<>();
+	private static final Set<SoundInstance> LOGGED = Collections.newSetFromMap(new WeakHashMap<>());
 	private static volatile Map<String, DynamicSound> byHash = Map.of();
 	private static volatile List<DynamicContentDefinition> seenCatalog = List.of();
 	private static boolean listening;
@@ -59,8 +63,12 @@ public final class DynamicSoundClient {
 			refreshCatalog();
 			if (!listening) {
 				listening = true;
-				client.getSoundManager().addListener((instance, events, range) -> logPlay(instance.getIdentifier(),
-						instance.getX(), instance.getY(), instance.getZ()));
+				client.getSoundManager().addListener((instance, events, range) -> {
+					// Vanilla re-notifies listeners every 10 ticks while a loop plays: log each instance once.
+					if (DynamicSoundEvents.isDynamic(instance.getIdentifier()) && LOGGED.add(instance)) {
+						logPlay(instance.getIdentifier(), instance.getX(), instance.getY(), instance.getZ());
+					}
+				});
 			}
 			DynamicSoundLoopsClient.tick(client);
 		});
