@@ -820,6 +820,12 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		return storage == null ? MAX_SLOTS : storage.storage().slots();
 	}
 
+	/** Whether this cell itself holds items, without consulting a multi-cell root (safe during chunk saves). */
+	boolean hasOwnItems() {
+		for (ItemStack stack : workstationItems) if (!stack.isEmpty()) return true;
+		return false;
+	}
+
 	@Override
 	public boolean isEmpty() {
 		DynamicBlockEntity root = inventoryRoot();
@@ -1161,7 +1167,9 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 			output.store("assembly_y", Codec.INT, assemblyOffset.getY());
 			output.store("assembly_z", Codec.INT, assemblyOffset.getZ());
 		}
-		if (!isEmpty()) ContainerHelper.saveAllItems(output, workstationItems);
+		// Only this cell's own items: isEmpty() asks a multi-cell block's root, and looking it up while the chunk is being
+		// saved can load the root's chunk in the middle of the save, which corrupts the server's save queue (Dec 2026).
+		if (hasOwnItems()) ContainerHelper.saveAllItems(output, workstationItems);
 		if (!persistentState.isEmpty()) output.store("workstation_state", LONG_STATE_CODEC, Map.copyOf(persistentState));
 		if (!uiState.isEmpty()) output.store("workstation_ui", UI_STATE_CODEC, Map.copyOf(uiState));
 		if (!generatedState.isEmpty()) output.store("generated_state", GENERATED_STATE_CODEC, Map.copyOf(generatedState));

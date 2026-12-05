@@ -10,6 +10,8 @@
     "AnvilMenuMixin",
     "BlockBehaviourMixin",
     "BlockEntityTickGuardMixin",
+    "ChunkMapUnsavedGuardMixin",
+    "LevelChunkThreadGuardMixin",
     "BrewingStandBlockEntityMixin",
     "BrewingStandMenuMixin",
     "CartographyTableMenuMixin",
