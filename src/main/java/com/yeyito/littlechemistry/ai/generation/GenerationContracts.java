@@ -96,7 +96,7 @@ final class GenerationContracts {
 			`charged` (crossbow: 1 arrow, 2 firework), `day_time` (0..1, 0 = noon), `in_hand`, `first_person`, and
 			`state.<name>` for each `rig.state(name)`. Behavior sets a state on the server with
 			`DynamicHeldState.set(stack, name, value)` / `setBoolean`; it is a stack component, so it saves, syncs to every
-			client, and changing it does not re-play the equip bob or reset block breaking. Up to 8 states.
+			client, and changing it does not re-play the equip bob or reset block breaking. Up to 16 states.
 
 			Views (`DynamicHeldView`): `FIRST_PERSON`, `THIRD_PERSON`, `GROUND`, `ITEM_FRAME`, `HEAD`, `GUI`, `SHELF`. Each
 			defaults to the vanilla transform for the item's held type (generated, handheld tool, rod, bow, crossbow, mace,
@@ -165,6 +165,17 @@ final class GenerationContracts {
 			One behavior instance serves every entity: keep per-entity state in `DynamicEntityState`, and declare only static
 			final primitive/String constants as fields.
 
+			Mobs start with default goals (float, melee, wander, look at players, look around; targets: retaliate, hunt
+			players for hostiles). `EntityGoalsBehavior.entityGoals(DynamicEntityGoals goals)` reshapes them on every spawn
+			and load: `goals.remove(Default.WANDER, ...)` or `removeDefaults()`, then `add`/`addTarget(priority, goal)` any
+			vanilla goal (`TemptGoal`, `PanicGoal`, `AvoidEntityGoal`, `FollowMobGoal`, `NearestAttackableTargetGoal<>(
+			goals.entity(), Monster.class, true)`) or your own `Goal` subclass (per entity, so it may hold fields): guards,
+			pets that follow an owner kept in state, ranged attackers, machines that stand still. Drops are
+			`new DynamicEntityDrop(Identifier.parse(id), min, max, chance)`, where `id` may be `little_chemistry:<name>` of
+			generated content or the entity's own id. `entity.toItem()` is its spawner item carrying its state, and
+			`entity.packUp()` drops that and removes it (no death): placing the item restores the state before
+			`entitySpawned`.
+
 			Build the model as a vanilla-style rig: `GeneratedContentApi.rig()` returns a `DynamicRigBuilder` shaped like
 			`PartDefinition`/`CubeListBuilder`, and `GeneratedContentApi.rigModel(rig.build(), skin)` puts it on one skin
 			(any size up to the texture limit; that size is the UV space). Units are vanilla entity-model pixels: 16 = 1 block,
@@ -172,15 +183,16 @@ final class GenerationContracts {
 			hitbox is just the physical box. `bone(id, parent)` (null parent = root) takes `pivot` and a degree `rotation`;
 			`texOffs(u,v).addBox(x,y,z,w,h,d)` unwraps vanilla box UV (`2*(d+w)` by `d+h` pixels, nets must not overlap),
 			`mirror()`/`inflate(f)` act as in vanilla, and `face(DynamicRigFace.FRONT,u0,v0,u1,v1)` overrides one face of the
-			next box. Caps: 64 bones, 256 cubes, 128 channels, 8 states.
+			next box. Caps: 64 bones, 256 cubes, 128 channels, 16 states.
 
 			Animate with `rotate`/`move`/`scale(bone, x, y, z)`: each axis is an expression or null. Rotation adds degrees,
 			move adds pixels to the pivot, scale multiplies (0 hides the bone and its children). Expressions use numbers,
 			`+ - * / %`, comparisons, `&& || !`, `c ? a : b`, and `sin cos` (degrees) `abs min max clamp lerp sqrt floor ceil
 			round sign step smoothstep pulse(period,duty,x)`. Sources: `time` (s), `walk`, `walk_amount`, `idle`, `speed`,
 			`vertical_speed` (blocks/s), `on_ground`, `in_water`, `ridden`, `attack`, `hurt`, `dying`, `head_yaw`,
-			`head_pitch`, and `state.<name>` for each `rig.state(name)`; behavior sets it with `state.setBoolean/setDouble`
-			on the entity state and it syncs to clients.
+			`head_pitch`, `aggressive` (1 while fighting), `day_time` (0..1, 0 at noon, 0.5 at midnight), and
+			`state.<name>` for each `rig.state(name)`; behavior sets it with `state.setBoolean/setDouble` on the entity state
+			and it syncs to clients.
 
 			```java
 			var rig = GeneratedContentApi.rig();
@@ -204,11 +216,13 @@ final class GenerationContracts {
 			hurtSound, breakSound, handling)`, not Live hooks. Handling is data, speeds in blocks/s and turns in degrees/s:
 			`DynamicVehicleSpec.ground|boat(top, accel, turn)`, `submarine|hover(top, accel, turn, climb)`, or
 			`plane(top, accel, turn, stallSpeed)`. Chain `withSeats(new DynamicVehicleSeat(right, up, forward), ...)` (the first seat
-			pilots), `withFuel(capacity, burnPerSecond, Map.of(itemId, energyPerItem))`, `withRocket(true)` (thrust ignores thin air
+			pilots), `withFuel(capacity, burnPerSecond, Map.of(itemId, energyPerItem))` (ids may be `little_chemistry:<name>`
+			generated fuels), `withRocket(true)` (thrust ignores thin air
 			and reaches space), `withStepHeight`, `withGrip`, or `withFloats`. Mounting, sneak to dismount, smooth driving, breaking
 			into its item with fuel kept, and the speed/fuel HUD are built in. WASD, jump, and sprint (down) drive; planes take W/S as
 			throttle and steer by view. Extra behavior implements `com.yeyito.littlechemistry.behavior.VehicleBehavior`, whose server-side
-			`vehicleTick(DynamicVehicleContext v)` reads `input()` (V/B are `action1`/`action2`) and `throttle()`/`speed()`, and acts
+			`vehicleTick(DynamicVehicleContext v)` runs every tick, piloted or parked (`pilot()` is null then), reads
+			`input()` (V/B are `action1`/`action2`) and `throttle()`/`speed()`, and acts
 			through `useEnergy(n)`, `setPower(0..8)`, `push(vec)`, `hud(text)`, and `state()`, whose values drive the rig's
 			`state.<name>` animations (props, wheels, flaps). The model pitches and banks with the vehicle on its own.
 

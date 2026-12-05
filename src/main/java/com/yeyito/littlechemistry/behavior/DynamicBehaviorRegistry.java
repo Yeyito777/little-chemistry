@@ -427,6 +427,26 @@ public final class DynamicBehaviorRegistry {
 				});
 	}
 
+	/** The loaded behavior singleton for a definition, or null when it has none or it was disabled. */
+	public static @Nullable DynamicBehavior behavior(String name) {
+		Loaded loaded = loaded(name);
+		return loaded == null ? null : loaded.behavior;
+	}
+
+	public static void entityGoals(DynamicContentDefinition definition, DynamicEntityGoals goals) {
+		invoke(definition, null, EntityGoalsBehavior.class, null, null, behavior -> {
+			behavior.entityGoals(goals);
+			return null;
+		});
+	}
+
+	/** A generated AI goal threw: disable the behavior that made it, as for a throwing callback. */
+	static void goalFailed(@Nullable DynamicContentDefinition definition, DynamicBehavior owner, Throwable error) {
+		if (definition == null) return;
+		Loaded loaded = loaded(definition.name());
+		if (loaded != null && loaded.behavior == owner) disableAfterFailure(definition, loaded, null, error);
+	}
+
 	public static void vehicleTick(DynamicContentDefinition definition, DynamicVehicleContext context) {
 		invoke(definition, context.pilot(), VehicleBehavior.class, null, null, behavior -> {
 			behavior.vehicleTick(context);

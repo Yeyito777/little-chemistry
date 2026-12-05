@@ -35,6 +35,7 @@ public enum DynamicBehaviorCapability {
 	ENTITY_HURT("entityHurt", EntityHurtBehavior.class),
 	ENTITY_ATTACK("entityAttack", EntityAttackBehavior.class),
 	ENTITY_DEATH("entityDeath", EntityDeathBehavior.class),
+	ENTITY_GOALS("entityGoals", EntityGoalsBehavior.class),
 	VEHICLE_TICK("vehicleTick", VehicleBehavior.class),
 	FLUID_ENTITY_INSIDE("fluidEntityInside", FluidEntityInsideBehavior.class),
 	FLUID_CONTACT("fluidContact", FluidContactBehavior.class),
