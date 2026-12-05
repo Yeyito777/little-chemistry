@@ -171,7 +171,7 @@ final class GeneralistGenerationToolsTest {
 			try (GenerationWorkspace workspace = GenerationWorkspace.open(world,
 					GenerationRequest.recipe(new JsonObject(), null, null))) {
 				assertTrue(Files.readString(workspace.root().resolve("reference/API.md"))
-						.contains("Choose the result before studying implementation details"));
+						.contains("Choose the result first: write `.littlechemistry/result.json`"));
 				for (GenerationContracts.Contract contract : GenerationContracts.documents()) {
 					Path materialized = workspace.root().resolve(contract.path());
 					assertTrue(Files.isRegularFile(materialized), contract.path());
