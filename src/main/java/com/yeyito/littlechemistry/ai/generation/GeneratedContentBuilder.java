@@ -40,8 +40,14 @@ public final class GeneratedContentBuilder {
 	private DynamicArmorGeometry armorGeometry;
 	private DynamicHeldModel heldModel;
 	private DynamicFluidSpec fluid;
+	private com.yeyito.littlechemistry.content.DynamicEnchantmentSpec enchantment;
+	private List<com.yeyito.littlechemistry.sound.DynamicSound> sounds = List.of();
+	private com.yeyito.littlechemistry.content.DynamicAlchemy alchemy = com.yeyito.littlechemistry.content.DynamicAlchemy.NONE;
+	private com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities;
 	private net.minecraft.core.component.DataComponentPatch.Builder components;
 	private DynamicRenderFx renderFx = DynamicRenderFx.NONE;
+	private com.yeyito.littlechemistry.content.DynamicPlayerForm playerForm;
+	private com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen;
 
 	private GeneratedContentBuilder() {
 	}
@@ -73,6 +79,35 @@ public final class GeneratedContentBuilder {
 	public GeneratedContentBuilder heldModel(DynamicHeldModel value) { heldModel = value; return this; }
 	/** Makes this item a bucket of a real placeable fluid (see the fluid contract). */
 	public GeneratedContentBuilder fluid(DynamicFluidSpec value) { fluid = value; return this; }
+	/** AI-authored sounds (see the sounds contract), usually {@code DynamicSound.fromJson("sounds/<id>/x.json")}. */
+	public GeneratedContentBuilder sounds(com.yeyito.littlechemistry.sound.DynamicSound... value) {
+		sounds = List.of(value);
+		return this;
+	}
+	public GeneratedContentBuilder sounds(List<com.yeyito.littlechemistry.sound.DynamicSound> value) {
+		sounds = List.copyOf(value);
+		return this;
+	}
+	/** Invents a status effect this content owns (see the effects contract); call once per effect. */
+	public GeneratedContentBuilder effect(com.yeyito.littlechemistry.content.DynamicEffectSpec value) {
+		alchemy = alchemy.withEffect(value);
+		return this;
+	}
+	/** Invents a brewable potion type this content owns (see the effects contract); call once per potion. */
+	public GeneratedContentBuilder potion(com.yeyito.littlechemistry.content.DynamicPotionSpec value) {
+		alchemy = alchemy.withPotion(value);
+		return this;
+	}
+	/** Abilities on keys or use, per-player meters, and built-in HUD pieces (see the abilities contract). */
+	public GeneratedContentBuilder abilities(com.yeyito.littlechemistry.ability.DynamicAbilitySpec value) {
+		abilities = value;
+		return this;
+	}
+	/** Makes this item the tome of a real enchantment (see the enchantment contract). */
+	public GeneratedContentBuilder enchantment(com.yeyito.littlechemistry.content.DynamicEnchantmentSpec value) {
+		enchantment = value;
+		return this;
+	}
 
 	/**
 	 * Puts a native Minecraft data component on every stack of this content (see the item contract): e.g.
@@ -93,6 +128,15 @@ public final class GeneratedContentBuilder {
 		return this;
 	}
 
+	/** Changes how the player looks and moves while held, used, worn, or granted (see the players contract). */
+	public GeneratedContentBuilder playerForm(com.yeyito.littlechemistry.content.DynamicPlayerForm value) {
+		playerForm = value;
+		return this;
+	}
+
+	/** Makes it occur in the world on its own: ores, patches, growth, structures, spawns (see the worldgen contract). */
+	public GeneratedContentBuilder worldgen(com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec value) { worldgen = value; return this; }
+
 	/** Glow layers, texture animations, and beam/arc/rope/trail styles (see the renderfx contract). */
 	public GeneratedContentBuilder renderFx(DynamicRenderFx value) { renderFx = value; return this; }
 
@@ -103,6 +147,7 @@ public final class GeneratedContentBuilder {
 				components == null ? com.yeyito.littlechemistry.content.DynamicItemComponents.NONE
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
 								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
-				renderFx);
+				alchemy, sounds, playerForm,
+				abilities, enchantment, worldgen, renderFx);
 	}
 }

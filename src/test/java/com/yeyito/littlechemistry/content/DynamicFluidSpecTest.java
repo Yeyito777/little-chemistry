@@ -19,14 +19,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class DynamicFluidSpecTest {
+public class DynamicFluidSpecTest {
 	@BeforeAll
 	static void bootstrap() {
 		SharedConstants.tryDetectVersion();
 		Bootstrap.bootStrap();
 	}
 
-	static DynamicTextureSpec frame(int size, String a, String b) {
+	public static DynamicTextureSpec frame(int size, String a, String b) {
 		List<String> rows = new ArrayList<>();
 		for (int y = 0; y < size; y++) {
 			StringBuilder row = new StringBuilder();

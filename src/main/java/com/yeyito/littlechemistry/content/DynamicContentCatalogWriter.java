@@ -71,6 +71,15 @@ final class DynamicContentCatalogWriter implements AutoCloseable {
 		}
 	}
 
+	/** Records that the catalog file already holds {@code revision} (loaded unchanged), so nothing needs writing. */
+	void alreadyOnDisk(long revision) {
+		synchronized (lock) {
+			submitted = Math.max(submitted, revision);
+			durable = Math.max(durable, revision);
+			lock.notifyAll();
+		}
+	}
+
 	/** The newest revision known to be on disk, or {@link Long#MIN_VALUE} before the first write. */
 	long durableRevision() {
 		synchronized (lock) {

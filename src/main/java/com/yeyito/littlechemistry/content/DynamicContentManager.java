@@ -86,10 +86,16 @@ public final class DynamicContentManager {
 				.resolve("dynamic-content.json");
 		DynamicContentJournal journal = new DynamicContentJournal(dataFile.resolveSibling("dynamic-content.journal"));
 		try {
+			long startNanos = System.nanoTime();
+			long decodedNanos = startNanos;
 			DynamicContentManager manager;
 			Map<String, Set<String>> recoveryDefinitionDigests;
+			// The file already says exactly what would be written: same format, no journal commits on top of it.
+			boolean unchangedOnDisk = false;
+			String rewriteReason = "new catalog";
 			if (Files.isRegularFile(dataFile)) {
 				DynamicContentJson.Decoded decoded = loadCompatibleCatalog(dataFile);
+				decodedNanos = System.nanoTime();
 				if (decoded.format() < DynamicContentJson.CURRENT_FORMAT) {
 					backupLegacyCatalog(dataFile, decoded.format());
 				}
@@ -97,6 +103,15 @@ public final class DynamicContentManager {
 				manager = new DynamicContentManager(server, dataFile, journal, decoded.serverId(), replayed.revision(),
 						replayed.definitions());
 				recoveryDefinitionDigests = decoded.recoveryDefinitionDigests();
+				unchangedOnDisk = decoded.format() == DynamicContentJson.CURRENT_FORMAT
+						&& replayed.revision() == decoded.revision() && recoveryDefinitionDigests.isEmpty();
+				rewriteReason = decoded.format() != DynamicContentJson.CURRENT_FORMAT
+						? "format " + decoded.format() + " upgraded"
+						: replayed.revision() != decoded.revision()
+								? "journal revisions " + decoded.revision() + ".." + replayed.revision() + " folded in"
+								: recoveryDefinitionDigests.size() + " definitions re-encode differently, e.g. "
+										+ recoveryDefinitionDigests.keySet().stream().sorted().limit(3).toList();
+				// (A restored migration backup is always an older format, so it is never "unchanged".)
 			} else {
 				if (!journal.entries().isEmpty()) {
 					Path setAside = journal.quarantine(journal.entries());
@@ -116,8 +131,19 @@ public final class DynamicContentManager {
 				}
 				LittleChemistry.LOGGER.warn("Could not initialize this world's generation source workspace", sourceFailure);
 			}
-			manager.saveNow(); // Also upgrades legacy slot-based catalogs to the virtual format, and retires the journal.
+			long assetsNanos = System.nanoTime();
+			if (unchangedOnDisk) {
+				// Rewriting an identical 20+ MB catalog cost seconds of every start on the server thread.
+				manager.writer.alreadyOnDisk(manager.revision);
+				journal.deleteThrough(manager.revision);
+			} else {
+				manager.saveNow(); // Also upgrades legacy slot-based catalogs to the virtual format, and retires the journal.
+			}
 			journal.tidy();
+			LOGGER.info("Catalog load: decode {} ms, assets and source {} ms, save {} ({} ms)",
+					(decodedNanos - startNanos) / 1_000_000, (assetsNanos - decodedNanos) / 1_000_000,
+					unchangedOnDisk ? "skipped, unchanged" : "written: " + rewriteReason,
+					(System.nanoTime() - assetsNanos) / 1_000_000);
 			active = manager;
 			DynamicContentCatalog.replace(manager.definitions);
 			DynamicBehaviorRegistry.replace(manager.definitions);
@@ -358,6 +384,16 @@ public final class DynamicContentManager {
 			if (!actualHash.equals(skin.hash())) throw new IOException("Generated held model skin hash mismatch");
 			textureAssets.put(actualHash, bytes);
 		}
+		if (generated.playerForm() != null) {
+			for (DynamicBlockTexture formTexture : generated.playerForm().textures()) {
+				byte[] bytes = formTexture.texture().renderPng();
+				String actualHash = DynamicTextureAsset.sha256(bytes);
+				if (!actualHash.equals(formTexture.hash())) {
+					throw new IOException("Generated player form texture hash mismatch for " + formTexture.id());
+				}
+				textureAssets.put(actualHash, bytes);
+			}
+		}
 		for (DynamicItemTexture state : generated.itemVisuals().states()) {
 			byte[] bytes = state.texture().renderPng();
 			String actualHash = DynamicTextureAsset.sha256(bytes);
@@ -403,10 +439,23 @@ public final class DynamicContentManager {
 					generated.armorGeometry(),
 					assignFluidSlot(generated.fluid()),
 					generated.components(),
+					assignAlchemySlots(generated.alchemy()),
+					generated.sounds(),
+					generated.playerForm(),
+					generated.abilities(),
+					com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.assign(definitions,
+							dataFile.resolveSibling(com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.FILE),
+							generated.enchantment()),
+					com.yeyito.littlechemistry.worldgen.NaturalSlots.assign(generated.worldgen(), type, generated.block(),
+							generated.workstation() != null || generated.storage() != null, definitions,
+							dataFile.resolveSibling("natural-slots.txt")),
 					generated.renderFx()
 				);
 		if (definition.fluid() == null && generated.fluid() != null) {
 			throw new IllegalStateException("Generated fluid was not carried into its definition");
+		}
+		if (definition.enchantment() == null && generated.enchantment() != null) {
+			throw new IllegalStateException("Generated enchantment was not carried into its definition");
 		}
 		GenerationWorkspace.bindPending(generated, definition);
 		DynamicContentDefinition committed = commit(
@@ -434,6 +483,33 @@ public final class DynamicContentManager {
 		}
 		if (released.remove(Integer.valueOf(slot))) DynamicFluidSlots.writeReleased(fluidSlotsFile(), released);
 		return fluid.withSlot(slot);
+	}
+
+	/** Binds new effects and potions to free carriers, never-used carriers first. */
+	private DynamicAlchemy assignAlchemySlots(DynamicAlchemy alchemy) throws IOException {
+		if (alchemy == null || alchemy.isEmpty()) return null;
+		List<Integer> effectSlots = takeAlchemySlots(DynamicAlchemySlots.Pool.EFFECT, alchemy.effects().size());
+		List<Integer> potionSlots = takeAlchemySlots(DynamicAlchemySlots.Pool.POTION, alchemy.potions().size());
+		return alchemy.withSlots(effectSlots, potionSlots);
+	}
+
+	private List<Integer> takeAlchemySlots(DynamicAlchemySlots.Pool pool, int count) throws IOException {
+		if (count == 0) return List.of();
+		Path file = dataFile.resolveSibling(pool.file());
+		List<Integer> released = DynamicAlchemySlots.readReleased(file, pool);
+		List<Integer> slots = DynamicAlchemySlots.choose(definitions, pool, released, count);
+		if (slots == null) {
+			throw new IllegalArgumentException("This world has no " + count + " free generated "
+					+ pool.name().toLowerCase(java.util.Locale.ROOT) + " carriers (of " + pool.size()
+					+ "); delete some before inventing more");
+		}
+		if (released.removeAll(slots)) DynamicAlchemySlots.writeReleased(file, released);
+		return slots;
+	}
+
+	/** Free effect or potion carriers left in this world. */
+	public int freeAlchemySlots(DynamicAlchemySlots.Pool pool) {
+		return DynamicAlchemySlots.free(definitions, pool);
 	}
 
 	/** Free fluid carriers left in this world. */
@@ -505,6 +581,10 @@ public final class DynamicContentManager {
 		return definitions.stream().anyMatch(definition -> definition.name().equals(name));
 	}
 
+	public MinecraftServer server() {
+		return server;
+	}
+
 	public List<DynamicContentDefinition> definitions() {
 		return List.copyOf(definitions);
 	}
@@ -543,10 +623,25 @@ public final class DynamicContentManager {
 		long started = System.nanoTime();
 		Set<String> removed = new HashSet<>();
 		List<Integer> freedFluidSlots = new ArrayList<>();
+		boolean freedAlchemy = false;
+		List<Integer> freedEnchantmentSlots = new ArrayList<>();
 		for (DynamicContentDefinition definition : definitions) {
 			if (names.contains(definition.name())) {
 				removed.add(definition.name());
 				if (definition.fluid() != null) freedFluidSlots.add(definition.fluid().slot());
+				if (definition.alchemy() != null) {
+					freedAlchemy = true;
+					for (DynamicAlchemySlots.Pool pool : DynamicAlchemySlots.Pool.values()) {
+						Path file = dataFile.resolveSibling(pool.file());
+						try {
+							DynamicAlchemySlots.writeReleased(file, DynamicAlchemySlots.release(
+									DynamicAlchemySlots.readReleased(file, pool), DynamicAlchemySlots.slots(definition, pool)));
+						} catch (IOException error) {
+							LittleChemistry.LOGGER.warn("Could not record freed {} carriers", pool, error);
+						}
+					}
+				}
+				if (definition.enchantment() != null) freedEnchantmentSlots.add(definition.enchantment().slot());
 			}
 		}
 		if (!freedFluidSlots.isEmpty()) {
@@ -557,6 +652,7 @@ public final class DynamicContentManager {
 				LittleChemistry.LOGGER.warn("Could not record freed fluid carriers", error);
 			}
 		}
+		com.yeyito.littlechemistry.worldgen.NaturalSlots.release(dataFile.resolveSibling("natural-slots.txt"), definitions, removed);
 		DynamicContentSync.Delta delta = sync.prepare(revision + 1, List.of(), removed);
 		persist(delta, updatedDefinitions);
 		DynamicContentCatalog.replace(definitions);
@@ -565,6 +661,13 @@ public final class DynamicContentManager {
 		if (craftingManager != null) craftingManager.removeRecipesFor(names);
 		purgeLoadedReferences(names);
 		if (!freedFluidSlots.isEmpty()) com.yeyito.littlechemistry.fluid.DynamicFluids.removeLoaded(server, freedFluidSlots);
+		if (freedAlchemy) com.yeyito.littlechemistry.effect.DynamicEffects.purgeUnbound(server);
+		if (!freedEnchantmentSlots.isEmpty()) {
+			com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.released(
+					dataFile.resolveSibling(com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.FILE),
+					freedEnchantmentSlots);
+			com.yeyito.littlechemistry.enchantment.DynamicEnchantments.stripLoaded(server, freedEnchantmentSlots);
+		}
 		removeUnusedAssets();
 		sync.published(delta, definitions);
 		logCommit("Deleted " + removed, started);
@@ -718,6 +821,13 @@ public final class DynamicContentManager {
 			DynamicBlockTexture skin = definition.itemVisuals().heldModel().skin();
 			if (!skin.hash().equals(definition.textureHash())) {
 				ensureAsset(skin.hash(), skin.texture().renderPng(), definition.name() + " held model skin");
+			}
+		}
+		if (definition.playerForm() != null) {
+			for (DynamicBlockTexture texture : definition.playerForm().textures()) {
+				if (texture.hash().equals(definition.textureHash())) continue;
+				ensureAsset(texture.hash(), texture.texture().renderPng(),
+						definition.name() + " player form texture " + texture.id());
 			}
 		}
 		for (DynamicItemTexture state : definition.itemVisuals().states()) {

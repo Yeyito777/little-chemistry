@@ -20,7 +20,17 @@ public final class DynamicBlockRenderState extends BlockEntityRenderState {
 	boolean fenceEast;
 	boolean fenceSouth;
 	boolean fenceWest;
+	DynamicBlockMeshes.Mesh mesh;
+	/** Model-space sides hidden behind solid neighbours, a bit per face ordinal. */
+	int hiddenSides;
 	final int[] faceLightCoords = new int[Direction.values().length];
+	/** Set when this cell draws its block's (or assembly's) moving parts this frame. */
+	DynamicBlockRigs.Model rig;
+	float[] rigPose;
+	/** This cell's north-authored offset from the assembly root that anchors the rig. */
+	int rigOffsetX;
+	int rigOffsetY;
+	int rigOffsetZ;
 	/** Glow intensity by texture hash this frame (render effects), or null. */
 	java.util.Map<String, Float> glows;
 	com.yeyito.littlechemistry.content.DynamicContentDefinition definition;

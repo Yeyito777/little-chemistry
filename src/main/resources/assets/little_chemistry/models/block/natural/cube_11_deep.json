@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "little_chemistry:natural/cube_11_deep"
+  }
+}

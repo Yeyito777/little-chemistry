@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "little_chemistry:natural/plant_24_6"
+  }
+}

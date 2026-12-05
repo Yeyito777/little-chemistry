@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "little_chemistry:natural/cube_39_top",
+    "side": "little_chemistry:natural/cube_39_side",
+    "bottom": "little_chemistry:natural/cube_39_bottom",
+    "particle": "little_chemistry:natural/cube_39_side"
+  }
+}
