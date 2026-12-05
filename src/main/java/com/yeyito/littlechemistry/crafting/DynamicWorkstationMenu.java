@@ -81,7 +81,7 @@ public final class DynamicWorkstationMenu extends AbstractContainerMenu implemen
 				@Override public int get() {
 					return DynamicWorkstationMenu.this.serverWorkstation == null
 							? clientUiState[channelIndex]
-							: DynamicWorkstationMenu.this.serverWorkstation.uiState(channel.id());
+							: DynamicWorkstationMenu.this.serverWorkstation.uiStateOr(channel.id(), clientUiState[channelIndex]);
 				}
 				@Override public void set(int value) { clientUiState[channelIndex] = value; }
 			});
@@ -113,7 +113,7 @@ public final class DynamicWorkstationMenu extends AbstractContainerMenu implemen
 	public int uiState(String channelId) {
 		for (int index = 0; index < specification.ui().stateChannels().size(); index++) {
 			if (specification.ui().stateChannels().get(index).id().equals(channelId)) {
-				return serverWorkstation == null ? clientUiState[index] : serverWorkstation.uiState(channelId);
+				return serverWorkstation == null ? clientUiState[index] : serverWorkstation.uiStateOr(channelId, 0);
 			}
 		}
 		return 0;
@@ -211,7 +211,13 @@ public final class DynamicWorkstationMenu extends AbstractContainerMenu implemen
 
 	@Override
 	public boolean stillValid(Player player) {
-		return serverWorkstation == null || serverWorkstation.isValidWorkstation(player);
+		// A workstation re-invented with a different layout closes its open screens; reopening shows the new one.
+		return serverWorkstation == null || serverWorkstation.isValidWorkstation(player)
+				&& sameLayout(serverWorkstation.currentWorkstationSpec());
+	}
+
+	private boolean sameLayout(DynamicWorkstationSpec current) {
+		return current == specification || current != null && current.equals(specification);
 	}
 
 	@Override

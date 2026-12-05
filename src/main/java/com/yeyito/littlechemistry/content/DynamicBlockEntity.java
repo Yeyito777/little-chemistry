@@ -506,6 +506,23 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		}
 	}
 
+	/**
+	 * The value an open menu shows for a channel. A workstation re-invented while its screen is open can drop channels
+	 * the menu still polls every tick; those read as {@code fallback} instead of throwing out of the server tick.
+	 */
+	public int uiStateOr(String channelId, int fallback) {
+		DynamicContentDefinition definition = workstationDefinition();
+		DynamicWorkstationStateChannel channel = definition == null ? null
+				: definition.workstation().ui().stateChannel(channelId);
+		return channel == null ? fallback : uiState.getOrDefault(channelId, channel.initialValue());
+	}
+
+	/** The workstation layout currently defined for this block, or null when it is no longer a workstation. */
+	public com.yeyito.littlechemistry.content.DynamicWorkstationSpec currentWorkstationSpec() {
+		DynamicContentDefinition definition = workstationDefinition();
+		return definition == null ? null : definition.workstation();
+	}
+
 	@Override
 	public int uiState(String channelId) {
 		DynamicContentDefinition definition = workstationDefinition();
