@@ -160,6 +160,7 @@ final class GenerationContracts {
 				An assembly requires `shape` CUSTOM and `directional` true.
 				Custom models take up to 256 elements and 64 textures. `GeneratedContentApi.rotate(element, ox, oy, oz, x, y, z)`
 				rotates an element by any degrees about an origin like a vanilla element (collision keeps the unrotated box).
+				Parts that move (spin, open, sway, bob, slide): `reference/contracts/block-rig.md`.
 
 			Redstone, light, and physical traits are native; do not hook the carrier block for them. `redstonePower` (weak, every
 			side, like a redstone block), `comparatorPower`, and `lightLevel` are placement defaults. At runtime
@@ -172,6 +173,47 @@ final class GenerationContracts {
 			scaffold for bodies inside it, so give it a non-full collision. Blocks with a non-full collision placed in water stay
 			waterlogged like stairs or chests. `BlockTickBehavior.blockTick` runs every server tick
 			per placed block, like a hopper or furnace (return early when idle); scheduled and random ticks remain for slower work.
+			""");
+
+	private static final Contract BLOCK_RIG = new Contract("reference/contracts/block-rig.md", """
+			# Optional block-rig contract (moving parts)
+
+			A placed block (also storage, workstation, and assembly blocks) may add a rig whose bones animate: a spinning
+			wheel, gear, fan, or clock hand, a lid or door that opens, a piston, swaying leaves, a bobbing crystal. Keep
+			whatever does not move as ordinary elements (they also give collision); put only moving parts in the rig.
+
+			```java
+			var rig = GeneratedContentApi.rig();
+			rig.bone("wheel", null).pivot(0, 8, 0).texOffs(0, 0).addBox(-7, -7, -1, 14, 14, 2);
+			rig.bone("lid", null).pivot(0, 4, 7).texOffs(0, 16).addBox(-7, -2, -14, 14, 2, 14);
+			rig.rotate("wheel", null, null, "time * 90 + spin.flow * 360").state("flow");
+			rig.rotate("lid", "state.open * -80", null, null).state("open");
+			model = model.withRig(GeneratedContentApi.blockRig(rig.build(), DynamicTextureSpec.fromPng("textures/<id>/rig.png"))
+			        .withEase("open", 0.4F).withEase("flow", 1.5F).withGlowingBones("wheel"));
+			```
+
+			Rig space is the entity rig's, standing in the cell and facing the block's front (north as authored): x -8..8
+			with +x to the west, y 0..16 measured downward from the cell's top (16 is the floor), z -8..8 with -z the front.
+			A rig point (x, y, z) is element point (8 - x, 16 - y, 8 + z); a pivot at (0, 8, 0) is the cell's centre. Bones,
+			pivots, degree rotations, box UV, `face`, `mirror`, `inflate`, and the expression language are
+			`DynamicRigBuilder`'s; the skin is one model texture (id `rig`, up to 128x128, sharing the model's pixel
+			budget; a `rig_<visual>` texture of the same size swaps in with the `visual` state). Assemblies anchor the rig
+			at the root cell and draw it once; the block's item shows the static model and the rig together (scaled into
+			one block when larger), animating by `time` in hand and resting in the inventory.
+
+			Sources: `time` (s), `day_time` (0..1, 0 = noon), `powered` (0/1), `signal` (0..15) at the root cell,
+			`player_distance` (blocks to the nearest player, 64 when none), `seed` (fixed 0..1 per position, to
+			desynchronize neighbours), `opened` (1 while the block's `visual` is `open`, e.g. a storage block being viewed),
+			`state.<name>` for each `rig.state(name)`: the block's persistent state of that name as a number (true = 1), set
+			by behavior with `DynamicBlockState.at(level, pos).setDouble/setBoolean(name, ...)` (`persistentState()` on use,
+			`context.state()` on workstations), saved and synced to every client. `withEase(name, seconds)` makes every
+			client glide to a new value (smoothstep) instead of snapping. `spin.<name>` is the running integral of
+			`state.<name>` over seconds, so `spin.speed * 360` turns one revolution per second at speed 1 and speeds up or
+			stops smoothly. Up to 8 states.
+
+			Limits: 32 bones, 128 cubes, 128 channels; the rest pose must stay over the reserved cells plus one block on each
+			side. `preview` adds the rig to `block.png` at rest, `block-moving.png` mid-animation, `block-motion.png` at four
+			times, and the item; `verify` checks every limit above.
 			""");
 
 	private static final Contract ARMOR = new Contract("reference/contracts/armor.md", """
@@ -316,6 +358,7 @@ final class GenerationContracts {
 				and the `AI Workstation` tooltip marker—use those native capabilities rather than imitating them. Comparators read its
 				fullness; `context.state()` drives redstone like any block (`reference/contracts/block.md`). A workstation whose
 				footprint or collision truly changes may also use the general `DynamicBlockAssembly`; inspect its three record sources.
+				Moving parts: `reference/contracts/block-rig.md`.
 			""");
 
 	private static final Contract PROJECTILE = new Contract("reference/contracts/projectile-weapon.md", """
@@ -351,7 +394,8 @@ final class GenerationContracts {
 				author a distinct `<baseTextureId>_open` model texture; the engine selects `open` while viewed. Do not fake opening with
 				sounds. A `UsePlacedBlockBehavior` runs before the inventory opens (waxing, dials, sneak actions); PASS opens it.
 				If opening changes physical geometry or the object spans cells, block storage may use the general
-				`DynamicBlockAssembly`; inspect its three record sources. A storage item may add a 3D model in hand:
+				`DynamicBlockAssembly`; inspect its three record sources. A lid that opens can be a rig reading `opened`:
+				`reference/contracts/block-rig.md`. A storage item may add a 3D model in hand:
 				`reference/contracts/held-model.md`.
 			""");
 
@@ -556,8 +600,8 @@ final class GenerationContracts {
 	}
 
 	static List<Contract> documents() {
-		return List.of(ITEM, HELD_MODEL, BLOCK, ARMOR, ENTITY, WORKSTATION, PROJECTILE, STORAGE, FLUID, PARTICLES, EFFECTS,
-				LIVE, REJECTION);
+		return List.of(ITEM, HELD_MODEL, BLOCK, BLOCK_RIG, ARMOR, ENTITY, WORKSTATION, PROJECTILE, STORAGE, FLUID, PARTICLES,
+				EFFECTS, LIVE, REJECTION);
 	}
 
 	static Contract contractForResult(GenerationRequest request, String encoded) {

@@ -396,6 +396,7 @@ public final class RuntimeTextureStore {
 		DynamicArmorModels.clear();
 		DynamicRigEntityModels.clear();
 		DynamicHeldModels.clear();
+		DynamicBlockRigs.clear();
 		DynamicBlockModelRenderer.clear();
 		DynamicBlockMeshes.clear();
 		DynamicTranslucency.clear();

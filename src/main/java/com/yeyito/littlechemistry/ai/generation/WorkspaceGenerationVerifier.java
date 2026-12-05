@@ -530,7 +530,7 @@ final class WorkspaceGenerationVerifier {
 			validateWorkstationDesign(generated.workstation());
 			requireVisualVariant(generated.blockModel(), "active", "Generated workstations");
 		}
-		if (generated.storage() != null && generated.block() != null) {
+		if (generated.storage() != null && generated.block() != null && !rigShowsOpening(generated.blockModel())) {
 			requireVisualVariant(generated.blockModel(), "open", "Generated storage blocks");
 		}
 		if (generated.fluid() != null) validateFluid(generated, selection, behaviorSource);
@@ -648,6 +648,18 @@ final class WorkspaceGenerationVerifier {
 			case "armor", "entity" -> { }
 			default -> throw new IllegalArgumentException("Unknown selected capability: " + selection.capability());
 		}
+	}
+
+	/** A block rig that animates by {@code opened} already shows a storage block being open. */
+	private static boolean rigShowsOpening(DynamicBlockModel model) {
+		if (model == null || model.rig() == null) return false;
+		for (var animation : model.rig().rig().animations()) {
+			for (int axis = 0; axis < 3; axis++) {
+				String expression = animation.axis(axis);
+				if (expression != null && expression.matches("(?s).*\\bopened\\b.*")) return true;
+			}
+		}
+		return false;
 	}
 
 	private static void requireVisualVariant(DynamicBlockModel model, String state, String subject) {
