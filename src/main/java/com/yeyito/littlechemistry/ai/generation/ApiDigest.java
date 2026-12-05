@@ -38,7 +38,8 @@ final class ApiDigest {
 			"DynamicEntityModel", "DynamicArmorProperties", "DynamicArmorDisplayTextureSpec", "DynamicArmorGeometry",
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
 			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe", "DynamicPlayerForm",
-			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec");
+			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec",
+			"DynamicRenderFx");
 
 	private ApiDigest() {
 	}
@@ -152,6 +153,15 @@ final class ApiDigest {
 				"com.yeyito.littlechemistry.content.DynamicPlayerShape",
 				"com.yeyito.littlechemistry.content.DynamicPlayerTrigger",
 				"com.yeyito.littlechemistry.content.DynamicPlayerForms")));
+	}
+
+	/** Render-effect records and the beam API, appended to renderfx.md. */
+	static String renderFx() {
+		return CACHE.computeIfAbsent("renderfx", ignored -> digest("Render effects signatures", List.of(
+				"com.yeyito.littlechemistry.content.DynamicRenderFx", "com.yeyito.littlechemistry.content.DynamicGlowLayer",
+				"com.yeyito.littlechemistry.content.DynamicTextureAnimation",
+				"com.yeyito.littlechemistry.content.DynamicBeamStyle", "com.yeyito.littlechemistry.renderfx.DynamicBeams",
+				"com.yeyito.littlechemistry.renderfx.BeamEndpoint")));
 	}
 
 	private static String digest(String title, List<String> roots) {

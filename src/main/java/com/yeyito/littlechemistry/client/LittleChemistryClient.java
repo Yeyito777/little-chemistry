@@ -68,6 +68,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		DynamicEffectIcons.initialize();
 		PlayerFormRendering.init();
 		DynamicEnchantmentClient.initialize();
+		RenderFxClient.initialize();
 		ClientCatalogSync.initialize();
 		ClientPlayNetworking.registerGlobalReceiver(DynamicAssetPayload.TYPE,
 					(payload, context) -> applyAsset(context.client(), payload));

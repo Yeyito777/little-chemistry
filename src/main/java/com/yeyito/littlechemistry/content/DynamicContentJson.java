@@ -102,6 +102,7 @@ public final class DynamicContentJson {
 		if (definition.worldgen() != null) {
 			entry.add("worldgen", com.yeyito.littlechemistry.worldgen.DynamicWorldgenJson.encode(definition.worldgen()));
 		}
+		if (!definition.renderFx().isEmpty()) entry.add("renderFx", DynamicRenderFxJson.encode(definition.renderFx()));
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -250,6 +251,8 @@ public final class DynamicContentJson {
 				? com.yeyito.littlechemistry.ability.AbilityJson.decode(entry.getAsJsonObject("abilities")) : null;
 		DynamicEnchantmentSpec enchantment = format >= 30 && entry.has("enchantment")
 				? DynamicEnchantmentJson.decode(entry.getAsJsonObject("enchantment")) : null;
+		DynamicRenderFx renderFx = format >= 30 && entry.has("renderFx")
+				? DynamicRenderFxJson.decode(entry.getAsJsonObject("renderFx")) : null;
 		String behaviorSource;
 		if (format >= 9) {
 			if (!entry.has("behaviorSource")) {
@@ -271,7 +274,8 @@ public final class DynamicContentJson {
 				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
-					components, alchemy, sounds, playerForm, abilities, enchantment, worldgen
+					components, alchemy, sounds, playerForm, abilities, enchantment, worldgen,
+					renderFx
 			);
 	}
 

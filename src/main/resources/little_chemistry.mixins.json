@@ -20,6 +20,8 @@
     "BlockBehaviourMixin",
     "BlockEntityTickGuardMixin",
     "BlockStateLargeCollisionMixin",
+    "ChunkMapUnsavedGuardMixin",
+    "LevelChunkThreadGuardMixin",
     "BrewingStandBlockEntityMixin",
     "BrewingStandMenuMixin",
     "CartographyTableMenuMixin",
@@ -102,7 +104,8 @@
     "DynamicSoundManagerMixin",
     "DynamicSoundBufferMixin",
     "DynamicBlockBreakSoundMixin",
-    "DynamicBlockHitSoundMixin"
+    "DynamicBlockHitSoundMixin",
+    "RenderFxAnimatedIconMixin"
   ],
   "injectors": {
     "defaultRequire": 1
