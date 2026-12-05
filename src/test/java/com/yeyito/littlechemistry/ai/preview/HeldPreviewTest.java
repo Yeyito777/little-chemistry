@@ -72,6 +72,25 @@ final class HeldPreviewTest {
 		}
 	}
 
+	/** Renders every held model in a world catalog ({@code LC_HELD_CATALOG}) into {@code LC_HELD_FIXTURE_DIR}. */
+	@Test
+	void catalogSheets() throws Exception {
+		String catalog = System.getenv("LC_HELD_CATALOG");
+		String directory = System.getenv("LC_HELD_FIXTURE_DIR");
+		if (catalog == null || catalog.isBlank() || directory == null || directory.isBlank()) return;
+		var decoded = com.yeyito.littlechemistry.content.DynamicContentJson.decode(
+				java.nio.file.Files.readAllBytes(Path.of(catalog)));
+		for (var definition : decoded.definitions()) {
+			DynamicHeldModel model = definition.itemVisuals().heldModel();
+			if (model == null) continue;
+			String name = definition.name();
+			DynamicHeldType type = definition.item().heldType();
+			HeldPreview.sheet(model, type, definition.texture(), false, 320).writePng(Path.of(directory, name + "-held.png"));
+			HeldPreview.sheet(model, type, definition.texture(), true, 320)
+					.writePng(Path.of(directory, name + "-held-using.png"));
+		}
+	}
+
 	private static DynamicTextureSpec icon() {
 		int[] pixels = new int[256];
 		for (int index = 0; index < 16; index++) pixels[(15 - index) * 16 + index] = 0xFF8A5A2A;

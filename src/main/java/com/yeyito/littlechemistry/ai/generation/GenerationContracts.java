@@ -109,7 +109,8 @@ final class GenerationContracts {
 			Limits: 32 bones, 128 cubes, 128 channels; the skin is at most 128x128 and shares the model's pixel budget; the
 			rest pose must stay within -24..40 pixels on every axis; display rotations within 360, translations within 80
 			pixels, scales in (0, 4]. `preview` draws it in first person, in the inventory, held from the front and side, on the
-			ground, and in an item frame, plus a second sheet mid-use when it animates; `verify` checks every limit above.
+			ground, and in an item frame, plus a second sheet mid-use when it animates (the model's animation only: the hand
+			keeps its rest pose there, without vanilla's bow-draw, eating, or swing motion); `verify` checks every limit above.
 			""");
 
 	private static final Contract BLOCK = new Contract("reference/contracts/block.md", """
