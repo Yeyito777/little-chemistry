@@ -47,8 +47,8 @@ public final class HookManager {
 						+ "runtime itself are not hookable; hook the Minecraft method that calls it instead");
 			}
 		}
-		byte[] bytes = classBytes(internal);
-		if (bytes == null) {
+		List<DeclaredMethod> declared = declaredMethods(internal);
+		if (declared == null) {
 			throw new IllegalArgumentException("Unknown class " + className
 					+ " (use the binary name, for example net.minecraft.world.entity.LivingEntity or "
 					+ "net.minecraft.world.entity.Entity$RemovalReason)");
@@ -56,23 +56,16 @@ public final class HookManager {
 		List<HookTarget> matches = new ArrayList<>();
 		List<String> abstractMatches = new ArrayList<>();
 		Map<String, Integer> sameNameCount = new LinkedHashMap<>();
-		new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {
-			@Override
-			public MethodVisitor visitMethod(int access, String name, String methodDescriptor, String signature,
-					String[] exceptions) {
-				if (name.equals(methodName)) {
-					sameNameCount.merge(methodDescriptor, 1, Integer::sum);
-					if (descriptor == null || descriptor.equals(methodDescriptor)) {
-						if ((access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) != 0) {
-							abstractMatches.add(methodDescriptor);
-						} else if (!name.equals("<clinit>")) {
-							matches.add(new HookTarget(internal, name, methodDescriptor));
-						}
-					}
-				}
-				return null;
+		for (DeclaredMethod method : declared) {
+			if (!method.name.equals(methodName)) continue;
+			sameNameCount.merge(method.descriptor, 1, Integer::sum);
+			if (descriptor != null && !descriptor.equals(method.descriptor)) continue;
+			if ((method.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) != 0) {
+				abstractMatches.add(method.descriptor);
+			} else if (!method.name.equals("<clinit>")) {
+				matches.add(new HookTarget(internal, method.name, method.descriptor));
 			}
-		}, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+		}
 		if (!matches.isEmpty()) return List.copyOf(matches);
 		if (!abstractMatches.isEmpty()) {
 			throw new IllegalArgumentException(className + "." + methodName + " has no body (abstract or native); hook "
@@ -82,8 +75,67 @@ public final class HookManager {
 			throw new IllegalArgumentException("No " + className + "." + methodName + " with descriptor " + descriptor
 					+ "; available: " + String.join(", ", sameNameCount.keySet()));
 		}
+		String declaring = declaringSuperclass(internal, methodName);
 		throw new IllegalArgumentException(className + " declares no method named " + methodName
-				+ " (inherited methods must be hooked on the class that declares the body)");
+				+ (declaring != null ? "; it inherits it from " + declaring.replace('/', '.') + ", so hook that class and "
+						+ "check call.self() is a " + className.strip()
+						: " (inherited methods must be hooked on the class that declares the body)"));
+	}
+
+	private record DeclaredMethod(int access, String name, String descriptor) {
+	}
+
+	/** Declared methods by internal class name; hooks of a 500-feature catalog re-read the same classes hundreds of times. */
+	private static final Map<String, List<DeclaredMethod>> DECLARED = new java.util.concurrent.ConcurrentHashMap<>();
+	private static final List<DeclaredMethod> MISSING = List.of();
+
+	private static List<DeclaredMethod> declaredMethods(String internal) {
+		List<DeclaredMethod> cached = DECLARED.get(internal);
+		if (cached != null) return cached == MISSING ? null : cached;
+		byte[] bytes = classBytes(internal);
+		if (bytes == null) {
+			DECLARED.put(internal, MISSING);
+			return null;
+		}
+		List<DeclaredMethod> methods = new ArrayList<>();
+		String[] superName = new String[1];
+		new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {
+			@Override
+			public void visit(int version, int access, String name, String signature, String superClass,
+					String[] interfaces) {
+				superName[0] = superClass;
+			}
+
+			@Override
+			public MethodVisitor visitMethod(int access, String name, String methodDescriptor, String signature,
+					String[] exceptions) {
+				methods.add(new DeclaredMethod(access, name, methodDescriptor));
+				return null;
+			}
+		}, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+		if (superName[0] != null) methods.add(new DeclaredMethod(-1, "<super>", superName[0]));
+		List<DeclaredMethod> result = List.copyOf(methods);
+		DECLARED.put(internal, result);
+		return result;
+	}
+
+	/** The nearest superclass declaring a body named {@code methodName}, for an actionable error. */
+	private static String declaringSuperclass(String internal, String methodName) {
+		String current = internal;
+		for (int depth = 0; depth < 32 && current != null; depth++) {
+			List<DeclaredMethod> methods = declaredMethods(current);
+			if (methods == null) return null;
+			String next = null;
+			for (DeclaredMethod method : methods) {
+				if (method.access == -1) next = method.descriptor;
+				else if (depth > 0 && method.name.equals(methodName)
+						&& (method.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) == 0) {
+					return current;
+				}
+			}
+			current = next;
+		}
+		return null;
 	}
 
 	static boolean classExists(String className) {
