@@ -22,7 +22,10 @@ public final class ConnectionRules {
 	private ConnectionRules() {
 	}
 
-	/** The world-direction mask of faces that connect. */
+	/** Set in {@link #compute}'s result when a face that may connect borders an unloaded chunk. */
+	static final int UNLOADED = 1 << 6;
+
+	/** The world-direction mask of faces that connect, plus {@link #UNLOADED} when a neighbour could not be read. */
 	public static int compute(Level level, BlockPos position, DynamicContentDefinition definition) {
 		DynamicBlockConnections connections = definition.connections();
 		DynamicTransportSpec spec = definition.transport();
@@ -33,6 +36,10 @@ public final class ConnectionRules {
 		for (Direction world : Direction.values()) {
 			Direction local = DynamicPortSide.toLocal(world, facing);
 			if (!connections.sides().allows(local)) continue;
+			if (!level.isLoaded(position.relative(world))) {
+				mask |= UNLOADED;
+				continue;
+			}
 			if (connects(level, position, definition, connections, spec, world)) mask |= ConnectionGeometry.bit(world);
 		}
 		return mask;

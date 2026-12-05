@@ -17,8 +17,8 @@ import net.minecraft.world.level.Level;
 
 /** Per-block server work for connections and transport, called from the generated block entity's tick. */
 public final class TransportRuntime {
-	/** Connections are recomputed on neighbour changes; this re-check catches anything else (e.g. a neighbour's new id). */
-	static final int LINK_RECHECK_TICKS = 40;
+	/** Connections are recomputed on neighbour changes; a block bordering an unloaded chunk also re-checks this often. */
+	static final int LINK_RECHECK_TICKS = 100;
 	/** Tank contents sync to clients at most this often, and only when the drawn level changes. */
 	static final int TANK_SYNC_TICKS = 4;
 	static final int TANK_SYNC_STEPS = 64;
@@ -45,8 +45,10 @@ public final class TransportRuntime {
 		}
 		if (definition.connections() != null && (state.linksDirty || time >= state.nextLinkCheck)) {
 			state.linksDirty = false;
-			state.nextLinkCheck = time + LINK_RECHECK_TICKS + Math.floorMod(position.hashCode(), 8);
-			int links = ConnectionRules.compute(level, position, definition);
+			int computed = ConnectionRules.compute(level, position, definition);
+			int links = computed & ~ConnectionRules.UNLOADED;
+			state.nextLinkCheck = (computed & ConnectionRules.UNLOADED) != 0
+					? time + LINK_RECHECK_TICKS + Math.floorMod(position.hashCode(), 16) : Long.MAX_VALUE;
 			if (links != state.links()) {
 				state.setLinks(links);
 				entity.markTransportChanged();
@@ -91,15 +93,9 @@ public final class TransportRuntime {
 	public static void blockChanged(Level level, BlockPos position) {
 		if (level instanceof ServerLevel server) {
 			TransportNetworks networks = TransportNetworks.existing(server);
+			// Only cached maps here: this runs inside chunk load and unload, where reading neighbours can wait on the
+			// very chunk being loaded. Neighbours pick up new connections from their shape update or periodic re-check.
 			if (networks != null) networks.invalidateAround(position);
-			for (Direction direction : Direction.values()) {
-				BlockPos neighbor = position.relative(direction);
-				if (server.isLoaded(neighbor) && server.getBlockEntity(neighbor) instanceof DynamicBlockEntity generated) {
-					TransportBlockState state = generated.transport();
-					state.linksDirty = true;
-					state.neighborPrints[direction.getOpposite().ordinal()] = 0;
-				}
-			}
 		}
 	}
 
