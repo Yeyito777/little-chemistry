@@ -61,7 +61,7 @@ final class ProgressionContract {
 			  `use(item, n)` (right-clicks), `place(block, n)`, `visitStructure("minecraft:village_plains")`,
 			  `visitBiome(id or #tag)`, `visitDimension("minecraft:the_nether")`, `trade(item or "any", n)`,
 			  `custom(id, n)` (only code advances it); `withLabel(text)` replaces the quest-log line.
-			- Quests (`DynamicQuest.of(id, title, description)`, 1-6 objectives): players open the Quest Log with U.
+			- Quests (`DynamicQuest.of(id, title, description)`, 1-6 objectives): players open the Quest Log with Y.
 			  `startsWhen(AUTO)` (default: as soon as its `requires(...)` are complete; chain steps), `OBTAIN` (when the
 			  player first holds this item), `CODE` (a quest giver starts it). On completion: `withReward(item, n)`,
 			  `withXp(n)`, `withAdvancement(own id)`, `consumesItems()` (takes the obtain items: a delivery), and quests

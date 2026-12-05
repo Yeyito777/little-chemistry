@@ -370,7 +370,7 @@ professions at chosen levels or to the wandering trader (priced in emeralds or a
 invented profession whose job site is a generated block (one registered profession, `little_chemistry:invented`, whose
 owner, name, and robe colors come from a synced villager attachment), extra entries in vanilla loot tables (chests, mob
 drops, fishing, archaeology, bartering) with counts, chances, weights, and conditions, advancements with a toast, frame,
-parent, and rewards, and a per-player quest log (key U) with collect, craft, kill, use, place, visit, trade, and custom
+parent, and rewards, and a per-player quest log (key Y) with collect, craft, kill, use, place, visit, trade, and custom
 objectives, rewards, and chains. Loot is added when a table rolls, advancements are swapped into the live tree and
 resent, merchants reconcile their offers when opened, and quest progress lives in a saved, synced player attachment, so
 all of it applies at once and a deleted invention's trades, loot, advancements, and quests go away with it. Behavior Java

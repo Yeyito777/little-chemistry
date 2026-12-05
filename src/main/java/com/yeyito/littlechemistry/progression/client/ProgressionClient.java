@@ -10,11 +10,11 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 
-/** Client side of progression: the synced quest log, its key (default U), and invented-profession robes. */
+/** Client side of progression: the synced quest log, its key (default Y; U is the recipe viewer), and invented-profession robes. */
 public final class ProgressionClient {
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(LittleChemistry.id("progression"));
 	public static final KeyMapping QUEST_LOG = KeyMappingHelper.registerKeyMapping(
-			new KeyMapping("key.little_chemistry.quest_log", InputConstants.KEY_U, CATEGORY));
+			new KeyMapping("key.little_chemistry.quest_log", InputConstants.KEY_Y, CATEGORY));
 
 	private ProgressionClient() {
 	}
