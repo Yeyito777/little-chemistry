@@ -628,6 +628,9 @@ public final class GenerationWorkspace implements AutoCloseable {
 		if (definition.armorDisplayTexture() != null) {
 			var sheet = definition.armorDisplayTexture();
 			ReferencePngs.write(root, "armor_layer", 64, 32, sheet.argb());
+			for (var state : sheet.states()) {
+				ReferencePngs.write(root, "armor_layer_" + state.name(), 64, 32, state.sheet().argb());
+			}
 		}
 		if (definition.blockModel() != null) {
 			definition.blockModel().textures().forEach(texture -> png(root, "block_" + texture.id(), texture.texture()));
@@ -796,6 +799,9 @@ public final class GenerationWorkspace implements AutoCloseable {
 				}
 				if (contract.path().equals(GenerationContracts.ABILITIES_CONTRACT_PATH)) {
 					content = contract.content() + "\n" + ApiDigest.abilities() + "\n";
+				}
+				if (contract.path().equals(GenerationContracts.SCREENS_CONTRACT_PATH)) {
+					content = contract.content() + "\n" + ApiDigest.screens() + "\n";
 				}
 				if (contract.path().equals(RenderFxContract.PATH)) {
 					content = contract.content() + "\n" + ApiDigest.renderFx() + "\n";

@@ -4,6 +4,8 @@ package com.yeyito.littlechemistry.content;
 public enum DynamicEntityMovement {
 	GROUND("ground"),
 	FLYING("flying"),
+	/** Swims with native water navigation (fish, squid, sea monsters); its style picks fish, swimmer, or amphibious. */
+	SWIMMING("swimming"),
 	/** Ridden, player-driven carrier with no AI; handling comes from {@link DynamicVehicleSpec}. */
 	VEHICLE("vehicle");
 

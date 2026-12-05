@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "com.yeyito.littlechemistry.client.weather.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "WeatherEnvironmentProbeMixin",
+    "WeatherEffectRendererMixin",
+    "WeatherSkyRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -17,8 +17,34 @@ public record DynamicWorkstationUi(
 		List<DynamicWorkstationLabel> labels,
 		List<DynamicWorkstationGauge> gauges,
 		List<DynamicWorkstationButton> buttons,
-		List<DynamicWorkstationStateChannel> stateChannels
+		List<DynamicWorkstationStateChannel> stateChannels,
+		List<com.yeyito.littlechemistry.screen.DynamicWidget> widgets
 ) {
+	public static final int MAX_WIDGETS = 64;
+
+	/** Compatibility constructor for workstation screens without generic widgets. */
+	public DynamicWorkstationUi(int width, int height, int playerInventoryX, int playerInventoryY,
+			int titleX, int titleY, int playerInventoryLabelX, int playerInventoryLabelY, String backgroundColor,
+			List<DynamicWorkstationLabel> labels, List<DynamicWorkstationGauge> gauges,
+			List<DynamicWorkstationButton> buttons, List<DynamicWorkstationStateChannel> stateChannels) {
+		this(width, height, playerInventoryX, playerInventoryY, titleX, titleY, playerInventoryLabelX,
+				playerInventoryLabelY, backgroundColor, labels, gauges, buttons, stateChannels, List.of());
+	}
+
+	/**
+	 * Adds generic screen widgets (see {@code reference/contracts/screens.md}): sliders, toggles, text fields, lists,
+	 * tabs, images, progress bars, labels with live templates. They bind {@code channel:<id>} for this screen's state
+	 * channels or {@code state:<key>} for the block's state; their textures come from the definition's
+	 * {@code DynamicScreenSpec}. Slot widgets are not allowed here: workstation slots are declared on the spec.
+	 */
+	public DynamicWorkstationUi withWidgets(com.yeyito.littlechemistry.screen.DynamicWidget... more) {
+		List<com.yeyito.littlechemistry.screen.DynamicWidget> next = new java.util.ArrayList<>(widgets);
+		next.addAll(List.of(more));
+		return new DynamicWorkstationUi(width, height, playerInventoryX, playerInventoryY, titleX, titleY,
+				playerInventoryLabelX, playerInventoryLabelY, backgroundColor, labels, gauges, buttons, stateChannels,
+				next);
+	}
+
 	public static final int MIN_WIDTH = 176;
 	public static final int MAX_WIDTH = 320;
 	public static final int MIN_HEIGHT = 120;
@@ -98,6 +124,39 @@ public record DynamicWorkstationUi(
 		}
 		if (makeRecipeButtons != 1) {
 			throw new IllegalArgumentException("Workstation UI requires exactly one Make Recipe button");
+		}
+		widgets = widgets == null ? List.of() : List.copyOf(widgets);
+		if (widgets.size() > MAX_WIDGETS) throw new IllegalArgumentException("Workstation UI has more than " + MAX_WIDGETS + " widgets");
+		HashSet<String> widgetIds = new HashSet<>();
+		HashSet<String> tabIds = new HashSet<>();
+		for (com.yeyito.littlechemistry.screen.DynamicWidget widget : widgets) {
+			if (widget.kind() == com.yeyito.littlechemistry.screen.DynamicWidget.Kind.SLOT) {
+				throw new IllegalArgumentException("Workstation widgets cannot be slots; declare slots on the workstation spec");
+			}
+			if (widget.id() != null && !widgetIds.add(widget.id())) {
+				throw new IllegalArgumentException("Duplicate workstation widget ID: " + widget.id());
+			}
+			if (widget.kind() == com.yeyito.littlechemistry.screen.DynamicWidget.Kind.TABS) {
+				for (String option : widget.options()) tabIds.add(option.substring(0, option.indexOf(':')));
+			}
+			DynamicWorkstationValidation.rectangle("Workstation widget " + (widget.id() == null
+					? widget.kind().serializedName() : widget.id()), widget.x(), widget.y(),
+					widget.kind() == com.yeyito.littlechemistry.screen.DynamicWidget.Kind.LABEL ? 1 : widget.effectiveWidth(),
+					widget.kind() == com.yeyito.littlechemistry.screen.DynamicWidget.Kind.LABEL ? 1 : widget.effectiveHeight(),
+					width, height);
+			for (String binding : widget.bindings()) {
+				com.yeyito.littlechemistry.screen.ScreenBinding parsed = com.yeyito.littlechemistry.screen.ScreenBinding.parse(binding);
+				if (parsed.source() == com.yeyito.littlechemistry.screen.ScreenBinding.Source.CHANNEL
+						&& !channelIds.contains(parsed.argument())) {
+					throw new IllegalArgumentException("Workstation widget binding refers to undefined state channel: "
+							+ parsed.argument());
+				}
+			}
+		}
+		for (com.yeyito.littlechemistry.screen.DynamicWidget widget : widgets) {
+			if (widget.tab() != null && !tabIds.contains(widget.tab())) {
+				throw new IllegalArgumentException("Workstation widget names undeclared tab: " + widget.tab());
+			}
 		}
 	}
 

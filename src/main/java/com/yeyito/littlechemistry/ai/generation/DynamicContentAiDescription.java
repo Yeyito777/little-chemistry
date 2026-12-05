@@ -128,6 +128,9 @@ public final class DynamicContentAiDescription {
 		if (definition.abilities() != null) {
 			result.add("abilities", com.yeyito.littlechemistry.ability.AbilityDescriptions.describe(definition));
 		}
+		if (definition.screens() != null) {
+			result.add("screens", com.yeyito.littlechemistry.screen.ScreenJson.describe(definition.screens()));
+		}
 		if (definition.fluid() != null) {
 			var spec = definition.fluid();
 			JsonObject fluid = new JsonObject();
@@ -188,6 +191,11 @@ public final class DynamicContentAiDescription {
 				art.add("banner pattern \"" + pattern.name() + "\" (little_chemistry:pattern_" + pattern.slot() + ")");
 			}
 			result.add("art", art);
+		}
+		if (definition.weather() != null) {
+			JsonArray weather = new JsonArray();
+			com.yeyito.littlechemistry.weather.WeatherDescription.lines(definition.weather()).forEach(weather::add);
+			result.add("weather", weather);
 		}
 		if (definition.enchantment() != null) {
 			var spec = definition.enchantment();

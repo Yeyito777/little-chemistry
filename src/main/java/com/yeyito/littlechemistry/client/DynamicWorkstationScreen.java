@@ -25,6 +25,7 @@ import java.util.List;
 public final class DynamicWorkstationScreen extends AbstractContainerScreen<DynamicWorkstationMenu> {
 	static final Identifier SLOT_SPRITE = Identifier.withDefaultNamespace("container/slot");
 	private final List<ButtonBinding> generatedButtons = new ArrayList<>();
+	private final com.yeyito.littlechemistry.client.screen.WidgetView widgetView;
 
 	public DynamicWorkstationScreen(DynamicWorkstationMenu menu, Inventory inventory, Component title) {
 		super(menu, inventory, title, menu.specification().ui().width(), menu.specification().ui().height());
@@ -32,6 +33,8 @@ public final class DynamicWorkstationScreen extends AbstractContainerScreen<Dyna
 		this.titleLabelY = menu.specification().ui().titleY();
 		this.inventoryLabelX = menu.specification().ui().playerInventoryLabelX();
 		this.inventoryLabelY = menu.specification().ui().playerInventoryLabelY();
+		this.widgetView = menu.widgets().isEmpty() ? null
+				: new com.yeyito.littlechemistry.client.screen.WidgetView(menu, menu.containerId, null);
 	}
 
 	@Override
@@ -77,6 +80,55 @@ public final class DynamicWorkstationScreen extends AbstractContainerScreen<Dyna
 				graphics.setTooltipForNextFrame(font, font.split(Component.literal(gauge.tooltip()), 170), mouseX, mouseY);
 			}
 		}
+		if (widgetView != null) widgetView.render(graphics, font, leftPos, topPos, mouseX, mouseY);
+	}
+
+	@Override
+	protected void containerTick() {
+		super.containerTick();
+		if (widgetView != null) widgetView.tick();
+	}
+
+	@Override
+	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+		if (widgetView != null && widgetView.mouseClicked(event.x(), event.y(), event.button(), leftPos, topPos)) return true;
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+		if (widgetView != null && widgetView.mouseDragged(event.x(), leftPos)) return true;
+		return super.mouseDragged(event, dx, dy);
+	}
+
+	@Override
+	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+		if (widgetView != null && widgetView.mouseReleased()) return true;
+		return super.mouseReleased(event);
+	}
+
+	@Override
+	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+		if (widgetView != null && widgetView.mouseScrolled(x, y, scrollY, leftPos, topPos)) return true;
+		return super.mouseScrolled(x, y, scrollX, scrollY);
+	}
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (widgetView != null && widgetView.typing()) return widgetView.keyPressed(event.key(), event.isPaste());
+		return super.keyPressed(event);
+	}
+
+	@Override
+	public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
+		if (widgetView != null && widgetView.charTyped(event.codepointAsString())) return true;
+		return super.charTyped(event);
+	}
+
+	@Override
+	public void removed() {
+		if (widgetView != null) widgetView.close();
+		super.removed();
 	}
 
 	@Override

@@ -8,6 +8,8 @@ import com.yeyito.littlechemistry.content.DynamicBlockModelElement;
 import com.yeyito.littlechemistry.content.DynamicPlacedShape;
 
 public final class DynamicBlockRenderState extends BlockEntityRenderState {
+	/** World displays (text, pictures) prepared this frame, or null. */
+	public java.util.List<com.yeyito.littlechemistry.client.screen.DisplayRendering.Prepared> displays;
 	String textureHash;
 	DynamicBlockModel model;
 	java.util.List<DynamicBlockModelElement> assemblyElements;

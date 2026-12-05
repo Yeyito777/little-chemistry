@@ -4,6 +4,7 @@ import com.yeyito.littlechemistry.content.DynamicArmorAnchor;
 import com.yeyito.littlechemistry.content.DynamicArmorDisplayTextureSpec;
 import com.yeyito.littlechemistry.content.DynamicArmorGeometry;
 import com.yeyito.littlechemistry.content.DynamicArmorGeometryPart;
+import com.yeyito.littlechemistry.content.DynamicArmorSlot;
 import com.yeyito.littlechemistry.content.DynamicBoxShaping;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
@@ -61,30 +62,51 @@ public final class DynamicArmorModels {
 		DynamicContentDefinition definition = DynamicContentObjects.definition(stack);
 		if (definition == null) return null;
 		DynamicArmorGeometry geometry = definition.armorGeometry();
+		DynamicArmorDisplayTextureSpec.State active = activeSheet(definition, stack);
+		DynamicArmorDisplayTextureSpec sheet = active != null ? active.sheet() : definition.armorDisplayTexture();
+		String sheetHash = active != null ? active.hash() : definition.armorDisplayTextureHash();
 		if (geometry == null) {
-			if (definition.armorDisplayTexture() == null || definition.armorDisplayTextureHash() == null) return null;
+			if (sheet == null || sheetHash == null) return null;
 			return VANILLA_SHAPED.computeIfAbsent(selectedModel, ignored -> new HashMap<>())
-					.computeIfAbsent(definition.armorDisplayTextureHash(), ignored -> Optional.ofNullable(
+					.computeIfAbsent(sheetHash, ignored -> Optional.ofNullable(
 							shapeVanilla(selectedModel, new DynamicPlateExtrusion.Texels(DynamicArmorDisplayTextureSpec.WIDTH,
-									DynamicArmorDisplayTextureSpec.HEIGHT, definition.armorDisplayTexture().argb()))))
+									DynamicArmorDisplayTextureSpec.HEIGHT, sheet.argb()))))
 					.orElse(null);
 		}
+		DynamicArmorSlot slot = definition.armor() == null ? null : definition.armor().slot();
 		return CACHE.computeIfAbsent(selectedModel, ignored -> new HashMap<>())
-				.computeIfAbsent(new Key(geometry, definition.armorDisplayTextureHash()),
-						ignored -> build(geometry, sheetTexels(definition, geometry), selectedModel));
+				.computeIfAbsent(new Key(geometry, sheetHash),
+						ignored -> build(geometry, sheetTexels(sheet, geometry), selectedModel, slot));
 	}
 
-	/** The pixels the geometry samples: its own skin, else the item's 64x32 equipped sheet. */
-	private static DynamicPlateExtrusion.Texels sheetTexels(DynamicContentDefinition definition, DynamicArmorGeometry geometry) {
+	/** The pixels the geometry samples: its own skin, else the worn 64x32 sheet. */
+	private static DynamicPlateExtrusion.Texels sheetTexels(DynamicArmorDisplayTextureSpec sheet, DynamicArmorGeometry geometry) {
 		if (geometry.skin() != null) return DynamicPlateExtrusion.Texels.of(geometry.skin().texture());
-		if (definition.armorDisplayTexture() == null) return null;
+		if (sheet == null) return null;
 		return new DynamicPlateExtrusion.Texels(DynamicArmorDisplayTextureSpec.WIDTH, DynamicArmorDisplayTextureSpec.HEIGHT,
-				definition.armorDisplayTexture().argb());
+				sheet.argb());
+	}
+
+	/** The alternate sheet the stack's held state selects, or null for the definition's own sheet. */
+	public static DynamicArmorDisplayTextureSpec.State activeSheet(ItemStack stack) {
+		return activeSheet(DynamicContentObjects.definition(stack), stack);
+	}
+
+	private static DynamicArmorDisplayTextureSpec.State activeSheet(DynamicContentDefinition definition, ItemStack stack) {
+		if (definition == null || definition.armorDisplayTexture() == null
+				|| definition.armorDisplayTexture().states().isEmpty()) return null;
+		return definition.armorDisplayTexture().active(stack.get(DynamicContentObjects.HELD_STATE));
 	}
 
 	static HumanoidModel<HumanoidRenderState> build(DynamicArmorGeometry geometry, DynamicPlateExtrusion.Texels sheet,
 			HumanoidModel<?> selectedModel) {
-		if (geometry.rig() != null) return buildRig(geometry, sheet, selectedModel);
+		return build(geometry, sheet, selectedModel, null);
+	}
+
+	/** {@code slot} names which worn stack's held state a rig's {@code state.<name>} channels read. */
+	static HumanoidModel<HumanoidRenderState> build(DynamicArmorGeometry geometry, DynamicPlateExtrusion.Texels sheet,
+			HumanoidModel<?> selectedModel, DynamicArmorSlot slot) {
+		if (geometry.rig() != null) return buildRig(geometry, sheet, selectedModel, slot);
 		// Parts are built here rather than through CubeListBuilder so a thin cut-out part can be an extruded plate.
 		EnumMap<DynamicArmorAnchor, Map<String, ModelPart>> parts = new EnumMap<>(DynamicArmorAnchor.class);
 		for (DynamicArmorGeometryPart part : geometry.parts()) {
@@ -110,14 +132,14 @@ public final class DynamicArmorModels {
 				PartPose.offset(-1.9F, 12, 0)));
 		rootChildren.put("left_leg", anchor(parts.getOrDefault(DynamicArmorAnchor.LEFT_LEG, Map.of()),
 				PartPose.offset(1.9F, 12, 0)));
-		return new AnchoredArmorModel(new ModelPart(List.of(), rootChildren), selectedModel, null);
+		return new AnchoredArmorModel(new ModelPart(List.of(), rootChildren), selectedModel, null, null, List.of());
 	}
 
 	/** {@code selectedModel} rebuilt with every box shaped against {@code sheet}, or null when no box changes. */
 	static HumanoidModel<HumanoidRenderState> shapeVanilla(HumanoidModel<?> selectedModel, DynamicPlateExtrusion.Texels sheet) {
 		boolean[] changed = {false};
 		ModelPart root = copyShaped(selectedModel.root(), sheet, changed);
-		return changed[0] ? new AnchoredArmorModel(root, selectedModel, null) : null;
+		return changed[0] ? new AnchoredArmorModel(root, selectedModel, null, null, List.of()) : null;
 	}
 
 	private static ModelPart copyShaped(ModelPart part, DynamicPlateExtrusion.Texels sheet, boolean[] changed) {
@@ -143,7 +165,7 @@ public final class DynamicArmorModels {
 
 	/** Format 2: rig bones become children of the anchor parts, which then copy the wearer's pose every frame. */
 	private static HumanoidModel<HumanoidRenderState> buildRig(DynamicArmorGeometry geometry,
-			DynamicPlateExtrusion.Texels sheet, HumanoidModel<?> selectedModel) {
+			DynamicPlateExtrusion.Texels sheet, HumanoidModel<?> selectedModel, DynamicArmorSlot slot) {
 		DynamicRigParts rig = DynamicRigParts.build(geometry.rig(), DynamicRigSource.ARMOR,
 				geometry.textureWidth(), geometry.textureHeight(), sheet);
 		Map<String, ModelPart> rootChildren = new LinkedHashMap<>();
@@ -155,7 +177,8 @@ public final class DynamicArmorModels {
 		rootChildren.put("left_arm", anchor(anchorChildren(rig, DynamicArmorAnchor.LEFT_ARM), PartPose.offset(5, 2, 0)));
 		rootChildren.put("right_leg", anchor(anchorChildren(rig, DynamicArmorAnchor.RIGHT_LEG), PartPose.offset(-1.9F, 12, 0)));
 		rootChildren.put("left_leg", anchor(anchorChildren(rig, DynamicArmorAnchor.LEFT_LEG), PartPose.offset(1.9F, 12, 0)));
-		return new AnchoredArmorModel(new ModelPart(List.of(), rootChildren), selectedModel, rig);
+		return new AnchoredArmorModel(new ModelPart(List.of(), rootChildren), selectedModel, rig,
+				geometry.rig().states().isEmpty() ? null : slot, geometry.rig().states());
 	}
 
 	private static Map<String, ModelPart> anchorChildren(DynamicRigParts rig, DynamicArmorAnchor anchor) {
@@ -188,17 +211,32 @@ public final class DynamicArmorModels {
 		return geometry == null || geometry.skin() == null ? null : geometry.skin().hash();
 	}
 
+	/** Writes the stack's {@code state.<name>} values after the fixed sources; unset states read 0. */
+	static void fillStates(double[] sources, List<String> states, ItemStack stack) {
+		var held = stack == null ? null : stack.get(DynamicContentObjects.HELD_STATE);
+		for (int index = 0; index < states.size(); index++) {
+			Float value = held == null ? null : held.values().get(states.get(index));
+			sources[DynamicRigSource.COUNT + index] = value == null ? 0 : value;
+		}
+	}
+
 	private static final class AnchoredArmorModel extends HumanoidModel<HumanoidRenderState> {
 		private final HumanoidModel<HumanoidRenderState> selectedModel;
 		private final DynamicRigParts rig;
 		private final double[] sources;
+		/** The slot whose worn stack carries the rig's declared states; null when the rig declares none. */
+		private final DynamicArmorSlot stateSlot;
+		private final List<String> states;
 
 		@SuppressWarnings("unchecked")
-		private AnchoredArmorModel(ModelPart root, HumanoidModel<?> selectedModel, DynamicRigParts rig) {
+		private AnchoredArmorModel(ModelPart root, HumanoidModel<?> selectedModel, DynamicRigParts rig,
+				DynamicArmorSlot stateSlot, List<String> states) {
 			super(root);
 			this.selectedModel = (HumanoidModel<HumanoidRenderState>) selectedModel;
 			this.rig = rig;
 			this.sources = rig == null ? null : rig.pose.newSources();
+			this.stateSlot = rig == null ? null : stateSlot;
+			this.states = this.stateSlot == null ? List.of() : List.copyOf(states);
 		}
 
 		@Override
@@ -224,7 +262,21 @@ public final class DynamicArmorModels {
 			sources[DynamicRigSource.HEAD_PITCH.slot()] = state.xRot;
 			sources[DynamicRigSource.SNEAKING.slot()] = state.isCrouching ? 1 : 0;
 			sources[DynamicRigSource.GLIDING.slot()] = state.isFallFlying ? 1 : 0;
+			if (stateSlot != null) fillStates(sources, states, worn(state, stateSlot));
 			rig.apply(sources);
+		}
+
+		/**
+		 * Submissions are drawn later from the wearer's render state, which holds a copy of each worn stack, so the
+		 * states read here are the ones of the stack this model was submitted for.
+		 */
+		private static ItemStack worn(HumanoidRenderState state, DynamicArmorSlot slot) {
+			return switch (slot) {
+				case HEAD -> state.headEquipment;
+				case CHEST -> state.chestEquipment;
+				case LEGGINGS -> state.legsEquipment;
+				case BOOTS -> state.feetEquipment;
+			};
 		}
 
 		private static void copyPose(ModelPart source, ModelPart target) {
