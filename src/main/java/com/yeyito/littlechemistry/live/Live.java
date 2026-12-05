@@ -25,6 +25,24 @@ import java.util.function.Consumer;
  * client classes; a remote multiplayer client has no server.</p>
  */
 public interface Live {
+	/**
+	 * The {@code Live} of generated content {@code name}, from any of its callbacks on the server (a block's
+	 * {@code blockTick} or {@code usePlacedBlock}, an entity's or effect's tick, an item's use), whether or not its
+	 * behavior is a {@link com.yeyito.littlechemistry.behavior.LiveFeature}: time fields, {@code schedule}, {@code data},
+	 * {@code onDisable}, {@code log}, and the content helpers. Registrations (hooks, server ticks, commands,
+	 * message handlers, stack and tooltip handlers, {@code client()}) still belong in {@code LiveFeature.enable}.
+	 * Everything it made ends when the content is replaced or deleted. Throws on a process without a server.
+	 */
+	static Live of(String name) {
+		return LiveRuntime.forContent(name);
+	}
+
+	/** {@link #of(String)} for the definition a callback receives. */
+	static Live of(com.yeyito.littlechemistry.content.DynamicContentDefinition definition) {
+		if (definition == null) throw new IllegalArgumentException("Live.of needs a definition");
+		return LiveRuntime.forContent(definition.name());
+	}
+
 	/** Generated content name, for example {@code "spring_boots"}. */
 	String name();
 

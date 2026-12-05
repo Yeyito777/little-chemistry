@@ -1,6 +1,5 @@
 package com.yeyito.littlechemistry.client.vehicle;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.behavior.VehicleInput;
 import com.yeyito.littlechemistry.content.DynamicVehicleEntity;
@@ -26,9 +25,9 @@ import java.util.List;
 public final class VehicleClient {
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(LittleChemistry.id("vehicles"));
 	public static final KeyMapping ACTION_1 = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-			"key.little_chemistry.vehicle_action_1", InputConstants.KEY_V, CATEGORY));
+			"key.little_chemistry.vehicle_action_1", com.yeyito.littlechemistry.client.LittleChemistryKeys.VEHICLE_ACTION_1, CATEGORY));
 	public static final KeyMapping ACTION_2 = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-			"key.little_chemistry.vehicle_action_2", InputConstants.KEY_B, CATEGORY));
+			"key.little_chemistry.vehicle_action_2", com.yeyito.littlechemistry.client.LittleChemistryKeys.VEHICLE_ACTION_2, CATEGORY));
 	private static int sentVehicle = -1;
 	private static float sentThrottle = -1.0F;
 	private static int sentActions = -1;

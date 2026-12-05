@@ -1,6 +1,5 @@
 package com.yeyito.littlechemistry.progression.client;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.network.QuestStatePayload;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -14,7 +13,7 @@ import net.minecraft.client.Minecraft;
 public final class ProgressionClient {
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(LittleChemistry.id("progression"));
 	public static final KeyMapping QUEST_LOG = KeyMappingHelper.registerKeyMapping(
-			new KeyMapping("key.little_chemistry.quest_log", InputConstants.KEY_Y, CATEGORY));
+			new KeyMapping("key.little_chemistry.quest_log", com.yeyito.littlechemistry.client.LittleChemistryKeys.QUEST_LOG, CATEGORY));
 
 	private ProgressionClient() {
 	}

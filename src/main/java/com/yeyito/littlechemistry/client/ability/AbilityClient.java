@@ -1,6 +1,5 @@
 package com.yeyito.littlechemistry.client.ability;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.ability.AbilityClientState;
 import com.yeyito.littlechemistry.ability.AbilityHudModel;
@@ -29,10 +28,10 @@ import java.util.List;
 public final class AbilityClient {
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(LittleChemistry.id("abilities"));
 	public static final KeyMapping[] KEYS = {
-			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.ability_1", InputConstants.KEY_Z, CATEGORY)),
-			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.ability_2", InputConstants.KEY_H, CATEGORY)),
-			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.ability_3", InputConstants.KEY_J, CATEGORY)),
-			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.ability_4", InputConstants.KEY_K, CATEGORY))};
+			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.ability_1", com.yeyito.littlechemistry.client.LittleChemistryKeys.ABILITIES[0], CATEGORY)),
+			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.ability_2", com.yeyito.littlechemistry.client.LittleChemistryKeys.ABILITIES[1], CATEGORY)),
+			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.ability_3", com.yeyito.littlechemistry.client.LittleChemistryKeys.ABILITIES[2], CATEGORY)),
+			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.ability_4", com.yeyito.littlechemistry.client.LittleChemistryKeys.ABILITIES[3], CATEGORY))};
 	private static final boolean[] SENT = new boolean[KEYS.length];
 	private static List<HudPainter.Piece> pieces = List.of();
 	private static List<HudPainter.AbilitySlot> slots = List.of();

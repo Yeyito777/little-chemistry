@@ -28,13 +28,13 @@ import net.minecraft.world.item.ItemStack;
 public final class RecipeViewerClient {
 	static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(LittleChemistry.id("recipe_viewer"));
 	public static final KeyMapping SHOW_RECIPES = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-			"key.little_chemistry.show_recipes", InputConstants.KEY_R, CATEGORY));
+			"key.little_chemistry.show_recipes", com.yeyito.littlechemistry.client.LittleChemistryKeys.SHOW_RECIPES, CATEGORY));
 	public static final KeyMapping SHOW_USES = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-			"key.little_chemistry.show_uses", InputConstants.KEY_U, CATEGORY));
+			"key.little_chemistry.show_uses", com.yeyito.littlechemistry.client.LittleChemistryKeys.SHOW_USES, CATEGORY));
 	public static final KeyMapping BACK = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-			"key.little_chemistry.recipe_back", InputConstants.KEY_BACKSPACE, CATEGORY));
+			"key.little_chemistry.recipe_back", com.yeyito.littlechemistry.client.LittleChemistryKeys.RECIPE_BACK, CATEGORY));
 	public static final KeyMapping TOGGLE_OVERLAY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-			"key.little_chemistry.toggle_ingredients", InputConstants.KEY_O, CATEGORY));
+			"key.little_chemistry.toggle_ingredients", com.yeyito.littlechemistry.client.LittleChemistryKeys.TOGGLE_INGREDIENTS, CATEGORY));
 	private static long receivedRevision = Long.MIN_VALUE;
 	/** Bumped on disconnect so a snapshot decoded for the previous server is dropped. */
 	private static long connection;
@@ -82,7 +82,7 @@ public final class RecipeViewerClient {
 			IngredientList.invalidate();
 		});
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-			if (!(screen instanceof AbstractContainerScreen<?> container)) return;
+			if (!(screen instanceof AbstractContainerScreen<?> container) || !showsOverlay(container)) return;
 			layoutFor(container);
 			ScreenMouseEvents.allowMouseClick(screen).register((current, event) -> {
 				IngredientListOverlay overlay = IngredientListOverlay.INSTANCE;
@@ -137,9 +137,19 @@ public final class RecipeViewerClient {
 		IngredientListOverlay.INSTANCE.layout(screen.width, screen.height, guiRight);
 	}
 
+	/**
+	 * Whether a container screen gets the ingredient list. Generated GUIs (dials, readouts, books with buttons) get it
+	 * only when they have item slots: host slots or the player's inventory, where looking up recipes helps.
+	 */
+	public static boolean showsOverlay(AbstractContainerScreen<?> screen) {
+		return !(screen instanceof com.yeyito.littlechemistry.client.screen.DynamicScreenScreen)
+				|| !screen.getMenu().slots.isEmpty();
+	}
+
 	/** Draws the overlay between the container contents and the carried stack. */
 	public static void renderContainerOverlay(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics,
 			int mouseX, int mouseY, float partialTick) {
+		if (!showsOverlay(screen)) return;
 		layoutIfMoved(screen);
 		boolean carrying = !screen.getMenu().getCarried().isEmpty();
 		IngredientListOverlay.INSTANCE.render(graphics, mouseX, mouseY, partialTick, !carrying);

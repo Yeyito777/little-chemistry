@@ -64,16 +64,21 @@ public final class ConnectionRules {
 				case "port" -> medium(level, neighborPosition, other, direction.getOpposite(), DynamicTransportMedium.ENERGY)
 						|| medium(level, neighborPosition, other, direction.getOpposite(), DynamicTransportMedium.FLUID)
 						|| medium(level, neighborPosition, other, direction.getOpposite(), DynamicTransportMedium.ITEM);
-				default -> prefixed(rule, neighbor, other);
+				default -> prefixed(level, neighborPosition, rule, neighbor, other);
 			};
 			if (matched) return true;
 		}
 		return false;
 	}
 
-	private static boolean prefixed(String rule, BlockState neighbor, @Nullable DynamicContentDefinition other) {
+	private static boolean prefixed(Level level, BlockPos neighborPosition, String rule, BlockState neighbor,
+			@Nullable DynamicContentDefinition other) {
 		if (rule.startsWith("trait:")) {
-			return other != null && other.connections() != null && other.connections().traits().contains(rule.substring(6));
+			// The shared trait vocabulary: declared, implied, given at runtime, vanilla defaults (wood is flammable),
+			// and older blocks' connection traits (DynamicTraits folds those in as flags).
+			String trait = rule.substring(6);
+			if (other != null && other.connections() != null && other.connections().traits().contains(trait)) return true;
+			return com.yeyito.littlechemistry.trait.DynamicTraits.has(level, neighborPosition, trait);
 		}
 		if (rule.startsWith("tag:")) {
 			Identifier id = Identifier.tryParse(rule.substring(4));

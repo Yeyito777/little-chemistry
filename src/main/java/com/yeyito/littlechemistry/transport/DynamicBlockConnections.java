@@ -11,8 +11,8 @@ import java.util.regex.Pattern;
  * north face, turned to the others), and optional parts swap or cap it. Connections are recomputed when a neighbour
  * changes and synchronized, so collision follows the same parts (element {@code collision} flags).
  *
- * <p>Rules ({@code connectTo}, any match connects): {@code same} (this block), {@code trait:<id>} (a generated block
- * listing that trait), {@code solid} (a sturdy neighbour face), {@code tag:<namespace:path>} (a vanilla block tag
+ * <p>Rules ({@code connectTo}, any match connects): {@code same} (this block), {@code trait:<id>} (any block with that
+ * shared trait, {@code DynamicTraits.has(level, pos, id)}), {@code solid} (a sturdy neighbour face), {@code tag:<namespace:path>} (a vanilla block tag
  * such as {@code minecraft:fences} or {@code minecraft:walls}), {@code block:<namespace:path>}, {@code energy},
  * {@code fluid}, {@code item} (a conduit or port of that medium facing this block; for fluid/item also any vanilla
  * tank or inventory), and {@code port} (any of the three). A conduit always connects to its own medium.</p>
@@ -76,6 +76,10 @@ public record DynamicBlockConnections(
 		return new DynamicBlockConnections(connectTo, traits, value, arm, armUp, armDown, straight, cap, mergeFaces);
 	}
 
+	/**
+	 * Older join traits, kept so saved blocks keep joining; they read as flags of the shared trait vocabulary. New
+	 * blocks declare traits with the {@code little_chemistry:traits} component instead.
+	 */
 	public DynamicBlockConnections traits(String... value) {
 		return new DynamicBlockConnections(connectTo, List.of(value), sides, arm, armUp, armDown, straight, cap, mergeFaces);
 	}

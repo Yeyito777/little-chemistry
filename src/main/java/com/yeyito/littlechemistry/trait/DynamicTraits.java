@@ -92,7 +92,25 @@ public final class DynamicTraits {
 	}
 
 	static DynamicTraitSet implied(DynamicContentDefinition definition) {
-		return implied(definition.item(), definition.block(), definition.fluid(), definition.enchantment() != null);
+		DynamicTraitSet traits = implied(definition.item(), definition.block(), definition.fluid(),
+				definition.enchantment() != null);
+		return withConnectionTraits(traits, definition.connections());
+	}
+
+	/**
+	 * Older blocks named their join traits on the connections ({@code DynamicBlockConnections.traits}); they are
+	 * plain flags of the shared vocabulary now, so a {@code trait:<id>} connection rule, a sensor, or a behavior sees
+	 * them like any declared trait.
+	 */
+	static DynamicTraitSet withConnectionTraits(DynamicTraitSet traits,
+			com.yeyito.littlechemistry.transport.@Nullable DynamicBlockConnections connections) {
+		if (connections == null || connections.traits().isEmpty()) return traits;
+		TreeMap<String, String> values = new TreeMap<>(traits.values());
+		for (String trait : connections.traits()) {
+			if (values.size() >= DynamicTraitSet.MAX_TRAITS) break;
+			if (DynamicTraitDefinition.NAME.matcher(trait).matches()) values.putIfAbsent(trait, "");
+		}
+		return new DynamicTraitSet(values, traits.coined());
 	}
 
 	/** Traits a result's native properties imply (fuel, food, blades, light, fluid temperature, enchantment tomes). */
