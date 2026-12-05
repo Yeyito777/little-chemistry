@@ -93,6 +93,31 @@ class DynamicEnchantmentsBindingTest {
 	}
 
 	@Test
+	void anUnrelatedCatalogChangeKeepsBoundCarriersButAnExclusiveRebindRebuilds() {
+		createRegistry();
+		DynamicContentDefinition first = DynamicEnchantmentSpecTest.tome("tome_of_magnetism",
+				DynamicEnchantmentSpecTest.magnetism().withExclusive("little_chemistry:tome_of_frost").withSlot(1));
+		DynamicContentDefinition second = DynamicEnchantmentSpecTest.tome("tome_of_frost",
+				DynamicEnchantmentSpec.of("Frost", 1, List.of("minecraft:spyglass"), List.of("mainhand")).withSlot(2));
+		DynamicContentDefinition third = DynamicEnchantmentSpecTest.tome("tome_of_echo",
+				DynamicEnchantmentSpec.of("Echo", 1, List.of("minecraft:spyglass"), List.of("mainhand")).withSlot(3));
+		Holder.Reference<Enchantment> carrier = registry.getOrThrow(DynamicEnchantments.key(1));
+
+		DynamicEnchantments.bindServerSide(access, List.of(first));
+		Enchantment alone = carrier.value();
+		assertTrue(alone.exclusiveSet().size() == 0);
+		DynamicEnchantments.bindServerSide(access, List.of(first, third));
+		assertSame(alone, carrier.value());
+
+		DynamicEnchantments.bindServerSide(access, List.of(first, second, third));
+		Enchantment withExclusive = carrier.value();
+		assertTrue(withExclusive != alone);
+		assertTrue(withExclusive.exclusiveSet().contains(registry.getOrThrow(DynamicEnchantments.key(2))));
+		DynamicEnchantments.bindServerSide(access, List.of(first, second));
+		assertSame(withExclusive, carrier.value());
+	}
+
+	@Test
 	void bindingSwapsTheCarrierValueAndJoinsTags() {
 		createRegistry();
 		Holder.Reference<Enchantment> carrier = registry.getOrThrow(DynamicEnchantments.key(5));

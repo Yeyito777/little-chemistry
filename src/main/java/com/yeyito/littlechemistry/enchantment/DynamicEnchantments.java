@@ -349,6 +349,9 @@ public final class DynamicEnchantments {
 			if (strip(player.containerMenu.getCarried(), freed)) stripped++;
 			player.containerMenu.broadcastChanges();
 		}
+		for (ServerPlayer player : target.getPlayerList().getPlayers()) {
+			stripped += stripContainersAround(player.level(), player.chunkPosition(), target.getPlayerList().getViewDistance() + 1, freed);
+		}
 		for (ServerLevel level : target.getAllLevels()) {
 			for (var entity : level.getAllEntities()) {
 				if (entity instanceof ItemEntity item && strip(item.getItem(), freed)) {
@@ -363,6 +366,30 @@ public final class DynamicEnchantments {
 			}
 		}
 		if (stripped > 0) LOGGER.info("Removed deleted generated enchantments from {} loaded stacks", stripped);
+	}
+
+	/** Strips containers (chests, barrels, hoppers, ...) in the chunks already loaded around one player. */
+	private static int stripContainersAround(ServerLevel level, net.minecraft.world.level.ChunkPos center, int radius,
+			Set<Integer> freed) {
+		int stripped = 0;
+		for (int x = center.x() - radius; x <= center.x() + radius; x++) {
+			for (int z = center.z() - radius; z <= center.z() + radius; z++) {
+				var chunk = level.getChunkSource().getChunkNow(x, z);
+				if (chunk == null) continue;
+				for (var blockEntity : chunk.getBlockEntities().values()) {
+					if (!(blockEntity instanceof net.minecraft.world.Container container)) continue;
+					boolean changed = false;
+					for (int index = 0; index < container.getContainerSize(); index++) {
+						if (strip(container.getItem(index), freed)) {
+							stripped++;
+							changed = true;
+						}
+					}
+					if (changed) blockEntity.setChanged();
+				}
+			}
+		}
+		return stripped;
 	}
 
 	static boolean strip(ItemStack stack, Set<Integer> slots) {
@@ -387,7 +414,9 @@ public final class DynamicEnchantments {
 		private final String name;
 		private @Nullable Registry<Enchantment> registry;
 		private final Enchantment[] originals = new Enchantment[DynamicEnchantmentSpec.SLOTS];
-		private @Nullable List<Object> signature;
+		/** Built value per slot and the inputs it was built from, so a catalog change rebuilds only changed carriers. */
+		private final Enchantment[] built = new Enchantment[DynamicEnchantmentSpec.SLOTS];
+		private final Object[] builtFrom = new Object[DynamicEnchantmentSpec.SLOTS];
 		volatile Map<Enchantment, Binding> byValue = Map.of();
 		private boolean warnedMissing;
 
@@ -397,9 +426,10 @@ public final class DynamicEnchantments {
 
 		synchronized void reset() {
 			registry = null;
-			signature = null;
 			byValue = Map.of();
 			java.util.Arrays.fill(originals, null);
+			java.util.Arrays.fill(built, null);
+			java.util.Arrays.fill(builtFrom, null);
 		}
 
 		synchronized void apply(RegistryAccess access, List<DynamicContentDefinition> definitions,
@@ -423,10 +453,7 @@ public final class DynamicEnchantments {
 			for (DynamicContentDefinition definition : definitions) {
 				slotsByName.put(definition.name(), definition.enchantment().slot());
 			}
-			List<Object> nextSignature = new ArrayList<>();
-			for (DynamicContentDefinition definition : definitions) nextSignature.add(definition.enchantment());
 			var items = access.lookupOrThrow(Registries.ITEM);
-			boolean changed = !Objects.equals(signature, nextSignature);
 			Map<Enchantment, Binding> nextByValue = new IdentityHashMap<>();
 			Enchantment[] values = new Enchantment[DynamicEnchantmentSpec.SLOTS];
 			Map<TagKey<Enchantment>, List<Holder<Enchantment>>> membership = new HashMap<>();
@@ -436,7 +463,11 @@ public final class DynamicEnchantments {
 				if (holder == null) continue;
 				Consumer<String> problems = problem -> LOGGER.warn(
 						"Generated enchantment {} ({}): {}", spec.name(), definition.name(), problem);
-				Enchantment value = changed ? build(access, spec, slotsByName, problems) : holder.value();
+				List<Object> inputs = buildInputs(spec, slotsByName);
+				Enchantment value = built[spec.slot()] != null && inputs.equals(builtFrom[spec.slot()])
+						? built[spec.slot()] : build(access, spec, slotsByName, problems);
+				built[spec.slot()] = value;
+				builtFrom[spec.slot()] = inputs;
 				values[spec.slot()] = value;
 				DynamicEnchantmentTargets supported = DynamicEnchantmentTargets.resolve(spec.supportedItems(), items, problem -> { });
 				DynamicEnchantmentTargets primary = spec.primaryItems().isEmpty() ? supported
@@ -444,15 +475,20 @@ public final class DynamicEnchantments {
 				nextByValue.put(value, new Binding(spec.slot(), definition, spec, supported, primary));
 				for (TagKey<Enchantment> tag : tagsOf(spec)) membership.computeIfAbsent(tag, key -> new ArrayList<>()).add(holder);
 			}
-			if (!changed) {
-				byValue = nextByValue;
-				return;
-			}
 			List<Holder.Reference<Enchantment>> swapped = new ArrayList<>();
 			for (int slot = 0; slot < DynamicEnchantmentSpec.SLOTS; slot++) {
+				if (values[slot] == null) {
+					built[slot] = null;
+					builtFrom[slot] = null;
+				}
 				Enchantment next = values[slot] != null ? values[slot] : originals[slot];
 				Holder.Reference<Enchantment> holder = current.get(KEYS.get(slot)).orElse(null);
 				if (holder != null && next != null && holder.value() != next) swapped.add(holder);
+			}
+			// Tag membership follows each carrier's spec, so with no carrier swapped it is unchanged too.
+			if (swapped.isEmpty()) {
+				byValue = nextByValue;
+				return;
 			}
 			Set<Integer> swappedSlots = new HashSet<>();
 			for (Holder.Reference<Enchantment> holder : swapped) swappedSlots.add(slotOf(holder));
@@ -463,11 +499,22 @@ public final class DynamicEnchantments {
 			}
 			rebindTags(current, membership);
 			byValue = nextByValue;
-			signature = nextSignature;
 			reapply.forEach(Runnable::run);
 			LOGGER.info("Bound {} generated enchantments on the {} ({} carriers changed) in {} ms",
 					definitions.size(), name, swapped.size(), (System.nanoTime() - started) / 1_000_000);
 		}
+	}
+
+	/** What a carrier's built value depends on: its spec and the carriers its generated exclusives are bound to. */
+	static List<Object> buildInputs(DynamicEnchantmentSpec spec, Map<String, Integer> slotsByName) {
+		List<Object> inputs = new ArrayList<>();
+		inputs.add(spec);
+		for (String entry : spec.exclusiveWith()) {
+			if (!entry.startsWith(LittleChemistry.MOD_ID + ":")) continue;
+			inputs.add(entry);
+			inputs.add(Objects.requireNonNullElse(slotsByName.get(entry.substring(LittleChemistry.MOD_ID.length() + 1)), -1));
+		}
+		return inputs;
 	}
 
 	private static void swap(Registry<Enchantment> registry, Holder.Reference<Enchantment> holder, Enchantment next) {
