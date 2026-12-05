@@ -161,6 +161,17 @@ public final class DynamicContentAiDescription {
 			com.yeyito.littlechemistry.worldgen.WorldgenDescription.lines(definition.worldgen()).forEach(natural::add);
 			result.add("naturalOccurrence", natural);
 		}
+		if (definition.art() != null) {
+			com.google.gson.JsonArray art = new com.google.gson.JsonArray();
+			for (var painting : definition.art().paintings()) {
+				art.add("painting \"" + painting.title() + "\" " + painting.width() + "x" + painting.height() + " blocks ("
+						+ painting.pixelsPerBlock() + " px/block, variant little_chemistry:art_" + painting.slot() + ")");
+			}
+			for (var pattern : definition.art().patterns()) {
+				art.add("banner pattern \"" + pattern.name() + "\" (little_chemistry:pattern_" + pattern.slot() + ")");
+			}
+			result.add("art", art);
+		}
 		if (definition.enchantment() != null) {
 			var spec = definition.enchantment();
 			JsonObject enchantment = new JsonObject();

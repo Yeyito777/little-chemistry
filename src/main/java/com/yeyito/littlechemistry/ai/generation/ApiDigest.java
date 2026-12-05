@@ -38,7 +38,8 @@ final class ApiDigest {
 			"DynamicEntityModel", "DynamicArmorProperties", "DynamicArmorDisplayTextureSpec", "DynamicArmorGeometry",
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
 			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe", "DynamicPlayerForm",
-			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec");
+			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec",
+			"DynamicArtSpec", "DynamicPaintingSpec", "DynamicBannerPatternSpec");
 
 	private ApiDigest() {
 	}
@@ -63,6 +64,8 @@ final class ApiDigest {
 				roots.add("com.yeyito.littlechemistry.content.DynamicHeldModel");
 				roots.add("com.yeyito.littlechemistry.content.DynamicHeldView");
 				roots.add("com.yeyito.littlechemistry.content.DynamicHeldState");
+				roots.add("com.yeyito.littlechemistry.art.DynamicPaintingSpec");
+				roots.add("com.yeyito.littlechemistry.art.DynamicBannerPatternSpec");
 			}
 			case BLOCK -> {
 				roots.add("com.yeyito.littlechemistry.content.DynamicBlockProperties");

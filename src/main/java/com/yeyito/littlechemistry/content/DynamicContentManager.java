@@ -422,7 +422,8 @@ public final class DynamicContentManager {
 							generated.enchantment()),
 					com.yeyito.littlechemistry.worldgen.NaturalSlots.assign(generated.worldgen(), type, generated.block(),
 							generated.workstation() != null || generated.storage() != null, definitions,
-							dataFile.resolveSibling("natural-slots.txt"))
+							dataFile.resolveSibling("natural-slots.txt")),
+					com.yeyito.littlechemistry.art.DynamicArtSlots.assign(definitions, dataFile.getParent(), generated.art())
 				);
 		if (definition.fluid() == null && generated.fluid() != null) {
 			throw new IllegalStateException("Generated fluid was not carried into its definition");
@@ -598,6 +599,7 @@ public final class DynamicContentManager {
 		List<Integer> freedFluidSlots = new ArrayList<>();
 		boolean freedAlchemy = false;
 		List<Integer> freedEnchantmentSlots = new ArrayList<>();
+		boolean freedArt = false;
 		for (DynamicContentDefinition definition : definitions) {
 			if (names.contains(definition.name())) {
 				removed.add(definition.name());
@@ -615,6 +617,10 @@ public final class DynamicContentManager {
 					}
 				}
 				if (definition.enchantment() != null) freedEnchantmentSlots.add(definition.enchantment().slot());
+				if (definition.art() != null) {
+					freedArt = true;
+					com.yeyito.littlechemistry.art.DynamicArtSlots.release(dataFile.getParent(), definition);
+				}
 			}
 		}
 		if (!freedFluidSlots.isEmpty()) {
@@ -635,6 +641,7 @@ public final class DynamicContentManager {
 		purgeLoadedReferences(names);
 		if (!freedFluidSlots.isEmpty()) com.yeyito.littlechemistry.fluid.DynamicFluids.removeLoaded(server, freedFluidSlots);
 		if (freedAlchemy) com.yeyito.littlechemistry.effect.DynamicEffects.purgeUnbound(server);
+		if (freedArt) com.yeyito.littlechemistry.art.DynamicArt.purgeUnbound(server);
 		if (!freedEnchantmentSlots.isEmpty()) {
 			com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.released(
 					dataFile.resolveSibling(com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.FILE),

@@ -171,7 +171,8 @@ public final class AbilityHudPreview {
 				return;
 			}
 			DynamicContentDefinition other = DynamicContentCatalog.find(owner);
-			if (other != null && other.texture() != null && other.texture().width() == 16) {
+			if (other != null && other.texture() != null && com.yeyito.littlechemistry.content.DynamicIconSizes.isIconSize(
+					other.texture().width(), other.texture().height())) {
 				texture(other.texture(), x, y, 16, 16, 0, 0, 1, 1);
 			} else {
 				fill(x + 2, y + 2, x + 14, y + 14, 0xFFB040B0);

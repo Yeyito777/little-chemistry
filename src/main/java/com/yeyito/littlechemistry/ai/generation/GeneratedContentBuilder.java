@@ -46,6 +46,7 @@ public final class GeneratedContentBuilder {
 	private net.minecraft.core.component.DataComponentPatch.Builder components;
 	private com.yeyito.littlechemistry.content.DynamicPlayerForm playerForm;
 	private com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen;
+	private com.yeyito.littlechemistry.art.DynamicArtSpec art = com.yeyito.littlechemistry.art.DynamicArtSpec.NONE;
 
 	private GeneratedContentBuilder() {
 	}
@@ -135,6 +136,18 @@ public final class GeneratedContentBuilder {
 	/** Makes it occur in the world on its own: ores, patches, growth, structures, spawns (see the worldgen contract). */
 	public GeneratedContentBuilder worldgen(com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec value) { worldgen = value; return this; }
 
+	/** Adds an AI-painted painting variant this item places (see the art contract). */
+	public GeneratedContentBuilder painting(com.yeyito.littlechemistry.art.DynamicPaintingSpec value) {
+		art = art.withPainting(value);
+		return this;
+	}
+
+	/** Adds a banner pattern this item provides in the loom (see the art contract). */
+	public GeneratedContentBuilder bannerPattern(com.yeyito.littlechemistry.art.DynamicBannerPatternSpec value) {
+		art = art.withPattern(value);
+		return this;
+	}
+
 	public GeneratedContentSpec build(String behaviorSource) {
 		DynamicItemVisuals visuals = heldModel == null ? itemVisuals : itemVisuals.withHeldModel(heldModel);
 		return new GeneratedContentSpec(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel,
@@ -143,6 +156,6 @@ public final class GeneratedContentBuilder {
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
 								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
 				alchemy, sounds, playerForm,
-				abilities, enchantment, worldgen);
+				abilities, enchantment, worldgen, art);
 	}
 }

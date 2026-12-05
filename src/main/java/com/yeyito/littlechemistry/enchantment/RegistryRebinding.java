@@ -16,7 +16,7 @@ import java.util.Map;
  * The three package-private registry operations a carrier rebind needs, through cached method handles (Minecraft 26.3
  * runs unobfuscated, so the names are the runtime names). Rebinding is rare; none of this is on a hot path.
  */
-final class RegistryRebinding {
+public final class RegistryRebinding {
 	private static final MethodHandle BIND_VALUE;
 	private static final MethodHandle BIND_TAG;
 	private static final MethodHandle REFRESH_TAGS;
@@ -44,7 +44,7 @@ final class RegistryRebinding {
 
 	/** Points a carrier holder at a new value and keeps the registry's value-to-key and value-to-id maps right. */
 	@SuppressWarnings("unchecked")
-	static <T> void swapValue(Registry<T> registry, Holder.Reference<T> holder, T next) {
+	public static <T> void swapValue(Registry<T> registry, Holder.Reference<T> holder, T next) {
 		T old = holder.value();
 		try {
 			BIND_VALUE.invoke(holder, (Object) next);
@@ -59,7 +59,7 @@ final class RegistryRebinding {
 		}
 	}
 
-	static <T> void bindTag(HolderSet.Named<T> tag, List<Holder<T>> contents) {
+	public static <T> void bindTag(HolderSet.Named<T> tag, List<Holder<T>> contents) {
 		try {
 			BIND_TAG.invoke(tag, (List<?>) contents);
 		} catch (Throwable error) {
@@ -67,7 +67,7 @@ final class RegistryRebinding {
 		}
 	}
 
-	static void refreshHolderTags(Registry<?> registry) {
+	public static void refreshHolderTags(Registry<?> registry) {
 		try {
 			REFRESH_TAGS.invoke((MappedRegistry<?>) registry);
 		} catch (Throwable error) {

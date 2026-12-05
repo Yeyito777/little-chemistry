@@ -38,8 +38,27 @@ public record DynamicContentDefinition(
 		DynamicPlayerForm playerForm,
 		com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities,
 		DynamicEnchantmentSpec enchantment,
-		com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen
+		com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen,
+		com.yeyito.littlechemistry.art.DynamicArtSpec art
 ) {
+	/** Compatibility constructor for definitions persisted before invented paintings and banner patterns. */
+	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
+			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
+			String armorDisplayTextureHash, DynamicArmorDisplayTextureSpec armorDisplayTexture,
+			DynamicBlockProperties block, DynamicItemProperties item, DynamicArmorProperties armor,
+			String behaviorSource, DynamicBlockModel blockModel, List<DynamicParticleDefinition> customParticles,
+			DynamicWorkstationSpec workstation, DynamicEntityProperties entity, DynamicEntityModel entityModel,
+			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry,
+			DynamicFluidSpec fluid, DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<DynamicSound> sounds, DynamicPlayerForm playerForm,
+			com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities, DynamicEnchantmentSpec enchantment,
+			com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen) {
+		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
+				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, playerForm, abilities, enchantment, worldgen, null);
+	}
+
 	/** Compatibility constructor for definitions persisted before natural world generation. */
 	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
 			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
@@ -363,6 +382,13 @@ public record DynamicContentDefinition(
 			if (enchantment.slot() < 0) throw new IllegalArgumentException("A committed enchantment needs its carrier slot");
 		}
 		if (worldgen != null && worldgen.isEmpty()) worldgen = null;
+		if (art != null && art.isEmpty()) art = null;
+		if (art != null) {
+			if (type != DynamicContentType.ITEM) {
+				throw new IllegalArgumentException("Only item content may define paintings or banner patterns");
+			}
+			if (!art.bound()) throw new IllegalArgumentException("Committed paintings and banner patterns need their carrier slots");
+		}
 		if (worldgen != null) {
 			worldgen.validateFor(type, block, entity, workstation != null || storage != null);
 			if (worldgen.needsSlot(type, block, workstation != null || storage != null) != (worldgen.slot() >= 0)) {
@@ -401,7 +427,7 @@ public record DynamicContentDefinition(
 						|| armorDisplayTexture != null || blockModel != null || entityModel != null) {
 					throw new IllegalArgumentException("Item content must have item properties only");
 				}
-				if (texture != null) texture.requireDimensions(DynamicTextureAsset.WIDTH, DynamicTextureAsset.HEIGHT);
+				if (texture != null) DynamicIconSizes.require(texture);
 				itemVisuals.validateFor(item.heldType());
 			}
 			case ARMOR -> {
@@ -409,7 +435,7 @@ public record DynamicContentDefinition(
 						|| blockModel != null || entityModel != null) {
 					throw new IllegalArgumentException("Armor content must have armor properties only");
 				}
-				if (texture != null) texture.requireDimensions(DynamicTextureAsset.WIDTH, DynamicTextureAsset.HEIGHT);
+				if (texture != null) DynamicIconSizes.require(texture);
 			}
 			case ENTITY -> {
 				if (entity == null || block != null || item != null || armor != null
@@ -417,7 +443,7 @@ public record DynamicContentDefinition(
 					throw new IllegalArgumentException("Entity content must have entity properties and a visual model only");
 				}
 				if (texture == null) throw new IllegalArgumentException("Entity content requires a spawner icon texture");
-				texture.requireDimensions(DynamicTextureAsset.WIDTH, DynamicTextureAsset.HEIGHT);
+				DynamicIconSizes.require(texture);
 			}
 		}
 		if (entity == null
@@ -444,7 +470,7 @@ public record DynamicContentDefinition(
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, source, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, components,
-				alchemy, sounds, playerForm, abilities, enchantment, worldgen);
+				alchemy, sounds, playerForm, abilities, enchantment, worldgen, art);
 	}
 
 	/** The same content with its natural form bound to a carrier slot (-1 when it needs none). */
@@ -452,7 +478,7 @@ public record DynamicContentDefinition(
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, components,
-				alchemy, sounds, playerForm, abilities, enchantment, worldgen == null ? null : worldgen.withSlot(slot));
+				alchemy, sounds, playerForm, abilities, enchantment, worldgen == null ? null : worldgen.withSlot(slot), art);
 	}
 
 	/** The same content with its fluid bound to a carrier slot. */
@@ -461,7 +487,7 @@ public record DynamicContentDefinition(
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry,
-				fluid.withSlot(slot), components, alchemy, sounds, playerForm, abilities, enchantment, worldgen);
+				fluid.withSlot(slot), components, alchemy, sounds, playerForm, abilities, enchantment, worldgen, art);
 	}
 
 	/** The same content with its enchantment bound to a carrier slot. */
@@ -470,7 +496,7 @@ public record DynamicContentDefinition(
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
-				components, alchemy, sounds, playerForm, abilities, enchantment.withSlot(slot), worldgen);
+				components, alchemy, sounds, playerForm, abilities, enchantment.withSlot(slot), worldgen, art);
 	}
 
 	/** An enchantment's tome: an ordinary regular-held item that stacks to one and is nothing else. */

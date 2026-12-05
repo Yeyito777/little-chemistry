@@ -47,8 +47,8 @@ final class GenerationContracts {
 
 			Textures: draw PNG files under `textures/<id>/` and load them with `DynamicTextureSpec.fromPng("textures/<id>/x.png")`
 			(`DynamicArmorDisplayTextureSpec.fromPng` for armor sheets); `fromArgb` and palette/rows text also work. Up to 256
-			colours and 256x256 pixels; one model's textures share a 65,536-pixel budget. Icons are 16x16 and equipped armor
-			is 64x32. Use the hash-producing `GeneratedContentApi` helpers or `DynamicTextureAsset.sha256(texture.renderPng())`
+			colours and 256x256 pixels; one model's textures share a 65,536-pixel budget. Icons are 16x16 (32x32 or 64x64 for
+			fine detail, see `art.md`) and equipped armor is 64x32. Use the hash-producing `GeneratedContentApi` helpers or `DynamicTextureAsset.sha256(texture.renderPng())`
 			so persisted hashes are exact. Pixels with partial alpha (0 < a < 255) render translucent on blocks, entities, worn
 			armor, and items (glass, liquids, flames). `preview` renders what the factory builds into PNGs to Read.
 
@@ -56,6 +56,7 @@ final class GenerationContracts {
 			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts; so are `sounds.md`,
 			`players.md` (player bodies), and `abilities.md`.
 			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning.
+			`art.md` (optional): higher-resolution icons, invented paintings, and banner/shield patterns.
 			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
 			`live.md` is the contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
@@ -95,6 +96,8 @@ final class GenerationContracts {
 			- `ITEM_TAGS`, `DynamicItemTags.of(ItemTags.PIGLIN_LOVED, ...)`: vanilla item-tag membership.
 			- `CRAFT_REMAINDER`, `new ItemStackTemplate(Items.GLASS_BOTTLE)`: left in the grid when a recipe consumes it.
 			Size, durability, rarity, name, enchantability, and glint come from the properties; `verify` names what it rejects.
+
+			A painting or a banner pattern item: `reference/contracts/art.md`.
 
 			Icon states: up to 8 `itemVisuals` textures named after held states; the icon shows the first whose
 			`DynamicHeldState` value is non-zero (lit, full, charged); behavior sets it on the server.
@@ -944,6 +947,7 @@ final class GenerationContracts {
 				PLAYERS,
 				ABILITIES,
 				WorldgenContract.document(),
+				ArtContract.document(),
 				LIVE,
 				REJECTION);
 	}

@@ -66,6 +66,8 @@ public final class DynamicCarrierItem extends Item implements DynamicItemCarrier
 		DynamicContentDefinition definition = DynamicContentObjects.definition(stack);
 		InteractionResult jukebox = insertIntoJukebox(context, definition, stack);
 		if (jukebox != null) return jukebox;
+		InteractionResult painting = com.yeyito.littlechemistry.art.DynamicArt.useOn(context, definition, stack);
+		if (painting != null) return painting;
 		if (definition != null && DynamicBehaviorSource.supports(
 				definition.behaviorSource(), DynamicBehaviorCapability.USE_ON_BLOCK)) {
 			if (context.getLevel().isClientSide()) return InteractionResult.SUCCESS;

@@ -557,6 +557,8 @@ final class WorkspaceGenerationVerifier {
 		if (!componentProblems.isEmpty()) throw new IllegalArgumentException(String.join("; ", componentProblems));
 		AlchemyVerification.validate(DynamicContentManager.normalizeIdentifier(selection.displayName()), generated,
 				behaviorSource);
+		com.yeyito.littlechemistry.art.ArtVerification.validate(generated,
+				DynamicContentManager.normalizeIdentifier(selection.displayName()), DynamicContentCatalog.definitions());
 	}
 
 	private static boolean usesFluidCallbacks(String behaviorSource) {
@@ -861,7 +863,9 @@ final class WorkspaceGenerationVerifier {
 	}
 
 	private static void validateIcon(DynamicTextureSpec texture) {
-		texture.requireDimensions(16, 16);
+		com.yeyito.littlechemistry.content.DynamicIconSizes.require(texture);
+		String problem = com.yeyito.littlechemistry.art.ArtChecks.iconProblem(texture);
+		if (problem != null) throw new IllegalArgumentException(problem);
 	}
 
 	private static void validateModelTextures(List<DynamicBlockTexture> textures) throws IOException {
