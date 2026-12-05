@@ -149,6 +149,11 @@ public final class DynamicCarrierItem extends Item implements DynamicItemCarrier
 				return InteractionResult.CONSUME;
 			}
 		}
+		if (definition != null && definition.abilities() != null
+				&& definition.abilities().abilities().stream().anyMatch(com.yeyito.littlechemistry.ability.DynamicAbility::onUse)) {
+			if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.SUCCESS;
+			return com.yeyito.littlechemistry.ability.AbilityServer.use(serverPlayer, hand, definition);
+		}
 		if (definition != null && stack.has(DynamicContentObjects.USE)) {
 			// Hold-to-use: both sides start using so the animation, slowdown, and release reach the server.
 			player.startUsingItem(hand);

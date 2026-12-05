@@ -501,6 +501,13 @@ public final class DynamicBehaviorRegistry {
 		});
 	}
 
+	/** Runs an ability; false when the behavior declined, is missing, or failed (nothing should be spent then). */
+	public static boolean activateAbility(DynamicAbilityContext context) {
+		Boolean used = invoke(context.definition(), context.player(), AbilityBehavior.class, false, false,
+				behavior -> behavior.activateAbility(context));
+		return Boolean.TRUE.equals(used);
+	}
+
 	public static void fluidEntityInside(DynamicFluidContext fluid, Entity entity) {
 		invoke(fluid.definition(), entity instanceof ServerPlayer player ? player : null,
 				FluidEntityInsideBehavior.class, null, null, behavior -> {

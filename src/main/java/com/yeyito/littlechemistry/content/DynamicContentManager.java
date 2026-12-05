@@ -415,7 +415,8 @@ public final class DynamicContentManager {
 					generated.components(),
 					assignAlchemySlots(generated.alchemy()),
 					generated.sounds(),
-					generated.playerForm()
+					generated.playerForm(),
+					generated.abilities()
 				);
 		if (definition.fluid() == null && generated.fluid() != null) {
 			throw new IllegalStateException("Generated fluid was not carried into its definition");

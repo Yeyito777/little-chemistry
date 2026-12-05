@@ -41,6 +41,7 @@ public final class GeneratedContentBuilder {
 	private DynamicFluidSpec fluid;
 	private List<com.yeyito.littlechemistry.sound.DynamicSound> sounds = List.of();
 	private com.yeyito.littlechemistry.content.DynamicAlchemy alchemy = com.yeyito.littlechemistry.content.DynamicAlchemy.NONE;
+	private com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities;
 	private net.minecraft.core.component.DataComponentPatch.Builder components;
 	private com.yeyito.littlechemistry.content.DynamicPlayerForm playerForm;
 
@@ -93,6 +94,11 @@ public final class GeneratedContentBuilder {
 		alchemy = alchemy.withPotion(value);
 		return this;
 	}
+	/** Abilities on keys or use, per-player meters, and built-in HUD pieces (see the abilities contract). */
+	public GeneratedContentBuilder abilities(com.yeyito.littlechemistry.ability.DynamicAbilitySpec value) {
+		abilities = value;
+		return this;
+	}
 
 	/**
 	 * Puts a native Minecraft data component on every stack of this content (see the item contract): e.g.
@@ -126,6 +132,7 @@ public final class GeneratedContentBuilder {
 				components == null ? com.yeyito.littlechemistry.content.DynamicItemComponents.NONE
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
 								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
-				alchemy, sounds, playerForm);
+				alchemy, sounds, playerForm,
+				abilities);
 	}
 }

@@ -35,8 +35,25 @@ public record DynamicContentDefinition(
 		DynamicItemComponents components,
 		DynamicAlchemy alchemy,
 		List<DynamicSound> sounds,
-		DynamicPlayerForm playerForm
+		DynamicPlayerForm playerForm,
+		com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities
 ) {
+	/** Compatibility constructor for definitions persisted before abilities, meters, and HUD pieces. */
+	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
+			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
+			String armorDisplayTextureHash, DynamicArmorDisplayTextureSpec armorDisplayTexture,
+			DynamicBlockProperties block, DynamicItemProperties item, DynamicArmorProperties armor,
+			String behaviorSource, DynamicBlockModel blockModel, List<DynamicParticleDefinition> customParticles,
+			DynamicWorkstationSpec workstation, DynamicEntityProperties entity, DynamicEntityModel entityModel,
+			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry,
+			DynamicFluidSpec fluid, DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<DynamicSound> sounds, DynamicPlayerForm playerForm) {
+		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
+				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, playerForm, null);
+	}
+
 	/** Compatibility constructor for definitions persisted before player forms. */
 	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
 			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
@@ -297,6 +314,13 @@ public record DynamicContentDefinition(
 		if (alchemy != null && !alchemy.bound()) {
 			throw new IllegalArgumentException("Committed effects and potions need their carrier slots");
 		}
+		if (abilities != null) {
+			abilities = abilities.isEmpty() ? null : abilities.validate();
+			if (abilities != null && type != DynamicContentType.ITEM
+					&& abilities.abilities().stream().anyMatch(com.yeyito.littlechemistry.ability.DynamicAbility::onUse)) {
+				throw new IllegalArgumentException("Only item content may trigger an ability on use");
+			}
+		}
 		Set<String> particleIds = customParticles.stream()
 				.map(DynamicParticleDefinition::id)
 				.collect(java.util.stream.Collectors.toUnmodifiableSet());
@@ -372,7 +396,7 @@ public record DynamicContentDefinition(
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, source, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, components,
-				alchemy, sounds, playerForm);
+				alchemy, sounds, playerForm, abilities);
 	}
 
 	/** The same content with its fluid bound to a carrier slot. */
@@ -381,7 +405,7 @@ public record DynamicContentDefinition(
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry,
-				fluid.withSlot(slot), components, alchemy, sounds, playerForm);
+				fluid.withSlot(slot), components, alchemy, sounds, playerForm, abilities);
 	}
 
 	/** A fluid's carrier is its bucket: an ordinary regular-held item that stacks to one. */

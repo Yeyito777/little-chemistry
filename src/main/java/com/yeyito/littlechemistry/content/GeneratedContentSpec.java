@@ -26,8 +26,24 @@ public record GeneratedContentSpec(
 		DynamicItemComponents components,
 		DynamicAlchemy alchemy,
 		List<com.yeyito.littlechemistry.sound.DynamicSound> sounds,
-		DynamicPlayerForm playerForm
+		DynamicPlayerForm playerForm,
+		com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities
 ) {
+	/** Compatibility constructor for generated source written before abilities, meters, and HUD pieces. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid,
+			DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<com.yeyito.littlechemistry.sound.DynamicSound> sounds, DynamicPlayerForm playerForm) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, playerForm, null);
+	}
+
 	/** Compatibility constructor for generated source written before player forms. */
 	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
 			DynamicItemProperties item, DynamicArmorProperties armor,
@@ -247,6 +263,7 @@ public record GeneratedContentSpec(
 			if (item == null) throw new IllegalArgumentException("Only a generated item (the bucket) may carry a fluid");
 			DynamicContentDefinition.requireBucketItem(item, storage);
 		}
+		if (abilities != null) abilities = abilities.isEmpty() ? null : abilities.validate();
 		if (item != null && item.heldType().isNativeProjectileWeapon()
 				&& item.itemType() != DynamicItemType.ITEM) {
 			throw new IllegalArgumentException("Generated bows and crossbows must use ordinary item properties");
