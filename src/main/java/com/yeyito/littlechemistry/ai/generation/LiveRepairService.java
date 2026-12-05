@@ -217,7 +217,9 @@ public final class LiveRepairService {
 		String behaviorPath = category + "/" + name + "/GeneratedBehaviorImpl.java";
 		AtomicReference<DynamicBehaviorCompiler.Compiled> staged = new AtomicReference<>();
 		AtomicReference<String> notSourceBug = new AtomicReference<>();
+		long opening = System.nanoTime();
 		try (GenerationWorkspace workspace = GenerationWorkspace.openRepair(worldRoot, jobRoot, definition)) {
+			LOGGER.info("Repair workspace for {} ready in {} ms", name, (System.nanoTime() - opening) / 1_000_000);
 			ExocortexAgent.ToolExecutor tools = (tool, input) -> switch (tool) {
 				case "verify" -> verify(workspace, definition, behaviorPath, staged);
 				case "not_a_source_bug" -> notSourceBug(input, notSourceBug);
@@ -270,7 +272,7 @@ public final class LiveRepairService {
 			ExocortexAgent.ToolExecutor tools) {
 		return new ExocortexAgent(new ExocortexAgent.Options("Repair " + definition.displayName(), SYSTEM_PROMPT,
 				workspace.root(), ContentGenerationAgent.BUILTIN_TOOLS, toolDefinitions(), ExocortexAgent.MODEL,
-				ExocortexAgent.EFFORT, "saved"), tools);
+				ExocortexAgent.EFFORT, "saved"), tools).timeLimit(ExocortexAgent.jobTimeLimit());
 	}
 
 	static JsonArray toolDefinitions() {
