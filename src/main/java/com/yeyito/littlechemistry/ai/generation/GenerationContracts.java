@@ -24,7 +24,8 @@ final class GenerationContracts {
 			`GeneratedBehaviorImpl` has no `package` line (up to 262144 chars). Shared code goes in `helpers/<id>/` (package
 			`helpers.<id>`); import your own or an ingredient's (`existing/helpers/`) and it ships with you. Descriptions: at
 			most 200 chars, say how to use it. Texture IDs: `[a-z][a-z0-9_]{0,31}`. `verify` lists every problem at once.
-			Decompile with `class_source` (names in `reference/classes/INDEX.txt`) instead of guessing. 26.3 changes:
+			Decompile with `class_source` (names in `reference/classes/INDEX.txt`) instead of guessing. Keep scratch files in
+			`.littlechemistry/`: tools may write only inside this workspace. 26.3 changes:
 
 			| Older | 26.3 |
 			|---|---|
