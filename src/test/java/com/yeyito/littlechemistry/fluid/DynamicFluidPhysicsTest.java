@@ -21,7 +21,12 @@ class DynamicFluidPhysicsTest {
 	void denseFluidsFloatBodiesAndViscosityDrags() {
 		assertTrue(DynamicFluidPhysics.verticalAcceleration(GRAVITY, 7000, 1.0) > 0, "iron-dense fluid floats you");
 		assertTrue(DynamicFluidPhysics.verticalAcceleration(GRAVITY, 7000, 0.1) < 0, "only a little submerged: still sinking");
-		assertEquals(-GRAVITY, DynamicFluidPhysics.verticalAcceleration(GRAVITY, 50, 0.0), 1e-9);
+		// Even a fluid far lighter than a body pulls down no harder than lava, and swimming up beats it.
+		for (float viscosity : new float[] {0.0F, 0.5F, 1.0F}) {
+			double sink = DynamicFluidPhysics.verticalAcceleration(GRAVITY, 50, 1.0);
+			assertEquals(-GRAVITY * DynamicFluidPhysics.MAX_SINK, sink, 1e-9);
+			assertTrue(sink + DynamicFluidPhysics.swimUp(viscosity) > 0, "can swim up at viscosity " + viscosity);
+		}
 		assertTrue(DynamicFluidPhysics.horizontalDrag(1.0F, false) < DynamicFluidPhysics.horizontalDrag(0.0F, false));
 		assertTrue(DynamicFluidPhysics.moveSpeed(1.0F) < DynamicFluidPhysics.moveSpeed(0.0F));
 		assertTrue(DynamicFluidPhysics.swimUp(1.0F) < DynamicFluidPhysics.swimUp(0.0F));

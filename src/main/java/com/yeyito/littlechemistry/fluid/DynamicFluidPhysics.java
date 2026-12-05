@@ -27,18 +27,22 @@ public final class DynamicFluidPhysics {
 		return (float) (0.02 * (1.0 - 0.6 * viscosity));
 	}
 
-	/** Upward speed added per tick while jump is held deep enough to swim. */
+	/** Upward speed added per tick while jump is held deep enough to swim; always beats {@link #MAX_SINK}. */
 	public static double swimUp(float viscosity) {
-		return 0.04 * (1.0 - 0.5 * viscosity);
+		return 0.04 * (1.0 - 0.4 * viscosity);
 	}
+
+	/** Strongest pull down inside any fluid, as a fraction of gravity: lava's g/4, so swimming up always works. */
+	public static final double MAX_SINK = 0.25;
 
 	/**
 	 * Net vertical acceleration (blocks/tick², up positive): gravity against buoyancy of the submerged part of the body.
-	 * {@code submerged} is 0..1 of the body's height under the surface.
+	 * {@code submerged} is 0..1 of the body's height under the surface. A body sinks no faster than {@link #MAX_SINK}
+	 * of gravity, as in lava, so even a fluid far lighter than a body can be swum out of.
 	 */
 	public static double verticalAcceleration(double gravity, int density, double submerged) {
 		double fraction = Math.max(0.0, Math.min(1.0, submerged));
-		return gravity * (fraction * density / BODY_DENSITY - 1.0);
+		return gravity * Math.max(-MAX_SINK, fraction * density / BODY_DENSITY - 1.0);
 	}
 
 	/** Current push scale, as vanilla's 0.014 for water and 0.0023 for lava. */

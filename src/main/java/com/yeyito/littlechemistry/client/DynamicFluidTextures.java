@@ -24,7 +24,9 @@ import java.util.List;
  */
 public final class DynamicFluidTextures {
 	private static final Slot[] SLOTS = new Slot[DynamicFluidSpec.SLOTS];
-	private static volatile boolean atlasReloaded = true;
+	/** Set once the block atlas has been uploaded at least once; its GPU texture does not exist before that. */
+	private static volatile boolean atlasReady;
+	private static volatile boolean atlasReloaded;
 
 	private DynamicFluidTextures() {
 	}
@@ -39,19 +41,21 @@ public final class DynamicFluidTextures {
 
 	/** The block atlas was (re)built: every bound slot's pixels must be written again. */
 	public static void atlasReloaded() {
+		atlasReady = true;
 		atlasReloaded = true;
 	}
 
 	/** Client tick: bind changed definitions and advance animations. */
 	public static void tick(Minecraft client) {
-		if (client.level == null && !atlasReloaded) return;
+		if (!atlasReady || client.level == null && !atlasReloaded) return;
 		TextureAtlas atlas;
+		GpuTexture texture;
 		try {
 			atlas = client.getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
+			texture = atlas.getTexture();
 		} catch (RuntimeException notReady) {
 			return;
 		}
-		GpuTexture texture = atlas.getTexture();
 		if (texture == null || texture.isClosed()) return;
 		boolean rewriteAll = atlasReloaded;
 		atlasReloaded = false;
