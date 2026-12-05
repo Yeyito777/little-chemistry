@@ -91,6 +91,7 @@ public final class WeatherClient {
 			active = List.of();
 			frame = Frame.EMPTY;
 			EXPOSURE.clear();
+			RESOLVED.clear();
 			stopLoops(client);
 		});
 		STATS.install();
@@ -105,6 +106,11 @@ public final class WeatherClient {
 		ClientLevel level = minecraft.level;
 		if (level == null || minecraft.gameRenderer == null) {
 			frame = Frame.EMPTY;
+			return;
+		}
+		if (active.isEmpty() && LOOPS.isEmpty() && EXPOSURE.isEmpty() && flashTicks <= 0 && permanentSky().isEmpty()) {
+			frame = Frame.EMPTY;
+			STATS.tick(System.nanoTime() - started);
 			return;
 		}
 		String dimension = level.dimension().identifier().toString();
@@ -200,7 +206,7 @@ public final class WeatherClient {
 			float weight = layer.weight() * (open ? 1 : 0.45F);
 			if (event.loopSound() != null && weight > 0.01F) {
 				String key = layer.weather().uid() + ":" + event.loopSound();
-				WeatherSounds.Resolved sound = WeatherSounds.resolve(layer.definition(), event.loopSound());
+				WeatherSounds.Resolved sound = sound(layer.definition(), event.loopSound());
 				if (sound != null) {
 					playing.add(key);
 					WeatherLoopSound loop = LOOPS.get(key);
@@ -216,7 +222,7 @@ public final class WeatherClient {
 			}
 			if (event.randomSound() != null && weight > 0.05F && !minecraft.isPaused()
 					&& random.nextFloat() < weight / (event.randomSoundSeconds() * 20F)) {
-				WeatherSounds.Resolved sound = WeatherSounds.resolve(layer.definition(), event.randomSound());
+				WeatherSounds.Resolved sound = sound(layer.definition(), event.randomSound());
 				if (sound != null) {
 					double angle = random.nextDouble() * Math.PI * 2;
 					double distance = 8 + random.nextDouble() * 32;
@@ -290,10 +296,29 @@ public final class WeatherClient {
 
 	private static final Map<String, ParticleOptions> PARTICLES = new HashMap<>();
 
+	/** Resolved sounds and particles per definition (a replaced definition is a new key); cleared on catalog change. */
+	private static final Map<DynamicContentDefinition, Map<String, Object>> RESOLVED = new java.util.IdentityHashMap<>();
+
+	private static WeatherSounds.@Nullable Resolved sound(DynamicContentDefinition definition, String reference) {
+		// Misses are not cached: a content sound may still be arriving.
+		Object value = resolved(definition).computeIfAbsent("sound:" + reference,
+				ignored -> WeatherSounds.resolve(definition, reference));
+		return value instanceof WeatherSounds.Resolved sound ? sound : null;
+	}
+
+	private static Map<String, Object> resolved(DynamicContentDefinition definition) {
+		if (RESOLVED.size() > 64) RESOLVED.clear();
+		return RESOLVED.computeIfAbsent(definition, ignored -> new HashMap<>());
+	}
+
 	private static @Nullable ParticleOptions particle(DynamicContentDefinition definition, @Nullable String reference) {
 		if (reference == null) return null;
 		try {
-			if (reference.startsWith("custom:")) return DynamicParticleOptions.of(definition, reference.substring(7));
+			if (reference.startsWith("custom:")) {
+				Object value = resolved(definition).computeIfAbsent(reference,
+						ignored -> DynamicParticleOptions.of(definition, reference.substring(7)));
+				return value instanceof ParticleOptions options ? options : null;
+			}
 			return PARTICLES.computeIfAbsent(reference, DynamicParticleType::vanilla);
 		} catch (RuntimeException missing) {
 			if (PARTICLES.putIfAbsent("!" + definition.name() + reference, ParticleTypesHolder.NONE) == null) {

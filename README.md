@@ -363,6 +363,21 @@ they turn back into the stone (or air) they replaced as their chunks load. Other
 `/littlechemistry worldgen stats [reset]` prints what was placed and the microseconds each phase costs per chunk,
 `worldgen where` lists recent structures, and `worldgen count <radius>` counts natural blocks in loaded chunks.
 
+## Invented weather and sky
+
+Any generated content may bring weather events and sky objects (`DynamicWeatherSpec`, contract
+`reference/contracts/weather.md`): precipitation (tinted rain/snow columns or a custom strip texture, wind, falling and
+ground particles), sky, fog, cloud, star, sun, moon and daylight tints with sky flashes, looping and random sounds, and
+procedural sky objects drawn by one shader (moons, suns, banded or ringed planets, aurora curtains, comets, meteor
+showers), either during an event or permanently. Events start naturally (chance per day, day/night window, vanilla
+weather condition, dimension and biome filter), from `/littlechemistry weather start|zone|stop`, or from behavior code
+(`DynamicWeather.start`, `startAt` for a local zone around a block, `startAround` for one that follows an entity); its
+`WeatherTickBehavior`/`WeatherExposureBehavior` callbacks change the world (`randomSurface` picks exposed blocks near
+players). The server owns running events, syncs them to every client, and keeps them in
+`<world>/little-chemistry/weather.json`; deleting the content ends them. Sky and fog go through the camera's
+environment attributes, so screen effects layer on top. `/littlechemistry weather stats` prints the server cost;
+`-Dlittlechemistry.weatherStats=true` logs the client's per-frame and per-tick cost every 10 s.
+
 ## Requirements
 
 - Minecraft 26.3

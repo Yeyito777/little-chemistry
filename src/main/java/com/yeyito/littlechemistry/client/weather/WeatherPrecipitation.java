@@ -49,6 +49,7 @@ public final class WeatherPrecipitation {
 	private static final Identifier SNOW = Identifier.withDefaultNamespace("textures/environment/snow.png");
 	private static final List<Column> COLUMNS = new ArrayList<>();
 	private static final List<Segment> SEGMENTS = new ArrayList<>();
+	private static final List<@Nullable AbstractTexture> SEGMENT_TEXTURES = new ArrayList<>();
 	private static final Map<DynamicTextureSpec, DynamicTexture> TEXTURES = new IdentityHashMap<>();
 	private static @Nullable GpuBuffer vertexBuffer;
 	private static int indexCount;
@@ -192,15 +193,21 @@ public final class WeatherPrecipitation {
 			}
 		}
 		RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).requestIndexCount(indexCount);
+		// Textures load (and upload) here, outside any render pass: vanilla's rain.png is not loaded until it first rains.
+		Minecraft minecraft = Minecraft.getInstance();
+		SEGMENT_TEXTURES.clear();
+		for (Segment segment : SEGMENTS) SEGMENT_TEXTURES.add(texture(minecraft, segment.precipitation()));
 		WeatherClient.STATS.precipitation(extractNanos + System.nanoTime() - started, COLUMNS.size());
 	}
 
 	/** Draws our columns into vanilla's weather pass with the pipeline vanilla uses for this pass. */
 	public static void render(RenderPass pass, RenderPipeline pipeline) {
-		if (indexCount == 0 || vertexBuffer == null || SEGMENTS.isEmpty()) return;
+		if (indexCount == 0 || vertexBuffer == null || SEGMENTS.isEmpty() || SEGMENT_TEXTURES.size() != SEGMENTS.size()) return;
+		boolean grouped = false;
 		try {
 			Minecraft minecraft = Minecraft.getInstance();
 			pass.pushDebugGroup(() -> "Little Chemistry weather");
+			grouped = true;
 			GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy());
 			RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
 			pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
@@ -209,17 +216,19 @@ public final class WeatherPrecipitation {
 			pass.setUniform("Sampler2", minecraft.gameRenderer.lightmap(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
 			pass.setIndexBuffer(indices.getBuffer(), indices.type());
 			pass.setVertexBuffer(0, vertexBuffer.slice());
-			for (Segment segment : SEGMENTS) {
-				AbstractTexture texture = texture(minecraft, segment.precipitation());
+			for (int i = 0; i < SEGMENTS.size(); i++) {
+				Segment segment = SEGMENTS.get(i);
+				AbstractTexture texture = SEGMENT_TEXTURES.get(i);
 				if (texture == null) continue;
 				pass.setUniform("Sampler0", texture.getTextureView(), texture.getSampler());
 				pass.drawIndexed(segment.count() * 6, 1, segment.start() * 6, 0, 0);
 			}
-			pass.popDebugGroup();
 		} catch (RuntimeException failure) {
 			LittleChemistry.LOGGER.error("Invented precipitation failed to draw", failure);
 			SEGMENTS.clear();
 			indexCount = 0;
+		} finally {
+			if (grouped) pass.popDebugGroup();
 		}
 	}
 

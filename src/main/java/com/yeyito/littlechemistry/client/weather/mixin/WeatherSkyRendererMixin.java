@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class WeatherSkyRendererMixin {
 	private static final String WRITE_TRANSFORM = "Lnet/minecraft/client/renderer/DynamicGpuData;writeTransform(Lorg/joml/Matrix4f;Lorg/joml/Vector4f;)Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;";
 
-	@Inject(method = "render", at = @At("TAIL"))
+	@Inject(method = "render", at = @At("RETURN"))
 	private void littleChemistry$inventedSky(GpuBufferSlice skyFog, SkyRenderState state, CallbackInfo callback) {
 		WeatherSkyRenderer.render(state);
 	}
