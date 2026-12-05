@@ -163,6 +163,17 @@ public record DynamicRig(List<DynamicRigBone> bones, List<DynamicRigAnimation> a
 		}
 	}
 
+	/** Placed-block rigs: every bone hangs off the model root or another bone; animations read {@link DynamicRigSource#BLOCK}. */
+	public void validateForBlock(int textureWidth, int textureHeight) {
+		for (DynamicRigBone bone : bones) {
+			if (bone.parent() != null && bone(bone.parent()) == null) {
+				throw new IllegalArgumentException("Bone '" + bone.id() + "' has unknown parent '" + bone.parent()
+						+ "'; use null for the model root");
+			}
+		}
+		validateContents(textureWidth, textureHeight, DynamicRigSource.BLOCK);
+	}
+
 	public static DynamicArmorAnchor anchorOrNull(String name) {
 		for (DynamicArmorAnchor anchor : DynamicArmorAnchor.values()) {
 			if (anchor.serializedName().equals(name)) return anchor;
@@ -186,6 +197,10 @@ public record DynamicRig(List<DynamicRigBone> bones, List<DynamicRigAnimation> a
 				int state = states.indexOf(name.substring(DynamicRigSource.STATE_PREFIX.length()));
 				return state < 0 ? -1 : DynamicRigSource.COUNT + state;
 			}
+			if (name.startsWith(DynamicRigSource.SPIN_PREFIX) && DynamicRigSource.integrates(allowed)) {
+				int state = states.indexOf(name.substring(DynamicRigSource.SPIN_PREFIX.length()));
+				return state < 0 ? -1 : DynamicRigSource.COUNT + states.size() + state;
+			}
 			DynamicRigSource source = DynamicRigSource.find(name);
 			return source != null && allowed.contains(source) ? source.slot() : -1;
 		}
@@ -196,6 +211,10 @@ public record DynamicRig(List<DynamicRigBone> bones, List<DynamicRigAnimation> a
 			} catch (IllegalArgumentException invalid) {
 				String declared = states.isEmpty() ? "" : ", " + DynamicRigSource.STATE_PREFIX
 						+ String.join(", " + DynamicRigSource.STATE_PREFIX, states);
+				if (!states.isEmpty() && DynamicRigSource.integrates(allowed)) {
+					declared += ", " + DynamicRigSource.SPIN_PREFIX
+							+ String.join(", " + DynamicRigSource.SPIN_PREFIX, states);
+				}
 				throw new IllegalArgumentException(invalid.getMessage() + " (sources: "
 						+ DynamicRigSource.names(allowed) + declared + ")", invalid);
 			}

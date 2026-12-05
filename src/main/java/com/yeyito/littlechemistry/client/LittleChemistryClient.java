@@ -46,6 +46,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 				LittleChemistry.id("held"),
 				DynamicHeldItemModel.Unbaked.MAP_CODEC
 		);
+		DynamicBlockRigs.initialize();
 		SpecialModelRenderers.ID_MAPPER.put(
 				LittleChemistry.id("dynamic"),
 				DynamicSpecialItemRenderer.Unbaked.MAP_CODEC
@@ -61,6 +62,8 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		EntityRendererRegistry.register(DynamicEntityObjects.VEHICLE, DynamicEntityRenderer::new);
 		com.yeyito.littlechemistry.client.vehicle.VehicleClient.initialize();
 		DynamicFluidClient.initialize();
+		com.yeyito.littlechemistry.client.sound.DynamicSoundClient.initialize();
+		DynamicEffectIcons.initialize();
 		PlayerFormRendering.init();
 		ClientCatalogSync.initialize();
 		ClientPlayNetworking.registerGlobalReceiver(DynamicAssetPayload.TYPE,
