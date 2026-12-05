@@ -210,7 +210,8 @@ public final class DynamicContentObjects {
 				stack.set(DataComponents.FOOD, new FoodProperties(food.hunger(), food.saturation(), food.alwaysEdible()));
 				var consumable = Consumables.defaultFood().consumeSeconds(food.consumeSeconds());
 				for (DynamicFoodEffect effect : food.effects()) {
-					consumable.onConsume(new ApplyStatusEffectsConsumeEffect(effect.instance(), effect.probability()));
+					var instance = effect.instance();
+					if (instance != null) consumable.onConsume(new ApplyStatusEffectsConsumeEffect(instance, effect.probability()));
 				}
 				stack.set(DataComponents.CONSUMABLE, consumable.build());
 			}
@@ -254,6 +255,9 @@ public final class DynamicContentObjects {
 			stack.set(DataComponents.MAX_STACK_SIZE, 64);
 		}
 		applyGeneratedComponents(stack, definition, DynamicRegistryAccess.current());
+		if (definition.enchantment() != null) {
+			com.yeyito.littlechemistry.enchantment.DynamicEnchantments.decorateTome(definition, stack);
+		}
 		return stack;
 	}
 

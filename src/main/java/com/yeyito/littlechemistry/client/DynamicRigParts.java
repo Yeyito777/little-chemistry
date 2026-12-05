@@ -75,6 +75,11 @@ final class DynamicRigParts {
 	/** Evaluates every channel and writes the result into the ModelParts. */
 	void apply(double[] sources) {
 		pose.evaluate(sources, poseBuffer);
+		applyPose(poseBuffer);
+	}
+
+	/** Writes an already evaluated pose buffer (see {@link DynamicRigPose#evaluate}) into the ModelParts. */
+	void applyPose(float[] poseBuffer) {
 		for (int index = 0; index < parts.length; index++) {
 			ModelPart part = parts[index];
 			int base = index * DynamicRigPose.STRIDE;

@@ -48,9 +48,14 @@
     "EntityDynamicFluidMixin",
     "LivingEntityDynamicFluidMixin",
     "BlockStateLightMixin",
+    "DynamicBlockStepSoundMixin",
+    "GeneratedEnchantmentMixin",
+    "TomeEnchantmentComponentMixin",
+    "ItemEnchantmentsTooltipMixin",
     "NaturalBlockLightMixin"
   ],
   "client": [
+    "AnvilScreenMixin",
     "LoomScreenMixin",
     "FluidRendererMixin",
     "AbstractContainerScreenAccessor",
@@ -75,7 +80,11 @@
     "ItemTooltipInfoMixin",
     "ItemModelsAccessor",
     "FogRendererAccessor",
-    "TextureAtlasReloadMixin"
+    "TextureAtlasReloadMixin",
+    "DynamicSoundManagerMixin",
+    "DynamicSoundBufferMixin",
+    "DynamicBlockBreakSoundMixin",
+    "DynamicBlockHitSoundMixin"
   ],
   "injectors": {
     "defaultRequire": 1

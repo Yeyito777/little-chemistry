@@ -35,6 +35,8 @@ public final class DynamicContentCatalog {
 		));
 		visible = new Snapshot(ordered, byName);
 		com.yeyito.littlechemistry.fluid.DynamicFluids.rebind(ordered);
+		com.yeyito.littlechemistry.effect.DynamicEffects.rebind(ordered);
+		com.yeyito.littlechemistry.enchantment.DynamicEnchantments.rebind(ordered);
 		com.yeyito.littlechemistry.worldgen.NaturalWorldgen.rebind(ordered);
 	}
 
@@ -50,6 +52,8 @@ public final class DynamicContentCatalog {
 	public static void clear() {
 		visible = EMPTY;
 		com.yeyito.littlechemistry.fluid.DynamicFluids.rebind(java.util.List.of());
+		com.yeyito.littlechemistry.effect.DynamicEffects.rebind(java.util.List.of());
+		com.yeyito.littlechemistry.enchantment.DynamicEnchantments.rebind(java.util.List.of());
 		com.yeyito.littlechemistry.worldgen.NaturalWorldgen.clear();
 	}
 

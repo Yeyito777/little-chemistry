@@ -353,17 +353,37 @@ public class DynamicCarrierEntity extends PathfinderMob {
 
 	@Override
 	protected SoundEvent getAmbientSound() {
+		SoundEvent custom = com.yeyito.littlechemistry.sound.DynamicSoundEvents.roleEvent(definition(),
+				com.yeyito.littlechemistry.sound.DynamicSoundRole.ENTITY_AMBIENT);
+		if (custom != null) return custom;
 		return sound(definition() == null ? null : definition().entity().ambientSound(), super.getAmbientSound());
 	}
 
 	@Override
 	protected SoundEvent getHurtSound(DamageSource source) {
+		SoundEvent custom = com.yeyito.littlechemistry.sound.DynamicSoundEvents.roleEvent(definition(),
+				com.yeyito.littlechemistry.sound.DynamicSoundRole.ENTITY_HURT);
+		if (custom != null) return custom;
 		return sound(definition() == null ? null : definition().entity().hurtSound(), super.getHurtSound(source));
 	}
 
 	@Override
 	protected SoundEvent getDeathSound() {
+		SoundEvent custom = com.yeyito.littlechemistry.sound.DynamicSoundEvents.roleEvent(definition(),
+				com.yeyito.littlechemistry.sound.DynamicSoundRole.ENTITY_DEATH);
+		if (custom != null) return custom;
 		return sound(definition() == null ? null : definition().entity().deathSound(), super.getDeathSound());
+	}
+
+	@Override
+	protected void playStepSound(net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+		SoundEvent custom = com.yeyito.littlechemistry.sound.DynamicSoundEvents.roleEvent(definition(),
+				com.yeyito.littlechemistry.sound.DynamicSoundRole.ENTITY_STEP);
+		if (custom != null) {
+			playSound(custom, 0.4F, 1.0F);
+			return;
+		}
+		super.playStepSound(pos, state);
 	}
 
 	@Override
