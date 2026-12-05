@@ -1144,20 +1144,47 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 	 */
 	private void keepContentsIfAsked(BlockPos position) {
 		if (!(level instanceof net.minecraft.server.level.ServerLevel server) || contentId == null) return;
+		if (contentsInDropAt == server.getGameTime()) {
+			// Drops were rolled before removal this tick and already carry these contents.
+			contentsInDropAt = Long.MIN_VALUE;
+			for (int slot = 0; slot < workstationItems.size(); slot++) workstationItems.set(slot, ItemStack.EMPTY);
+			return;
+		}
 		DynamicContentDefinition definition = DynamicContentCatalog.find(contentId);
 		if (definition == null || !KeptBlockContents.wantsToKeep(server, position, definition, Map.copyOf(generatedState))) {
 			return;
 		}
-		List<ItemStack> items = new java.util.ArrayList<>(workstationItems.size());
-		for (int slot = 0; slot < workstationItems.size(); slot++) {
-			items.add(workstationItems.get(slot).copy());
-			workstationItems.set(slot, ItemStack.EMPTY);
+		KeptBlockContents.Kept kept = keptCopy();
+		for (int slot = 0; slot < workstationItems.size(); slot++) workstationItems.set(slot, ItemStack.EMPTY);
+		KeptBlockContents.park(this, server, position, kept, definition);
+	}
+
+	/** Game tick on which this block's drops took its contents while it still stood. */
+	private long contentsInDropAt = Long.MIN_VALUE;
+
+	/** For drops rolled before removal: a copy of the contents if this block keeps them, else null. */
+	KeptBlockContents.@Nullable Kept keptForDrop() {
+		if (!(level instanceof net.minecraft.server.level.ServerLevel server) || contentId == null) return null;
+		DynamicContentDefinition definition = DynamicContentCatalog.find(contentId);
+		if (definition == null || !KeptBlockContents.wantsToKeep(server, worldPosition, definition,
+				Map.copyOf(generatedState))) {
+			return null;
 		}
+		return keptCopy();
+	}
+
+	void contentsWentIntoDrop() {
+		if (level != null) contentsInDropAt = level.getGameTime();
+	}
+
+	private KeptBlockContents.Kept keptCopy() {
+		List<ItemStack> items = new java.util.ArrayList<>(workstationItems.size());
+		for (ItemStack stack : workstationItems) items.add(stack.copy());
 		// Trailing empty slots are not stored; a container component keeps up to its maximum.
 		int last = items.size();
 		while (last > 0 && items.get(last - 1).isEmpty()) last--;
-		KeptBlockContents.park(this, server, position, new KeptBlockContents.Kept(List.copyOf(items.subList(0, last)),
-				Map.copyOf(generatedState), Map.copyOf(persistentState)), definition);
+		return new KeptBlockContents.Kept(List.copyOf(items.subList(0, last)), Map.copyOf(generatedState),
+				Map.copyOf(persistentState));
 	}
 
 	@Override

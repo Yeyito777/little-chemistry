@@ -119,22 +119,34 @@ public final class KeptBlockContents {
 	}
 
 	/**
-	 * From {@code getDrops}: moves parked contents into the first drop that is exactly one of this block's own item.
-	 * Leaves them parked (to spill at the end of the tick) when there is none.
+	 * From {@code getDrops}: moves the contents into the first drop that is exactly one of this block's own item.
+	 * A player's break removes the block first, so its contents are already parked; {@code /setblock … destroy} and
+	 * explosions roll drops while the block still stands, so they are copied from it and the block is told not to spill
+	 * them when it goes. With no such drop, parked contents spill at the end of the tick.
 	 */
 	static void claim(@Nullable DynamicBlockEntity entity, List<ItemStack> drops, DynamicContentDefinition definition) {
-		if (entity == null || PENDING.isEmpty()) return;
-		Pending pending = PENDING.get(entity);
-		if (pending == null) return;
+		if (entity == null) return;
+		Pending pending = PENDING.isEmpty() ? null : PENDING.get(entity);
+		Kept kept;
+		if (pending != null) {
+			kept = pending.kept;
+		} else {
+			if (entity.isRemoved()) return;
+			kept = entity.keptForDrop();
+			if (kept == null || kept.isEmpty()) return;
+		}
 		for (ItemStack drop : drops) {
 			var content = drop.get(DynamicContentObjects.CONTENT_ID);
 			if (drop.getCount() != 1 || content == null || !content.getPath().equals(definition.name())) continue;
-			Kept kept = pending.kept;
 			if (kept.items.stream().anyMatch(stack -> !stack.isEmpty())) {
 				drop.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(kept.items));
 			}
 			drop.set(STATE, new State(kept.generated, kept.persistent));
-			PENDING.remove(entity);
+			if (pending != null) {
+				PENDING.remove(entity);
+			} else {
+				entity.contentsWentIntoDrop();
+			}
 			return;
 		}
 	}
