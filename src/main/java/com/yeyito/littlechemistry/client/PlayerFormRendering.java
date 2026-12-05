@@ -75,6 +75,7 @@ public final class PlayerFormRendering {
 	private static final Map<UUID, Puppet> PUPPETS = new HashMap<>();
 	private static final Set<String> BROKEN_SHAPES = new HashSet<>();
 	private static final float[] PART = new float[9];
+	private static int nextPuppetId = -0x40000000;
 
 	private PlayerFormRendering() {
 	}
@@ -434,6 +435,8 @@ public final class PlayerFormRendering {
 				return null;
 			}
 		}
+		// Renderers key per-entity state (item models, animations) by ID; puppets take IDs no server entity uses.
+		entity.setId(nextPuppetId--);
 		entity.setSilent(true);
 		PUPPETS.put(player.getUUID(), new Puppet(key, level, entity));
 		return entity;
