@@ -229,7 +229,12 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		if (capturingRecipe) throw new IllegalStateException("Recursive workstation recipe capture is not allowed");
 		capturingRecipe = true;
 		try {
-			return DynamicBehaviorRegistry.createWorkstationRecipe(definition, workstationContext(), player);
+			WorkstationRecipeRequest request =
+					DynamicBehaviorRegistry.createWorkstationRecipe(definition, workstationContext(), player);
+			if (request == null) return null;
+			List<ItemStack> inputs = new java.util.ArrayList<>();
+			for (DynamicWorkstationSlot slot : definition.workstation().slots()) inputs.add(stack(slot.id()));
+			return com.yeyito.littlechemistry.crafting.ItemIdentity.scrub(request, inputs);
 		} finally {
 			capturingRecipe = false;
 		}

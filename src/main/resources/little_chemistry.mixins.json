@@ -44,6 +44,7 @@
     "BlockStateLightMixin"
   ],
   "client": [
+    "AnvilScreenMixin",
     "LoomScreenMixin",
     "FluidRendererMixin",
     "AbstractContainerScreenAccessor",

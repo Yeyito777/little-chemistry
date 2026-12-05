@@ -2,7 +2,7 @@
 
 Little Chemistry is an experimental Fabric mod about using AI to make everything craftable and smeltable in Minecraft.
 
-The goal is simple: when a player tries to craft or furnace-smelt something whose recipe does not exist—or whose generated recipe has not yet been cached for the current server—the mod asks AI to invent a fitting result, including how many items the recipe produces, and makes it appear. Recipe snapshots resolve generated ingredients to their complete native gameplay properties, implemented callbacks, and the path of their full Java source in the job workspace, so the model reasons about the logical item, block, armor piece, or entity spawner instead of its shared carrier registry entry. Once generated, the server caches the recipe and its output count so everyone can reuse it without another AI request. Crafting tables and normal furnaces expose the same **Make Recipe** workflow; furnace recipes use Minecraft's native fuel, 200-tick cooking cycle, result stacking, and experience handling.
+The goal is simple: when a player tries to craft or furnace-smelt something whose recipe does not exist—or whose generated recipe has not yet been cached for the current server—the mod asks AI to invent a fitting result, including how many items the recipe produces, and makes it appear. Recipe snapshots resolve generated ingredients to their complete native gameplay properties, implemented callbacks, and the path of their full Java source in the job workspace, so the model reasons about the logical item, block, armor piece, or entity spawner instead of its shared carrier registry entry. Ingredients are described and cached by what they really are: custom names, lore, and book text never reach the model or a recipe's identity. Once generated, the server caches the recipe and its output count so everyone can reuse it without another AI request. Crafting tables and normal furnaces expose the same **Make Recipe** workflow; furnace recipes use Minecraft's native fuel, 200-tick cooking cycle, result stacking, and experience handling.
 
 Version 5 lets an invention change the game itself. An invented item, block, armor piece, entity, or workstation can
 carry a **live feature**: Java that hooks any Minecraft method in the running game (movement, physics, combat, mob
@@ -131,7 +131,9 @@ AI keeps working, and the invented result appears whenever the same inputs are p
 
 - **Brewing stand:** each bottle slot is its own recipe with the reagent; invented recipes use normal blaze fuel and brewing
   time and transform the base, one result each.
-- **Anvil:** the input with the optional addition; one experience level.
+- **Anvil:** the input with the optional addition; one experience level. Anvils only rename name tags: the server
+  refuses any other new name, so a renamed item can never pose as a different ingredient. Repairs, enchantment combining,
+  and clearing an existing custom name work as usual.
 - **Enchanting table:** the item with any catalyst. A known recipe turns the button into **Enchant**, which spends one
   catalyst and one level and replaces the item.
 - **Blast furnace and smoker:** their own recipes, separate from the furnace's, at 100 ticks.
