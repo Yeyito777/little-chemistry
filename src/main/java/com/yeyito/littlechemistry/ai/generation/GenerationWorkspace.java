@@ -706,7 +706,7 @@ public final class GenerationWorkspace implements AutoCloseable {
 		if (request.flexible()) {
 			encoded.addProperty("resultFile", ".littlechemistry/result.json");
 			encoded.addProperty("allowedKinds", "item, block, workstation, helmet, chestplate, leggings, boots, entity");
-			encoded.addProperty("allowedCapabilities", "ordinary, storage, projectile_weapon, fluid, workstation, armor, entity");
+			encoded.addProperty("allowedCapabilities", "ordinary, storage, projectile_weapon, fluid, enchantment, workstation, armor, entity");
 		} else {
 			encoded.addProperty("requestedKind", request.fixedType().serializedName());
 			encoded.addProperty("requestedName", request.fixedDisplayName());
@@ -714,7 +714,7 @@ public final class GenerationWorkspace implements AutoCloseable {
 			if (request.fixedType() == DynamicContentType.ITEM) {
 				encoded.addProperty("resultFile", ".littlechemistry/result.json");
 				encoded.addProperty("allowedKinds", "item");
-				encoded.addProperty("allowedCapabilities", "ordinary, storage, projectile_weapon, fluid");
+				encoded.addProperty("allowedCapabilities", "ordinary, storage, projectile_weapon, fluid, enchantment");
 			} else if (request.fixedType() == DynamicContentType.BLOCK) {
 				encoded.addProperty("resultFile", ".littlechemistry/result.json");
 				encoded.addProperty("allowedKinds", "block, workstation");
@@ -754,6 +754,12 @@ public final class GenerationWorkspace implements AutoCloseable {
 				}
 				if (contract.path().equals(GenerationContracts.SOUNDS_CONTRACT_PATH)) {
 					content = contract.content() + "\n" + ApiDigest.sounds() + "\n";
+				}
+				if (contract.path().equals(GenerationContracts.PLAYERS_CONTRACT_PATH)) {
+					content = contract.content() + "\n" + ApiDigest.players() + "\n";
+				}
+				if (contract.path().equals(GenerationContracts.ABILITIES_CONTRACT_PATH)) {
+					content = contract.content() + "\n" + ApiDigest.abilities() + "\n";
 				}
 				writeText(normalized.resolve(contract.path().substring("reference/".length())), content);
 			}

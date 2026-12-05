@@ -51,11 +51,17 @@ public enum DynamicBehaviorCapability {
 	EFFECT_ENDED("effectEnded", EffectEndedBehavior.class),
 	EFFECT_HURT("effectHurt", EffectHurtBehavior.class),
 	EFFECT_ATTACK("effectAttack", EffectAttackBehavior.class),
+	ENCHANTMENT_TICK("enchantmentTick", EnchantmentTickBehavior.class),
+	ENCHANTMENT_ATTACK("enchantmentAttack", EnchantmentAttackBehavior.class),
+	ENCHANTMENT_HURT("enchantmentHurt", EnchantmentHurtBehavior.class),
+	ENCHANTMENT_BLOCK_BROKEN("enchantmentBlockBroken", EnchantmentBlockBrokenBehavior.class),
+	ENCHANTMENT_PROJECTILE_HIT("enchantmentProjectileHit", EnchantmentProjectileHitBehavior.class),
 	WORKSTATION("createWorkstationRecipe", WorkstationBehavior.class),
 	WORKSTATION_TICK("workstationTick", WorkstationTickBehavior.class),
 	WORKSTATION_SLOT("canUseWorkstationSlot", WorkstationSlotBehavior.class),
 	WORKSTATION_BUTTON("workstationButtonPressed", WorkstationButtonBehavior.class),
 	WORKSTATION_AUTOMATION("canAutomateWorkstationSlot", WorkstationAutomationBehavior.class),
+	ABILITY("activateAbility", AbilityBehavior.class),
 	LIVE("enable", LiveFeature.class);
 
 	private static final String PACKAGE_PREFIX = "com.yeyito.littlechemistry.behavior.";

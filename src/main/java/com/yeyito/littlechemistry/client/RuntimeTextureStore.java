@@ -718,6 +718,11 @@ public final class RuntimeTextureStore {
 					&& hash.equals(definition.armorGeometry().skin().hash())) {
 				return definition.armorGeometry().skin().texture().renderPng();
 			}
+			if (definition.playerForm() != null) {
+				for (var texture : definition.playerForm().textures()) {
+					if (hash.equals(texture.hash())) return texture.texture().renderPng();
+				}
+			}
 			if (hash.equals(definition.armorDisplayTextureHash()) && definition.armorDisplayTexture() != null) {
 				return definition.armorDisplayTexture().renderPng();
 			}

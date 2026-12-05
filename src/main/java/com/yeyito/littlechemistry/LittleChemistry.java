@@ -92,11 +92,14 @@ public final class LittleChemistry implements ModInitializer {
 		PortableCraftingComponents.register();
 		DynamicContentObjects.register();
 		com.yeyito.littlechemistry.fluid.DynamicFluids.register();
+		com.yeyito.littlechemistry.enchantment.DynamicEnchantmentHooks.register();
 		com.yeyito.littlechemistry.effect.DynamicEffects.register();
+		com.yeyito.littlechemistry.worldgen.NaturalWorldgen.register();
 		DynamicEntityObjects.register();
 		com.yeyito.littlechemistry.vehicle.VehicleNetworking.register();
 		com.yeyito.littlechemistry.live.LocalTime.register();
 		com.yeyito.littlechemistry.sound.DynamicSoundNetworking.register();
+		com.yeyito.littlechemistry.ability.AbilityServer.register();
 		DynamicParticleRegistry.register();
 		LittleChemistryCommands.register();
 		com.yeyito.littlechemistry.live.LiveRuntime.initialize();
@@ -182,6 +185,7 @@ public final class LittleChemistry implements ModInitializer {
 		com.yeyito.littlechemistry.viewer.RecipeViewerServer.register();
 		com.yeyito.littlechemistry.space.SpaceServer.register();
 		com.yeyito.littlechemistry.food.FoodStatsSync.register();
+		com.yeyito.littlechemistry.player.PlayerForms.init();
 		ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) -> {
 			for (var recipe : player.level().getServer().getRecipeManager().getRecipes()) {
 				player.getRecipeBook().add(recipe.id());

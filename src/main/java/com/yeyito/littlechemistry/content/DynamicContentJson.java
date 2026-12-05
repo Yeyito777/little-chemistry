@@ -85,12 +85,22 @@ public final class DynamicContentJson {
 			entry.add("storage", storage);
 		}
 		if (definition.fluid() != null) entry.add("fluid", encodeFluid(definition.fluid()));
+		if (definition.abilities() != null) {
+			entry.add("abilities", com.yeyito.littlechemistry.ability.AbilityJson.encode(definition.abilities()));
+		}
 		if (!definition.components().isEmpty()) entry.add("components", definition.components().json());
 		if (definition.alchemy() != null) entry.add("alchemy", DynamicAlchemyJson.encode(definition.alchemy()));
 		if (!definition.sounds().isEmpty()) {
 			JsonArray sounds = new JsonArray();
 			definition.sounds().forEach(sound -> sounds.add(sound.encode()));
 			entry.add("sounds", sounds);
+		}
+		if (definition.playerForm() != null) entry.add("playerForm", DynamicPlayerFormJson.encode(definition.playerForm()));
+		if (definition.enchantment() != null) {
+			entry.add("enchantment", DynamicEnchantmentJson.encode(definition.enchantment()));
+		}
+		if (definition.worldgen() != null) {
+			entry.add("worldgen", com.yeyito.littlechemistry.worldgen.DynamicWorldgenJson.encode(definition.worldgen()));
 		}
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
@@ -155,6 +165,8 @@ public final class DynamicContentJson {
 		DynamicBlockDrops.validateCatalog(definitions);
 		DynamicFluidSlots.validateCatalog(definitions);
 		DynamicAlchemySlots.validateCatalog(definitions);
+		com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.validateCatalog(definitions);
+		com.yeyito.littlechemistry.worldgen.NaturalSlots.validateCatalog(definitions);
 		return new Decoded(format, serverId, revision, List.copyOf(definitions), Map.copyOf(recoveryDefinitionDigests));
 	}
 
@@ -220,6 +232,8 @@ public final class DynamicContentJson {
 				DynamicStorageSpec storage = format >= 23 && entry.has("storage")
 						? decodeStorage(entry.getAsJsonObject("storage")) : null;
 		DynamicFluidSpec fluid = format >= 29 && entry.has("fluid") ? decodeFluid(entry.getAsJsonObject("fluid")) : null;
+		com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen = format >= 30 && entry.has("worldgen")
+				? com.yeyito.littlechemistry.worldgen.DynamicWorldgenJson.decode(entry.getAsJsonObject("worldgen")) : null;
 		DynamicItemComponents components = format >= 30 && entry.has("components")
 				? DynamicItemComponents.fromJson(entry.getAsJsonObject("components")) : DynamicItemComponents.NONE;
 		DynamicAlchemy alchemy = format >= 30 && entry.has("alchemy")
@@ -230,6 +244,12 @@ public final class DynamicContentJson {
 				sounds.add(com.yeyito.littlechemistry.sound.DynamicSound.decode(sound.getAsJsonObject()));
 			}
 		}
+		DynamicPlayerForm playerForm = format >= 30 && entry.has("playerForm")
+				? DynamicPlayerFormJson.decode(entry.getAsJsonObject("playerForm")) : null;
+		com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities = format >= 30 && entry.has("abilities")
+				? com.yeyito.littlechemistry.ability.AbilityJson.decode(entry.getAsJsonObject("abilities")) : null;
+		DynamicEnchantmentSpec enchantment = format >= 30 && entry.has("enchantment")
+				? DynamicEnchantmentJson.decode(entry.getAsJsonObject("enchantment")) : null;
 		String behaviorSource;
 		if (format >= 9) {
 			if (!entry.has("behaviorSource")) {
@@ -251,7 +271,7 @@ public final class DynamicContentJson {
 				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
-					components, alchemy, sounds
+					components, alchemy, sounds, playerForm, abilities, enchantment, worldgen
 			);
 	}
 
@@ -402,6 +422,8 @@ public final class DynamicContentJson {
 			DynamicBlockDrops.validateCatalog(result);
 			DynamicFluidSlots.validateCatalog(result);
 			DynamicAlchemySlots.validateCatalog(result);
+			com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.validateCatalog(result);
+			com.yeyito.littlechemistry.worldgen.NaturalSlots.validateCatalog(result);
 			return List.copyOf(result);
 		}
 	}
@@ -709,7 +731,7 @@ public final class DynamicContentJson {
 		return encoded;
 	}
 
-	private static JsonObject encodeEntityModel(DynamicEntityModel model) {
+	static JsonObject encodeEntityModel(DynamicEntityModel model) {
 		JsonObject encoded = new JsonObject();
 		encoded.addProperty("profile", model.profile().serializedName());
 		if (model.usesRig()) {
@@ -725,7 +747,7 @@ public final class DynamicContentJson {
 	}
 
 	/** Format 14 entity branches stored the raw cuboid model; tagged profiles were introduced afterward. */
-	private static DynamicEntityModel decodeCompatibleEntityModel(JsonObject encoded) {
+	static DynamicEntityModel decodeCompatibleEntityModel(JsonObject encoded) {
 		return encoded.has("profile")
 				? decodeEntityModel(encoded)
 				: new DynamicEntityModel(decodeBlockModel(encoded));
@@ -752,7 +774,7 @@ public final class DynamicContentJson {
 		return DynamicEntityModel.vanilla(profile, decodeBlockTexture(encoded.getAsJsonObject("texture")));
 	}
 
-	private static JsonObject encodeBlockTexture(DynamicBlockTexture texture) {
+	static JsonObject encodeBlockTexture(DynamicBlockTexture texture) {
 		JsonObject encoded = new JsonObject();
 		encoded.addProperty("id", texture.id());
 		encoded.addProperty("hash", texture.hash());
@@ -760,7 +782,7 @@ public final class DynamicContentJson {
 		return encoded;
 	}
 
-	private static DynamicBlockTexture decodeBlockTexture(JsonObject encoded) {
+	static DynamicBlockTexture decodeBlockTexture(JsonObject encoded) {
 		return new DynamicBlockTexture(encoded.get("id").getAsString(), encoded.get("hash").getAsString(),
 				decodeTexture(encoded.getAsJsonObject("texture")));
 	}

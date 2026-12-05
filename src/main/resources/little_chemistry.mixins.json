@@ -61,7 +61,11 @@
     "LevelUnloadHookGuardMixin",
     "LiveDataSaveMixin",
     "LiveTooltipMixin",
-    "DynamicBlockStepSoundMixin"
+    "DynamicBlockStepSoundMixin",
+    "GeneratedEnchantmentMixin",
+    "TomeEnchantmentComponentMixin",
+    "ItemEnchantmentsTooltipMixin",
+    "NaturalBlockLightMixin"
   ],
   "client": [
     "LocalTimeClientLevelMixin",

@@ -69,7 +69,8 @@ public abstract class AnvilMenuMixin extends ItemCombinerMenu implements Station
 		ItemStack addition = this.inputSlots.getItem(1);
 		if (input.isEmpty() || addition.isEmpty() || !input.is(addition.getItem())
 				|| java.util.Objects.equals(input.get(DynamicContentObjects.CONTENT_ID),
-						addition.get(DynamicContentObjects.CONTENT_ID))) return;
+						addition.get(DynamicContentObjects.CONTENT_ID))
+				|| com.yeyito.littlechemistry.enchantment.DynamicEnchantments.isTome(addition)) return;
 		this.resultSlots.setItem(0, ItemStack.EMPTY);
 		this.cost.set(0);
 		littleChemistry$offerAiResult();
