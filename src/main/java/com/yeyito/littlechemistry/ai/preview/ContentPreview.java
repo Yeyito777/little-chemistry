@@ -155,6 +155,8 @@ public final class ContentPreview {
 		}
 		if (content.enchantment() != null) sheets.addAll(EnchantmentPreview.write(content, directory));
 		sheets.addAll(WorldgenPreview.write(content, directory));
+		String[] traits = com.yeyito.littlechemistry.trait.TraitPreview.write(content, directory);
+		if (traits != null) sheets.add(new Sheet(traits[0], traits[1]));
 		if (!content.customParticles().isEmpty()) {
 			particles(content.customParticles()).writePng(directory.resolve("particles.png"));
 			sheets.add(new Sheet("particles.png", "custom particle frames enlarged"));

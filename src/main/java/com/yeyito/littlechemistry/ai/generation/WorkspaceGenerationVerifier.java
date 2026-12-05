@@ -555,6 +555,8 @@ final class WorkspaceGenerationVerifier {
 		List<String> componentProblems = com.yeyito.littlechemistry.content.DynamicItemComponentsCheck.problems(
 				selection.type(), generated);
 		if (!componentProblems.isEmpty()) throw new IllegalArgumentException(String.join("; ", componentProblems));
+		List<String> traitProblems = com.yeyito.littlechemistry.trait.TraitVerification.problems(generated);
+		if (!traitProblems.isEmpty()) throw new IllegalArgumentException(String.join("; ", traitProblems));
 		AlchemyVerification.validate(DynamicContentManager.normalizeIdentifier(selection.displayName()), generated,
 				behaviorSource);
 	}

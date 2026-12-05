@@ -22,7 +22,8 @@ final class DynamicRedstone {
 		Boolean known = EMITS.get(key);
 		if (known != null) return known;
 		boolean emits = source.contains("setRedstone(") || source.contains("setStrongRedstone(")
-				|| source.contains("\"getSignal\"") || source.contains("\"getDirectSignal\"");
+				|| source.contains("\"getSignal\"") || source.contains("\"getDirectSignal\"")
+				|| source.contains("Wireless.receiver(") || source.contains("RedstoneParts.pulse(");
 		if (EMITS.size() >= MAX_CACHED) EMITS.clear();
 		EMITS.put(key, emits);
 		return emits;

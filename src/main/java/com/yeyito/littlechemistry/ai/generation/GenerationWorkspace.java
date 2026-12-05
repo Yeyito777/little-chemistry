@@ -82,6 +82,7 @@ public final class GenerationWorkspace implements AutoCloseable {
 		Files.createDirectories(jobRoot.resolve(".littlechemistry"));
 		for (String directory : SOURCE_DIRECTORIES) Files.createDirectories(jobRoot.resolve(directory));
 		copyExistingSnapshot(worldRoot, jobRoot.resolve("existing"));
+		com.yeyito.littlechemistry.trait.TraitWorkspace.write(jobRoot.resolve("existing"));
 		buildExistingSourcePath(jobRoot.resolve("existing"), jobRoot.resolve(".existing-sourcepath"));
 		copyReferenceIndexes(referenceRoot, jobRoot.resolve("reference"));
 		writeText(jobRoot.resolve("request.json"), GSON.toJson(encodeRequest(request)));
@@ -104,6 +105,7 @@ public final class GenerationWorkspace implements AutoCloseable {
 		Files.createDirectories(jobRoot.resolve(".littlechemistry"));
 		for (String directory : SOURCE_DIRECTORIES) Files.createDirectories(jobRoot.resolve(directory));
 		copyExistingSnapshot(worldRoot, jobRoot.resolve("existing"));
+		com.yeyito.littlechemistry.trait.TraitWorkspace.write(jobRoot.resolve("existing"));
 		buildExistingSourcePath(jobRoot.resolve("existing"), jobRoot.resolve(".existing-sourcepath"));
 		copyReferenceIndexes(referenceRoot, jobRoot.resolve("reference"));
 		String category = category(definition.type());

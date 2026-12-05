@@ -153,7 +153,7 @@ final class ApiDigest {
 				"com.yeyito.littlechemistry.content.DynamicPlayerForms")));
 	}
 
-	private static String digest(String title, List<String> roots) {
+	static String digest(String title, List<String> roots) {
 		StringBuilder digest = new StringBuilder("# " + title + "\n"
 				+ "Generated from the running classes; types are simple names. Records list their canonical "
 				+ "components, enums their constants, callbacks their single method.\n");

@@ -39,6 +39,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		com.yeyito.littlechemistry.live.client.LiveClientRuntime.initialize();
 		StationScreenButton.register();
 		InventoryTweaks.register();
+		TraitTooltips.register();
 		com.yeyito.littlechemistry.client.viewer.RecipeViewerClient.initialize();
 		com.yeyito.littlechemistry.client.viewer.ChemistryTreeClient.initialize();
 		com.yeyito.littlechemistry.client.space.SpaceClient.initialize();
