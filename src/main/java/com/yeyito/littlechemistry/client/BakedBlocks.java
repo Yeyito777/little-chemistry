@@ -52,7 +52,18 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class BakedBlocks {
 	/** {@code -Dlittlechemistry.bake=false} starts with the block-entity renderer, for comparisons. */
 	private static volatile boolean enabled = !"false".equalsIgnoreCase(System.getProperty("littlechemistry.bake"));
-	private static final Map<DynamicContentDefinition, Plan> PLANS = new ConcurrentHashMap<>();
+	/** Plans by definition identity: a definition record's own hash walks its whole model on every lookup. */
+	private static final Map<Identity, Plan> PLANS = new ConcurrentHashMap<>();
+
+	private record Identity(DynamicContentDefinition definition) {
+		@Override public boolean equals(Object other) {
+			return other instanceof Identity identity && identity.definition == definition;
+		}
+
+		@Override public int hashCode() {
+			return System.identityHashCode(definition);
+		}
+	}
 	private static final Plan UNBAKED = new Plan(false, true, Set.of());
 	private static List<DynamicContentDefinition> seenCatalog = List.of();
 	private static Map<String, DynamicContentDefinition> seenByName = Map.of();
@@ -108,6 +119,7 @@ public final class BakedBlocks {
 		enabled = on;
 		PLANS.clear();
 		Minecraft.getInstance().levelExtractor.allChanged();
+		BakeStats.SECTIONS.clear();
 		BakeStats.reset();
 		source.sendFeedback(Component.literal("lcbake: " + (on ? "chunk-meshed" : "block-entity renderer")));
 		return Command.SINGLE_SUCCESS;
@@ -123,10 +135,11 @@ public final class BakedBlocks {
 				|| !BakedBlockAtlas.ready()) {
 			return UNBAKED;
 		}
-		Plan cached = PLANS.get(definition);
+		Identity key = new Identity(definition);
+		Plan cached = PLANS.get(key);
 		if (cached != null) return cached;
 		Plan built = buildPlan(definition);
-		PLANS.put(definition, built);
+		PLANS.put(key, built);
 		return built;
 	}
 
@@ -272,6 +285,10 @@ public final class BakedBlocks {
 		static final AtomicLong COMPILE_NANOS_WITH_BLOCKS = new AtomicLong();
 		static final AtomicLong COMPILES_PLAIN = new AtomicLong();
 		static final AtomicLong COMPILE_NANOS_PLAIN = new AtomicLong();
+		static final AtomicLong COMPILE_CPU_WITH_BLOCKS = new AtomicLong();
+		static final AtomicLong COMPILE_CPU_PLAIN = new AtomicLong();
+		private static final java.lang.management.ThreadMXBean THREADS =
+				java.lang.management.ManagementFactory.getThreadMXBean();
 		static final AtomicLong BLOCKS_EMITTED = new AtomicLong();
 		static final AtomicLong BLOCKS_SKIPPED_FROM_RENDERER = new AtomicLong();
 		private static final int FRAMES = 1200;
@@ -281,7 +298,7 @@ public final class BakedBlocks {
 		private static long lastFrame;
 		static volatile int rendererCellsThisFrame;
 		private static int rendererCellsLastFrame;
-		private static final ThreadLocal<long[]> COMPILE = ThreadLocal.withInitial(() -> new long[3]);
+		private static final ThreadLocal<long[]> COMPILE = ThreadLocal.withInitial(() -> new long[4]);
 
 		private BakeStats() {
 		}
@@ -304,6 +321,7 @@ public final class BakedBlocks {
 			compile[0] = System.nanoTime();
 			compile[1] = 0;
 			compile[2] = 0;
+			compile[3] = THREADS.getCurrentThreadCpuTime();
 		}
 
 		static void blockEntityCompiled() {
@@ -317,12 +335,15 @@ public final class BakedBlocks {
 		static void compileFinished(long sectionKey) {
 			long[] compile = COMPILE.get();
 			long nanos = System.nanoTime() - compile[0];
+			long cpu = THREADS.getCurrentThreadCpuTime() - compile[3];
 			if (compile[1] > 0) {
 				COMPILES_WITH_BLOCKS.incrementAndGet();
 				COMPILE_NANOS_WITH_BLOCKS.addAndGet(nanos);
+				COMPILE_CPU_WITH_BLOCKS.addAndGet(cpu);
 			} else {
 				COMPILES_PLAIN.incrementAndGet();
 				COMPILE_NANOS_PLAIN.addAndGet(nanos);
+				COMPILE_CPU_PLAIN.addAndGet(cpu);
 			}
 			if (compile[2] > 0) SECTIONS.put(sectionKey, (int) compile[2]);
 			else SECTIONS.remove(sectionKey);
@@ -333,6 +354,8 @@ public final class BakedBlocks {
 			COMPILE_NANOS_WITH_BLOCKS.set(0);
 			COMPILES_PLAIN.set(0);
 			COMPILE_NANOS_PLAIN.set(0);
+			COMPILE_CPU_WITH_BLOCKS.set(0);
+			COMPILE_CPU_PLAIN.set(0);
 			BLOCKS_EMITTED.set(0);
 			BLOCKS_SKIPPED_FROM_RENDERER.set(0);
 			frameCount = 0;
@@ -356,9 +379,12 @@ public final class BakedBlocks {
 			return List.of(
 					String.format("mode=%s frames=%d mean=%.2fms median=%.2fms p95=%.2fms renderer_cells/frame=%d",
 							enabled ? "baked" : "renderer", frames.length, mean, median, p95, rendererCellsLastFrame),
-					String.format("compiles with LC=%d avg=%.3fms, without=%d avg=%.3fms; baked cells=%d, left out of "
-							+ "renderer=%d", withBlocks, withBlocks == 0 ? 0 : COMPILE_NANOS_WITH_BLOCKS.get() / 1e6 / withBlocks,
-							plain, plain == 0 ? 0 : COMPILE_NANOS_PLAIN.get() / 1e6 / plain, BLOCKS_EMITTED.get(),
+					String.format("compiles with LC=%d avg=%.3fms (cpu %.3fms), without=%d avg=%.3fms (cpu %.3fms); "
+							+ "baked cells=%d, left out of renderer=%d", withBlocks,
+							withBlocks == 0 ? 0 : COMPILE_NANOS_WITH_BLOCKS.get() / 1e6 / withBlocks,
+							withBlocks == 0 ? 0 : COMPILE_CPU_WITH_BLOCKS.get() / 1e6 / withBlocks,
+							plain, plain == 0 ? 0 : COMPILE_NANOS_PLAIN.get() / 1e6 / plain,
+							plain == 0 ? 0 : COMPILE_CPU_PLAIN.get() / 1e6 / plain, BLOCKS_EMITTED.get(),
 							BLOCKS_SKIPPED_FROM_RENDERER.get()),
 					String.format("meshed LC quads=%d (%.1f MB vertex data in %d sections); atlas slots=%d using %.2f of "
 							+ "%d Mpx, uploads last tick=%d, slots that did not fit=%d", quads, quads * 4 * 28 / 1e6,
