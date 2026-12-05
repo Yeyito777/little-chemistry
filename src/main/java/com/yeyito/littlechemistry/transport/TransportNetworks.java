@@ -50,6 +50,11 @@ public final class TransportNetworks {
 	/** Network builds and their total nanoseconds since the last stats read. */
 	long builds;
 	long buildNanos;
+	/** Connection re-checks (after a neighbour or catalog change / on the unloaded-neighbour timer) and neighbour updates. */
+	long linkChecksDirty;
+	long linkChecksTimed;
+	long neighborUpdates;
+	long lookups;
 
 	private TransportNetworks(ServerLevel level) {
 		this.level = level;
@@ -88,9 +93,13 @@ public final class TransportNetworks {
 		double mean = sampledTicks == 0 ? 0 : sampledNanos / 1000.0 / sampledTicks;
 		String text = String.format(java.util.Locale.ROOT,
 				"%d networks, %d conduits, %d endpoints; network tick mean %.1f us over %d ticks (last %.1f us);"
-						+ " %d rebuilds (%.1f us each)",
+						+ " %d rebuilds (%.1f us each); %d link checks after changes, %d timed; %d neighbour updates; %d network lookups",
 				networks.size(), conduits, endpoints, mean, sampledTicks, lastTickNanos / 1000.0,
-				builds, builds == 0 ? 0.0 : buildNanos / 1000.0 / builds);
+				builds, builds == 0 ? 0.0 : buildNanos / 1000.0 / builds, linkChecksDirty, linkChecksTimed, neighborUpdates, lookups);
+		lookups = 0;
+		linkChecksDirty = 0;
+		linkChecksTimed = 0;
+		neighborUpdates = 0;
 		sampledNanos = 0;
 		sampledTicks = 0;
 		builds = 0;

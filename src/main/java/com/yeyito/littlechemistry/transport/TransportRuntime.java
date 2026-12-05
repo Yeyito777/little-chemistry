@@ -44,6 +44,9 @@ public final class TransportRuntime {
 			state.linksDirty = true;
 		}
 		if (definition.connections() != null && (state.linksDirty || time >= state.nextLinkCheck)) {
+			TransportNetworks counters = TransportNetworks.of(level);
+			if (state.linksDirty) counters.linkChecksDirty++;
+			else counters.linkChecksTimed++;
 			state.linksDirty = false;
 			int computed = ConnectionRules.compute(level, position, definition);
 			int links = computed & ~ConnectionRules.UNLOADED;
@@ -86,7 +89,9 @@ public final class TransportRuntime {
 		if (networks == null) state.networks = networks = new TransportNetwork[DynamicTransportMedium.values().length];
 		TransportNetwork network = networks[medium.ordinal()];
 		if (network != null && network.valid) return;
-		networks[medium.ordinal()] = TransportNetworks.of(level).ensure(position, medium);
+		TransportNetworks all = TransportNetworks.of(level);
+		all.lookups++;
+		networks[medium.ordinal()] = all.ensure(position, medium);
 	}
 
 	/** A generated block appeared, vanished, loaded, or unloaded: networks around it rebuild. */
@@ -111,6 +116,7 @@ public final class TransportRuntime {
 		if (definition == null || definition.connections() == null && definition.transport() == null) return;
 		TransportBlockState state = entity.transport();
 		state.linksDirty = true;
+		TransportNetworks.of(server).neighborUpdates++;
 		int print = neighborPrint(server, neighborPosition, neighborState);
 		if (state.neighborPrints[direction.ordinal()] == print) return;
 		state.neighborPrints[direction.ordinal()] = print;
