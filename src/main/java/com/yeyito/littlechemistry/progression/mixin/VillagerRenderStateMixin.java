@@ -1,5 +1,6 @@
 package com.yeyito.littlechemistry.progression.mixin;
 
+import com.yeyito.littlechemistry.progression.client.InventedProfessionRenderState;
 import net.minecraft.client.renderer.entity.state.VillagerRenderState;
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;

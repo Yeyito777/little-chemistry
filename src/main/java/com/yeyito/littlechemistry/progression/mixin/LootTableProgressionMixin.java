@@ -1,5 +1,6 @@
 package com.yeyito.littlechemistry.progression.mixin;
 
+import com.yeyito.littlechemistry.progression.LootTableKey;
 import com.yeyito.littlechemistry.progression.ProgressionLoot;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;

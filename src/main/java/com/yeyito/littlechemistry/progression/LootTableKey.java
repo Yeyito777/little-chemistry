@@ -1,4 +1,4 @@
-package com.yeyito.littlechemistry.progression.mixin;
+package com.yeyito.littlechemistry.progression;
 
 /** The loot table's own id, remembered when the server looks it up by key. */
 public interface LootTableKey {

@@ -1,5 +1,6 @@
 package com.yeyito.littlechemistry.progression.mixin;
 
+import com.yeyito.littlechemistry.progression.client.InventedProfessionRenderState;
 import com.yeyito.littlechemistry.progression.InventedProfessions;
 import com.yeyito.littlechemistry.progression.client.InventedProfessionTextures;
 import net.minecraft.client.renderer.entity.layers.VillagerProfessionLayer;

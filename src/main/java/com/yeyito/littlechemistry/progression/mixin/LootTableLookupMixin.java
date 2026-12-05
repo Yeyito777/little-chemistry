@@ -1,5 +1,6 @@
 package com.yeyito.littlechemistry.progression.mixin;
 
+import com.yeyito.littlechemistry.progression.LootTableKey;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.ReloadableServerRegistries;
 import net.minecraft.world.level.storage.loot.LootTable;

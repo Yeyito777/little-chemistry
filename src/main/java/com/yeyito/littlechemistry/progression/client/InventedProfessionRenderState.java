@@ -1,4 +1,4 @@
-package com.yeyito.littlechemistry.progression.mixin;
+package com.yeyito.littlechemistry.progression.client;
 
 import net.minecraft.resources.Identifier;
 
