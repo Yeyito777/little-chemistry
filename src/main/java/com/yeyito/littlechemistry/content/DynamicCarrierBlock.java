@@ -37,6 +37,11 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.SimpleWaterloggedBlock;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -53,12 +58,15 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.List;
 
-public final class DynamicCarrierBlock extends Block implements EntityBlock {
+public final class DynamicCarrierBlock extends Block implements EntityBlock, SimpleWaterloggedBlock {
 	public static final IntegerProperty LIGHT_LEVEL = IntegerProperty.create("light_level", 0, 15);
 	public static final IntegerProperty ASSEMBLY_VARIANT = IntegerProperty.create(
 			"assembly_variant", 0, DynamicBlockAssembly.MAX_VARIANTS - 1);
 	public static final EnumProperty<DynamicMaterial> MATERIAL = EnumProperty.create("material", DynamicMaterial.class);
 	public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+	/** Fully covered by opaque faces: blocks light like stone. Otherwise light passes like glass. */
+	public static final BooleanProperty OPAQUE = BooleanProperty.create("opaque");
+	public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
 
 	public DynamicCarrierBlock(Properties properties) {
 		super(properties);
@@ -66,12 +74,47 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 				.setValue(LIGHT_LEVEL, 0)
 				.setValue(ASSEMBLY_VARIANT, 0)
 				.setValue(MATERIAL, DynamicMaterial.STONE)
-				.setValue(FACING, Direction.NORTH));
+				.setValue(FACING, Direction.NORTH)
+				.setValue(OPAQUE, false)
+				.setValue(WATERLOGGED, false));
 	}
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(LIGHT_LEVEL, ASSEMBLY_VARIANT, MATERIAL, FACING);
+		builder.add(LIGHT_LEVEL, ASSEMBLY_VARIANT, MATERIAL, FACING, OPAQUE, WATERLOGGED);
+	}
+
+	/** Water fills the rest of a waterlogged generated block's cell, like stairs, fences, or chests underwater. */
+	@Override
+	protected FluidState getFluidState(BlockState state) {
+		return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(state);
+	}
+
+	/** Blocks whose collision is not a full cube hold water; full cubes displace it like stone or glass. */
+	@Override
+	public boolean canPlaceLiquid(LivingEntity user, BlockGetter level, BlockPos position, BlockState state, Fluid fluid) {
+		return waterloggable(definition(level, position), state, level, position)
+				&& SimpleWaterloggedBlock.super.canPlaceLiquid(user, level, position, state, fluid);
+	}
+
+	static boolean waterloggable(DynamicContentDefinition definition, BlockState state, BlockGetter level,
+			BlockPos position) {
+		if (definition == null || definition.block() == null || state.getValue(OPAQUE)) return false;
+		return !Block.isShapeFullBlock(collisionShape(definition, state, level, position));
+	}
+
+	/**
+	 * One carrier serves every generated block, so light blocking rides on {@link #OPAQUE}: opaque blocks cast shadows
+	 * and stop skylight like stone (grass dies beneath them, beacons stop), the rest let it through like glass.
+	 */
+	@Override
+	protected int getLightDampening(BlockState state) {
+		return state.getValue(OPAQUE) ? 15 : state.getValue(WATERLOGGED) ? 1 : 0;
+	}
+
+	@Override
+	protected boolean propagatesSkylightDown(BlockState state) {
+		return !state.getValue(OPAQUE) && state.getFluidState().isEmpty();
 	}
 
 	@Override
@@ -120,7 +163,8 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 		InteractionResult bucket = com.yeyito.littlechemistry.transport.TankBuckets.use(
 				definition, level, position, player, hand, heldStack);
 		if (bucket != null) return bucket;
-		if (definition != null && definition.storage() != null) return openStorage(level, position, player, definition);
+		// Use behavior goes first, then the native inventory: storage that waxes, scrapes, or steps a dial on use returns
+		// a result, and PASS opens the inventory as usual.
 		if (definition != null && DynamicBehaviorSource.supports(
 				definition.behaviorSource(), DynamicBehaviorCapability.USE_PLACED_BLOCK)) {
 			if (level.isClientSide()) return InteractionResult.SUCCESS;
@@ -130,6 +174,7 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 					if (result != InteractionResult.PASS) return result;
 				}
 			}
+			if (definition != null && definition.storage() != null) return openStorage(level, position, player, definition);
 			if (definition != null && definition.workstation() != null) {
 				return openWorkstation(level, position, player);
 			}
@@ -145,7 +190,6 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 			state = target.getBlockState();
 		}
 		DynamicContentDefinition definition = definition(level, position);
-		if (definition != null && definition.storage() != null) return openStorage(level, position, player, definition);
 		if (definition != null && DynamicBehaviorSource.supports(
 				definition.behaviorSource(), DynamicBehaviorCapability.USE_PLACED_BLOCK)) {
 			if (level.isClientSide()) return InteractionResult.SUCCESS;
@@ -155,6 +199,7 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 				if (result != InteractionResult.PASS) return result;
 				}
 			}
+			if (definition != null && definition.storage() != null) return openStorage(level, position, player, definition);
 			if (definition != null && definition.workstation() != null) {
 				return openWorkstation(level, position, player);
 			}
@@ -375,15 +420,36 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 		return true;
 	}
 
+	/** Dust bends toward generated blocks that emit redstone, not toward every generated block. */
 	@Override
-	protected int getSignal(BlockState state, BlockGetter level, BlockPos position, Direction direction) {
-		DynamicContentDefinition definition = definition(level, position);
-		return definition == null || definition.block() == null ? 0 : definition.block().redstonePower();
+	protected boolean shouldRedstoneWireConnectTo(BlockState state, BlockGetter level, BlockPos position,
+			Direction direction) {
+		if (direction == null || !(level.getBlockEntity(position) instanceof DynamicBlockEntity entity)) return false;
+		if (entity.hasRuntimeRedstone()) return true;
+		DynamicContentDefinition definition = DynamicContentCatalog.find(entity.contentId());
+		return definition != null && definition.block() != null
+				&& (definition.block().redstonePower() > 0 || DynamicRedstone.emitsAtRuntime(definition));
 	}
 
+	/**
+	 * Weak power toward the asking neighbour: the definition's constant {@code redstonePower} (like a redstone block)
+	 * or whatever the block's behavior set at runtime for that side.
+	 */
+	@Override
+	protected int getSignal(BlockState state, BlockGetter level, BlockPos position, Direction direction) {
+		if (!(level.getBlockEntity(position) instanceof DynamicBlockEntity entity)) return 0;
+		DynamicContentDefinition definition = DynamicContentCatalog.find(entity.contentId());
+		if (definition == null || definition.block() == null) return 0;
+		Direction toward = direction.getOpposite();
+		return Math.max(definition.block().redstonePower(),
+				Math.max(entity.redstoneOutput(toward, false), entity.redstoneOutput(toward, true)));
+	}
+
+	/** Strong power, set only at runtime: it also powers through the block it reaches, like a lever's. */
 	@Override
 	protected int getDirectSignal(BlockState state, BlockGetter level, BlockPos position, Direction direction) {
-		return getSignal(state, level, position, direction);
+		return level.getBlockEntity(position) instanceof DynamicBlockEntity entity
+				? entity.redstoneOutput(direction.getOpposite(), true) : 0;
 	}
 
 	@Override
@@ -391,10 +457,19 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 		return true;
 	}
 
+	/**
+	 * A runtime reading set by behavior wins, then the definition's constant {@code comparatorPower}; storage and
+	 * workstations otherwise read their inventory's fullness like a chest or furnace.
+	 */
 	@Override
 	protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos position, Direction direction) {
-		DynamicContentDefinition definition = definition(level, position);
-		return definition == null || definition.block() == null ? 0 : definition.block().comparatorPower();
+		DynamicBlockEntity entity = canonicalEntity(level, position);
+		if (entity == null) return 0;
+		DynamicContentDefinition definition = DynamicContentCatalog.find(entity.contentId());
+		if (definition == null || definition.block() == null) return 0;
+		if (entity.comparatorOutput() >= 0) return entity.comparatorOutput();
+		if (definition.block().comparatorPower() > 0) return definition.block().comparatorPower();
+		return entity.inventoryComparatorOutput();
 	}
 
 	@Override
@@ -657,6 +732,9 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock {
 	protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks,
 			BlockPos position, Direction directionToNeighbour, BlockPos neighbourPosition,
 			BlockState neighbourState, RandomSource random) {
+		if (state.getValue(WATERLOGGED)) {
+			ticks.scheduleTick(position, Fluids.WATER, Fluids.WATER.getTickDelay(level));
+		}
 		if (directionToNeighbour == Direction.DOWN && !canSurvive(state, level, position)) {
 			return Blocks.AIR.defaultBlockState();
 		}

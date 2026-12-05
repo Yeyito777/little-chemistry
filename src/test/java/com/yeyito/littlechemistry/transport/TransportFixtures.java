@@ -49,6 +49,7 @@ final class TransportFixtures {
 		return new DynamicContentDefinition(DynamicContentType.BLOCK, name, "Test " + name, "A test block.",
 				DynamicRarity.COMMON, 1L, HASH, texture(), null, null, block, null, null,
 				behavior == null ? DynamicBehaviorSource.completeLegacySource(null) : behavior, model, List.of(), null,
-				null, null, DynamicItemVisuals.NONE, null, null, null, connections, transport);
+				null, null, DynamicItemVisuals.NONE, null, null, null,
+				com.yeyito.littlechemistry.content.DynamicItemComponents.NONE, null, connections, transport);
 	}
 }

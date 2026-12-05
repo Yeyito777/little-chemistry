@@ -19,6 +19,8 @@ public record DynamicItemVisuals(List<DynamicItemTexture> states, DynamicHeldMod
 	private static final Set<String> CROSSBOW_STATES = Set.of(
 			PULLING_0, PULLING_1, PULLING_2, CHARGED, CHARGED_FIREWORK);
 	public static final DynamicItemVisuals NONE = new DynamicItemVisuals(List.of());
+	/** Other items may name icon states after held states: the icon shows the first whose state is non-zero. */
+	public static final int MAX_STATES = DynamicHeldState.MAX_VALUES;
 
 	/** State textures only, as before held models. */
 	public DynamicItemVisuals(List<DynamicItemTexture> states) {
@@ -36,8 +38,8 @@ public record DynamicItemVisuals(List<DynamicItemTexture> states, DynamicHeldMod
 
 	public DynamicItemVisuals {
 		if (states == null) throw new IllegalArgumentException("Item visual states are required");
-		if (states.size() > CROSSBOW_STATES.size()) {
-			throw new IllegalArgumentException("Items may define at most five visual states");
+		if (states.size() > MAX_STATES) {
+			throw new IllegalArgumentException("Items may define at most " + MAX_STATES + " visual states");
 		}
 		Map<String, DynamicItemTexture> unique = new LinkedHashMap<>();
 		for (DynamicItemTexture state : states) {
@@ -62,6 +64,19 @@ public record DynamicItemVisuals(List<DynamicItemTexture> states, DynamicHeldMod
 		return state == null ? fallback : state.hash();
 	}
 
+	/**
+	 * For items other than bows and crossbows: the texture of the first icon state whose {@code state.<id>} is non-zero
+	 * on this stack, or null for the base icon.
+	 */
+	public String heldStateTextureHash(DynamicHeldState heldState) {
+		if (heldState == null || states.isEmpty()) return null;
+		for (DynamicItemTexture state : states) {
+			Float value = heldState.values().get(state.id());
+			if (value != null && value != 0F) return state.hash();
+		}
+		return null;
+	}
+
 	/** The held model's skin hash, or null. */
 	public String heldSkinHash() {
 		return heldModel == null ? null : heldModel.skin().hash();
@@ -78,8 +93,20 @@ public record DynamicItemVisuals(List<DynamicItemTexture> states, DynamicHeldMod
 		Set<String> allowed = switch (heldType) {
 			case BOW -> BOW_STATES;
 			case CROSSBOW -> CROSSBOW_STATES;
-			default -> Set.of();
+			default -> null;
 		};
+		if (allowed == null) {
+			for (DynamicItemTexture state : states) {
+				if (CROSSBOW_STATES.contains(state.id())) {
+					throw new IllegalArgumentException("Item visual state " + state.id()
+							+ " belongs to bows and crossbows; name icon states after held states");
+				}
+			}
+			return;
+		}
+		if (states.size() > CROSSBOW_STATES.size()) {
+			throw new IllegalArgumentException("Bows and crossbows define at most five visual states");
+		}
 		for (DynamicItemTexture state : states) {
 			if (!allowed.contains(state.id())) {
 				throw new IllegalArgumentException("Held type " + heldType.serializedName()

@@ -3,6 +3,7 @@ package com.yeyito.littlechemistry.content;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.Item;
@@ -35,11 +36,12 @@ public final class DynamicEntitySpawnerItem extends Item {
 
 		var position = DynamicEntitySpawner.placementPosition(
 				context.getClickedPos(), context.getClickedFace(), definition.entity());
-		DynamicCarrierEntity entity = DynamicEntitySpawner.spawn(level, definition,
-				position, context.getRotation(),
-				context.getPlayer(), EntitySpawnReason.SPAWN_ITEM_USE);
+		// Vehicles point where the player looks, like boats; anything else faces the player, like an armor stand.
+		float facing = definition.entity().vehicle() != null ? context.getRotation()
+				: Mth.wrapDegrees(context.getRotation() + 180.0F);
+		DynamicCarrierEntity entity = DynamicEntitySpawner.spawn(level, definition, position, facing,
+				context.getPlayer(), EntitySpawnReason.SPAWN_ITEM_USE, stack);
 		if (entity == null) return InteractionResult.FAIL;
-		if (entity instanceof DynamicVehicleEntity vehicle) vehicle.restoreFrom(stack);
 		if (context.getPlayer() == null || !context.getPlayer().isCreative()) stack.shrink(1);
 		return InteractionResult.SUCCESS;
 	}
@@ -61,9 +63,8 @@ public final class DynamicEntitySpawnerItem extends Item {
 		if (!(level instanceof ServerLevel serverLevel)) return InteractionResult.FAIL;
 		var position = hit.getLocation();
 		DynamicCarrierEntity entity = DynamicEntitySpawner.spawn(serverLevel, definition, position,
-				player.getYRot(), player, EntitySpawnReason.SPAWN_ITEM_USE);
+				player.getYRot(), player, EntitySpawnReason.SPAWN_ITEM_USE, stack);
 		if (entity == null) return InteractionResult.FAIL;
-		if (entity instanceof DynamicVehicleEntity spawned) spawned.restoreFrom(stack);
 		if (!player.isCreative()) stack.shrink(1);
 		return InteractionResult.SUCCESS;
 	}

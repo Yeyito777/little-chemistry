@@ -203,7 +203,8 @@ public final class LiveFeatureContext implements Live, HookOwner {
 			}
 			if (loggedFailures < LOGGED_FAILURES) {
 				loggedFailures++;
-				LiveLog.LOGGER.warn("Live feature {} failed in {}", name, where, failure);
+				// Bounded trace: a StackOverflowError otherwise logs a thousand identical frames per failure.
+				LiveLog.LOGGER.warn("Live feature {} failed in {}\n{}", name, where, FeatureFailures.stackTrace(failure));
 			}
 			disable = recentFailures.size() >= FAILURE_LIMIT;
 		}

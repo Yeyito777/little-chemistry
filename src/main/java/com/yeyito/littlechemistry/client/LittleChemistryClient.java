@@ -31,6 +31,10 @@ public final class LittleChemistryClient implements ClientModInitializer {
 				(options, level, x, y, z, velocityX, velocityY, velocityZ, random) ->
 						new RuntimeCustomParticle(level, options, x, y, z, velocityX, velocityY, velocityZ));
 		ClientTickEvents.END_CLIENT_TICK.register(RuntimeTextureStore::tick);
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
+				com.yeyito.littlechemistry.content.DynamicRegistryAccess.clientJoined(handler.registryAccess()));
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+				com.yeyito.littlechemistry.content.DynamicRegistryAccess.clientLeft());
 		com.yeyito.littlechemistry.live.client.LiveClientRuntime.initialize();
 		StationScreenButton.register();
 		InventoryTweaks.register();
@@ -57,6 +61,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		EntityRendererRegistry.register(DynamicEntityObjects.VEHICLE, DynamicEntityRenderer::new);
 		com.yeyito.littlechemistry.client.vehicle.VehicleClient.initialize();
 		DynamicFluidClient.initialize();
+		DynamicEffectIcons.initialize();
 		ClientCatalogSync.initialize();
 		ClientPlayNetworking.registerGlobalReceiver(DynamicAssetPayload.TYPE,
 					(payload, context) -> applyAsset(context.client(), payload));

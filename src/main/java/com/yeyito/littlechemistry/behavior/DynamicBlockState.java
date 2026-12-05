@@ -2,6 +2,7 @@ package com.yeyito.littlechemistry.behavior;
 
 import com.yeyito.littlechemistry.content.DynamicBlockEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 
 import java.util.Map;
@@ -49,6 +50,29 @@ public final class DynamicBlockState {
 	public void setBoolean(String key, boolean value) { setString(key, Boolean.toString(value)); }
 	public void remove(String key) { setString(key, null); }
 	public Map<String, String> snapshot() { return blockEntity().generatedStateSnapshot(); }
+
+	/**
+	 * Redstone this block emits, persistent and updating what it powers. {@code setRedstone(power)} sends weak power
+	 * (0-15) out of every side like a redstone block; {@code setRedstone(toward, power)} only toward one world
+	 * direction; strong power also powers through the block it reaches, like a lever's. Each cell of an assembly emits
+	 * its own: address another cell with {@code DynamicBlockState.at(level, cellPos)}.
+	 */
+	public void setRedstone(int power) { blockEntity().setRedstoneOutputEverywhere(power); }
+	public void setRedstone(Direction toward, int power) { blockEntity().setRedstoneOutput(toward, power, false); }
+	public void setStrongRedstone(Direction toward, int power) { blockEntity().setRedstoneOutput(toward, power, true); }
+	public int getRedstone(Direction toward) {
+		return Math.max(blockEntity().redstoneOutput(toward, false), blockEntity().redstoneOutput(toward, true));
+	}
+
+	/**
+	 * What a comparator reads from this block (0-15), until {@link #clearComparator()}. Without one it reads the
+	 * definition's {@code comparatorPower}, or for storage and workstations their inventory's fullness like a chest.
+	 */
+	public void setComparator(int value) {
+		if (value < 0 || value > 15) throw new IllegalArgumentException("Comparator output must be between 0 and 15");
+		blockEntity().setComparatorOutput(value);
+	}
+	public void clearComparator() { blockEntity().setComparatorOutput(-1); }
 
 	private DynamicBlockEntity blockEntity() {
 		if (level.getBlockEntity(position) instanceof DynamicBlockEntity dynamic) return dynamic;

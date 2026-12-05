@@ -31,6 +31,8 @@ public record DynamicContentDefinition(
 		DynamicStorageSpec storage,
 		DynamicArmorGeometry armorGeometry,
 		DynamicFluidSpec fluid,
+		DynamicItemComponents components,
+		DynamicAlchemy alchemy,
 		com.yeyito.littlechemistry.transport.DynamicBlockConnections connections,
 		com.yeyito.littlechemistry.transport.DynamicTransportSpec transport
 ) {
@@ -42,10 +44,41 @@ public record DynamicContentDefinition(
 			String behaviorSource, DynamicBlockModel blockModel, List<DynamicParticleDefinition> customParticles,
 			DynamicWorkstationSpec workstation, DynamicEntityProperties entity, DynamicEntityModel entityModel,
 			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry,
+			DynamicFluidSpec fluid, DynamicItemComponents components, DynamicAlchemy alchemy) {
+		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
+				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, null, null);
+	}
+
+	/** Compatibility constructor for definitions persisted before invented effects and potions. */
+	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
+			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
+			String armorDisplayTextureHash, DynamicArmorDisplayTextureSpec armorDisplayTexture,
+			DynamicBlockProperties block, DynamicItemProperties item, DynamicArmorProperties armor,
+			String behaviorSource, DynamicBlockModel blockModel, List<DynamicParticleDefinition> customParticles,
+			DynamicWorkstationSpec workstation, DynamicEntityProperties entity, DynamicEntityModel entityModel,
+			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry,
+			DynamicFluidSpec fluid, DynamicItemComponents components) {
+		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
+				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, null);
+	}
+
+	/** Compatibility constructor for definitions persisted before native item components. */
+	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
+			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
+			String armorDisplayTextureHash, DynamicArmorDisplayTextureSpec armorDisplayTexture,
+			DynamicBlockProperties block, DynamicItemProperties item, DynamicArmorProperties armor,
+			String behaviorSource, DynamicBlockModel blockModel, List<DynamicParticleDefinition> customParticles,
+			DynamicWorkstationSpec workstation, DynamicEntityProperties entity, DynamicEntityModel entityModel,
+			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry,
 			DynamicFluidSpec fluid) {
 		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
-				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, null, null);
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				DynamicItemComponents.NONE);
 	}
 
 	/** Compatibility constructor for definitions persisted before generated fluids. */
@@ -191,6 +224,7 @@ public record DynamicContentDefinition(
 		displayName = DynamicDisplayName.normalize(displayName);
 		description = normalizeDescription(description);
 		itemVisuals = itemVisuals == null ? DynamicItemVisuals.NONE : itemVisuals;
+		components = components == null ? DynamicItemComponents.NONE : components;
 		if (rarityTier == null) throw new IllegalArgumentException("Dynamic content rarity is required");
 		if (textureHash == null || !textureHash.matches("[a-f0-9]{64}")) {
 			throw new IllegalArgumentException("Dynamic content texture hash is invalid");
@@ -242,6 +276,10 @@ public record DynamicContentDefinition(
 		}
 		com.yeyito.littlechemistry.transport.TransportValidation.validateDefinition(type, block, blockModel, storage,
 				workstation, connections, transport, behaviorSource);
+		if (alchemy != null && alchemy.isEmpty()) alchemy = null;
+		if (alchemy != null && !alchemy.bound()) {
+			throw new IllegalArgumentException("Committed effects and potions need their carrier slots");
+		}
 		Set<String> particleIds = customParticles.stream()
 				.map(DynamicParticleDefinition::id)
 				.collect(java.util.stream.Collectors.toUnmodifiableSet());
@@ -315,8 +353,8 @@ public record DynamicContentDefinition(
 	public DynamicContentDefinition withBehaviorSource(String source) {
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, source, blockModel,
-				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
-				connections, transport);
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, components,
+				alchemy, connections, transport);
 	}
 
 	/** The same content with its fluid bound to a carrier slot. */
@@ -325,7 +363,7 @@ public record DynamicContentDefinition(
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry,
-				fluid.withSlot(slot), connections, transport);
+				fluid.withSlot(slot), components, alchemy, connections, transport);
 	}
 
 	/** A fluid's carrier is its bucket: an ordinary regular-held item that stacks to one. */

@@ -23,6 +23,8 @@ public record GeneratedContentSpec(
 		DynamicStorageSpec storage,
 		DynamicArmorGeometry armorGeometry,
 		DynamicFluidSpec fluid,
+		DynamicItemComponents components,
+		DynamicAlchemy alchemy,
 		com.yeyito.littlechemistry.transport.DynamicBlockConnections connections,
 		com.yeyito.littlechemistry.transport.DynamicTransportSpec transport
 ) {
@@ -33,9 +35,38 @@ public record GeneratedContentSpec(
 			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
 			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
 			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid,
+			DynamicItemComponents components, DynamicAlchemy alchemy) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, null, null);
+	}
+
+	/** Compatibility constructor for generated source written before invented effects and potions. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid,
+			DynamicItemComponents components) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, null);
+	}
+
+	/** Compatibility constructor for generated source written before native item components. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
 			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid) {
 		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
-				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, null, null);
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				DynamicItemComponents.NONE);
 	}
 
 	/** Compatibility constructor for generated source written before generated fluids. */
@@ -163,7 +194,9 @@ public record GeneratedContentSpec(
 			throw new IllegalArgumentException("Generated content must contain exactly one property kind");
 		}
 		if (rarityTier == null) throw new IllegalArgumentException("Generated content requires a rarity");
+		if (alchemy != null && alchemy.isEmpty()) alchemy = null;
 		itemVisuals = itemVisuals == null ? DynamicItemVisuals.NONE : itemVisuals;
+		components = components == null ? DynamicItemComponents.NONE : components;
 		if (item == null) {
 			if (!itemVisuals.isEmpty()) throw new IllegalArgumentException("Only generated items may have item visual states");
 		} else {

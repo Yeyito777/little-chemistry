@@ -96,6 +96,10 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 				&& blockEntity.getLevel() != null
 				&& DynamicCarrierBlock.connectsFence(blockEntity.getLevel(), blockEntity.getBlockPos(),
 						DynamicCarrierBlock.orientFromNorth(Direction.WEST, state.facing));
+		state.hiddenSides = state.model == null || blockEntity.getLevel() == null ? 0
+				: hiddenSides(blockEntity.getLevel(), blockEntity.getBlockPos(), state.facing);
+		state.mesh = state.model == null ? null : DynamicBlockMeshes.mesh(state.shape, state.model,
+				state.assemblyElements, state.fenceNorth, state.fenceEast, state.fenceSouth, state.fenceWest);
 		if (state.visuallyEmissive) {
 			Arrays.fill(state.faceLightCoords, LightCoordsUtil.FULL_BRIGHT);
 			return;
@@ -170,12 +174,34 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 		}
 	}
 
+	/**
+	 * Model-space sides whose world neighbour is a solid opaque block, like vanilla's face culling: a wall of generated
+	 * blocks then draws its outer skin instead of every face of every block.
+	 */
+	static int hiddenSides(net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos position,
+			Direction facing) {
+		int hidden = 0;
+		for (Direction direction : Direction.values()) {
+			net.minecraft.core.BlockPos neighbor = position.relative(DynamicCarrierBlock.orientFromNorth(direction, facing));
+			net.minecraft.world.level.block.state.BlockState state = level.getBlockState(neighbor);
+			if (state.isSolidRender() || state.getBlock() instanceof DynamicCarrierBlock
+					&& state.getValue(DynamicCarrierBlock.OPAQUE)) {
+				hidden |= 1 << direction.ordinal();
+			}
+		}
+		return hidden;
+	}
+
 	static java.util.List<String> renderedTextureIds(DynamicBlockRenderState state) {
-		if (state.assemblyElements == null) return state.model.referencedTextureIds().stream().sorted().toList();
-		return state.assemblyElements.stream()
-				.flatMap(element -> element.faces().values().stream())
-				.map(com.yeyito.littlechemistry.content.DynamicBlockModelFace::texture)
-				.distinct().sorted().toList();
+		return mesh(state).textureIds();
+	}
+
+	private static DynamicBlockMeshes.Mesh mesh(DynamicBlockRenderState state) {
+		if (state.mesh == null) {
+			state.mesh = DynamicBlockMeshes.mesh(state.shape, state.model, state.assemblyElements,
+					state.fenceNorth, state.fenceEast, state.fenceSouth, state.fenceWest);
+		}
+		return state.mesh;
 	}
 
 	static com.yeyito.littlechemistry.content.DynamicBlockTexture textureForState(
@@ -201,13 +227,7 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 
 	private static void renderModelGeometry(DynamicBlockRenderState state, String textureFilter,
 			PoseStack.Pose pose, VertexConsumer vertices) {
-		if (state.assemblyElements != null) {
-			DynamicBlockModelRenderer.renderElements(state.model, state.assemblyElements, textureFilter, pose, vertices,
-					state.faceLightCoords, OverlayTexture.NO_OVERLAY);
-		} else {
-			DynamicBlockModelRenderer.render(state.shape, state.model, textureFilter, pose, vertices,
-					state.faceLightCoords, OverlayTexture.NO_OVERLAY, state.fenceNorth, state.fenceEast,
-					state.fenceSouth, state.fenceWest);
-		}
+		DynamicBlockMeshes.draw(mesh(state), textureFilter, pose, vertices, state.faceLightCoords, OverlayTexture.NO_OVERLAY,
+				state.hiddenSides);
 	}
 }

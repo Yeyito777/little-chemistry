@@ -2,6 +2,7 @@ package com.yeyito.littlechemistry.content;
 
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.control.FlyingMoveControl;
+import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomFlyingGoal;
 import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
@@ -21,7 +22,7 @@ public class DynamicFlyingEntity extends DynamicCarrierEntity {
 	}
 
 	@Override
-	protected void registerMovementGoal() {
-		goalSelector.addGoal(6, new WaterAvoidingRandomFlyingGoal(this, 1.0));
+	protected Goal createWanderGoal() {
+		return new WaterAvoidingRandomFlyingGoal(this, 1.0);
 	}
 }

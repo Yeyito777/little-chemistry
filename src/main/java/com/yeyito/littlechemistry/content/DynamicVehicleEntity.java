@@ -61,7 +61,6 @@ public final class DynamicVehicleEntity extends DynamicCarrierEntity {
 	static final double HORIZONTAL_LIMIT = 7.0;
 	/** Boat-style punch wear: four quick punches break it, and wear heals one point per tick. */
 	private static final double BREAK_WEAR = 40.0;
-	public static final String STACK_DATA = "LittleChemistryVehicle";
 	private static final String SAVE_ENERGY = "LittleChemistryVehicleEnergy";
 	private static final String SAVE_POWER = "LittleChemistryVehiclePower";
 	private static final String SAVE_HUD = "LittleChemistryVehicleHud";
@@ -155,7 +154,7 @@ public final class DynamicVehicleEntity extends DynamicCarrierEntity {
 		return level().isClientSide() ? LinearInterpolationHandler.create(this, 3) : super.createInterpolationHandler();
 	}
 
-	/** New vehicles start full; a placed item's saved tank overrides this in {@link #restoreFrom}. */
+	/** New vehicles start full; a placed item's saved tank overrides this in {@link #readItemData}. */
 	@Override
 	public void setDefinition(DynamicContentDefinition definition) {
 		super.setDefinition(definition);
@@ -366,8 +365,7 @@ public final class DynamicVehicleEntity extends DynamicCarrierEntity {
 	}
 
 	private static @Nullable Double fuelValue(DynamicVehicleSpec spec, ItemStack stack) {
-		if (spec.fuel() == null || stack.isEmpty()) return null;
-		return spec.fuel().items().get(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+		return spec.fuel() == null ? null : spec.fuel().energyFor(stack);
 	}
 
 	@Override
@@ -485,46 +483,25 @@ public final class DynamicVehicleEntity extends DynamicCarrierEntity {
 	private void destroy(ServerLevel level, DamageSource source, boolean drop) {
 		if (isRemoved()) return;
 		fireDeathCallback(source);
-		if (drop && level.getGameRules().get(GameRules.ENTITY_DROPS)) spawnAtLocation(level, droppedStack());
+		if (drop && level.getGameRules().get(GameRules.ENTITY_DROPS)) spawnAtLocation(level, toItem());
 		SoundEvent breakSound = getDeathSound();
 		if (breakSound != null) playSound(breakSound, 1.0F, 1.0F);
 		ejectPassengers();
 		discard();
 	}
 
-	/** Its own item, carrying the remaining fuel and saved state so placing it again restores both. */
-	private ItemStack droppedStack() {
-		DynamicContentDefinition definition = definition();
-		if (definition == null) return ItemStack.EMPTY;
-		ItemStack stack = DynamicContentObjects.createStack(definition);
-		CompoundTag saved = new CompoundTag();
+	/** The item also keeps the remaining fuel. */
+	@Override
+	protected void writeItemData(CompoundTag saved) {
 		if (energyCapacity() > 0.0) saved.putDouble("energy", energy());
-		if (!dynamicState().snapshot().isEmpty()) saved.putString("state", dynamicState().encode());
-		if (!saved.isEmpty()) {
-			CompoundTag tag = new CompoundTag();
-			tag.put(STACK_DATA, saved);
-			stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
-		}
-		return stack;
+		super.writeItemData(saved);
 	}
 
-	/** Restores what {@link #droppedStack()} kept; a fresh vehicle starts with a full tank. */
-	public void restoreFrom(ItemStack stack) {
-		CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-		CompoundTag saved = data == null ? null : data.copyTag().getCompoundOrEmpty(STACK_DATA);
-		if (saved == null || saved.isEmpty()) {
-			setEnergy(energyCapacity());
-			return;
-		}
+	/** A fresh vehicle (no saved tank on the item) starts full. */
+	@Override
+	protected void readItemData(CompoundTag saved) {
 		setEnergy(saved.getDoubleOr("energy", energyCapacity()));
-		String state = saved.getStringOr("state", "");
-		if (!state.isEmpty()) {
-			try {
-				dynamicState().decode(state);
-			} catch (RuntimeException corrupt) {
-				LittleChemistry.LOGGER.warn("Ignored corrupt vehicle state on an item", corrupt);
-			}
-		}
+		super.readItemData(saved);
 	}
 
 	/** Fuel and state lines for the vehicle item's tooltip, or empty. */

@@ -20,6 +20,9 @@ public final class DynamicBlockRenderState extends BlockEntityRenderState {
 	boolean fenceEast;
 	boolean fenceSouth;
 	boolean fenceWest;
+	DynamicBlockMeshes.Mesh mesh;
+	/** Model-space sides hidden behind solid neighbours, a bit per face ordinal. */
+	int hiddenSides;
 	com.yeyito.littlechemistry.client.TransportTankRenderer.Contents tank;
 	final int[] faceLightCoords = new int[Direction.values().length];
 }
