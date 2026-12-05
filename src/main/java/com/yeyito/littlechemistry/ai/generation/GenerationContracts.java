@@ -55,10 +55,11 @@ final class GenerationContracts {
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
 			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts; so are `sounds.md`,
-			`players.md` (player bodies), and `abilities.md`.
+			`players.md` (player bodies), `abilities.md`, and `traits.md` (shared traits, wireless redstone, sensors).
 			`renderfx.md` (glow layers, animated textures, beams, arcs, ropes, trails) is another.
 			`screen-fx.md` (light carried content casts; camera and screen effects) is too.
 			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning.
+			`weather.md` (optional) invents weather events and sky objects.
 			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
 			`live.md` is the contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
@@ -80,7 +81,9 @@ final class GenerationContracts {
 
 			A weapon that does not mine (dagger, club, whip, scythe) is an ordinary maxStack-1 item with attack damage/speed
 			(per-attack wear needs durability); only mining tools take a tool category. Generated tools enchant like vanilla
-			ones, and axes/shovels/hoes strip, flatten, and till.
+			ones, and axes/shovels/hoes strip, flatten, and till. A tool that changes what blocks drop (auto-smelting, extra
+			or rarer drops, fortune-like bonuses) implements `ToolDropsBehavior` (`context.smeltAll()`,
+			`awardExperience`) rather than hooking `Block.getDrops`.
 
 			Native components: `builder.component(DataComponents.X, value)` puts any saved vanilla data component on every
 			stack, so express what 26.3 expresses as components instead of hooking or patching stacks: a drink
@@ -95,8 +98,12 @@ final class GenerationContracts {
 			  `ItemReleaseBehavior` on an early release, `FinishUsingBehavior` when a timed use completes.
 			- `ITEM_BAR`, `new DynamicItemBar(state, max, rgb)`: the slot bar shows `DynamicHeldState` value `state` out of
 			  `max` (fuel, heat, charge) instead of durability.
-			- `ITEM_TAGS`, `DynamicItemTags.of(ItemTags.PIGLIN_LOVED, ...)`: vanilla item-tag membership.
-			- `CRAFT_REMAINDER`, `new ItemStackTemplate(Items.GLASS_BOTTLE)`: left in the grid when a recipe consumes it.
+			- `ITEM_TAGS`, `DynamicItemTags.of(ItemTags.PIGLIN_LOVED, ...)`: vanilla item-tag membership, also in vanilla
+			  recipes' tag ingredients (`ItemTags.PLANKS` crafts sticks and chests, `ItemTags.COALS` torches).
+			- `CRAFT_REMAINDER`, `new ItemStackTemplate(Items.GLASS_BOTTLE)`: left behind when a recipe, workstation,
+			  furnace (burnt as fuel), or brewing stand consumes it.
+			Shared traits (`DynamicTraits.COMPONENT`: magnetic, metal, fuel, heat_source...) let other inventions react to
+			this one, and behavior react to any invention's traits: `reference/contracts/traits.md`.
 			Size, durability, rarity, name, enchantability, and glint come from the properties; `verify` names what it rejects.
 
 			Icon states: up to 8 `itemVisuals` textures named after held states; the icon shows the first whose
@@ -266,6 +273,8 @@ final class GenerationContracts {
 			waterlogged like stairs or chests. `BlockTickBehavior.blockTick` runs every server tick
 			per placed block, like a hopper or furnace (return early when idle); scheduled and random ticks remain for slower work.
 			A natural material, plant, or ruin may also generate in the world: `reference/contracts/worldgen.md`.
+			Shared traits other inventions react to, wireless channels, sensors, logic, observers, pulses, and timers:
+			`reference/contracts/traits.md`.
 
 			A block that joins its neighbours (fence, wall, pane, rail, hedge, pipe) reads `reference/contracts/connections.md`;
 			one that generates, stores, carries, or uses energy, fluids, or items reads `reference/contracts/transport.md`.
@@ -423,10 +432,14 @@ final class GenerationContracts {
 			`left_leg` for leggings; legs for boots. Anchor-local pixels are vanilla's: the head box spans (-4,-8,-4)..(4,0,4),
 			the torso (-4,0,-2)..(4,12,2), arms pivot at (+/-5,2,0), legs at (+/-1.9,12,0). `skin` carries the rig's UVs (null
 			samples the 64x32 sheet). Animations may read `time`, `walk`, `walk_amount`, `idle`, `in_water`, `attack`, `hurt`,
-			`head_yaw`, `head_pitch`, `sneaking`, `gliding`. Baby humanoids fall back to the wrapped shell, and trims are
-			omitted for authored geometry. Wearing it may also pose the player, add animated body parts, or let them glide or
-			fly: `reference/contracts/players.md`.
+			`head_yaw`, `head_pitch`, `sneaking`, `gliding`, and `state.<name>` for each `rig.state(name)`: the worn stack's
+			`DynamicHeldState`, which behavior sets on the server (flames only while a jetpack is on, a visor that swings
+			open). Baby humanoids fall back to the wrapped shell, and trims are omitted for authored geometry. Wearing it may
+			also pose the player, add animated body parts, or let them glide or fly: `reference/contracts/players.md`.
 
+			Sheet states, for any armor: `sheet.withState("open", DynamicArmorDisplayTextureSpec.fromPng(...))` (up to 8)
+			wears that 64x32 sheet while held state `open` is non-zero (the first set state wins), e.g. a visor drawn raised.
+			`preview` draws each as `armor-state-<name>.png`.
 
 			Native item components work on armor as on items (`builder.component`, see `item.md`): `GLIDER` on a chestplate
 			glides like elytra, `ATTRIBUTE_MODIFIERS` in the armor's slot group add movement speed, step height, safe fall,
@@ -445,6 +458,7 @@ final class GenerationContracts {
 			in the world. Its inventory carrier is a native spawner item that creates `DynamicCarrierEntity`; do not substitute
 			an ordinary held item that merely manipulates a pre-existing entity. Define dimensions, movement/disposition, a
 			complete `DynamicEntityModel`, and actual interaction/lifecycle behavior such as mounting where the concept requires it.
+			Shared traits (a fiery mob's `heat_source`, a robot's `metal`/`magnetic`): `reference/contracts/traits.md`.
 			One behavior instance serves every entity: keep per-entity state in `DynamicEntityState`, and declare only static
 			final primitive/String constants as fields. `EntityDamageBehavior.entityDamage` returns the damage actually taken:
 			resist, amplify, or return 0 to ignore a hit (or handle it yourself, e.g. drop parts, `discard()`, return 0).
@@ -521,6 +535,7 @@ final class GenerationContracts {
 			```
 
 			A creature that belongs in the wild may spawn naturally or come with a lair: `reference/contracts/worldgen.md`.
+			Swimming and flying styles, bosses, pets, breeding, and mounts (rideable creatures): `reference/contracts/creatures.md`.
 			""");
 
 	private static final Contract WORKSTATION = new Contract("reference/contracts/workstation.md", """
@@ -1154,7 +1169,10 @@ final class GenerationContracts {
 				PLAYERS,
 				ABILITIES,
 				WorldgenContract.document(),
+				TraitsContract.document(),
+				CreaturesContract.document(),
 				RENDER_FX,
+				WeatherContract.document(),
 				LIVE,
 				REJECTION);
 	}

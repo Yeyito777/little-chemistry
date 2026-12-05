@@ -129,6 +129,14 @@ public final class ContentPreview {
 				sheets.add(new Sheet("armor-moving.png", "the same views with the rig's channels evaluated at "
 						+ ContentPreviewMeshes.MOVING_POSE + " (the mannequin itself stays still)"));
 			}
+			for (var state : content.armorDisplayTexture().states()) {
+				String file = "armor-state-" + state.name() + ".png";
+				PreviewRenderer.sheet(ContentPreviewMeshes.armor(content.armor().slot(), state.sheet(),
+						content.armorGeometry()), PreviewRenderer.ENTITY_VIEWS, VIEW_CELL, 2)
+						.writePng(directory.resolve(file));
+				sheets.add(new Sheet(file, "the same views wearing the sheet shown while state." + state.name()
+						+ " is non-zero"));
+			}
 		}
 		if (content.fluid() != null) {
 			PreviewRenderer.sheet(ContentPreviewMeshes.fluidPool(content.fluid()), FLUID_VIEWS, VIEW_CELL, 2)
@@ -158,6 +166,10 @@ public final class ContentPreview {
 		}
 		if (content.enchantment() != null) sheets.addAll(EnchantmentPreview.write(content, directory));
 		sheets.addAll(WorldgenPreview.write(content, directory));
+		String[] traits = com.yeyito.littlechemistry.trait.TraitPreview.write(content, directory);
+		if (traits != null) sheets.add(new Sheet(traits[0], traits[1]));
+		sheets.addAll(CreaturePreview.write(content, directory));
+		sheets.addAll(WeatherPreview.write(content, directory));
 		if (!content.customParticles().isEmpty()) {
 			particles(content.customParticles()).writePng(directory.resolve("particles.png"));
 			sheets.add(new Sheet("particles.png", "custom particle frames enlarged"));

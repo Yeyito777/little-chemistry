@@ -74,6 +74,17 @@ final class DynamicRigTest {
 	}
 
 	@Test
+	void armorRigsMayReadTheWornStacksHeldStates() {
+		DynamicRigBuilder rig = new DynamicRigBuilder();
+		rig.bone("tank", "body").pivot(0, 4, 3).texOffs(0, 0).addBox(-3, -4, 0, 6, 8, 4);
+		rig.bone("flame", "tank").pivot(0, 4, 2).texOffs(0, 12).addBox(-1, 0, -1, 2, 4, 2);
+		rig.scale("flame", "1", "state.on * (1.5 + sin(time*2000)*0.3)", "1").state("on");
+		DynamicRig built = rig.build();
+		built.validateForArmor(DynamicArmorSlot.CHEST, 64, 32);
+		assertEquals(List.of("on"), built.states());
+	}
+
+	@Test
 	void jsonRoundTripIsCanonical() {
 		DynamicRigBuilder rig = new DynamicRigBuilder();
 		rig.bone("hull", null).pivot(0, 20, 0).rotation(5, 0, 0).texOffs(0, 0).inflate(0.25F).addBox(-4, -4, -8, 8, 8, 16)

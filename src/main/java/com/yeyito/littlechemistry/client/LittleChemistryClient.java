@@ -39,9 +39,11 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		com.yeyito.littlechemistry.live.client.LiveClientRuntime.initialize();
 		StationScreenButton.register();
 		InventoryTweaks.register();
+		TraitTooltips.register();
 		com.yeyito.littlechemistry.client.viewer.RecipeViewerClient.initialize();
 		com.yeyito.littlechemistry.client.viewer.ChemistryTreeClient.initialize();
 		com.yeyito.littlechemistry.client.space.SpaceClient.initialize();
+		com.yeyito.littlechemistry.client.weather.WeatherClient.initialize();
 		com.yeyito.littlechemistry.client.food.FoodHudClient.initialize();
 		com.yeyito.littlechemistry.mixin.ItemModelsAccessor.littleChemistry$idMapper().put(
 				LittleChemistry.id("held"),
@@ -61,6 +63,8 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		EntityRendererRegistry.register(DynamicEntityObjects.GROUND_MONSTER, DynamicEntityRenderer::new);
 		EntityRendererRegistry.register(DynamicEntityObjects.FLYING_CREATURE, DynamicEntityRenderer::new);
 		EntityRendererRegistry.register(DynamicEntityObjects.FLYING_MONSTER, DynamicEntityRenderer::new);
+		EntityRendererRegistry.register(DynamicEntityObjects.SWIMMING_CREATURE, DynamicEntityRenderer::new);
+		EntityRendererRegistry.register(DynamicEntityObjects.SWIMMING_MONSTER, DynamicEntityRenderer::new);
 		EntityRendererRegistry.register(DynamicEntityObjects.VEHICLE, DynamicEntityRenderer::new);
 		com.yeyito.littlechemistry.client.vehicle.VehicleClient.initialize();
 		com.yeyito.littlechemistry.client.ability.AbilityClient.initialize();

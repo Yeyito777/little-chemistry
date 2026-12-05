@@ -337,6 +337,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		for (int index = 0; index < workstationItems.size(); index++) {
 			simulated.set(index, workstationItems.get(index).copy());
 		}
+		List<ItemStack> leftovers = new ArrayList<>();
 		for (WorkstationRecipeSignature.Ingredient ingredient : currentSignature.ingredients()) {
 			int index = slotIndex(ingredient.slotId());
 			if (index < 0) return false;
@@ -346,7 +347,8 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 							com.yeyito.littlechemistry.crafting.RecipeIngredient.normalize(stack),
 						ingredient.stack())) return false;
 				switch (ingredient.use()) {
-					case CONSUME -> stack.shrink(ingredient.count());
+					case CONSUME -> com.yeyito.littlechemistry.crafting.IngredientRemainders.consume(simulated, index,
+							ingredient.count(), slotSpec(index) == null ? 64 : slotSpec(index).maxStack(), leftovers);
 					case KEEP -> {
 				}
 				case DAMAGE -> {
@@ -391,6 +393,12 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 			}
 		}
 		workstationItems = simulated;
+		if (level != null) {
+			for (ItemStack leftover : leftovers) {
+				net.minecraft.world.Containers.dropItemStack(level, worldPosition.getX(), worldPosition.getY() + 1,
+						worldPosition.getZ(), leftover);
+			}
+		}
 		setChanged();
 		return true;
 	}

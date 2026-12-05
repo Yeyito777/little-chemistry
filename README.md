@@ -363,6 +363,48 @@ they turn back into the stone (or air) they replaced as their chunks load. Other
 `/littlechemistry worldgen stats [reset]` prints what was placed and the microseconds each phase costs per chunk,
 `worldgen where` lists recent structures, and `worldgen count <radius>` counts natural blocks in loaded chunks.
 
+## Shared traits and redstone parts
+
+Inventions from different generations work together through **traits**: a world-wide vocabulary of properties such as
+`heat_source(level)`, `cold`, `fuel(burn ticks)`, `flammable`, `explosive(power)`, `conductive`, `magnetic`,
+`metal(type)`, `gem`, `sharp`, `edible`, `organic`, `toxic`, `radioactive(level)`, `holy`, `cursed`, `magical(mana)`,
+`luminous`, `liquid`, `heavy`, `insulating`, and `electric`. Any result declares its traits with the
+`little_chemistry:traits` component (`builder.component(DynamicTraits.COMPONENT, DynamicTraitSet.of("magnetic")
+.with("metal", "pyrite"))`), and its stacks, placed blocks, fluids, entities, and effects all answer them; native
+properties imply some (fuel burn time, food, blades, light, hot or cold fluids), and vanilla things have defaults (lava
+`heat_source 15`, iron `metal(iron)` + `magnetic`, wool `flammable`, coal `fuel 1600`). The AI may coin a new trait
+(name, value type, description) when none fits; coined traits join the world's registry, which every generation reads
+as `existing/TRAITS.md` with who has each trait. Behavior asks `DynamicTraits.has/value/text` of anything and can give
+one stack, entity, or block a trait at runtime. The engine honors common traits: furnaces burn any stack with `fuel`,
+`DynamicTraits.heatAt/coldAt` measure heat and cold felt at a spot, and `pullMagnetic` pulls magnetic items and
+entities. Stack tooltips list an invention's traits (vanilla defaults with F3+H). `verify` rejects unknown traits,
+wrong value types, trait names in behavior code that do not exist, and coins that look like an existing trait
+(`magnetized` vs `magnetic`) unless declared `distinctFrom`; `preview` writes `traits.png` with a report of which
+existing inventions already react to or share those traits.
+
+Redstone parts for generated blocks (`com.yeyito.littlechemistry.redstone`): `Wireless` channels (senders transmit the
+redstone they receive or a chosen power, receivers emit the channel's power; server-wide, any distance, saved in
+`little-chemistry/redstone-parts.json`, unbound automatically when the block is gone), `Sensors` (entities, dropped
+items, fluids, traits, light, weather, time, incoming redstone in an area), and `RedstoneParts` (logic, edges, T and SR
+latches, observer-style change detection of any position, self-ending pulses, clocks, timers). The AI reads
+`reference/contracts/traits.md`. `/littlechemistry traits [held|block|heat <r>|give <trait> [value]]` and
+`/littlechemistry wireless` inspect them.
+
+## Invented weather and sky
+
+Any generated content may bring weather events and sky objects (`DynamicWeatherSpec`, contract
+`reference/contracts/weather.md`): precipitation (tinted rain/snow columns or a custom strip texture, wind, falling and
+ground particles), sky, fog, cloud, star, sun, moon and daylight tints with sky flashes, looping and random sounds, and
+procedural sky objects drawn by one shader (moons, suns, banded or ringed planets, aurora curtains, comets, meteor
+showers), either during an event or permanently. Events start naturally (chance per day, day/night window, vanilla
+weather condition, dimension and biome filter), from `/littlechemistry weather start|zone|stop`, or from behavior code
+(`DynamicWeather.start`, `startAt` for a local zone around a block, `startAround` for one that follows an entity); its
+`WeatherTickBehavior`/`WeatherExposureBehavior` callbacks change the world (`randomSurface` picks exposed blocks near
+players). The server owns running events, syncs them to every client, and keeps them in
+`<world>/little-chemistry/weather.json`; deleting the content ends them. Sky and fog go through the camera's
+environment attributes, so screen effects layer on top. `/littlechemistry weather stats` prints the server cost;
+`-Dlittlechemistry.weatherStats=true` logs the client's per-frame and per-tick cost every 10 s.
+
 ## Requirements
 
 - Minecraft 26.3
