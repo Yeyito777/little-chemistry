@@ -9,5 +9,6 @@ public final class ProgressionServer {
 		InventedProfessions.register();
 		ProgressionTrades.register();
 		ProgressionPlayers.register();
+		ProgressionCommands.register();
 	}
 }
