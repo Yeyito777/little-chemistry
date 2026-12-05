@@ -30,6 +30,7 @@ public record DynamicBlockModelElement(
 		copied.putAll(faces);
 		if (copied.containsValue(null)) throw new IllegalArgumentException("Custom block element faces cannot be null");
 		faces = Collections.unmodifiableMap(copied);
+		if (rotation != null && rotation.isIdentity()) rotation = null;
 	}
 
 	public DynamicBlockModelElement(float fromX, float fromY, float fromZ, float toX, float toY, float toZ,
