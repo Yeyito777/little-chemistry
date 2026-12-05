@@ -394,6 +394,7 @@ public final class RuntimeTextureStore {
 		DynamicArmorAssets.clear();
 		DynamicArmorModels.clear();
 		DynamicRigEntityModels.clear();
+		DynamicHeldModels.clear();
 		DynamicBlockModelRenderer.clear();
 		DynamicTranslucency.clear();
 		for (Identifier texture : loadedTextures.values()) safeRelease(client, texture);
@@ -704,6 +705,10 @@ public final class RuntimeTextureStore {
 			}
 			for (var state : definition.itemVisuals().states()) {
 				if (hash.equals(state.hash())) return state.texture().renderPng();
+			}
+			if (definition.itemVisuals().heldModel() != null
+					&& hash.equals(definition.itemVisuals().heldSkinHash())) {
+				return definition.itemVisuals().heldModel().skin().texture().renderPng();
 			}
 			if (definition.armorGeometry() != null && definition.armorGeometry().skin() != null
 					&& hash.equals(definition.armorGeometry().skin().hash())) {

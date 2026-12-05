@@ -84,6 +84,39 @@ public final class PreviewRenderer {
 		return image;
 	}
 
+	/**
+	 * Perspective render of a mesh in camera space (x right, y up, looking down -Z, any unit), as the game draws the
+	 * first-person view; {@code verticalFov} in degrees (Minecraft draws held items at 70).
+	 */
+	public static PreviewImage renderPerspective(PreviewMesh mesh, int width, int height, float verticalFov,
+			int background) {
+		PreviewImage image = new PreviewImage(width, height, background);
+		float[] depth = new float[width * height];
+		java.util.Arrays.fill(depth, Float.POSITIVE_INFINITY);
+		float focal = (float) (height / 2.0 / Math.tan(Math.toRadians(verticalFov / 2.0)));
+		float[] screen = new float[12];
+		for (int pass = 0; pass < 2; pass++) for (PreviewQuad quad : mesh.quads()) {
+			PreviewTexture texture = mesh.textures().get(quad.texture());
+			boolean visible = true;
+			for (int corner = 0; corner < 4; corner++) {
+				float x = quad.xyz()[corner * 3], y = quad.xyz()[corner * 3 + 1], z = quad.xyz()[corner * 3 + 2];
+				if (z > -1e-3F) {
+					visible = false;
+					break;
+				}
+				screen[corner * 3] = width / 2F + x / -z * focal;
+				screen[corner * 3 + 1] = height / 2F - y / -z * focal;
+				screen[corner * 3 + 2] = -z;
+			}
+			if (!visible) continue;
+			float light = quad.shade() ? shade(quad.xyz()) : 1;
+			float[] uvBounds = uvBounds(quad.uv());
+			triangle(image, depth, screen, quad.uv(), 0, 1, 2, texture, light, uvBounds, pass == 1);
+			triangle(image, depth, screen, quad.uv(), 0, 2, 3, texture, light, uvBounds, pass == 1);
+		}
+		return image;
+	}
+
 	private static void triangle(PreviewImage image, float[] depth, float[] screen, float[] uv, int a, int b, int c,
 			PreviewTexture texture, float light, float[] uvBounds, boolean translucentPass) {
 		float ax = screen[a * 3], ay = screen[a * 3 + 1], az = screen[a * 3 + 2];

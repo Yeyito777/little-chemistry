@@ -7,6 +7,7 @@ import com.yeyito.littlechemistry.content.DynamicBlockModel;
 import com.yeyito.littlechemistry.content.DynamicBlockProperties;
 import com.yeyito.littlechemistry.content.DynamicEntityModel;
 import com.yeyito.littlechemistry.content.DynamicEntityProperties;
+import com.yeyito.littlechemistry.content.DynamicHeldModel;
 import com.yeyito.littlechemistry.content.DynamicItemProperties;
 import com.yeyito.littlechemistry.content.DynamicItemVisuals;
 import com.yeyito.littlechemistry.content.DynamicParticleDefinition;
@@ -35,6 +36,7 @@ public final class GeneratedContentBuilder {
 	private DynamicItemVisuals itemVisuals = DynamicItemVisuals.NONE;
 	private DynamicStorageSpec storage;
 	private DynamicArmorGeometry armorGeometry;
+	private DynamicHeldModel heldModel;
 
 	private GeneratedContentBuilder() {
 	}
@@ -62,9 +64,12 @@ public final class GeneratedContentBuilder {
 	public GeneratedContentBuilder itemVisuals(DynamicItemVisuals value) { itemVisuals = value; return this; }
 	public GeneratedContentBuilder storage(DynamicStorageSpec value) { storage = value; return this; }
 	public GeneratedContentBuilder armorGeometry(DynamicArmorGeometry value) { armorGeometry = value; return this; }
+	/** Optional 3D model shown in hands, on the ground and in frames; the inventory keeps the icon unless it opts in. */
+	public GeneratedContentBuilder heldModel(DynamicHeldModel value) { heldModel = value; return this; }
 
 	public GeneratedContentSpec build(String behaviorSource) {
+		DynamicItemVisuals visuals = heldModel == null ? itemVisuals : itemVisuals.withHeldModel(heldModel);
 		return new GeneratedContentSpec(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel,
-				rarity, description, particles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry);
+				rarity, description, particles, workstation, entity, entityModel, visuals, storage, armorGeometry);
 	}
 }

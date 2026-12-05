@@ -27,6 +27,16 @@ import java.util.function.Predicate;
 
 /** Native bow carrier; vanilla remains authoritative when generated behavior does not handle an action. */
 final class DynamicBowCarrierItem extends BowItem implements DynamicItemCarrier {
+
+	/** Held-model state changes are visual only: no re-equip bob, no reset of block breaking. */
+	@Override public boolean allowComponentsUpdateAnimation(Player player, InteractionHand hand, ItemStack oldStack,
+			ItemStack newStack) {
+		return !DynamicHeldState.onlyStateDiffers(oldStack, newStack);
+	}
+
+	@Override public boolean allowContinuingBlockBreaking(Player player, ItemStack oldStack, ItemStack newStack) {
+		return DynamicHeldState.onlyStateDiffers(oldStack, newStack);
+	}
 	DynamicBowCarrierItem(Item.Properties properties) {
 		super(properties);
 	}
@@ -118,6 +128,16 @@ final class DynamicBowCarrierItem extends BowItem implements DynamicItemCarrier 
 
 /** Native crossbow carrier; charging, charged-projectile storage, and firing are inherited from Minecraft. */
 final class DynamicCrossbowCarrierItem extends CrossbowItem implements DynamicItemCarrier {
+
+	/** Held-model state changes are visual only: no re-equip bob, no reset of block breaking. */
+	@Override public boolean allowComponentsUpdateAnimation(Player player, InteractionHand hand, ItemStack oldStack,
+			ItemStack newStack) {
+		return !DynamicHeldState.onlyStateDiffers(oldStack, newStack);
+	}
+
+	@Override public boolean allowContinuingBlockBreaking(Player player, ItemStack oldStack, ItemStack newStack) {
+		return DynamicHeldState.onlyStateDiffers(oldStack, newStack);
+	}
 	DynamicCrossbowCarrierItem(Item.Properties properties) {
 		super(properties);
 	}

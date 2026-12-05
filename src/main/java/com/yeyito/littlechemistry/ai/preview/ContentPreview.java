@@ -45,6 +45,21 @@ public final class ContentPreview {
 			sheets.add(new Sheet("item.png", "inventory icon enlarged (checkerboard = transparent), at inventory "
 					+ "sizes on a slot, and any item state frames"));
 		}
+		if (content.item() != null && content.itemVisuals().heldModel() != null) {
+			var held = content.itemVisuals().heldModel();
+			var type = content.item().heldType();
+			HeldPreview.sheet(held, type, content.texture(), false, VIEW_CELL).writePng(directory.resolve("held.png"));
+			sheets.add(new Sheet("held.png", "the 3D held model where the game draws it with the " + type.serializedName()
+					+ " held type's placement (plus your display overrides): first person in the right hand, third "
+					+ "person (F5) from the front and the right side on a mannequin, on the ground, in an item frame, "
+					+ "and the inventory slot" + (held.guiModel() ? " (3D)" : " (the flat icon)")));
+			if (!held.rig().animations().isEmpty()) {
+				HeldPreview.sheet(held, type, content.texture(), true, VIEW_CELL)
+						.writePng(directory.resolve("held-using.png"));
+				sheets.add(new Sheet("held-using.png", "first and third person with every animation channel at "
+						+ HeldPreview.USING_POSE));
+			}
+		}
 		if (content.block() != null && content.blockModel() != null) {
 			var assembly = content.block().assembly() == null ? null : content.block().assembly().initialVariant();
 			PreviewRenderer.sheet(ContentPreviewMeshes.block(content.block().shape(), content.blockModel(), assembly, null),

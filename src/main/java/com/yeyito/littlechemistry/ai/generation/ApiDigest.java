@@ -36,7 +36,7 @@ final class ApiDigest {
 	private static final Set<String> KIND_SPECS = Set.of("DynamicItemProperties", "DynamicBlockProperties",
 			"DynamicBlockModel", "DynamicWorkstationSpec", "DynamicStorageSpec", "DynamicEntityProperties",
 			"DynamicEntityModel", "DynamicArmorProperties", "DynamicArmorDisplayTextureSpec", "DynamicArmorGeometry",
-			"DynamicItemVisuals", "DynamicProjectileWeaponSpec");
+			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState");
 
 	private ApiDigest() {
 	}
@@ -52,7 +52,12 @@ final class ApiDigest {
 				"com.yeyito.littlechemistry.content.DynamicTextureSpec",
 				"com.yeyito.littlechemistry.content.DynamicRarity"));
 		switch (type) {
-			case ITEM -> roots.add("com.yeyito.littlechemistry.content.DynamicItemProperties");
+			case ITEM -> {
+				roots.add("com.yeyito.littlechemistry.content.DynamicItemProperties");
+				roots.add("com.yeyito.littlechemistry.content.DynamicHeldModel");
+				roots.add("com.yeyito.littlechemistry.content.DynamicHeldView");
+				roots.add("com.yeyito.littlechemistry.content.DynamicHeldState");
+			}
 			case BLOCK -> {
 				roots.add("com.yeyito.littlechemistry.content.DynamicBlockProperties");
 				roots.add("com.yeyito.littlechemistry.content.DynamicBlockModel");

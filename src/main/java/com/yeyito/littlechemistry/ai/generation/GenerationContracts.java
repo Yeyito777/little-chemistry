@@ -63,7 +63,53 @@ final class GenerationContracts {
 
 			This `ordinary` capability is for an item whose primary gameplay remains in a hand or inventory without native storage
 			or bow/crossbow mechanics. Do not substitute an unrelated passive or particle effect for the interaction naturally
-			promised by the recipe.
+			promised by the recipe. An item with real depth in hand may add a 3D model: `reference/contracts/held-model.md`.
+			""");
+
+	private static final Contract HELD_MODEL = new Contract("reference/contracts/held-model.md", """
+			# Optional held-model contract
+
+			An item may carry a 3D model drawn wherever it is held or placed: both hands in first and third person (local and
+			other players, mobs, armor stands), on the ground, in item frames, on heads, and on shelves. The inventory keeps the
+			flat 16x16 icon unless the model opts in. Add one only when depth is part of the concept (a drill with a spinning bit,
+			a staff with a lantern, a pocket watch whose hand ticks); a flat tool or ingot reads better as its icon.
+
+			```java
+			var rig = GeneratedContentApi.rig();
+			rig.bone("grip", null).pivot(4, 12, 8).texOffs(0, 0).addBox(-1, -1, -1, 2, 6, 2);
+			rig.bone("bit", "grip").pivot(10, 6, 8).texOffs(8, 0).addBox(-1.5F, -6, -1.5F, 3, 6, 3);
+			rig.rotate("bit", null, "time * 360 * (0.3 + 2 * using + 2 * state.overdrive)", null).state("overdrive");
+			builder.heldModel(GeneratedContentApi.heldModel(rig.build(), DynamicTextureSpec.fromPng("textures/<id>/held.png"))
+			        .withDisplay(DynamicHeldView.FIRST_PERSON, GeneratedContentApi.display(0, -90, 25, 1, 3, 1, 0.8F))
+			        .withGlowingBones("bit"));
+			```
+
+			Space is the icon's: x is the icon column (0..16, right), y the row (0..16, down), z the depth (lower z faces the
+			inventory viewer), and the flat icon occupies z 7.5..8.5. A box covering an icon pixel at z 7.5..8.5 lands exactly on
+			that pixel in every view, so keep the silhouette where the icon draws it (a handle at the bottom left grips like a
+			sword's) and add depth around z 8. Bones, pivots, degree rotations, box UV, `face`, `mirror`, `inflate`, and the
+			expression language are the entity rig's (`entity.md` is not needed: `DynamicRigBuilder` source is). Thin boxes whose
+			skin has transparent pixels are cut out per pixel, and translucent pixels render translucent, as on entities.
+
+			Animation sources: `time` (s), `speed` and `vertical_speed` (holder, blocks/s), `on_ground`, `in_water`, `sneaking`,
+			`attack` (swing 0..1), `using` (1 while this stack is being used), `use_time` (s), `pull` (bow/crossbow draw 0..1),
+			`charged` (crossbow: 1 arrow, 2 firework), `day_time` (0..1, 0 = noon), `in_hand`, `first_person`, and
+			`state.<name>` for each `rig.state(name)`. Behavior sets a state on the server with
+			`DynamicHeldState.set(stack, name, value)` / `setBoolean`; it is a stack component, so it saves, syncs to every
+			client, and changing it does not re-play the equip bob or reset block breaking. Up to 8 states.
+
+			Views (`DynamicHeldView`): `FIRST_PERSON`, `THIRD_PERSON`, `GROUND`, `ITEM_FRAME`, `HEAD`, `GUI`, `SHELF`. Each
+			defaults to the vanilla transform for the item's held type (generated, handheld tool, rod, bow, crossbow, mace,
+			spear), left hands mirrored. `withDisplay(view, GeneratedContentApi.display(rotX, rotY, rotZ, tX, tY, tZ, scale))`
+			overrides one view for both hands (degrees, icon pixels, scale; or the per-axis `DynamicHeldModel.Display`).
+			`withGuiModel(true)` draws the model in the inventory too (default turn 20/-30/0 at 0.8). `withGlowingBones(...)` draws
+			those bones full-bright (cores, lenses, flames). Bow pulling/charged visuals and other icon states still apply to
+			the flat icon; read `pull`, `charged`, and `using` to animate the model.
+
+			Limits: 32 bones, 128 cubes, 128 channels; the skin is at most 128x128 and shares the model's pixel budget; the
+			rest pose must stay within -24..40 pixels on every axis; display rotations within 360, translations within 80
+			pixels, scales in (0, 4]. `preview` draws it in first person, in the inventory, held from the front and side, on the
+			ground, and in an item frame, plus a second sheet mid-use when it animates; `verify` checks every limit above.
 			""");
 
 	private static final Contract BLOCK = new Contract("reference/contracts/block.md", """
@@ -226,7 +272,8 @@ final class GenerationContracts {
 				consumption, durability, sounds, or firing. `UseAirBehavior`, `ProjectileWeaponUseTickBehavior`, and
 				`ProjectileWeaponReleaseBehavior` receive live server context with explicit consume, damage, mark, and launch helpers;
 				ordinary Minecraft APIs remain available. Defaults are conveniences, not restrictions—implement the interaction naturally
-				promised by the recipe.
+				promised by the recipe. A 3D model in hand may read `pull`, `charged`, and `using`:
+				`reference/contracts/held-model.md`.
 				""");
 
 	private static final Contract STORAGE = new Contract("reference/contracts/storage.md", """
@@ -241,7 +288,8 @@ final class GenerationContracts {
 				constructor `new DynamicStorageSpec(rows, true)` only when intentional nesting is coherent and safe. A storage block must
 				author a distinct `<baseTextureId>_open` model texture; the engine selects `open` while viewed. Do not fake opening with
 				sounds. If opening changes physical geometry or the object spans cells, block storage may use the general
-				`DynamicBlockAssembly`; inspect its three record sources.
+				`DynamicBlockAssembly`; inspect its three record sources. A storage item may add a 3D model in hand:
+				`reference/contracts/held-model.md`.
 			""");
 
 	private static final Contract PARTICLES = new Contract("reference/contracts/particles.md", """
@@ -343,7 +391,7 @@ final class GenerationContracts {
 	}
 
 	static List<Contract> documents() {
-		return List.of(ITEM, BLOCK, ARMOR, ENTITY, WORKSTATION, PROJECTILE, STORAGE, PARTICLES, LIVE, REJECTION);
+		return List.of(ITEM, HELD_MODEL, BLOCK, ARMOR, ENTITY, WORKSTATION, PROJECTILE, STORAGE, PARTICLES, LIVE, REJECTION);
 	}
 
 	static Contract contractForResult(GenerationRequest request, String encoded) {

@@ -328,6 +328,7 @@ public record DynamicContentDefinition(
 			if (itemVisuals.isEmpty()) return java.util.Set.of(textureHash);
 			Set<String> hashes = new HashSet<>(itemVisuals.textureHashes());
 			hashes.add(textureHash);
+			if (itemVisuals.heldModel() != null) hashes.add(itemVisuals.heldSkinHash());
 			return Set.copyOf(hashes);
 		}
 		java.util.Set<String> hashes = new java.util.HashSet<>(entityModel.textureHashes());

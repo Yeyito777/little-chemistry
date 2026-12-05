@@ -351,6 +351,13 @@ public final class DynamicContentManager {
 				textureAssets.put(actualHash, bytes);
 			}
 		}
+		if (generated.itemVisuals().heldModel() != null) {
+			DynamicBlockTexture skin = generated.itemVisuals().heldModel().skin();
+			byte[] bytes = skin.texture().renderPng();
+			String actualHash = DynamicTextureAsset.sha256(bytes);
+			if (!actualHash.equals(skin.hash())) throw new IOException("Generated held model skin hash mismatch");
+			textureAssets.put(actualHash, bytes);
+		}
 		for (DynamicItemTexture state : generated.itemVisuals().states()) {
 			byte[] bytes = state.texture().renderPng();
 			String actualHash = DynamicTextureAsset.sha256(bytes);
@@ -664,6 +671,12 @@ public final class DynamicContentManager {
 			DynamicBlockTexture skin = definition.armorGeometry().skin();
 			if (!skin.hash().equals(definition.textureHash())) {
 				ensureAsset(skin.hash(), skin.texture().renderPng(), definition.name() + " armor rig skin");
+			}
+		}
+		if (definition.itemVisuals().heldModel() != null) {
+			DynamicBlockTexture skin = definition.itemVisuals().heldModel().skin();
+			if (!skin.hash().equals(definition.textureHash())) {
+				ensureAsset(skin.hash(), skin.texture().renderPng(), definition.name() + " held model skin");
 			}
 		}
 		for (DynamicItemTexture state : definition.itemVisuals().states()) {

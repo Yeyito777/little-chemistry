@@ -114,6 +114,13 @@ final class CreationFeedbackTest {
 		assertTrue(item.contains("interface UseAirBehavior"), item);
 		assertFalse(item.contains("DynamicWorkstationSpec("), item);
 		assertFalse(item.contains("EntityTickBehavior"), item);
+		assertTrue(item.contains("record DynamicHeldModel("), item);
+		assertTrue(item.contains("record DynamicHeldState("), item);
+		assertTrue(item.contains("enum DynamicHeldView {"), item);
+		assertFalse(item.contains("(truncated;"), "the held-model types fit the item digest");
+		assertFalse(ApiDigest.forResult("block", "ordinary", DynamicContentType.BLOCK).contains("DynamicHeldState"));
+		assertTrue(GenerationContracts.documents().stream()
+				.anyMatch(contract -> contract.path().equals("reference/contracts/held-model.md")));
 
 		String workstation = ApiDigest.forResult("workstation", "workstation", DynamicContentType.BLOCK);
 		assertTrue(workstation.contains("record DynamicWorkstationSpec("), workstation);

@@ -5,8 +5,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Authored textures selected by native bow/crossbow use and charged-state model properties. */
-public record DynamicItemVisuals(List<DynamicItemTexture> states) {
+/**
+ * How an item looks beyond its icon: textures selected by native bow/crossbow use and charged-state model properties,
+ * and an optional 3D {@link DynamicHeldModel} shown in hands, on the ground, in frames and on heads.
+ */
+public record DynamicItemVisuals(List<DynamicItemTexture> states, DynamicHeldModel heldModel) {
 	public static final String PULLING_0 = "pulling_0";
 	public static final String PULLING_1 = "pulling_1";
 	public static final String PULLING_2 = "pulling_2";
@@ -16,6 +19,20 @@ public record DynamicItemVisuals(List<DynamicItemTexture> states) {
 	private static final Set<String> CROSSBOW_STATES = Set.of(
 			PULLING_0, PULLING_1, PULLING_2, CHARGED, CHARGED_FIREWORK);
 	public static final DynamicItemVisuals NONE = new DynamicItemVisuals(List.of());
+
+	/** State textures only, as before held models. */
+	public DynamicItemVisuals(List<DynamicItemTexture> states) {
+		this(states, null);
+	}
+
+	/** Only a held model; the flat icon stays the definition's texture. */
+	public static DynamicItemVisuals held(DynamicHeldModel heldModel) {
+		return new DynamicItemVisuals(List.of(), heldModel);
+	}
+
+	public DynamicItemVisuals withHeldModel(DynamicHeldModel value) {
+		return new DynamicItemVisuals(states, value);
+	}
 
 	public DynamicItemVisuals {
 		if (states == null) throw new IllegalArgumentException("Item visual states are required");
@@ -32,7 +49,7 @@ public record DynamicItemVisuals(List<DynamicItemTexture> states) {
 	}
 
 	public boolean isEmpty() {
-		return states.isEmpty();
+		return states.isEmpty() && heldModel == null;
 	}
 
 	public DynamicItemTexture state(String id) {
@@ -45,6 +62,12 @@ public record DynamicItemVisuals(List<DynamicItemTexture> states) {
 		return state == null ? fallback : state.hash();
 	}
 
+	/** The held model's skin hash, or null. */
+	public String heldSkinHash() {
+		return heldModel == null ? null : heldModel.skin().hash();
+	}
+
+	/** Icon-sized state textures (extruded like the icon); the held skin is separate. */
 	public Set<String> textureHashes() {
 		return states.stream().map(DynamicItemTexture::hash)
 				.collect(java.util.stream.Collectors.toUnmodifiableSet());

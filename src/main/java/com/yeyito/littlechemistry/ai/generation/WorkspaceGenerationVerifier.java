@@ -504,6 +504,9 @@ final class WorkspaceGenerationVerifier {
 			validateBlockVisuals(generated.blockModel(), generated.block().shape());
 		}
 		if (generated.entityModel() != null) validateModelTextures(generated.entityModel().textures());
+		if (generated.itemVisuals().heldModel() != null) {
+			validateModelTextures(List.of(generated.itemVisuals().heldModel().skin()));
+		}
 		if (generated.entity() != null) validateEntityRegistries(generated);
 		for (DynamicParticleDefinition particle : generated.customParticles()) {
 			for (DynamicParticleFrame frame : particle.frames()) {

@@ -26,7 +26,7 @@ import java.util.UUID;
 
 public final class DynamicContentJson {
 	/** Formats 20 and 21 belonged to an abandoned development schema and must be restored from a format-19 backup. */
-	public static final int CURRENT_FORMAT = 28;
+	public static final int CURRENT_FORMAT = 29;
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Gson COMPACT_GSON = new GsonBuilder().create();
 
@@ -72,7 +72,12 @@ public final class DynamicContentJson {
 		if (definition.armorGeometry() != null) entry.add("armorGeometry", encodeArmorGeometry(definition.armorGeometry()));
 		if (definition.blockModel() != null) entry.add("blockModel", encodeBlockModel(definition.blockModel()));
 		if (definition.entityModel() != null) entry.add("entityModel", encodeEntityModel(definition.entityModel()));
-		if (!definition.itemVisuals().isEmpty()) entry.add("itemVisuals", encodeItemVisuals(definition.itemVisuals()));
+		if (!definition.itemVisuals().states().isEmpty()) {
+			entry.add("itemVisuals", encodeItemVisuals(definition.itemVisuals()));
+		}
+		if (definition.itemVisuals().heldModel() != null) {
+			entry.add("heldModel", encodeHeldModel(definition.itemVisuals().heldModel()));
+		}
 		if (definition.storage() != null) {
 			JsonObject storage = new JsonObject();
 			storage.addProperty("rows", definition.storage().rows());
@@ -199,6 +204,9 @@ public final class DynamicContentJson {
 					? DynamicWorkstationJson.decode(entry.getAsJsonObject("workstation")) : null;
 				DynamicItemVisuals itemVisuals = format >= 22 && entry.has("itemVisuals")
 						? decodeItemVisuals(entry.getAsJsonArray("itemVisuals")) : DynamicItemVisuals.NONE;
+				if (format >= 29 && entry.has("heldModel")) {
+					itemVisuals = itemVisuals.withHeldModel(decodeHeldModel(entry.getAsJsonObject("heldModel")));
+				}
 				DynamicStorageSpec storage = format >= 23 && entry.has("storage")
 						? decodeStorage(entry.getAsJsonObject("storage")) : null;
 		String behaviorSource;
@@ -412,6 +420,52 @@ public final class DynamicContentJson {
 			encoded.add(value);
 		}
 		return encoded;
+	}
+
+	public static JsonObject encodeHeldModel(DynamicHeldModel model) {
+		JsonObject encoded = new JsonObject();
+		encoded.add("rig", DynamicRigJson.encode(model.rig()));
+		encoded.add("skin", encodeBlockTexture(model.skin()));
+		if (!model.display().isEmpty()) {
+			JsonObject display = new JsonObject();
+			for (var entry : model.display().entrySet()) {
+				DynamicHeldModel.Display value = entry.getValue();
+				JsonObject transform = new JsonObject();
+				transform.add("rotation", coordinates(value.rotationX(), value.rotationY(), value.rotationZ()));
+				transform.add("translation", coordinates(value.translationX(), value.translationY(), value.translationZ()));
+				transform.add("scale", coordinates(value.scaleX(), value.scaleY(), value.scaleZ()));
+				display.add(entry.getKey().serializedName(), transform);
+			}
+			encoded.add("display", display);
+		}
+		if (model.guiModel()) encoded.addProperty("guiModel", true);
+		if (!model.glowingBones().isEmpty()) {
+			JsonArray glowing = new JsonArray();
+			model.glowingBones().forEach(glowing::add);
+			encoded.add("glowingBones", glowing);
+		}
+		return encoded;
+	}
+
+	public static DynamicHeldModel decodeHeldModel(JsonObject encoded) {
+		java.util.Map<DynamicHeldView, DynamicHeldModel.Display> display = new java.util.EnumMap<>(DynamicHeldView.class);
+		if (encoded.has("display")) {
+			for (var entry : encoded.getAsJsonObject("display").entrySet()) {
+				JsonObject value = entry.getValue().getAsJsonObject();
+				float[] rotation = decodeCoordinates(value.getAsJsonArray("rotation"));
+				float[] translation = decodeCoordinates(value.getAsJsonArray("translation"));
+				float[] scale = decodeCoordinates(value.getAsJsonArray("scale"));
+				display.put(DynamicHeldView.parse(entry.getKey()), new DynamicHeldModel.Display(rotation[0], rotation[1],
+						rotation[2], translation[0], translation[1], translation[2], scale[0], scale[1], scale[2]));
+			}
+		}
+		List<String> glowing = new ArrayList<>();
+		if (encoded.has("glowingBones")) {
+			for (JsonElement bone : encoded.getAsJsonArray("glowingBones")) glowing.add(bone.getAsString());
+		}
+		return new DynamicHeldModel(DynamicRigJson.decode(encoded.getAsJsonObject("rig")),
+				decodeBlockTexture(encoded.getAsJsonObject("skin")), display,
+				encoded.has("guiModel") && encoded.get("guiModel").getAsBoolean(), glowing);
 	}
 
 	private static DynamicItemVisuals decodeItemVisuals(JsonArray encoded) {

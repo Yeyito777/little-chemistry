@@ -122,6 +122,17 @@ public record DynamicRig(List<DynamicRigBone> bones, List<DynamicRigAnimation> a
 		validateContents(textureWidth, textureHeight, DynamicRigSource.ARMOR);
 	}
 
+	/** Held-item rigs: every bone hangs off the model root or another bone; animations read {@link DynamicRigSource#ITEM}. */
+	public void validateForItem(int textureWidth, int textureHeight) {
+		for (DynamicRigBone bone : bones) {
+			if (bone.parent() != null && bone(bone.parent()) == null) {
+				throw new IllegalArgumentException("Bone '" + bone.id() + "' has unknown parent '" + bone.parent()
+						+ "'; use null for the model root");
+			}
+		}
+		validateContents(textureWidth, textureHeight, DynamicRigSource.ITEM);
+	}
+
 	private void validateContents(int textureWidth, int textureHeight, Set<DynamicRigSource> allowed) {
 		for (DynamicRigBone bone : bones) {
 			for (int index = 0; index < bone.cubes().size(); index++) {

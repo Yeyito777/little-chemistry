@@ -71,7 +71,7 @@ final class DynamicStorageSpecTest {
 		byte[] encoded = DynamicContentJson.encode(UUID.randomUUID(), 1, List.of(definition));
 		DynamicContentJson.Decoded decoded = DynamicContentJson.decode(encoded);
 
-		assertEquals(28, decoded.format());
+		assertEquals(29, decoded.format());
 		assertEquals(new DynamicStorageSpec(2, true), decoded.definitions().getFirst().storage());
 
 		var legacyJson = com.google.gson.JsonParser.parseString(

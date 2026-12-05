@@ -232,6 +232,9 @@ public final class RecipeVisualReferences {
 		addTexture(references, "generated base/inventory texture", definition.texture());
 		definition.itemVisuals().states().forEach(state ->
 				addTexture(references, "generated item state " + state.id(), state.texture()));
+		if (definition.itemVisuals().heldModel() != null) {
+			addTexture(references, "generated held-model skin", definition.itemVisuals().heldModel().skin().texture());
+		}
 		if (definition.armorDisplayTexture() != null) {
 			JsonObject equipped = addTexture(references, "generated equipped armor texture", definition.armorDisplayTexture());
 			if (definition.armorGeometry() != null) {

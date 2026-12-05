@@ -7,6 +7,7 @@ import com.yeyito.littlechemistry.content.DynamicBlockDrops;
 import com.yeyito.littlechemistry.content.DynamicBlockElementRotation;
 import com.yeyito.littlechemistry.content.DynamicBlockModelElement;
 import com.yeyito.littlechemistry.content.DynamicEntityModel;
+import com.yeyito.littlechemistry.content.DynamicHeldModel;
 import com.yeyito.littlechemistry.content.DynamicRig;
 import com.yeyito.littlechemistry.content.DynamicRigBuilder;
 import com.yeyito.littlechemistry.content.DynamicBlockModel;
@@ -96,6 +97,22 @@ public final class GeneratedContentApi {
 	/** Format-2 armor geometry on its own skin; pass a null skin to sample the 64x32 equipped sheet. */
 	public static DynamicArmorGeometry armorRig(DynamicRig rig, DynamicTextureSpec skin) throws IOException {
 		return DynamicArmorGeometry.rig(rig, skin == null ? null : modelTexture("skin", skin));
+	}
+
+	/**
+	 * A 3D model for an item in hands, on the ground and in frames: a rig on one skin (box UV in its texels), in the
+	 * icon's pixel grid (x column, y row downward, icon plane at z 7.5..8.5, lower z toward the inventory's view).
+	 * Attach with {@code GeneratedContentBuilder.heldModel(...)}; see {@code reference/contracts/held-model.md}.
+	 */
+	public static DynamicHeldModel heldModel(DynamicRig rig, DynamicTextureSpec skin) throws IOException {
+		return new DynamicHeldModel(rig, modelTexture("held", skin));
+	}
+
+	/** One view's placement: rotation degrees X/Y/Z, translation in pixels, uniform scale (Minecraft display terms). */
+	public static DynamicHeldModel.Display display(float rotationX, float rotationY, float rotationZ,
+			float translationX, float translationY, float translationZ, float scale) {
+		return new DynamicHeldModel.Display(rotationX, rotationY, rotationZ, translationX, translationY, translationZ,
+				scale);
 	}
 
 	/** Block element rotated like a vanilla element: Euler degrees (X, then Y, then Z) about an origin in 0-16 space. */

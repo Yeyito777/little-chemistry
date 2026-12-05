@@ -38,13 +38,30 @@ public enum DynamicRigSource {
 	/** Armor wearer is sneaking. */
 	SNEAKING,
 	/** Armor wearer is elytra-gliding. */
-	GLIDING;
+	GLIDING,
+	/** Held item: 1 while its holder is using it (drawing, charging, eating, holding right-click). */
+	USING,
+	/** Held item: seconds the current use has lasted; 0 when not in use. */
+	USE_TIME,
+	/** Held item: 0..1 draw like a bow (full after one second) or a crossbow's charge progress. */
+	PULL,
+	/** Held item: crossbow charged with an arrow (1) or a firework (2), else 0. */
+	CHARGED,
+	/** 0..1 through the Minecraft day like a clock's dial, 0 at noon (sun angle / 360). */
+	DAY_TIME,
+	/** Held item: 1 in a hand (first or third person), 0 on the ground, in a frame, on a head, or in the GUI. */
+	IN_HAND,
+	/** Held item: 1 in the local player's first-person view. */
+	FIRST_PERSON;
 
 	public static final int COUNT = values().length;
 	public static final Set<DynamicRigSource> ENTITY = EnumSet.range(TIME, HEAD_PITCH);
 	/** What a worn piece can see from the wearer's render state. */
 	public static final Set<DynamicRigSource> ARMOR = EnumSet.of(TIME, WALK, WALK_AMOUNT, IDLE, IN_WATER, ATTACK, HURT,
 			HEAD_YAW, HEAD_PITCH, SNEAKING, GLIDING);
+	/** What a held item's model can see from its holder and display context. */
+	public static final Set<DynamicRigSource> ITEM = EnumSet.of(TIME, SPEED, VERTICAL_SPEED, ON_GROUND, IN_WATER, ATTACK,
+			SNEAKING, USING, USE_TIME, PULL, CHARGED, DAY_TIME, IN_HAND, FIRST_PERSON);
 	public static final String STATE_PREFIX = "state.";
 
 	public String serializedName() {

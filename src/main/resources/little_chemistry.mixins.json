@@ -60,7 +60,8 @@
     "SpaceSkyRendererMixin",
     "SpaceWeatherMixin",
     "FoodHudMixin",
-    "ItemTooltipInfoMixin"
+    "ItemTooltipInfoMixin",
+    "ItemModelsAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

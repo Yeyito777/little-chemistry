@@ -1,9 +1,13 @@
 {
   "model": {
-    "type": "minecraft:special",
+    "type": "little_chemistry:held",
     "base": "minecraft:item/diamond_sword",
-    "model": {
-      "type": "little_chemistry:dynamic"
+    "flat": {
+      "type": "minecraft:special",
+      "base": "minecraft:item/diamond_sword",
+      "model": {
+        "type": "little_chemistry:dynamic"
+      }
     }
   }
 }

@@ -568,6 +568,9 @@ public final class GenerationWorkspace implements AutoCloseable {
 		deleteTree(root);
 		if (definition.texture() != null) png(root, "inventory", definition.texture());
 		definition.itemVisuals().states().forEach(state -> png(root, "state_" + state.id(), state.texture()));
+		if (definition.itemVisuals().heldModel() != null) {
+			png(root, "held_skin", definition.itemVisuals().heldModel().skin().texture());
+		}
 		if (definition.armorDisplayTexture() != null) {
 			var sheet = definition.armorDisplayTexture();
 			ReferencePngs.write(root, "armor_layer", 64, 32, sheet.argb());

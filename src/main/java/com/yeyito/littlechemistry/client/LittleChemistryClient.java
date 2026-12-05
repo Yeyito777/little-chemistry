@@ -38,6 +38,10 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		com.yeyito.littlechemistry.client.viewer.ChemistryTreeClient.initialize();
 		com.yeyito.littlechemistry.client.space.SpaceClient.initialize();
 		com.yeyito.littlechemistry.client.food.FoodHudClient.initialize();
+		com.yeyito.littlechemistry.mixin.ItemModelsAccessor.littleChemistry$idMapper().put(
+				LittleChemistry.id("held"),
+				DynamicHeldItemModel.Unbaked.MAP_CODEC
+		);
 		SpecialModelRenderers.ID_MAPPER.put(
 				LittleChemistry.id("dynamic"),
 				DynamicSpecialItemRenderer.Unbaked.MAP_CODEC

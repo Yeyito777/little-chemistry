@@ -47,6 +47,7 @@ import java.util.UUID;
 public final class DynamicContentObjects {
 	public static DataComponentType<Identifier> CONTENT_ID;
 	public static DataComponentType<UUID> STORAGE_ID;
+	public static DataComponentType<DynamicHeldState> HELD_STATE;
 	public static DynamicCarrierItem ITEM;
 	public static DynamicCarrierItem TOOL_HELD_ITEM;
 	private static final Map<DynamicHeldType, Item> HELD_ITEMS = new EnumMap<>(DynamicHeldType.class);
@@ -77,6 +78,15 @@ public final class DynamicContentObjects {
 				DataComponentType.<UUID>builder()
 						.persistent(UUIDUtil.STRING_CODEC)
 						.networkSynchronized(UUIDUtil.STREAM_CODEC)
+						.build()
+		);
+
+		HELD_STATE = Registry.register(
+				BuiltInRegistries.DATA_COMPONENT_TYPE,
+				LittleChemistry.id("held_state"),
+				DataComponentType.<DynamicHeldState>builder()
+						.persistent(DynamicHeldState.CODEC)
+						.networkSynchronized(DynamicHeldState.STREAM_CODEC)
 						.build()
 		);
 

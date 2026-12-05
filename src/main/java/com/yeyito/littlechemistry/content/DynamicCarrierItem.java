@@ -36,6 +36,16 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 public final class DynamicCarrierItem extends Item implements DynamicItemCarrier {
+
+	/** Held-model state changes are visual only: no re-equip bob, no reset of block breaking. */
+	@Override public boolean allowComponentsUpdateAnimation(Player player, InteractionHand hand, ItemStack oldStack,
+			ItemStack newStack) {
+		return !DynamicHeldState.onlyStateDiffers(oldStack, newStack);
+	}
+
+	@Override public boolean allowContinuingBlockBreaking(Player player, ItemStack oldStack, ItemStack newStack) {
+		return DynamicHeldState.onlyStateDiffers(oldStack, newStack);
+	}
 	public DynamicCarrierItem(Properties properties) {
 		super(properties);
 	}
