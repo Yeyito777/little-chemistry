@@ -84,8 +84,10 @@ final class GenerationContracts {
 			  `ItemReleaseBehavior` on an early release, `FinishUsingBehavior` when a timed use completes.
 			- `ITEM_BAR`, `new DynamicItemBar(state, max, rgb)`: the slot bar shows `DynamicHeldState` value `state` out of
 			  `max` (fuel, heat, charge) instead of durability.
-			- `ITEM_TAGS`, `DynamicItemTags.of(ItemTags.PIGLIN_LOVED, ...)`: vanilla item-tag membership.
-			- `CRAFT_REMAINDER`, `new ItemStackTemplate(Items.GLASS_BOTTLE)`: left in the grid when a recipe consumes it.
+			- `ITEM_TAGS`, `DynamicItemTags.of(ItemTags.PIGLIN_LOVED, ...)`: vanilla item-tag membership, also in vanilla
+			  recipes' tag ingredients (`ItemTags.PLANKS` crafts sticks and chests, `ItemTags.COALS` torches).
+			- `CRAFT_REMAINDER`, `new ItemStackTemplate(Items.GLASS_BOTTLE)`: left behind when a recipe, workstation,
+			  furnace (burnt as fuel), or brewing stand consumes it.
 			Size, durability, rarity, name, enchantability, and glint come from the properties; `verify` names what it rejects.
 
 			Icon states: up to 8 `itemVisuals` textures named after held states; the icon shows the first whose
@@ -177,8 +179,13 @@ final class GenerationContracts {
 			`left_leg` for leggings; legs for boots. Anchor-local pixels are vanilla's: the head box spans (-4,-8,-4)..(4,0,4),
 			the torso (-4,0,-2)..(4,12,2), arms pivot at (+/-5,2,0), legs at (+/-1.9,12,0). `skin` carries the rig's UVs (null
 			samples the 64x32 sheet). Animations may read `time`, `walk`, `walk_amount`, `idle`, `in_water`, `attack`, `hurt`,
-			`head_yaw`, `head_pitch`, `sneaking`, `gliding`. Baby humanoids fall back to the wrapped shell, and trims are
-			omitted for authored geometry.
+			`head_yaw`, `head_pitch`, `sneaking`, `gliding`, and `state.<name>` for each `rig.state(name)`: the worn stack's
+			`DynamicHeldState`, which behavior sets on the server (flames only while a jetpack is on, a visor that swings
+			open). Baby humanoids fall back to the wrapped shell, and trims are omitted for authored geometry.
+
+			Sheet states, for any armor: `sheet.withState("open", DynamicArmorDisplayTextureSpec.fromPng(...))` (up to 8)
+			wears that 64x32 sheet while held state `open` is non-zero (the first set state wins), e.g. a visor drawn raised.
+			`preview` draws each as `armor-state-<name>.png`.
 
 			Native item components work on armor as on items (`builder.component`, see `item.md`): `GLIDER` on a chestplate
 			glides like elytra, `ATTRIBUTE_MODIFIERS` in the armor's slot group add movement speed, step height, safe fall,

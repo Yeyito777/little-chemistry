@@ -110,7 +110,6 @@ public record DynamicRig(List<DynamicRigBone> bones, List<DynamicRigAnimation> a
 
 	/** Armor rigs: top-level bones attach to a humanoid anchor the slot animates, e.g. {@code body} for a jetpack. */
 	public void validateForArmor(DynamicArmorSlot slot, int textureWidth, int textureHeight) {
-		if (!states.isEmpty()) throw new IllegalArgumentException("Armor rigs cannot declare states");
 		for (DynamicRigBone bone : bones) {
 			if (bone.parent() != null && bone(bone.parent()) != null) continue;
 			DynamicArmorAnchor anchor = bone.parent() == null ? null : anchorOrNull(bone.parent());

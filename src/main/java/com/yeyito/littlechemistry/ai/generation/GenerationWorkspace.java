@@ -592,6 +592,9 @@ public final class GenerationWorkspace implements AutoCloseable {
 		if (definition.armorDisplayTexture() != null) {
 			var sheet = definition.armorDisplayTexture();
 			ReferencePngs.write(root, "armor_layer", 64, 32, sheet.argb());
+			for (var state : sheet.states()) {
+				ReferencePngs.write(root, "armor_layer_" + state.name(), 64, 32, state.sheet().argb());
+			}
 		}
 		if (definition.blockModel() != null) {
 			definition.blockModel().textures().forEach(texture -> png(root, "block_" + texture.id(), texture.texture()));

@@ -45,7 +45,12 @@
     "EntityFluidInteractionMixin",
     "EntityDynamicFluidMixin",
     "LivingEntityDynamicFluidMixin",
-    "BlockStateLightMixin"
+    "BlockStateLightMixin",
+    "FurnaceFuelRemainderMixin",
+    "BrewingStandRemainderMixin",
+    "CraftingRecipeRemainderMixin",
+    "ShapelessRecipeTagsMixin",
+    "RecipePropertySetTagsMixin"
   ],
   "client": [
     "LoomScreenMixin",

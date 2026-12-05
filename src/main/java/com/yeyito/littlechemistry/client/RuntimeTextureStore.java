@@ -79,7 +79,10 @@ public final class RuntimeTextureStore {
 		extrudedItemHashes = Set.copyOf(extrudedItemHashes);
 		Set<String> armorHashes = definitions.stream()
 				.filter(definition -> definition.type() == DynamicContentType.ARMOR)
-				.map(DynamicContentDefinition::effectiveArmorDisplayTextureHash)
+				.flatMap(definition -> definition.armorDisplayTexture() == null
+						? java.util.stream.Stream.of(definition.effectiveArmorDisplayTextureHash())
+						: java.util.stream.Stream.concat(java.util.stream.Stream.of(definition.effectiveArmorDisplayTextureHash()),
+								definition.armorDisplayTexture().states().stream().map(DynamicArmorDisplayTextureSpec.State::hash)))
 				.collect(java.util.stream.Collectors.toUnmodifiableSet());
 		Set<String> allExpectedHashes = new HashSet<>(itemHashes);
 		allExpectedHashes.addAll(armorHashes);
@@ -718,6 +721,11 @@ public final class RuntimeTextureStore {
 			}
 			if (hash.equals(definition.armorDisplayTextureHash()) && definition.armorDisplayTexture() != null) {
 				return definition.armorDisplayTexture().renderPng();
+			}
+			if (definition.armorDisplayTexture() != null) {
+				for (var state : definition.armorDisplayTexture().states()) {
+					if (hash.equals(state.hash())) return state.sheet().renderPng();
+				}
 			}
 			for (var particle : definition.customParticles()) {
 				for (var frame : particle.frames()) {
