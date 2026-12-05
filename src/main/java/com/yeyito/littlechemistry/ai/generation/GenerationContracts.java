@@ -58,7 +58,7 @@ final class GenerationContracts {
 			`players.md` (player bodies), and `abilities.md`.
 			`renderfx.md` (glow layers, animated textures, beams, arcs, ropes, trails) is another.
 			`screen-fx.md` (light carried content casts; camera and screen effects) is too.
-			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning.
+			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning; `dimension.md` opens a new dimension.
 			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
 			`live.md` is the contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
@@ -1162,6 +1162,7 @@ final class GenerationContracts {
 				PLAYERS,
 				ABILITIES,
 				WorldgenContract.document(),
+				DimensionContract.document(),
 				RENDER_FX,
 				LIVE,
 				REJECTION);

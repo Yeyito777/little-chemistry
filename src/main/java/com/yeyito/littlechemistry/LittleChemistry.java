@@ -96,6 +96,7 @@ public final class LittleChemistry implements ModInitializer {
 		com.yeyito.littlechemistry.effect.DynamicEffects.register();
 		com.yeyito.littlechemistry.transport.TransportRuntime.register();
 		com.yeyito.littlechemistry.worldgen.NaturalWorldgen.register();
+		com.yeyito.littlechemistry.dimension.DynamicDimensions.register();
 		DynamicEntityObjects.register();
 		com.yeyito.littlechemistry.vehicle.VehicleNetworking.register();
 		com.yeyito.littlechemistry.live.LocalTime.register();

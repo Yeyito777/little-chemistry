@@ -49,6 +49,7 @@ public final class GeneratedContentBuilder {
 	private com.yeyito.littlechemistry.transport.DynamicTransportSpec transport;
 	private DynamicRenderFx renderFx = DynamicRenderFx.NONE;
 	private com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx;
+	private com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension;
 	private com.yeyito.littlechemistry.content.DynamicPlayerForm playerForm;
 	private com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen;
 
@@ -156,6 +157,9 @@ public final class GeneratedContentBuilder {
 	/** Camera/screen effects and carried light (see the screen-fx contract). */
 	public GeneratedContentBuilder fx(com.yeyito.littlechemistry.screenfx.DynamicFxSpec value) { fx = value; return this; }
 
+	/** Opens a whole new dimension (a realm) reached by portal or behavior code (see the dimension contract). */
+	public GeneratedContentBuilder dimension(com.yeyito.littlechemistry.dimension.DynamicDimensionSpec value) { dimension = value; return this; }
+
 	public GeneratedContentSpec build(String behaviorSource) {
 		DynamicItemVisuals visuals = heldModel == null ? itemVisuals : itemVisuals.withHeldModel(heldModel);
 		return new GeneratedContentSpec(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel,
@@ -164,6 +168,6 @@ public final class GeneratedContentBuilder {
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
 								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
 				alchemy, sounds, playerForm,
-				abilities, enchantment, worldgen, renderFx, connections, transport, fx);
+				abilities, enchantment, worldgen, renderFx, connections, transport, fx, dimension);
 	}
 }

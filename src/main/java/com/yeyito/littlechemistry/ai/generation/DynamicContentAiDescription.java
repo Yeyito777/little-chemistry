@@ -178,6 +178,11 @@ public final class DynamicContentAiDescription {
 			com.yeyito.littlechemistry.worldgen.WorldgenDescription.lines(definition.worldgen()).forEach(natural::add);
 			result.add("naturalOccurrence", natural);
 		}
+		if (definition.dimension() != null) {
+			JsonArray realm = new JsonArray();
+			com.yeyito.littlechemistry.dimension.RealmDescription.lines(definition.name(), definition.dimension()).forEach(realm::add);
+			result.add("dimension", realm);
+		}
 		if (definition.enchantment() != null) {
 			var spec = definition.enchantment();
 			JsonObject enchantment = new JsonObject();

@@ -1,0 +1,74 @@
+package com.yeyito.littlechemistry.client;
+
+import com.yeyito.littlechemistry.content.DynamicContentDefinition;
+import com.yeyito.littlechemistry.dimension.DynamicDimensions;
+import com.yeyito.littlechemistry.dimension.DynamicRealmPortal;
+import com.yeyito.littlechemistry.dimension.RealmPortalBlock;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.BlockColorRegistry;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.color.block.BlockTintSource;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
+import org.jspecify.annotations.Nullable;
+
+import java.util.List;
+import java.util.Set;
+
+/** Binds invented realms into the connected server's synced registries on this client, and tints realm portals. */
+public final class DimensionClient {
+	private DimensionClient() {
+	}
+
+	public static void initialize() {
+		DynamicDimensions.setClientTarget(new DynamicDimensions.ClientTarget() {
+			@Override
+			public @Nullable RegistryAccess registryAccess() {
+				var connection = Minecraft.getInstance().getConnection();
+				return connection == null ? null : connection.registryAccess();
+			}
+
+			@Override
+			public boolean isSameThread() {
+				return Minecraft.getInstance().isSameThread();
+			}
+
+			@Override
+			public void execute(Runnable task) {
+				Minecraft.getInstance().execute(task);
+			}
+
+			@Override
+			public void rebound(List<Integer> slots) {
+				// Portal tints follow the realm bound to their slot; redraw so recoloured portals pick it up.
+				Minecraft minecraft = Minecraft.getInstance();
+				if (minecraft.level != null && minecraft.levelExtractor != null) minecraft.levelExtractor.allChanged();
+			}
+		});
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
+				client.execute(() -> DynamicDimensions.applyClient(currentTarget())));
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> DynamicDimensions.clientDisconnected());
+		BlockColorRegistry.register(List.of(new BlockTintSource() {
+			@Override
+			public int color(BlockState state) {
+				return 0xFF000000 | portalColor(state.getValue(RealmPortalBlock.SLOT));
+			}
+
+			@Override
+			public Set<Property<?>> relevantProperties() {
+				return Set.of(RealmPortalBlock.SLOT);
+			}
+		}), RealmPortalBlock.block());
+	}
+
+	private static DynamicDimensions.ClientTarget currentTarget() {
+		return DynamicDimensions.clientTarget();
+	}
+
+	static int portalColor(int slot) {
+		DynamicContentDefinition realm = DynamicDimensions.bySlot(slot);
+		DynamicRealmPortal portal = realm == null ? null : realm.dimension().portal();
+		return portal == null ? 0x8A4CFF : portal.color() & 0xFFFFFF;
+	}
+}

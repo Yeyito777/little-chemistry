@@ -172,6 +172,7 @@ public final class WorldgenValidation {
 			for (String dimension : filter.dimensions()) {
 				boolean exists = false;
 				for (var level : server.getAllLevels()) exists |= level.dimension().identifier().toString().equals(dimension);
+				exists |= com.yeyito.littlechemistry.dimension.RealmDefinitions.knownRealm(dimension);
 				if (!exists) ValidationProblems.report(what + ": unknown dimension " + dimension);
 			}
 		}
