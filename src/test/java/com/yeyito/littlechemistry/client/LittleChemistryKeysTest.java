@@ -39,7 +39,7 @@ final class LittleChemistryKeysTest {
 	void defaultsClashWithNeitherVanillaNorEachOther() {
 		Map<Integer, String> seen = new HashMap<>();
 		Map<String, Integer> keys = LittleChemistryKeys.all();
-		assertEquals(12, keys.size());
+		assertEquals(13, keys.size());
 		for (Map.Entry<String, Integer> entry : keys.entrySet()) {
 			int key = entry.getValue();
 			if (key < 0) continue;
@@ -56,6 +56,7 @@ final class LittleChemistryKeysTest {
 		assertEquals(24, keys.get("key.little_chemistry.show_uses"));
 		assertEquals(12, keys.get("key.little_chemistry.toggle_ingredients"));
 		assertEquals(28, keys.get("key.little_chemistry.quest_log"));
+		assertEquals(17, keys.get("key.little_chemistry.npc_talk"));
 		assertEquals(List.of(29, 11, 13, 14), List.of(keys.get("key.little_chemistry.ability_1"),
 				keys.get("key.little_chemistry.ability_2"), keys.get("key.little_chemistry.ability_3"),
 				keys.get("key.little_chemistry.ability_4")));

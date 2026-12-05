@@ -17,6 +17,9 @@ public final class DynamicNpcJson {
 		json.addProperty("name", spec.name());
 		json.addProperty("role", spec.role());
 		json.addProperty("greeting", spec.greeting());
+		if (!spec.returningGreeting().isEmpty()) {
+			json.addProperty("returningGreeting", spec.returningGreeting());
+		}
 		if (!spec.personality().isEmpty()) json.addProperty("personality", spec.personality());
 		if (!spec.speakingStyle().isEmpty()) json.addProperty("speakingStyle", spec.speakingStyle());
 		if (!spec.knowledge().isEmpty()) json.addProperty("knowledge", spec.knowledge());
@@ -67,8 +70,8 @@ public final class DynamicNpcJson {
 			}
 		}
 		return new DynamicNpcSpec(string(json, "name"), string(json, "role"), string(json, "greeting"),
-				string(json, "personality"), string(json, "speakingStyle"), string(json, "knowledge"),
-				string(json, "goals"), bool(json, "worldKnowledge"), bool(json, "follow"), trades, gifts);
+				string(json, "returningGreeting"), string(json, "personality"), string(json, "speakingStyle"),
+				string(json, "knowledge"), string(json, "goals"), bool(json, "worldKnowledge"), bool(json, "follow"), trades, gifts);
 	}
 
 	private static JsonArray stacks(List<DynamicNpcStack> stacks) {

@@ -444,17 +444,17 @@ generation in a realm against the overworld.
 ## Talking characters
 
 A generated entity can be a character players talk to (`GeneratedContentBuilder.npc(DynamicNpcSpec...)`; the AI reads
-`reference/contracts/npc.md`). The generating AI writes its persona (name, role, greeting, personality, speaking style,
+`reference/contracts/npc.md`). The generating AI writes its persona (name, role, greeting and an optional welcome-back line for players it has met, personality, speaking style,
 knowledge, goals, whether it hears a summary of the world's inventions) and what it may do: up to 8 trades, up to 8
 free gifts capped per player and day, and following a player. Players right-click it with an empty hand (or press
-**Talk**, G by default) to open a chat screen with the history, a typing indicator, and the offered trades with Trade
-buttons; nearby players see its lines in chat and as a speech bubble. A small fast model plays the character through
+**Talk**, N by default) to open a chat screen with the history, a typing indicator, and the offered trades with Trade
+buttons; nearby players see its lines in chat and as a speech bubble. A model (Sonnet at low effort by default) plays the character through
 Exocortex in a sandboxed conversation with no tools; its replies can only ask for the declared actions, and the server
 checks each one (trade stock in the player's inventory, per-player limits, gift caps). Player text is cleaned and fenced
 as untrusted. Each character keeps short private notes about each player between conversations
 (`<world>/little-chemistry/npc-memory.json`); deleting the invention ends its conversations and forgets the notes.
 
-`config/little-chemistry/npcs.json` (written with defaults on first start) sets the model (`claude-haiku-5-5`, effort
+`config/little-chemistry/npcs.json` (written with defaults on first start) sets the model (`claude-sonnet-5-5`, effort
 `low`), reply and message length, turns per conversation, idle timeout, talk distance, per-player cooldown and hourly
 limit, a global hourly limit, concurrent replies, open conversations, chat range, bubbles, memory size, and the world
 summary size. `/lcnpc talk|say <text>|trade <id>|end` work without the screen; operators have `/lcnpc

@@ -23,6 +23,8 @@ public final class LittleChemistryKeys {
 	public static final int VEHICLE_ACTION_1 = InputConstants.KEY_V;
 	public static final int VEHICLE_ACTION_2 = InputConstants.KEY_B;
 	public static final int QUEST_LOG = InputConstants.KEY_Y;
+	/** Was G, which is vanilla's Quick Actions key in 26.3. */
+	public static final int NPC_TALK = InputConstants.KEY_N;
 	public static final int[] ABILITIES = {InputConstants.KEY_Z, InputConstants.KEY_H, InputConstants.KEY_J,
 			InputConstants.KEY_K};
 
@@ -40,6 +42,7 @@ public final class LittleChemistryKeys {
 		keys.put("key.little_chemistry.vehicle_action_1", VEHICLE_ACTION_1);
 		keys.put("key.little_chemistry.vehicle_action_2", VEHICLE_ACTION_2);
 		keys.put("key.little_chemistry.quest_log", QUEST_LOG);
+		keys.put("key.little_chemistry.npc_talk", NPC_TALK);
 		for (int index = 0; index < ABILITIES.length; index++) {
 			keys.put("key.little_chemistry.ability_" + (index + 1), ABILITIES[index]);
 		}

@@ -67,8 +67,7 @@ final class GenerationContracts {
 			`npc.md`: talking characters.
 			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
 			`live.md` is the contract for changing the game itself: any result's behavior may also implement
-			`LiveFeature` and hook any Minecraft method live. `rejection.md` is what `contract` returns for a rejected
-			workstation recipe.
+			`LiveFeature` and hook any Minecraft method live.
 			""";
 
 	private static final Contract ITEM = new Contract("reference/contracts/item.md", """
