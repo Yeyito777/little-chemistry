@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * Vanilla fire and lava for generated blocks. Fire keeps its odds per block type, and one carrier serves every
  * generated block, so the fire and lava mixins ask here by position for the definition's own odds. A generated block
  * that burns away is removed like vanilla wood (assemblies go whole; storage and workstations drop what they hold).
+ * Natural forms placed by world generation burn by the same definition.
  */
 public final class DynamicBlockFire {
 	private DynamicBlockFire() {
@@ -60,8 +61,7 @@ public final class DynamicBlockFire {
 	 * proceeds). Same odds and outcomes: the block either catches (becomes fire) or burns away.
 	 */
 	public static boolean burnOut(Level level, BlockPos position, int chance, RandomSource random, int age) {
-		BlockState state = level.getBlockState(position);
-		if (DynamicContentObjects.BLOCK == null || !state.is(DynamicContentObjects.BLOCK)) return false;
+		if (!generated(level.getBlockState(position))) return false;
 		int odds = burnOdds(level, position);
 		if (random.nextInt(chance) < odds) {
 			if (random.nextInt(age + 10) < 5 && !level.isRainingAt(position)) {
@@ -76,11 +76,26 @@ public final class DynamicBlockFire {
 		return true;
 	}
 
+	/** A generated block placed by hand (the carrier) or by world generation (natural cube and plant forms). */
+	private static boolean generated(BlockState state) {
+		return DynamicContentObjects.BLOCK != null && state.is(DynamicContentObjects.BLOCK)
+				|| state.getBlock() instanceof com.yeyito.littlechemistry.worldgen.NaturalCubeBlock
+				|| state.getBlock() instanceof com.yeyito.littlechemistry.worldgen.NaturalPlantBlock;
+	}
+
 	private static DynamicBlockProperties properties(BlockGetter level, BlockPos position) {
-		if (DynamicContentObjects.BLOCK == null) return null;
 		BlockState state = level.getBlockState(position);
-		if (!state.is(DynamicContentObjects.BLOCK) || state.getValue(DynamicCarrierBlock.WATERLOGGED)) return null;
-		DynamicContentDefinition definition = DynamicCarrierBlock.definition(level, position);
+		DynamicContentDefinition definition;
+		if (state.getBlock() instanceof com.yeyito.littlechemistry.worldgen.NaturalCubeBlock cube) {
+			definition = cube.definition();
+		} else if (state.getBlock() instanceof com.yeyito.littlechemistry.worldgen.NaturalPlantBlock plant) {
+			if (state.getValue(com.yeyito.littlechemistry.worldgen.NaturalPlantBlock.WATERLOGGED)) return null;
+			definition = plant.definition();
+		} else {
+			if (DynamicContentObjects.BLOCK == null || !state.is(DynamicContentObjects.BLOCK)
+					|| state.getValue(DynamicCarrierBlock.WATERLOGGED)) return null;
+			definition = DynamicCarrierBlock.definition(level, position);
+		}
 		return definition == null ? null : definition.block();
 	}
 }

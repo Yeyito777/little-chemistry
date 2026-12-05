@@ -488,7 +488,8 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 		}
 		DynamicBlockProperties properties = definition.block();
 		boolean correctTool = DynamicBlockMining.correctTool(properties, player.getMainHandItem());
-		float speed = correctTool ? player.getDestroySpeed(state) : 1.0F;
+		// Like vanilla, a tool of the right kind digs at its own speed even below the mining tier (it just drops nothing).
+		float speed = properties.preferredTool().matches(player.getMainHandItem()) ? player.getDestroySpeed(state) : 1.0F;
 		int divisor = !properties.requiresCorrectTool() || correctTool ? 30 : 100;
 		return speed / properties.hardness() / divisor;
 	}
