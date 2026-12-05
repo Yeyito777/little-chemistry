@@ -201,7 +201,7 @@ public final class DynamicContentObjects {
 					stack.remove(DataComponents.DAMAGE);
 				}
 			}
-			stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, properties.foil());
+			setFoil(stack, properties.foil());
 			if (properties.enchantability() > 0) {
 				stack.set(DataComponents.ENCHANTABLE, new Enchantable(properties.enchantability()));
 			} else stack.remove(DataComponents.ENCHANTABLE);
@@ -239,7 +239,7 @@ public final class DynamicContentObjects {
 		if (definition.armor() != null) {
 			DynamicArmorProperties armor = definition.armor();
 			stack.set(DataComponents.MAX_STACK_SIZE, 1);
-			stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, armor.foil());
+			setFoil(stack, armor.foil());
 			if (armor.enchantability() > 0) {
 				stack.set(DataComponents.ENCHANTABLE, new Enchantable(armor.enchantability()));
 			}
@@ -387,6 +387,10 @@ public final class DynamicContentObjects {
 				&& !definition.components().sets(DataComponents.BLOCK_TRANSFORMER)) {
 			setBlockTransformer(stack, definition.item().tool());
 		}
+		// Stacks made before foil stopped forcing the glint off: enchanted generated gear shows the glint again.
+		if (Boolean.FALSE.equals(stack.get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE))) {
+			stack.remove(DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
+		}
 		ItemAttributeModifiers expected = definition.armor() != null
 				? attributes(definition.armor())
 				: definition.item() != null ? attributes(definition.item()) : null;
@@ -396,6 +400,12 @@ public final class DynamicContentObjects {
 		if (!hasEngineModifiers(current, expected)) {
 			stack.set(DataComponents.ATTRIBUTE_MODIFIERS, withEngineModifiers(current, expected));
 		}
+	}
+
+	/** Foil forces the glint on; otherwise the glint follows enchantments as on vanilla items. */
+	private static void setFoil(ItemStack stack, boolean foil) {
+		if (foil) stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+		else stack.remove(DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
 	}
 
 	private static boolean hasEngineModifiers(ItemAttributeModifiers current, ItemAttributeModifiers engine) {
