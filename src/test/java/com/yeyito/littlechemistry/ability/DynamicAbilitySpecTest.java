@@ -66,7 +66,7 @@ class DynamicAbilitySpecTest {
 				null, DynamicItemProperties.ordinary(1, Rarity.COMMON, false, 0, 0), null,
 				DynamicBehaviorSource.completeLegacySource(null), null, List.of(), null, null, null,
 				DynamicItemVisuals.NONE, null, null, null,
-				com.yeyito.littlechemistry.content.DynamicItemComponents.NONE, spec);
+				com.yeyito.littlechemistry.content.DynamicItemComponents.NONE, null, List.of(), null, spec);
 	}
 
 	@Test
@@ -108,7 +108,7 @@ class DynamicAbilitySpecTest {
 				"block", "Block", "", DynamicRarity.COMMON, 0L, "0".repeat(64), icon("FFFFFFFF"), null, null,
 				null, null, null, DynamicBehaviorSource.completeLegacySource(null), null, List.of(), null, null, null,
 				DynamicItemVisuals.NONE, null, null, null,
-				com.yeyito.littlechemistry.content.DynamicItemComponents.NONE, spec));
+				com.yeyito.littlechemistry.content.DynamicItemComponents.NONE, null, List.of(), null, spec));
 	}
 
 	@Test

@@ -137,6 +137,9 @@ public abstract class DynamicFluid extends FlowingFluid {
 
 	@Override
 	public Optional<SoundEvent> getPickupSound() {
+		SoundEvent custom = com.yeyito.littlechemistry.sound.DynamicSoundEvents.roleEvent(definition(),
+				com.yeyito.littlechemistry.sound.DynamicSoundRole.FLUID_FILL);
+		if (custom != null) return Optional.of(custom);
 		DynamicFluidSpec spec = spec();
 		return Optional.of(spec != null && spec.sound() == DynamicFluidSound.LAVA
 				? SoundEvents.BUCKET_FILL_LAVA : SoundEvents.BUCKET_FILL);
@@ -259,7 +262,14 @@ public abstract class DynamicFluid extends FlowingFluid {
 			level.addParticle(particle, pos.getX() + random.nextDouble(), pos.getY() + fluidState.getOwnHeight(),
 					pos.getZ() + random.nextDouble(), 0.0, 0.02, 0.0);
 		}
-		if (spec.sound() == DynamicFluidSound.LAVA) {
+		SoundEvent ambient = com.yeyito.littlechemistry.sound.DynamicSoundEvents.roleEvent(definition(),
+				com.yeyito.littlechemistry.sound.DynamicSoundRole.FLUID_AMBIENT);
+		if (ambient != null) {
+			if (fluidState.isSource() && openAbove && random.nextInt(200) == 0) {
+				level.playLocalSound(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, ambient, SoundSource.AMBIENT,
+						0.6F + random.nextFloat() * 0.2F, 0.9F + random.nextFloat() * 0.2F, false);
+			}
+		} else if (spec.sound() == DynamicFluidSound.LAVA) {
 			if (openAbove && random.nextInt(200) == 0) {
 				level.playLocalSound(pos.getX(), pos.getY(), pos.getZ(), SoundEvents.LAVA_AMBIENT, SoundSource.AMBIENT,
 						0.2F + random.nextFloat() * 0.2F, 0.9F + random.nextFloat() * 0.15F, false);

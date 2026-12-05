@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** The catalog encoding of {@link DynamicAbilitySpec} (definition key {@code abilities}, catalog format 31). */
+/** The catalog encoding of {@link DynamicAbilitySpec} (definition key {@code abilities}, catalog format 30). */
 public final class AbilityJson {
 	private AbilityJson() {
 	}

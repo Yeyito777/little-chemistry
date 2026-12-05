@@ -1,6 +1,7 @@
 package com.yeyito.littlechemistry.content;
 
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorSource;
+import com.yeyito.littlechemistry.sound.DynamicSound;
 import net.minecraft.world.item.Rarity;
 
 import java.util.HashSet;
@@ -32,6 +33,9 @@ public record DynamicContentDefinition(
 		DynamicArmorGeometry armorGeometry,
 		DynamicFluidSpec fluid,
 		DynamicItemComponents components,
+		DynamicAlchemy alchemy,
+		List<DynamicSound> sounds,
+		DynamicPlayerForm playerForm,
 		com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities
 ) {
 	/** Compatibility constructor for definitions persisted before abilities, meters, and HUD pieces. */
@@ -42,11 +46,58 @@ public record DynamicContentDefinition(
 			String behaviorSource, DynamicBlockModel blockModel, List<DynamicParticleDefinition> customParticles,
 			DynamicWorkstationSpec workstation, DynamicEntityProperties entity, DynamicEntityModel entityModel,
 			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry,
+			DynamicFluidSpec fluid, DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<DynamicSound> sounds, DynamicPlayerForm playerForm) {
+		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
+				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, playerForm, null);
+	}
+
+	/** Compatibility constructor for definitions persisted before player forms. */
+	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
+			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
+			String armorDisplayTextureHash, DynamicArmorDisplayTextureSpec armorDisplayTexture,
+			DynamicBlockProperties block, DynamicItemProperties item, DynamicArmorProperties armor,
+			String behaviorSource, DynamicBlockModel blockModel, List<DynamicParticleDefinition> customParticles,
+			DynamicWorkstationSpec workstation, DynamicEntityProperties entity, DynamicEntityModel entityModel,
+			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry,
+			DynamicFluidSpec fluid, DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<DynamicSound> sounds) {
+		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
+				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, null);
+	}
+
+	/** Compatibility constructor for definitions persisted before AI-authored sounds. */
+	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
+			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
+			String armorDisplayTextureHash, DynamicArmorDisplayTextureSpec armorDisplayTexture,
+			DynamicBlockProperties block, DynamicItemProperties item, DynamicArmorProperties armor,
+			String behaviorSource, DynamicBlockModel blockModel, List<DynamicParticleDefinition> customParticles,
+			DynamicWorkstationSpec workstation, DynamicEntityProperties entity, DynamicEntityModel entityModel,
+			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry,
+			DynamicFluidSpec fluid, DynamicItemComponents components, DynamicAlchemy alchemy) {
+		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
+				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, List.of());
+	}
+
+	/** Compatibility constructor for definitions persisted before invented effects and potions. */
+	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
+			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
+			String armorDisplayTextureHash, DynamicArmorDisplayTextureSpec armorDisplayTexture,
+			DynamicBlockProperties block, DynamicItemProperties item, DynamicArmorProperties armor,
+			String behaviorSource, DynamicBlockModel blockModel, List<DynamicParticleDefinition> customParticles,
+			DynamicWorkstationSpec workstation, DynamicEntityProperties entity, DynamicEntityModel entityModel,
+			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry,
 			DynamicFluidSpec fluid, DynamicItemComponents components) {
 		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
-				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, components,
-				null);
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, (DynamicAlchemy) null);
 	}
 
 	/** Compatibility constructor for definitions persisted before native item components. */
@@ -224,6 +275,7 @@ public record DynamicContentDefinition(
 			}
 			armorGeometry.validateFor(armor.slot());
 		}
+		if (playerForm != null) playerForm.validateFor(type);
 		if (behaviorSource == null || behaviorSource.isBlank()) {
 			throw new IllegalArgumentException("Dynamic content requires Java behavior source");
 		}
@@ -233,6 +285,7 @@ public record DynamicContentDefinition(
 			throw new IllegalArgumentException("Dynamic behavior source is invalid");
 		}
 		customParticles = DynamicParticleDefinition.validateLibrary(customParticles);
+		sounds = DynamicSound.validateLibrary(sounds, type, entity != null && entity.vehicle() != null, fluid != null);
 		if (type != DynamicContentType.ITEM && !itemVisuals.isEmpty()) {
 			throw new IllegalArgumentException("Only item content may define item visual states");
 		}
@@ -256,6 +309,10 @@ public record DynamicContentDefinition(
 			if (type != DynamicContentType.ITEM) throw new IllegalArgumentException("Only item content (the bucket) may carry a fluid");
 			requireBucketItem(item, storage);
 			if (fluid.slot() < 0) throw new IllegalArgumentException("A committed fluid needs its carrier slot");
+		}
+		if (alchemy != null && alchemy.isEmpty()) alchemy = null;
+		if (alchemy != null && !alchemy.bound()) {
+			throw new IllegalArgumentException("Committed effects and potions need their carrier slots");
 		}
 		if (abilities != null) {
 			abilities = abilities.isEmpty() ? null : abilities.validate();
@@ -281,6 +338,7 @@ public record DynamicContentDefinition(
 				if (blockModel != null) {
 					blockModel.validateFor(block.shape());
 					if (block.assembly() != null) block.assembly().validateTextures(blockModel);
+					if (blockModel.rig() != null) blockModel.rig().validateFor(block);
 					DynamicBlockTexture primary = blockModel.particleTextureAsset();
 					if (!primary.hash().equals(textureHash) || !primary.texture().equals(texture)) {
 						throw new IllegalArgumentException("Block primary texture must match its model particle texture");
@@ -338,7 +396,7 @@ public record DynamicContentDefinition(
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, source, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, components,
-				abilities);
+				alchemy, sounds, playerForm, abilities);
 	}
 
 	/** The same content with its fluid bound to a carrier slot. */
@@ -347,7 +405,7 @@ public record DynamicContentDefinition(
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry,
-				fluid.withSlot(slot), components, abilities);
+				fluid.withSlot(slot), components, alchemy, sounds, playerForm, abilities);
 	}
 
 	/** A fluid's carrier is its bucket: an ordinary regular-held item that stacks to one. */
@@ -397,6 +455,14 @@ public record DynamicContentDefinition(
 
 	/** All ordinary textures needed to render this definition, excluding the separate worn-armor sheet. */
 	public java.util.Set<String> renderTextureHashes() {
+		Set<String> hashes = contentTextureHashes();
+		if (playerForm == null || playerForm.textures().isEmpty()) return hashes;
+		Set<String> withForm = new HashSet<>(hashes);
+		for (DynamicBlockTexture texture : playerForm.textures()) withForm.add(texture.hash());
+		return Set.copyOf(withForm);
+	}
+
+	private java.util.Set<String> contentTextureHashes() {
 		if (blockModel != null) return blockModel.textureHashes();
 		if (armorGeometry != null && armorGeometry.skin() != null) {
 			return java.util.stream.Stream.of(textureHash, armorGeometry.skin().hash())
@@ -418,6 +484,11 @@ public record DynamicContentDefinition(
 		Set<String> hashes = new HashSet<>();
 		for (DynamicParticleDefinition particle : customParticles) hashes.addAll(particle.textureHashes());
 		return Set.copyOf(hashes);
+	}
+
+	/** This content's own sound with the given id, or null. */
+	public DynamicSound sound(String id) {
+		return DynamicSound.find(sounds, id);
 	}
 
 	public DynamicParticleDefinition customParticle(String id) {

@@ -1,0 +1,22 @@
+{
+  "id": "melody",
+  "subtitle": "Music box tinkles",
+  "roles": ["jukebox"],
+  "duration": 8.5,
+  "reverb": {"room": 0.45, "damp": 0.3, "mix": 0.25},
+  "voices": [
+    {"comment": "steel tines: inharmonic FM bell, bright strike fading fast",
+     "wave": "sine", "fm": {"ratio": 3.5, "index": [[0, 1.4], [0.15, 0.1]]},
+     "env": {"attack": 0.002, "decay": 0.9, "sustain": 0, "release": 0.3}, "gain": 0.5,
+     "tempo": 132, "legato": 1,
+     "notes": "E6:0.5 G6:0.5 C7 B6:0.5 A6:0.5 G6 | E6:0.5 G6:0.5 C7 D7:0.5 C7:0.5 B6 | A6:0.5 C7:0.5 F7 E7:0.5 D7:0.5 C7 | B6:0.5 D7:0.5 G7 F7:0.5 D7:0.5 C7:2"},
+    {"comment": "low comb teeth",
+     "wave": "sine", "fm": {"ratio": 2, "index": [[0, 1.2], [0.4, 0]]},
+     "env": {"attack": 0.002, "decay": 1.4, "sustain": 0, "release": 0.3}, "gain": 0.18,
+     "tempo": 132, "legato": 1, "notes": "C5:2 G4:2 | C5:2 G4:2 | F4:2 C5:2 | G4:2 C5:2"},
+    {"comment": "spring escapement ticking",
+     "wave": "noise", "filter": {"type": "bandpass", "cutoff": 3500, "q": 4},
+     "env": {"attack": 0.0005, "decay": 0.012, "sustain": 0, "release": 0.005}, "gain": 0.12,
+     "repeat": {"every": 0.2273, "count": 37, "gainJitter": 0.3}}
+  ]
+}

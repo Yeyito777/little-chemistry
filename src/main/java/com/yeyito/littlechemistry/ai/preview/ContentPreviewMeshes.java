@@ -19,6 +19,7 @@ import com.yeyito.littlechemistry.content.DynamicFluidSpec;
 import com.yeyito.littlechemistry.content.DynamicPlateExtrusion;
 import com.yeyito.littlechemistry.content.DynamicRig;
 import com.yeyito.littlechemistry.content.DynamicRigMesh;
+import com.yeyito.littlechemistry.content.DynamicBlockRig;
 import com.yeyito.littlechemistry.content.DynamicRigPose;
 import com.yeyito.littlechemistry.content.DynamicRigSource;
 import com.yeyito.littlechemistry.content.DynamicTextureSpec;
@@ -51,17 +52,106 @@ public final class ContentPreviewMeshes {
 	 */
 	public static PreviewMesh block(DynamicBlockShape shape, DynamicBlockModel model, DynamicBlockAssemblyVariant assembly,
 			String variant) {
+		return block(shape, model, assembly, variant, null);
+	}
+
+	/** {@code rigSources} poses the model's rig ({@link #blockMovingSources}); null draws its rest pose. */
+	public static PreviewMesh block(DynamicBlockShape shape, DynamicBlockModel model, DynamicBlockAssemblyVariant assembly,
+			String variant, double[] rigSources) {
 		PreviewMeshBuilder builder = new PreviewMeshBuilder();
 		for (DynamicBlockTexture texture : model.textures()) builder.texture(texture(texture.id(), texture.texture()));
 		UnaryOperator<String> select = id -> variant != null && model.findTexture(id + "_" + variant) != null
 				? id + "_" + variant : id;
+		staticBlock(builder, shape, model, assembly, select);
+		if (model.rig() != null) blockRig(builder, model.rig(), select.apply(model.rig().skin().id()), rigSources);
+		return builder.build();
+	}
+
+	/**
+	 * The block item: static model (every assembly cell) and rig at rest, scaled into one block when larger, like
+	 * {@code DynamicBlockRigItemModel}.
+	 */
+	public static PreviewMesh blockItem(DynamicBlockShape shape, DynamicBlockModel model,
+			DynamicBlockAssemblyVariant assembly) {
+		if (model.rig() == null) return block(shape, model, assembly, null);
+		PreviewMeshBuilder builder = new PreviewMeshBuilder();
+		for (DynamicBlockTexture texture : model.textures()) builder.texture(texture(texture.id(), texture.texture()));
+		float[] bounds = model.rig().restElementBounds();
+		if (assembly == null) include(bounds, 0, 0, 0);
+		else for (DynamicBlockAssemblyCell cell : assembly.cells()) include(bounds, cell.offsetX(), cell.offsetY(), cell.offsetZ());
+		float extent = Math.max(bounds[3] - bounds[0], Math.max(bounds[4] - bounds[1], bounds[5] - bounds[2])) / 16F;
+		if (extent > 1.001F) {
+			float scale = 1 / extent;
+			builder.translate(8, 8, 8).scale(scale, scale, scale)
+					.translate(-(bounds[0] + bounds[3]) / 2, -(bounds[1] + bounds[4]) / 2, -(bounds[2] + bounds[5]) / 2);
+		}
+		staticBlock(builder, shape, model, assembly, UnaryOperator.identity());
+		blockRig(builder, model.rig(), model.rig().skin().id(), null);
+		return builder.build();
+	}
+
+	private static void include(float[] bounds, int x, int y, int z) {
+		bounds[0] = Math.min(bounds[0], x * 16);
+		bounds[1] = Math.min(bounds[1], y * 16);
+		bounds[2] = Math.min(bounds[2], z * 16);
+		bounds[3] = Math.max(bounds[3], x * 16 + 16);
+		bounds[4] = Math.max(bounds[4], y * 16 + 16);
+		bounds[5] = Math.max(bounds[5], z * 16 + 16);
+	}
+
+	/** Values block rig sources take in the moving preview; every {@code state.*} is 1 and each {@code spin.*} 0.6. */
+	public static final String BLOCK_MOVING_POSE = "time 0.6 s, powered 1, signal 15, player_distance 2, opened 1, "
+			+ "seed 0.5, day_time 0.25, every state.* 1 (eased fully), every spin.* 0.6";
+
+	public static double[] blockMovingSources(DynamicBlockRig rig, double time) {
+		DynamicRigPose compiled = DynamicRigPose.compile(rig.rig(), DynamicRigSource.BLOCK);
+		double[] sources = compiled.newSources();
+		sources[DynamicRigSource.TIME.slot()] = time;
+		sources[DynamicRigSource.POWERED.slot()] = 1;
+		sources[DynamicRigSource.SIGNAL.slot()] = 15;
+		sources[DynamicRigSource.PLAYER_DISTANCE.slot()] = 2;
+		sources[DynamicRigSource.OPENED.slot()] = 1;
+		sources[DynamicRigSource.SEED.slot()] = 0.5;
+		sources[DynamicRigSource.DAY_TIME.slot()] = 0.25;
+		int states = rig.rig().states().size();
+		for (int index = 0; index < states; index++) {
+			sources[DynamicRigSource.COUNT + index] = 1;
+			sources[DynamicRigSource.COUNT + states + index] = time;
+		}
+		return sources;
+	}
+
+	/** Rig space to element pixels: element = (8 - x, 16 - y, 8 + z), as {@code DynamicBlockEntityRenderer.rigSpace}. */
+	private static void blockRig(PreviewMeshBuilder builder, DynamicBlockRig rig, String skin, double[] sources) {
+		builder.push().transform(new float[] {-1, 0, 0, 8, 0, -1, 0, 16, 0, 0, 1, 8});
+		int width = rig.skin().texture().width();
+		int height = rig.skin().texture().height();
+		DynamicRigPose compiled = DynamicRigPose.compile(rig.rig(), DynamicRigSource.BLOCK);
+		float[] pose = compiled.newPose();
+		compiled.evaluate(sources, pose);
+		PreviewTexture sampled = builder.registered(skin);
+		DynamicPlateExtrusion.Texels texels = sampled == null ? null
+				: new DynamicPlateExtrusion.Texels(sampled.width(), sampled.height(), sampled.argb());
+		for (DynamicRigMesh.Quad quad : DynamicRigMesh.bake(compiled, pose, width, height, anchor -> null, texels)) {
+			float[] uv = quad.uvs().clone();
+			for (int index = 0; index < 8; index += 2) {
+				uv[index] *= width;
+				uv[index + 1] *= height;
+			}
+			builder.quad(quad.positions(), uv, skin, true);
+		}
+		builder.pop();
+	}
+
+	private static void staticBlock(PreviewMeshBuilder builder, DynamicBlockShape shape, DynamicBlockModel model,
+			DynamicBlockAssemblyVariant assembly, UnaryOperator<String> select) {
 		if (assembly != null) {
 			for (DynamicBlockAssemblyCell cell : assembly.cells()) {
 				builder.push().translate(cell.offsetX() * 16, cell.offsetY() * 16, cell.offsetZ() * 16);
 				for (DynamicBlockModelElement element : cell.elements()) element(builder, model, element, select);
 				builder.pop();
 			}
-			return builder.build();
+			return;
 		}
 		Map<Direction, DynamicBlockModelFace> faces = model.faces();
 		switch (shape) {
@@ -97,7 +187,6 @@ public final class ContentPreviewMeshes {
 			}
 			default -> cuboid(builder, model, faces, select, 0, 0, 0, 16, 16, 16);
 		}
-		return builder.build();
 	}
 
 	/**
