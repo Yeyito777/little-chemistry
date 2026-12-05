@@ -124,14 +124,17 @@ public final class ArtClient {
 	private static void writePatterns(Minecraft client) {
 		TextureAtlas banners;
 		TextureAtlas shields;
+		GpuTexture bannerTexture;
+		GpuTexture shieldTexture;
 		try {
+			// Before the first resource load completes the atlases (or their GPU textures) do not exist yet.
 			banners = client.getAtlasManager().getAtlasOrThrow(AtlasIds.BANNER_PATTERNS);
 			shields = client.getAtlasManager().getAtlasOrThrow(AtlasIds.SHIELD_PATTERNS);
+			bannerTexture = banners.getTexture();
+			shieldTexture = shields.getTexture();
 		} catch (RuntimeException notReady) {
 			return;
 		}
-		GpuTexture bannerTexture = banners.getTexture();
-		GpuTexture shieldTexture = shields.getTexture();
 		if (bannerTexture == null || bannerTexture.isClosed() || shieldTexture == null || shieldTexture.isClosed()) return;
 		if (bannerAtlasReloaded || shieldAtlasReloaded) {
 			bannerAtlasReloaded = false;
