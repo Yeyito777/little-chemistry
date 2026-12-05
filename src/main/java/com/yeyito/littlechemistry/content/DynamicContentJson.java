@@ -1280,12 +1280,20 @@ public final class DynamicContentJson {
 			JsonObject fuel = new JsonObject();
 			fuel.addProperty("capacity", vehicle.fuel().capacity());
 			fuel.addProperty("burnPerSecond", vehicle.fuel().burnPerSecond());
-			JsonObject items = new JsonObject();
-			vehicle.fuel().items().forEach((item, energy) -> items.addProperty(item.toString(), energy));
-			fuel.add("items", items);
+			fuel.add("items", encodeFuelItems(vehicle.fuel().items()));
 			encoded.add("fuel", fuel);
 		}
 		return encoded;
+	}
+
+	/**
+	 * Sorted by item: the fuel record's map has no stable order, and an encoding that changed between runs made every
+	 * server start rewrite the whole catalog.
+	 */
+	static JsonObject encodeFuelItems(Map<Identifier, Double> fuelItems) {
+		JsonObject items = new JsonObject();
+		new java.util.TreeMap<>(fuelItems).forEach((item, energy) -> items.addProperty(item.toString(), energy));
+		return items;
 	}
 
 	private static DynamicVehicleSpec decodeVehicle(JsonObject encoded) {
