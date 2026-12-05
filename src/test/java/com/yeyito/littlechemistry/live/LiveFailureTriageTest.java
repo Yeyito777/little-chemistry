@@ -26,6 +26,24 @@ final class LiveFailureTriageTest {
 				"Java compilation failed\nLine 9, column 40: error: LiveFeature cannot be resolved to a type"));
 	}
 
+	/** The Dec 5 2026 report a Modrinth client without jdk.attach sent for each of 122 inventions. */
+	private static final String NO_ATTACH_CLIENT = """
+			Reported by remote client Juan_Clean
+			Where: LiveFeature.enable (client side)
+			Thread: client (render thread)
+			java.lang.IllegalStateException: Could not attach the live hook agent: attach helper exited 1: Exception in \
+			thread "main" java.lang.NoClassDefFoundError: com/sun/tools/attach/VirtualMachine
+			\tat com.yeyito.littlechemistry.agent.Attacher.main(Attacher.java:12)
+			\tat knot//com.yeyito.littlechemistry.live.LiveInstrumentation.get(LiveInstrumentation.java:34)
+			""";
+
+	@Test
+	void aGameThatCannotAttachHooksIsAnEnvironmentFault() {
+		assertEquals(LiveFailureTriage.Verdict.NO_LIVE_HOOKS, LiveFailureTriage.classify(NO_ATTACH_CLIENT));
+		assertEquals(LiveFailureTriage.Verdict.NO_LIVE_HOOKS, LiveFailureTriage.classify(
+				"java.lang.IllegalStateException: Could not attach the live hook agent: attach helper timed out"));
+	}
+
 	@Test
 	void ordinarySourceErrorsStillGetRepaired() {
 		assertEquals(LiveFailureTriage.Verdict.SOURCE, LiveFailureTriage.classify(

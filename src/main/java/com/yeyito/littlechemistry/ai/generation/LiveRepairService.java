@@ -106,14 +106,19 @@ public final class LiveRepairService {
 			LOGGER.info("{} failed again with a known environment fault; not repairing", name);
 			return;
 		}
-		if (com.yeyito.littlechemistry.live.LiveFailureTriage.classify(report)
-				== com.yeyito.littlechemistry.live.LiveFailureTriage.Verdict.BROKEN_CLASSPATH) {
-			environmentFaults.put(faultKey, System.currentTimeMillis());
-			LOGGER.warn("{} failed because a game could not compile generated source at all (broken class path); "
-					+ "not repairing:\n{}", name, report);
-			notifyPlayers(Component.literal("[Little Chemistry] " + name + " could not compile on one game: "
-					+ firstLine(report) + ". That game's class path is broken; the content is not being changed.")
-					.withStyle(ChatFormatting.YELLOW));
+		com.yeyito.littlechemistry.live.LiveFailureTriage.Verdict verdict =
+				com.yeyito.littlechemistry.live.LiveFailureTriage.classify(report);
+		if (verdict != com.yeyito.littlechemistry.live.LiveFailureTriage.Verdict.SOURCE) {
+			// A machine fault fails every invention the same way: keyed by signature alone, it is logged and
+			// announced once rather than once per invention.
+			String machineKey = "*|" + signature(report);
+			Long told = environmentFaults.put(machineKey, System.currentTimeMillis());
+			if (told != null && System.currentTimeMillis() - told < HOUR_MILLIS) return;
+			LOGGER.warn("{} failed because one game cannot run generated features ({}); not repairing:\n{}",
+					name, verdict, report);
+			notifyPlayers(Component.literal("[Little Chemistry] " + name + " could not run on one game, and no "
+					+ "invention can there: " + com.yeyito.littlechemistry.live.LiveFailureTriage.advice(verdict)
+					+ " Content is not being changed.").withStyle(ChatFormatting.YELLOW));
 			return;
 		}
 		if (!running.add(name)) {

@@ -38,6 +38,9 @@ public final class LiveRuntime {
 	private static volatile MinecraftServer server;
 	private static volatile ClientBridge clientBridge;
 
+	/** Player|verdict pairs already told that their game cannot run live features; one message per session. */
+	private static final java.util.Set<String> TOLD_ENVIRONMENT = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
 	private LiveRuntime() {
 	}
 
@@ -56,16 +59,18 @@ public final class LiveRuntime {
 				(payload, context) -> {
 					FeatureFailures.Sink sink = serverSink;
 					String player = context.player().getPlainTextName();
+					LiveFailureTriage.Verdict verdict = LiveFailureTriage.classify(payload.report());
 					if (payload.report().contains("Where: " + REMOTE_COMPILE)
-							|| LiveFailureTriage.classify(payload.report()) == LiveFailureTriage.Verdict.BROKEN_CLASSPATH) {
-						// The server verified this source, so a client that cannot compile it has an environment
-						// fault; tell that player instead of "repairing" correct code.
-						LiveLog.LOGGER.warn("{} could not compile {} on their client; not repairing verified code",
-								player, payload.name());
-						if (LiveFailureTriage.classify(payload.report()) == LiveFailureTriage.Verdict.BROKEN_CLASSPATH) {
+							|| verdict != LiveFailureTriage.Verdict.SOURCE) {
+						// The server verified this source, so a client that cannot compile or hook it has an
+						// environment fault; tell that player (once, not once per feature) instead of "repairing" it.
+						LiveLog.LOGGER.warn("{} could not run {} on their client ({}); not repairing verified code",
+								player, payload.name(), verdict);
+						if (verdict != LiveFailureTriage.Verdict.SOURCE
+								&& TOLD_ENVIRONMENT.add(context.player().getUUID() + "|" + verdict)) {
 							context.player().sendSystemMessage(net.minecraft.network.chat.Component.literal(
-									"[Little Chemistry] " + payload.name() + " cannot run on your game: "
-											+ LiveFailureTriage.brokenClasspathAdvice())
+									"[Little Chemistry] Live features cannot run on your game: "
+											+ LiveFailureTriage.advice(verdict))
 									.withStyle(net.minecraft.ChatFormatting.RED));
 						}
 						return;
@@ -91,6 +96,7 @@ public final class LiveRuntime {
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(stopping -> LiveHooks.setServerStopping(true));
 		ServerLifecycleEvents.SERVER_STOPPED.register(stopped -> {
+			TOLD_ENVIRONMENT.clear();
 			reconcile(Side.SERVER, Map.of());
 			if (server == stopped) server = null;
 		});
