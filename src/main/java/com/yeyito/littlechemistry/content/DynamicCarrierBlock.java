@@ -179,6 +179,8 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 					if (result != InteractionResult.PASS) return result;
 				}
 			}
+			InteractionResult screen = com.yeyito.littlechemistry.screen.ScreenServer.useBlock(level, position, player, definition);
+			if (screen != null) return screen;
 			if (definition != null && definition.storage() != null) return openStorage(level, position, player, definition);
 			if (definition != null && definition.workstation() != null) {
 				return openWorkstation(level, position, player);
@@ -204,6 +206,8 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 				if (result != InteractionResult.PASS) return result;
 				}
 			}
+			InteractionResult screen = com.yeyito.littlechemistry.screen.ScreenServer.useBlock(level, position, player, definition);
+			if (screen != null) return screen;
 			if (definition != null && definition.storage() != null) return openStorage(level, position, player, definition);
 			if (definition != null && definition.workstation() != null) {
 				return openWorkstation(level, position, player);

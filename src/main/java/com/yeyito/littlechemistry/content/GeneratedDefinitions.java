@@ -131,6 +131,9 @@ public final class GeneratedDefinitions {
 			}
 			textures.put(actualHash, bytes);
 		}
+		if (generated.armorDisplayTexture() != null) {
+			for (var state : generated.armorDisplayTexture().states()) textures.put(state.hash(), state.sheet().renderPng());
+		}
 		byte[] armorDisplayBytes = generated.armorDisplayTexture() == null
 				? null : generated.armorDisplayTexture().renderPng();
 		String armorDisplayHash = armorDisplayBytes == null ? null : DynamicTextureAsset.sha256(armorDisplayBytes);
@@ -186,6 +189,8 @@ public final class GeneratedDefinitions {
 				generated.connections(),
 				generated.transport(),
 				generated.fx(),
+				generated.weather(),
+				generated.screens(),
 				generated.progression()
 		);
 		if (definition.fluid() == null && generated.fluid() != null) {

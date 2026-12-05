@@ -40,7 +40,10 @@ final class ApiDigest {
 			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe", "DynamicPlayerForm",
 			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec",
 			"DynamicRenderFx", "DynamicBlockConnections", "DynamicTransportSpec", "DynamicFxSpec", "DynamicLightSpec",
-			"DynamicScreenEffect", "DynamicFxTrigger", "DynamicFxOverlay", "DynamicProgressionSpec");
+			"DynamicScreenEffect", "DynamicFxTrigger", "DynamicFxOverlay",
+			"DynamicCreatureSpec", "DynamicBossSpec", "DynamicBossPhase", "DynamicMinions", "DynamicTamingSpec",
+			"DynamicBreedingSpec", "DynamicMountSpec", "DynamicItemMatcher",
+			"DynamicWeatherSpec", "DynamicScreenSpec", "DynamicProgressionSpec");
 
 	private ApiDigest() {
 	}
@@ -97,7 +100,8 @@ final class ApiDigest {
 			roots.add("com.yeyito.littlechemistry.content.DynamicProjectileWeaponSpec");
 		}
 		for (DynamicBehaviorCapability callback : DynamicBehaviorCapability.values()) {
-			if (callback == DynamicBehaviorCapability.LIVE || callback == DynamicBehaviorCapability.ABILITY) continue;
+			if (callback == DynamicBehaviorCapability.LIVE || callback == DynamicBehaviorCapability.ABILITY
+					|| callback == DynamicBehaviorCapability.SCREEN) continue;
 			if (!applies(type, kind, capability, callback)) continue;
 			roots.add(callback.interfaceClass().getName());
 		}
@@ -143,6 +147,22 @@ final class ApiDigest {
 				"com.yeyito.littlechemistry.progression.DynamicQuest", "com.yeyito.littlechemistry.progression.Progression")));
 	}
 
+	/** Invented weather and sky objects, appended to weather.md. */
+	static String weather() {
+		return CACHE.computeIfAbsent("weather", ignored -> digest("Weather API signatures", List.of(
+				"com.yeyito.littlechemistry.weather.DynamicWeatherSpec",
+				"com.yeyito.littlechemistry.weather.DynamicWeatherEvent",
+				"com.yeyito.littlechemistry.weather.DynamicPrecipitation",
+				"com.yeyito.littlechemistry.weather.DynamicSkyTint",
+				"com.yeyito.littlechemistry.weather.DynamicSkyObject",
+				"com.yeyito.littlechemistry.weather.DynamicWeather",
+				"com.yeyito.littlechemistry.behavior.DynamicWeatherContext",
+				"com.yeyito.littlechemistry.behavior.WeatherTickBehavior",
+				"com.yeyito.littlechemistry.behavior.WeatherStartedBehavior",
+				"com.yeyito.littlechemistry.behavior.WeatherEndedBehavior",
+				"com.yeyito.littlechemistry.behavior.WeatherExposureBehavior")));
+	}
+
 	/** The abilities/meters/HUD API, appended to abilities.md. */
 	static String abilities() {
 		return CACHE.computeIfAbsent("abilities", ignored -> digest("Ability API signatures", List.of(
@@ -152,11 +172,33 @@ final class ApiDigest {
 				"com.yeyito.littlechemistry.behavior.DynamicAbilityContext")));
 	}
 
+	/** The screens/displays/books API, appended to screens.md. */
+	static String screens() {
+		return CACHE.computeIfAbsent("screens", ignored -> digest("Screen API signatures", List.of(
+				"com.yeyito.littlechemistry.screen.DynamicScreenSpec", "com.yeyito.littlechemistry.screen.DynamicScreen",
+				"com.yeyito.littlechemistry.screen.DynamicWidget", "com.yeyito.littlechemistry.screen.DynamicDisplay",
+				"com.yeyito.littlechemistry.screen.DynamicBook", "com.yeyito.littlechemistry.screen.Screens",
+				"com.yeyito.littlechemistry.behavior.ScreenBehavior",
+				"com.yeyito.littlechemistry.behavior.DynamicScreenContext")));
+	}
+
 	/** The behavior sound API, appended to sounds.md. */
 	static String sounds() {
 		return CACHE.computeIfAbsent("sounds", ignored -> digest("Sound API signatures", List.of(
 				"com.yeyito.littlechemistry.sound.DynamicSounds", "com.yeyito.littlechemistry.sound.DynamicSound",
 				"com.yeyito.littlechemistry.sound.DynamicSoundRole")));
+	}
+
+	/** Creature mechanics (bosses, pets, breeding, mounts, styles), appended to creatures.md. */
+	static String creatures() {
+		return CACHE.computeIfAbsent("creatures", ignored -> digest("Creature API signatures", List.of(
+				"com.yeyito.littlechemistry.creature.DynamicMovementStyle",
+				"com.yeyito.littlechemistry.creature.DynamicBossSpec", "com.yeyito.littlechemistry.creature.DynamicBossPhase",
+				"com.yeyito.littlechemistry.creature.DynamicMinions", "com.yeyito.littlechemistry.creature.DynamicTamingSpec",
+				"com.yeyito.littlechemistry.creature.DynamicBreedingSpec",
+				"com.yeyito.littlechemistry.creature.DynamicMountSpec",
+				"com.yeyito.littlechemistry.behavior.CreatureEventBehavior",
+				"com.yeyito.littlechemistry.behavior.DynamicCreatureEvent")));
 	}
 
 	/** The player-form API, appended to players.md. */
@@ -178,7 +220,7 @@ final class ApiDigest {
 				"com.yeyito.littlechemistry.renderfx.BeamEndpoint")));
 	}
 
-	private static String digest(String title, List<String> roots) {
+	static String digest(String title, List<String> roots) {
 		StringBuilder digest = new StringBuilder("# " + title + "\n"
 				+ "Generated from the running classes; types are simple names. Records list their canonical "
 				+ "components, enums their constants, callbacks their single method.\n");

@@ -16,6 +16,8 @@ public final class DynamicEntityObjects {
 	public static EntityType<DynamicFlyingEntity> FLYING_CREATURE;
 	public static EntityType<DynamicFlyingMonsterEntity> FLYING_MONSTER;
 	public static EntityType<DynamicVehicleEntity> VEHICLE;
+	public static EntityType<DynamicSwimmingEntity> SWIMMING_CREATURE;
+	public static EntityType<DynamicSwimmingMonsterEntity> SWIMMING_MONSTER;
 
 	private DynamicEntityObjects() {
 	}
@@ -51,6 +53,20 @@ public final class DynamicEntityObjects {
 						.sized(1.0F, 1.0F).clientTrackingRange(10).updateInterval(1)
 						.noSummon().noLootTable().build(vehicleKey));
 
+		ResourceKey<EntityType<?>> swimmingCreatureKey = key("dynamic_swimming_creature");
+		SWIMMING_CREATURE = Registry.register(BuiltInRegistries.ENTITY_TYPE, swimmingCreatureKey,
+				EntityType.Builder.of(DynamicSwimmingEntity::new, MobCategory.WATER_CREATURE)
+						.sized(1.0F, 1.0F).clientTrackingRange(10).updateInterval(2)
+						.noSummon().noLootTable().build(swimmingCreatureKey));
+
+		ResourceKey<EntityType<?>> swimmingMonsterKey = key("dynamic_swimming_monster");
+		SWIMMING_MONSTER = Registry.register(BuiltInRegistries.ENTITY_TYPE, swimmingMonsterKey,
+				EntityType.Builder.of(DynamicSwimmingMonsterEntity::new, MobCategory.MONSTER)
+						.sized(1.0F, 1.0F).clientTrackingRange(10).updateInterval(2)
+						.noSummon().noLootTable().notInPeaceful().build(swimmingMonsterKey));
+
+		FabricDefaultAttributeRegistry.register(SWIMMING_CREATURE, DynamicCarrierEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(SWIMMING_MONSTER, DynamicCarrierEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(VEHICLE, DynamicCarrierEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(GROUND_CREATURE, DynamicCarrierEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(GROUND_MONSTER, DynamicCarrierEntity.createAttributes());
@@ -63,6 +79,7 @@ public final class DynamicEntityObjects {
 		if (movement == DynamicEntityMovement.VEHICLE) return VEHICLE;
 		boolean hostile = disposition == DynamicEntityDisposition.HOSTILE;
 		if (movement == DynamicEntityMovement.FLYING) return hostile ? FLYING_MONSTER : FLYING_CREATURE;
+		if (movement == DynamicEntityMovement.SWIMMING) return hostile ? SWIMMING_MONSTER : SWIMMING_CREATURE;
 		return hostile ? GROUND_MONSTER : GROUND_CREATURE;
 	}
 
@@ -72,8 +89,10 @@ public final class DynamicEntityObjects {
 		}
 		if (carrier instanceof DynamicVehicleEntity) return true;
 		boolean flying = carrier instanceof DynamicFlyingEntity;
+		boolean swimming = carrier instanceof DynamicSwimmingEntity;
 		boolean hostile = carrier instanceof net.minecraft.world.entity.monster.Enemy;
 		return flying == (properties.movement() == DynamicEntityMovement.FLYING)
+				&& swimming == (properties.movement() == DynamicEntityMovement.SWIMMING)
 				&& hostile == (properties.disposition() == DynamicEntityDisposition.HOSTILE);
 	}
 

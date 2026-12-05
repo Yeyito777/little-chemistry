@@ -55,12 +55,14 @@ final class GenerationContracts {
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
 			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts; so are `sounds.md`,
-			`players.md` (player bodies), and `abilities.md`.
+			`players.md` (player bodies), `abilities.md`, `traits.md` (shared traits, wireless redstone, sensors),
+			and `screens.md` (GUIs, world text and images, books).
 			`renderfx.md` (glow layers, animated textures, beams, arcs, ropes, trails) is another.
 			`screen-fx.md` (light carried content casts; camera and screen effects) is too.
 			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning.
 			`progression.md` (optional): read it when the result is a trade good or treasure (villager trades, chest, fishing,
 			or mob loot), a job site (its own villager profession), a milestone (advancement), or a quest giver.
+			`weather.md` (optional) invents weather events and sky objects.
 			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
 			`live.md` is the contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
@@ -82,7 +84,9 @@ final class GenerationContracts {
 
 			A weapon that does not mine (dagger, club, whip, scythe) is an ordinary maxStack-1 item with attack damage/speed
 			(per-attack wear needs durability); only mining tools take a tool category. Generated tools enchant like vanilla
-			ones, and axes/shovels/hoes strip, flatten, and till.
+			ones, and axes/shovels/hoes strip, flatten, and till. A tool that changes what blocks drop (auto-smelting, extra
+			or rarer drops, fortune-like bonuses) implements `ToolDropsBehavior` (`context.smeltAll()`,
+			`awardExperience`) rather than hooking `Block.getDrops`.
 
 			Native components: `builder.component(DataComponents.X, value)` puts any saved vanilla data component on every
 			stack, so express what 26.3 expresses as components instead of hooking or patching stacks: a drink
@@ -97,8 +101,12 @@ final class GenerationContracts {
 			  `ItemReleaseBehavior` on an early release, `FinishUsingBehavior` when a timed use completes.
 			- `ITEM_BAR`, `new DynamicItemBar(state, max, rgb)`: the slot bar shows `DynamicHeldState` value `state` out of
 			  `max` (fuel, heat, charge) instead of durability.
-			- `ITEM_TAGS`, `DynamicItemTags.of(ItemTags.PIGLIN_LOVED, ...)`: vanilla item-tag membership.
-			- `CRAFT_REMAINDER`, `new ItemStackTemplate(Items.GLASS_BOTTLE)`: left in the grid when a recipe consumes it.
+			- `ITEM_TAGS`, `DynamicItemTags.of(ItemTags.PIGLIN_LOVED, ...)`: vanilla item-tag membership, also in vanilla
+			  recipes' tag ingredients (`ItemTags.PLANKS` crafts sticks and chests, `ItemTags.COALS` torches).
+			- `CRAFT_REMAINDER`, `new ItemStackTemplate(Items.GLASS_BOTTLE)`: left behind when a recipe, workstation,
+			  furnace (burnt as fuel), or brewing stand consumes it.
+			Shared traits (`DynamicTraits.COMPONENT`: magnetic, metal, fuel, heat_source...) let other inventions react to
+			this one, and behavior react to any invention's traits: `reference/contracts/traits.md`.
 			Size, durability, rarity, name, enchantability, and glint come from the properties; `verify` names what it rejects.
 
 			Icon states: up to 8 `itemVisuals` textures named after held states; the icon shows the first whose
@@ -270,6 +278,8 @@ final class GenerationContracts {
 			per placed block, like a hopper or furnace (return early when idle); scheduled and random ticks remain for slower work.
 			A natural material, plant, or ruin may also generate in the world: `reference/contracts/worldgen.md`.
 			A job site for its own villager profession, trades, loot, advancements, quests: `reference/contracts/progression.md`.
+			Shared traits other inventions react to, wireless channels, sensors, logic, observers, pulses, and timers:
+			`reference/contracts/traits.md`.
 
 			A block that joins its neighbours (fence, wall, pane, rail, hedge, pipe) reads `reference/contracts/connections.md`;
 			one that generates, stores, carries, or uses energy, fluids, or items reads `reference/contracts/transport.md`.
@@ -427,10 +437,14 @@ final class GenerationContracts {
 			`left_leg` for leggings; legs for boots. Anchor-local pixels are vanilla's: the head box spans (-4,-8,-4)..(4,0,4),
 			the torso (-4,0,-2)..(4,12,2), arms pivot at (+/-5,2,0), legs at (+/-1.9,12,0). `skin` carries the rig's UVs (null
 			samples the 64x32 sheet). Animations may read `time`, `walk`, `walk_amount`, `idle`, `in_water`, `attack`, `hurt`,
-			`head_yaw`, `head_pitch`, `sneaking`, `gliding`. Baby humanoids fall back to the wrapped shell, and trims are
-			omitted for authored geometry. Wearing it may also pose the player, add animated body parts, or let them glide or
-			fly: `reference/contracts/players.md`.
+			`head_yaw`, `head_pitch`, `sneaking`, `gliding`, and `state.<name>` for each `rig.state(name)`: the worn stack's
+			`DynamicHeldState`, which behavior sets on the server (flames only while a jetpack is on, a visor that swings
+			open). Baby humanoids fall back to the wrapped shell, and trims are omitted for authored geometry. Wearing it may
+			also pose the player, add animated body parts, or let them glide or fly: `reference/contracts/players.md`.
 
+			Sheet states, for any armor: `sheet.withState("open", DynamicArmorDisplayTextureSpec.fromPng(...))` (up to 8)
+			wears that 64x32 sheet while held state `open` is non-zero (the first set state wins), e.g. a visor drawn raised.
+			`preview` draws each as `armor-state-<name>.png`.
 
 			Native item components work on armor as on items (`builder.component`, see `item.md`): `GLIDER` on a chestplate
 			glides like elytra, `ATTRIBUTE_MODIFIERS` in the armor's slot group add movement speed, step height, safe fall,
@@ -449,6 +463,7 @@ final class GenerationContracts {
 			in the world. Its inventory carrier is a native spawner item that creates `DynamicCarrierEntity`; do not substitute
 			an ordinary held item that merely manipulates a pre-existing entity. Define dimensions, movement/disposition, a
 			complete `DynamicEntityModel`, and actual interaction/lifecycle behavior such as mounting where the concept requires it.
+			Shared traits (a fiery mob's `heat_source`, a robot's `metal`/`magnetic`): `reference/contracts/traits.md`.
 			One behavior instance serves every entity: keep per-entity state in `DynamicEntityState`, and declare only static
 			final primitive/String constants as fields. `EntityDamageBehavior.entityDamage` returns the damage actually taken:
 			resist, amplify, or return 0 to ignore a hit (or handle it yourself, e.g. drop parts, `discard()`, return 0).
@@ -525,6 +540,7 @@ final class GenerationContracts {
 			```
 
 			A creature that belongs in the wild may spawn naturally or come with a lair: `reference/contracts/worldgen.md`.
+			Swimming and flying styles, bosses, pets, breeding, and mounts (rideable creatures): `reference/contracts/creatures.md`.
 			""");
 
 	private static final Contract WORKSTATION = new Contract("reference/contracts/workstation.md", """
@@ -563,7 +579,8 @@ final class GenerationContracts {
 			fullness; `context.state()` drives redstone like any block, and fire, placement, and mining-tier rules are the
 			block ones (`reference/contracts/block.md`; fireproof unless it opts in, then burning drops its contents). A workstation whose
 			footprint or collision truly changes may also use the general `DynamicBlockAssembly`; inspect its three record sources.
-			Moving parts: `reference/contracts/block-rig.md`.
+			Moving parts: `reference/contracts/block-rig.md`. Sliders, toggles, readouts, lists, and pictures on its screen:
+			`DynamicWorkstationUi.withWidgets` (`reference/contracts/screens.md`).
 			A workstation that runs on charge, takes or outputs fluids, or is fed by pipes and belts reads
 			`reference/contracts/transport.md`.
 			""");
@@ -1038,6 +1055,84 @@ final class GenerationContracts {
 			references to other content, scopes, and textures.
 			""");
 
+	static final String SCREENS_CONTRACT_PATH = "reference/contracts/screens.md";
+
+	private static final Contract SCREENS = new Contract(SCREENS_CONTRACT_PATH, """
+			# Screens, world displays, and books (optional, any result)
+
+			Any result may have its own GUI screens, text and pictures floating on or above it in the world, or (items) be a
+			written book. The engine draws, syncs, and saves everything from data; actions run on the server in one callback:
+
+			```java
+			builder.screens(DynamicScreenSpec.create()
+			        .texture("logo", DynamicTextureSpec.fromPng("textures/<id>/logo.png"))
+			        .screen(DynamicScreen.of("main", "Reactor Terminal", 200, 120).withOpenOnUse().widgets(
+			                DynamicWidget.image(8, 18, 32, 32, "logo"),
+			                DynamicWidget.label(46, 20, "Core {state:heat}°C / output {state:power|1} kW"),
+			                DynamicWidget.progress(46, 32, 140, 8, "state:heat").withRange(0, 1000).withColor(0xFFE05020),
+			                DynamicWidget.slider("rods", 46, 46, 140, "state:rods", 0, 10).withStep(1),
+			                DynamicWidget.toggle("auto", 46, 64, "state:auto", "Auto-scram"),
+			                DynamicWidget.button("scram", 46, 86, 70, 20, "SCRAM")))
+			        .display(DynamicDisplay.text("{state:heat}°C").at(0, 1.1, 0).billboard().withGlow(true)));
+			// GeneratedBehaviorImpl implements com.yeyito.littlechemistry.behavior.ScreenBehavior:
+			public void screenAction(DynamicScreenContext c) {
+			    if (c.action().equals("click") && c.widget().equals("scram")) c.setInt("rods", 10);
+			}
+			```
+
+			Screens (`DynamicScreen.of(id, title, width 64-400, height 40-300)`, at most 8, ids `[a-z][a-z0-9_]{0,31}`):
+			`withOpenOnUse()` (one per result) opens it on block use, item right-click, or entity interact (not sneaking);
+			otherwise open from any callback with `Screens.open(player, definition, id)` (values on the player; e.g. from an
+			ability), `Screens.openOnBlock(player, id, pos)`, `openOnEntity(player, id, entity)`, `openOnItem(player, id,
+			hand)`, `Screens.close(player)`. `withBackground(argb)`, `withBackgroundTexture(id)`, `withTitleColor`,
+			`withPlayerInventory(x, y)` (the player's 36 slots, 162x76; needed with slot widgets). Coordinates are GUI pixels
+			from the screen's top-left; the title sits at 8,6 (empty title = none). At most 96 widgets, drawn in order.
+
+			Widgets (`DynamicWidget`): `panel(x,y,w,h)` (`withBackground`, `withBorder`), `label(x,y,template)` (wraps at
+			`withWidth`; `withScale(1-4)`, `withAlign`, `withShadow`), `button(id,x,y,w,h,label)`, `slider(id,x,y,w,binding,
+			min,max)` (`withStep`), `toggle(id,x,y,binding,label)`, `textField(id,x,y,w,binding)` (`withMaxLength(1-256)`),
+			`slot(x,y,index)` (the host block's storage or workstation slot), `progress(x,y,w,h,binding)` (`withRange`,
+			default 0..100; `withDirection(BOTTOM_TO_TOP` etc.), `withTexture` fill), `image(x,y,w,h,texture)` (`withFrames(
+			ticksPerFrame, ids...)` animates), `list(id,x,y,w,h,binding)` (rows = the value's lines; scrolls; a click
+			selects a row), `tabs(id,x,y,"id:Label",...)` with `withTab(tabId)` on the widgets each tab shows, `item(x,y,
+			itemId or content name)` (or `withBinding` to a value holding one). All: `withWhen(binding)` (shown while
+			truthy: non-zero, non-empty, not "false"), `withEnabledWhen`, `withTooltip`, `withColor`, `withSize`.
+
+			Bindings name a value: `state:<key>` (the host's own saved state: a block's `context.state()`, an entity's
+			state, the held stack's state, or the player's for `Screens.open`), `channel:<id>` (workstation state channel),
+			`meter:<m>`/`meter_max:`/`meter_min:`, `value:<n>`, `text:<n>`, `timer:<n>`, `cooldown:<ability>` (the viewing
+			player's, as in `abilities.md`), `player:health|max_health|food|saturation|air|armor|level|xp|x|y|z`,
+			`world:time|day|raining|thundering`, `host:x|y|z|redstone|health|max_health`. Labels and display text are
+			templates: `"{state:mode}"`, `"{meter:mana|1}"` (decimals 0-3). Sliders, toggles, and text fields write their
+			binding on the server (`state:`, `channel:`, `value:`, `text:`, `meter:` only), so the common case needs no
+			code; buttons and list rows need `ScreenBehavior`. `screenAction` gets every action: `open`, `close`, `click`,
+			`change` (slider/toggle, after the write), `submit` (text field), `select` (list row in `number()`); read and
+			write host state with `getString/getInt/getDouble/getBoolean/set...`, reach `blockPos()`, `entity()`,
+			`stack()`, `workstation()`, and `open(otherScreen)` / `close()`. Values sync to viewers only when they change.
+
+			Workstations: add the same widgets to the generic workstation screen with `DynamicWorkstationUi.withWidgets(
+			...)` (no slot widgets; bind `channel:<id>`; their image textures go in `builder.screens(DynamicScreenSpec
+			.create().texture(...))`); `screenAction` receives them with screen `workstation`.
+
+			World displays (`DynamicDisplay`, at most 8, blocks and entities and placeable items): `text(template)` or
+			`image(textureIds...)` (frames, `withFrameTicks`; up to 128x128 pixels each, `withSize(w, h)` in blocks).
+			`at(dx, dy, dz)` in blocks from the block's centre or the entity's feet, turned with the host (+z = the front
+			the player faced when placing; |dx|,|dz| <= 4, dy -2..8). Facing: `billboard()` (default, faces the viewer),
+			`vertical()` (turns about y only), `fixed(yaw, pitch)` (a sign or monitor face: `fixed(0, 0)` at `at(0, 0,
+			0.51)` lies on the front face). `withScale` (1 = vanilla text-display size: 40 text pixels per block),
+			`withLineWidth`, `withColor`, `withBackground(argb)` (0 = none), `withGlow(true)` (full bright),
+			`withSeeThrough`, `withRange(4-128)`, `withWhen`. Text re-lays out only when its values change. Displays read
+			`state:` from the block or entity, which every nearby player sees; `value:`/`meter:` read the viewer's own.
+
+			Books (items only): `.book(DynamicBook.of(title, author).page(text).page(text))`, 1-64 pages of up to 1024
+			characters; using the item opens the vanilla book reader (no other use action). A page shows 14 lines of about
+			19 characters; `\\n` breaks a line.
+
+			Draw textures like any other (`DynamicTextureSpec`, at most 32, 262144 pixels in all) and Read
+			`preview/screens.png`, `preview/displays.png`, and `preview/book.png`. `verify` checks layout, ids, bindings,
+			channels, meters, slots, textures, use conflicts, and that buttons have a callback.
+			""");
+
 	static final String PLAYERS_CONTRACT_PATH = "reference/contracts/players.md";
 
 	private static final Contract PLAYERS = new Contract(PLAYERS_CONTRACT_PATH, """
@@ -1159,9 +1254,13 @@ final class GenerationContracts {
 				SOUNDS,
 				PLAYERS,
 				ABILITIES,
+				SCREENS,
 				WorldgenContract.document(),
+				TraitsContract.document(),
+				CreaturesContract.document(),
 				RENDER_FX,
 				ProgressionContract.document(),
+				WeatherContract.document(),
 				LIVE,
 				REJECTION);
 	}
