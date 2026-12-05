@@ -33,10 +33,13 @@ abstract class HumanoidArmorLayerMixin {
 			EquipmentClientInfo.LayerType layerType, ResourceKey<EquipmentAsset> asset,
 			Model<? super S> vanillaModel, S state, ItemStack stack, PoseStack poseStack,
 			SubmitNodeCollector nodes, int light, int outlineColor) {
+		// A sheet state selected by the stack's held state (visor up, runes lit) swaps the worn sheet.
+		var activeSheet = DynamicArmorModels.activeSheet(stack);
+		if (activeSheet != null) asset = com.yeyito.littlechemistry.content.DynamicContentObjects.armorAsset(activeSheet.hash());
 		if (state instanceof HumanoidRenderState humanoidState && !humanoidState.isBaby
 				&& vanillaModel instanceof HumanoidModel<?> selectedModel) {
 			var authored = DynamicArmorModels.find(stack, selectedModel);
-			String sheetHash = DynamicArmorModels.sheetHash(stack);
+			String sheetHash = activeSheet != null ? activeSheet.hash() : DynamicArmorModels.sheetHash(stack);
 			if (sheetHash != null && DynamicArmorModels.skinHash(stack) == null
 					&& com.yeyito.littlechemistry.client.DynamicTranslucency.isTranslucentArmor(sheetHash)) {
 				// Glass visors, gauze, ghostly mail: a sheet with partial alpha needs a blended pipeline, which the
@@ -71,13 +74,18 @@ abstract class HumanoidArmorLayerMixin {
 							: net.minecraft.client.renderer.rendertype.RenderTypes.armorCutoutNoCull(texture);
 					nodes.order(1).submitModel(replacement, state, poseStack, renderType, light,
 							net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, -1, null, outlineColor);
+					com.yeyito.littlechemistry.client.RenderFxDraw.armor(replacement, state, stack, poseStack, nodes, outlineColor);
 					return;
 				}
 				renderer.renderLayers(layerType, asset, replacement, state, renderedStack,
 						poseStack, nodes, light, outlineColor);
+				com.yeyito.littlechemistry.client.RenderFxDraw.armor(replacement, state, stack, poseStack, nodes, outlineColor);
 				return;
 			}
 		}
 		renderer.renderLayers(layerType, asset, vanillaModel, state, stack, poseStack, nodes, light, outlineColor);
+		if (!(state instanceof HumanoidRenderState humanoid) || !humanoid.isBaby) {
+			com.yeyito.littlechemistry.client.RenderFxDraw.armor(vanillaModel, state, stack, poseStack, nodes, outlineColor);
+		}
 	}
 }

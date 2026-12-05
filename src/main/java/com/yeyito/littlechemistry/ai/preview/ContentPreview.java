@@ -99,6 +99,8 @@ public final class ContentPreview {
 						+ "variant from the north+east angle"));
 			}
 		}
+		sheets.addAll(BlockRulesPreview.write(content, directory));
+		TransportPreview.write(content, directory, sheets);
 		if (content.entity() != null && content.entityModel() != null) {
 			PreviewRenderer.sheet(ContentPreviewMeshes.entity(content.entityModel(), content.entity().width(),
 					content.entity().height()), PreviewRenderer.ENTITY_VIEWS, VIEW_CELL, 2)
@@ -127,6 +129,14 @@ public final class ContentPreview {
 				sheets.add(new Sheet("armor-moving.png", "the same views with the rig's channels evaluated at "
 						+ ContentPreviewMeshes.MOVING_POSE + " (the mannequin itself stays still)"));
 			}
+			for (var state : content.armorDisplayTexture().states()) {
+				String file = "armor-state-" + state.name() + ".png";
+				PreviewRenderer.sheet(ContentPreviewMeshes.armor(content.armor().slot(), state.sheet(),
+						content.armorGeometry()), PreviewRenderer.ENTITY_VIEWS, VIEW_CELL, 2)
+						.writePng(directory.resolve(file));
+				sheets.add(new Sheet(file, "the same views wearing the sheet shown while state." + state.name()
+						+ " is non-zero"));
+			}
 		}
 		if (content.fluid() != null) {
 			PreviewRenderer.sheet(ContentPreviewMeshes.fluidPool(content.fluid()), FLUID_VIEWS, VIEW_CELL, 2)
@@ -146,6 +156,7 @@ public final class ContentPreview {
 					+ "its exact liquid colour (bottle shapes approximate), effects, and brewing recipes"));
 		}
 		if (content.playerForm() != null) sheets.addAll(PlayerFormPreview.write(content.playerForm(), directory, VIEW_CELL));
+		if (!content.fx().isEmpty()) sheets.addAll(ScreenFxPreview.write(content.fx(), directory));
 		if (content.abilities() != null) {
 			AbilityHudPreview.sheet(content.abilities(), content.texture()).writePng(directory.resolve("hud.png"));
 			sheets.add(new Sheet("hud.png", "the HUD on a 427x240 game screen at 2x (hotbar, hearts, food, crosshair for "
@@ -157,6 +168,7 @@ public final class ContentPreview {
 		sheets.addAll(WorldgenPreview.write(content, directory));
 		String[] traits = com.yeyito.littlechemistry.trait.TraitPreview.write(content, directory);
 		if (traits != null) sheets.add(new Sheet(traits[0], traits[1]));
+		sheets.addAll(CreaturePreview.write(content, directory));
 		if (!content.customParticles().isEmpty()) {
 			particles(content.customParticles()).writePng(directory.resolve("particles.png"));
 			sheets.add(new Sheet("particles.png", "custom particle frames enlarged"));
@@ -172,6 +184,7 @@ public final class ContentPreview {
 				sheets.add(new Sheet(file, "sound \"" + sound.id() + "\" could not be rendered: " + invalid.getMessage()));
 			}
 		}
+		sheets.addAll(RenderFxPreview.write(content, directory));
 		return sheets;
 	}
 

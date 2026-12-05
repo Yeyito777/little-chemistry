@@ -93,6 +93,8 @@ public final class DynamicContentObjects {
 						.build()
 		);
 
+		KeptBlockContents.register();
+
 		HELD_STATE = Registry.register(
 				BuiltInRegistries.DATA_COMPONENT_TYPE,
 				LittleChemistry.id("held_state"),
@@ -170,9 +172,9 @@ public final class DynamicContentObjects {
 		);
 			DynamicWorkstationMenu.register();
 			ItemStorage.SIDED.registerForBlockEntity((blockEntity, side) -> {
-				if (blockEntity.isWorkstation()) return new DynamicWorkstationItemStorage(blockEntity, side);
-				if (blockEntity.isStorage()) return ContainerStorage.of(blockEntity, side);
-				return null;
+				return com.yeyito.littlechemistry.transport.TransportStorages.items(blockEntity, side,
+						blockEntity.isWorkstation() ? new DynamicWorkstationItemStorage(blockEntity, side)
+						: blockEntity.isStorage() ? ContainerStorage.of(blockEntity, side) : null);
 			},
 					BLOCK_ENTITY_TYPE);
 	}
@@ -258,6 +260,7 @@ public final class DynamicContentObjects {
 		if (definition.enchantment() != null) {
 			com.yeyito.littlechemistry.enchantment.DynamicEnchantments.decorateTome(definition, stack);
 		}
+		com.yeyito.littlechemistry.live.LiveContentHooks.stackCreated(definition.name(), stack);
 		return stack;
 	}
 

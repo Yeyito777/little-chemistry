@@ -87,6 +87,14 @@ public final class DynamicCarrierBlockItem extends BlockItem {
 				builder.accept(Component.translatable("tooltip.little_chemistry.block_drop.explosion_decay")
 						.withStyle(ChatFormatting.DARK_GRAY));
 			}
+			if (definition.block().miningTier() != DynamicBreakingPower.NONE) {
+				builder.accept(Component.literal("Needs a " + definition.block().miningTier().serializedName() + " "
+						+ definition.block().preferredTool().serializedName() + " or better")
+						.withStyle(ChatFormatting.DARK_GRAY));
+			}
+			if (definition.block().flammable()) {
+				builder.accept(Component.literal("Flammable").withStyle(ChatFormatting.DARK_GRAY));
+			}
 		}
 	}
 
@@ -162,11 +170,9 @@ public final class DynamicCarrierBlockItem extends BlockItem {
 				.setValue(DynamicCarrierBlock.LIGHT_LEVEL, definition.block().lightLevel())
 				.setValue(DynamicCarrierBlock.ASSEMBLY_VARIANT, 0)
 				.setValue(DynamicCarrierBlock.MATERIAL, definition.block().material());
-		if (definition.block().directional()) {
-			state = state.setValue(DynamicCarrierBlock.FACING, context.getHorizontalDirection().getOpposite());
-		}
-		state = state.setValue(DynamicCarrierBlock.OPAQUE,
-				DynamicBlockStateSync.opaque(definition, state.getValue(DynamicCarrierBlock.FACING)));
+		state = DynamicBlockPlacementRules.placementState(definition, context, state);
+		if (state == null) return null;
+		state = state.setValue(DynamicCarrierBlock.OPAQUE, DynamicBlockStateSync.opaque(definition, state));
 		return state.setValue(DynamicCarrierBlock.WATERLOGGED, inWaterSource(context.getLevel(), context.getClickedPos())
 				&& DynamicCarrierBlock.waterloggable(definition, state, context.getLevel(), context.getClickedPos()));
 	}

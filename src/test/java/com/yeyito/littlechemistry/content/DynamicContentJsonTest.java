@@ -194,7 +194,8 @@ class DynamicContentJsonTest {
 	void roundTripPreservesArmorSlotAndProtection() {
 		DynamicArmorProperties armor = new DynamicArmorProperties(
 				DynamicArmorSlot.LEGGINGS, Rarity.RARE, true, 18, 6.0, 2.0, 0.1, 495);
-		DynamicArmorDisplayTextureSpec displayTexture = displayTexture();
+		DynamicArmorDisplayTextureSpec displayTexture = displayTexture().withState("charged",
+				new DynamicArmorDisplayTextureSpec(List.of("00000000"), java.util.Collections.nCopies(32, "0".repeat(64))));
 		String displayTextureHash = "1".repeat(64);
 		DynamicContentDefinition definition = new DynamicContentDefinition(
 				DynamicContentType.ARMOR, "star_leggings", "Star Leggings", 0L, TEXTURE_HASH,

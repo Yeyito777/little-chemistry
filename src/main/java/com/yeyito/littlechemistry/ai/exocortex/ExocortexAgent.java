@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -24,6 +25,9 @@ public final class ExocortexAgent {
 	public static final String EFFORT = "high";
 	private static final Logger LOGGER = LoggerFactory.getLogger("little_chemistry/exocortex");
 	private static final long RECONNECT_WINDOW_MILLIS = 10 * 60_000L;
+	/** Minutes a generation or repair job may run before it is aborted; 0 means no limit. */
+	public static final String TIME_LIMIT_PROPERTY = "littlechemistry.generationTimeLimitMinutes";
+	private static final long DEFAULT_TIME_LIMIT_MINUTES = 30;
 
 	/** Executes one app tool call. Runs on its own virtual thread; may block. */
 	@FunctionalInterface
@@ -49,14 +53,51 @@ public final class ExocortexAgent {
 	public record Result(String conversationId, String finalText, int turns) {
 	}
 
+	/** The job ran past its time limit; its turn was aborted. The message is meant for the requesting player. */
+	public static final class TimeLimitException extends IOException {
+		public TimeLimitException(Duration limit) {
+			super("it ran past the " + describe(limit) + " time limit and was stopped");
+		}
+
+		private static String describe(Duration limit) {
+			long minutes = limit.toMinutes();
+			return minutes >= 1 && limit.toSecondsPart() == 0 ? minutes + "-minute" : limit.toSeconds() + "-second";
+		}
+	}
+
+	/**
+	 * The time limit for one generation or repair job (all of its turns): {@value #TIME_LIMIT_PROPERTY} minutes,
+	 * 30 by default; null when set to 0 (no limit).
+	 */
+	public static Duration jobTimeLimit() {
+		long minutes = DEFAULT_TIME_LIMIT_MINUTES;
+		String configured = System.getProperty(TIME_LIMIT_PROPERTY);
+		if (configured != null && !configured.isBlank()) {
+			try {
+				minutes = Long.parseLong(configured.strip());
+			} catch (NumberFormatException invalid) {
+				LOGGER.warn("Ignoring -D{}={}: not a whole number of minutes", TIME_LIMIT_PROPERTY, configured);
+			}
+		}
+		return minutes > 0 ? Duration.ofMinutes(minutes) : null;
+	}
+
 	private final Options options;
 	private final ToolExecutor executor;
 	private volatile ExocortexConnection connection;
 	private volatile String conversationId;
+	private Duration timeLimit;
+	private long deadlineNanos;
 
 	public ExocortexAgent(Options options, ToolExecutor executor) {
 		this.options = options;
 		this.executor = executor;
+	}
+
+	/** Aborts the conversation's turn and fails with {@link TimeLimitException} once a run takes longer than this. */
+	public ExocortexAgent timeLimit(Duration limit) {
+		this.timeLimit = limit;
+		return this;
 	}
 
 	public String conversationId() {
@@ -69,6 +110,7 @@ public final class ExocortexAgent {
 	 */
 	public Result run(String prompt, BooleanSupplier finished, String followUp, int maxFollowUps)
 			throws IOException, InterruptedException {
+		startClock();
 		connection = ExocortexConnection.open(null, this::onEvent, error -> {
 		});
 		try {
@@ -94,6 +136,7 @@ public final class ExocortexAgent {
 	public Result resume(String existingConversationId, String prompt, BooleanSupplier finished, String followUp,
 			int maxFollowUps) throws IOException, InterruptedException {
 		conversationId = existingConversationId;
+		startClock();
 		connection = ExocortexConnection.open(null, this::onEvent, error -> {
 		});
 		try {
@@ -136,6 +179,17 @@ public final class ExocortexAgent {
 			}
 			text = followUp;
 		}
+	}
+
+	private void startClock() {
+		deadlineNanos = timeLimit == null ? 0 : System.nanoTime() + timeLimit.toNanos();
+	}
+
+	private void checkTimeLimit() throws TimeLimitException {
+		if (deadlineNanos == 0 || System.nanoTime() - deadlineNanos < 0) return;
+		LOGGER.warn("Exocortex conversation {} ran past its {} limit; aborting it", conversationId, timeLimit);
+		abort();
+		throw new TimeLimitException(timeLimit);
 	}
 
 	private void close() {
@@ -211,6 +265,7 @@ public final class ExocortexAgent {
 		send.addProperty("awaitResult", true);
 		long deadline = 0;
 		while (true) {
+			checkTimeLimit();
 			CompletableFuture<JsonObject> answer = connection.request(send);
 			try {
 				JsonObject result = awaitInterruptibly(answer);
@@ -247,11 +302,12 @@ public final class ExocortexAgent {
 	}
 
 	private JsonObject awaitInterruptibly(CompletableFuture<JsonObject> answer)
-			throws InterruptedException, ExecutionException {
+			throws IOException, InterruptedException, ExecutionException {
 		while (true) {
 			try {
 				return answer.get(1, TimeUnit.SECONDS);
 			} catch (TimeoutException waiting) {
+				checkTimeLimit();
 				if (Thread.currentThread().isInterrupted()) {
 					abort();
 					throw new InterruptedException("Generation was cancelled");

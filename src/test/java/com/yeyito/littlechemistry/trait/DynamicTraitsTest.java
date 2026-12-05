@@ -152,6 +152,8 @@ final class DynamicTraitsTest {
 		assertTrue(all.contains("gives trait 'charged_up'"), all);
 		assertEquals(java.util.Set.of("charged_up", "fuel", "hott", "magnetic", "magnetised"),
 				TraitVerification.mentionedTraits(source));
+		// A block-connection trait ("trait:hott" in DynamicBlockConnections.traits) is not a sensor typo.
+		assertEquals(2, TraitVerification.problems(DynamicTraitSet.EMPTY, source, builtIns(), java.util.Set.of("hott")).size());
 	}
 
 	@Test

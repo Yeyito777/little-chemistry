@@ -16,7 +16,16 @@ public final class TraitWorkspace {
 
 	public static void write(Path existingDirectory) throws IOException {
 		Files.createDirectories(existingDirectory);
-		Files.writeString(existingDirectory.resolve(FILE), render(), StandardCharsets.UTF_8);
+		Files.writeString(existingDirectory.resolve(FILE), document(), StandardCharsets.UTF_8);
+	}
+
+	/** {@code TRAITS.md} for the current catalog; never throws (an unreadable catalog lists the built-ins only). */
+	public static String document() {
+		try {
+			return render();
+		} catch (RuntimeException | LinkageError error) {
+			return "# Traits in this world\n\nSee `reference/contracts/traits.md` for the built-in traits.\n";
+		}
 	}
 
 	static String render() {

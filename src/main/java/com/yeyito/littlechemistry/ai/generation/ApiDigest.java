@@ -38,7 +38,11 @@ final class ApiDigest {
 			"DynamicEntityModel", "DynamicArmorProperties", "DynamicArmorDisplayTextureSpec", "DynamicArmorGeometry",
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
 			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe", "DynamicPlayerForm",
-			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec");
+			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec",
+			"DynamicRenderFx", "DynamicBlockConnections", "DynamicTransportSpec", "DynamicFxSpec", "DynamicLightSpec",
+			"DynamicScreenEffect", "DynamicFxTrigger", "DynamicFxOverlay",
+			"DynamicCreatureSpec", "DynamicBossSpec", "DynamicBossPhase", "DynamicMinions", "DynamicTamingSpec",
+			"DynamicBreedingSpec", "DynamicMountSpec", "DynamicItemMatcher");
 
 	private ApiDigest() {
 	}
@@ -67,6 +71,10 @@ final class ApiDigest {
 			case BLOCK -> {
 				roots.add("com.yeyito.littlechemistry.content.DynamicBlockProperties");
 				roots.add("com.yeyito.littlechemistry.content.DynamicBlockModel");
+				roots.add("com.yeyito.littlechemistry.transport.DynamicBlockConnections");
+				roots.add("com.yeyito.littlechemistry.transport.DynamicTransportSpec");
+				roots.add("com.yeyito.littlechemistry.behavior.DynamicTransportContext");
+				roots.add("com.yeyito.littlechemistry.transport.Transport");
 			}
 			case ARMOR -> {
 				roots.add("com.yeyito.littlechemistry.content.DynamicArmorProperties");
@@ -118,7 +126,8 @@ final class ApiDigest {
 	static String live() {
 		return CACHE.computeIfAbsent("live", ignored -> digest("Live API signatures", List.of(
 				"com.yeyito.littlechemistry.live.Live", "com.yeyito.littlechemistry.live.Hook",
-				"com.yeyito.littlechemistry.live.HookCall", "com.yeyito.littlechemistry.live.client.ClientLive")));
+				"com.yeyito.littlechemistry.live.HookCall", "com.yeyito.littlechemistry.live.TimeField",
+				"com.yeyito.littlechemistry.live.client.ClientLive")));
 	}
 
 	/** The natural-occurrence API, appended to worldgen.md. */
@@ -143,6 +152,18 @@ final class ApiDigest {
 				"com.yeyito.littlechemistry.sound.DynamicSoundRole")));
 	}
 
+	/** Creature mechanics (bosses, pets, breeding, mounts, styles), appended to creatures.md. */
+	static String creatures() {
+		return CACHE.computeIfAbsent("creatures", ignored -> digest("Creature API signatures", List.of(
+				"com.yeyito.littlechemistry.creature.DynamicMovementStyle",
+				"com.yeyito.littlechemistry.creature.DynamicBossSpec", "com.yeyito.littlechemistry.creature.DynamicBossPhase",
+				"com.yeyito.littlechemistry.creature.DynamicMinions", "com.yeyito.littlechemistry.creature.DynamicTamingSpec",
+				"com.yeyito.littlechemistry.creature.DynamicBreedingSpec",
+				"com.yeyito.littlechemistry.creature.DynamicMountSpec",
+				"com.yeyito.littlechemistry.behavior.CreatureEventBehavior",
+				"com.yeyito.littlechemistry.behavior.DynamicCreatureEvent")));
+	}
+
 	/** The player-form API, appended to players.md. */
 	static String players() {
 		return CACHE.computeIfAbsent("players", ignored -> digest("Player form API signatures", List.of(
@@ -151,6 +172,15 @@ final class ApiDigest {
 				"com.yeyito.littlechemistry.content.DynamicPlayerShape",
 				"com.yeyito.littlechemistry.content.DynamicPlayerTrigger",
 				"com.yeyito.littlechemistry.content.DynamicPlayerForms")));
+	}
+
+	/** Render-effect records and the beam API, appended to renderfx.md. */
+	static String renderFx() {
+		return CACHE.computeIfAbsent("renderfx", ignored -> digest("Render effects signatures", List.of(
+				"com.yeyito.littlechemistry.content.DynamicRenderFx", "com.yeyito.littlechemistry.content.DynamicGlowLayer",
+				"com.yeyito.littlechemistry.content.DynamicTextureAnimation",
+				"com.yeyito.littlechemistry.content.DynamicBeamStyle", "com.yeyito.littlechemistry.renderfx.DynamicBeams",
+				"com.yeyito.littlechemistry.renderfx.BeamEndpoint")));
 	}
 
 	static String digest(String title, List<String> roots) {

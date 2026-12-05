@@ -61,14 +61,19 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		EntityRendererRegistry.register(DynamicEntityObjects.GROUND_MONSTER, DynamicEntityRenderer::new);
 		EntityRendererRegistry.register(DynamicEntityObjects.FLYING_CREATURE, DynamicEntityRenderer::new);
 		EntityRendererRegistry.register(DynamicEntityObjects.FLYING_MONSTER, DynamicEntityRenderer::new);
+		EntityRendererRegistry.register(DynamicEntityObjects.SWIMMING_CREATURE, DynamicEntityRenderer::new);
+		EntityRendererRegistry.register(DynamicEntityObjects.SWIMMING_MONSTER, DynamicEntityRenderer::new);
 		EntityRendererRegistry.register(DynamicEntityObjects.VEHICLE, DynamicEntityRenderer::new);
 		com.yeyito.littlechemistry.client.vehicle.VehicleClient.initialize();
 		com.yeyito.littlechemistry.client.ability.AbilityClient.initialize();
 		DynamicFluidClient.initialize();
+		com.yeyito.littlechemistry.client.screenfx.ScreenFxClient.initialize();
+		com.yeyito.littlechemistry.client.screenfx.DynamicLights.initialize();
 		com.yeyito.littlechemistry.client.sound.DynamicSoundClient.initialize();
 		DynamicEffectIcons.initialize();
 		PlayerFormRendering.init();
 		DynamicEnchantmentClient.initialize();
+		RenderFxClient.initialize();
 		ClientCatalogSync.initialize();
 		ClientPlayNetworking.registerGlobalReceiver(DynamicAssetPayload.TYPE,
 					(payload, context) -> applyAsset(context.client(), payload));

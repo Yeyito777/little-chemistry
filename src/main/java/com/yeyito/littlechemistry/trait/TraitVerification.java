@@ -27,7 +27,18 @@ public final class TraitVerification {
 
 	/** Every problem at once, phrased for the model; empty when the traits are coherent. */
 	public static List<String> problems(GeneratedContentSpec spec) {
-		return problems(declared(spec.components()), spec.behaviorSource(), vocabulary());
+		return problems(declared(spec.components()), spec.behaviorSource(), vocabulary(), connectionTraits(spec));
+	}
+
+	/** Block-connection trait names ({@code DynamicBlockConnections.traits}), which also use "trait:" strings. */
+	static Set<String> connectionTraits(GeneratedContentSpec spec) {
+		Set<String> names = new java.util.HashSet<>();
+		if (spec.connections() != null) names.addAll(spec.connections().traits());
+		for (com.yeyito.littlechemistry.content.DynamicContentDefinition definition
+				: com.yeyito.littlechemistry.content.DynamicContentCatalog.definitions()) {
+			if (definition.connections() != null) names.addAll(definition.connections().traits());
+		}
+		return names;
 	}
 
 	static Map<String, DynamicTraitDefinition> vocabulary() {
@@ -37,6 +48,11 @@ public final class TraitVerification {
 	}
 
 	static List<String> problems(DynamicTraitSet traits, String behaviorSource, Map<String, DynamicTraitDefinition> world) {
+		return problems(traits, behaviorSource, world, Set.of());
+	}
+
+	static List<String> problems(DynamicTraitSet traits, String behaviorSource, Map<String, DynamicTraitDefinition> world,
+			Set<String> connectionTraits) {
 		List<String> problems = new ArrayList<>();
 		Map<String, DynamicTraitDefinition> known = new LinkedHashMap<>(world);
 		for (DynamicTraitDefinition coined : traits.coined()) {
@@ -108,7 +124,7 @@ public final class TraitVerification {
 			Matcher filter = FILTER.matcher(behaviorSource);
 			while (filter.find()) {
 				String name = filter.group(1);
-				if (!known.containsKey(name) && reported.add(name)) {
+				if (!known.containsKey(name) && !connectionTraits.contains(name) && reported.add(name)) {
 					problems.add("Sensor filter \"trait:" + name + "\" names a trait that does not exist in this world"
 							+ suggestion(name, known));
 				}

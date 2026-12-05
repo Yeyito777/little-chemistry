@@ -199,6 +199,14 @@ public final class DynamicBehaviorRegistry {
 		});
 	}
 
+	/** The drops a block broken with a generated tool leaves; {@code context.drops()} when unhandled or failing. */
+	public static List<ItemStack> toolDrops(DynamicToolDropsContext context) {
+		List<ItemStack> result = invoke(context.definition(),
+				context.breaker() instanceof ServerPlayer player ? player : null, ToolDropsBehavior.class,
+				context.drops(), context.drops(), behavior -> behavior.toolDrops(context));
+		return result == null ? context.drops() : result;
+	}
+
 	public static ItemStack finishUsing(DynamicContentDefinition definition, ServerLevel level,
 			LivingEntity consumer, ItemStack originalStack, ItemStack resultStack) {
 		ItemStack result = invoke(definition, consumer instanceof ServerPlayer player ? player : null,
@@ -381,6 +389,14 @@ public final class DynamicBehaviorRegistry {
 				behavior -> behavior.createWorkstationRecipe(context));
 	}
 
+	/** Runs a transport block's optional server tick under the normal disable-on-throw guard. */
+	public static void transportTick(DynamicContentDefinition definition, DynamicTransportContext context) {
+		invoke(definition, null, TransportTickBehavior.class, null, null, behavior -> {
+			behavior.transportTick(context);
+			return null;
+		});
+	}
+
 	/** Runs the optional placed-workstation server tick under the normal disable-on-throw guard. */
 	public static void workstationTick(DynamicContentDefinition definition, DynamicWorkstationContext context) {
 		invoke(definition, null, WorkstationTickBehavior.class, null, null, behavior -> {
@@ -456,6 +472,32 @@ public final class DynamicBehaviorRegistry {
 				});
 	}
 
+	/** The damage a generated entity takes after its {@link EntityDamageBehavior}; {@code amount} when it has none or fails. */
+	public static float entityDamage(DynamicContentDefinition definition, ServerLevel level,
+			DynamicCarrierEntity entity, DynamicEntityState state, DamageSource source, float amount) {
+		Float result = invoke(definition, source.getEntity() instanceof ServerPlayer player ? player : null,
+				EntityDamageBehavior.class, amount, amount,
+				behavior -> behavior.entityDamage(entityContext(definition, level, entity, state), source, amount));
+		return result == null || Float.isNaN(result) ? amount : result;
+	}
+
+	/** Lets the behavior edit a placed block's drop list in place. */
+	public static void blockDrops(DynamicContentDefinition definition, DynamicBlockDrops drops) {
+		invoke(definition, drops.breaker() instanceof ServerPlayer player ? player : null,
+				BlockDropsBehavior.class, null, null, behavior -> {
+					behavior.blockDrops(drops);
+					return null;
+				});
+	}
+
+	/** Whether a placed block about to be removed keeps its contents in its drop; false when it has no opinion or fails. */
+	public static boolean keepContentsWhenMined(DynamicContentDefinition definition, ServerLevel level, BlockPos position,
+			Map<String, String> state) {
+		Boolean keep = invoke(definition, null, KeepContentsBehavior.class, false, false,
+				behavior -> behavior.keepContentsWhenMined(level, position, Map.copyOf(state)));
+		return Boolean.TRUE.equals(keep);
+	}
+
 	public static void entityAttack(DynamicContentDefinition definition, ServerLevel level,
 			DynamicCarrierEntity entity, DynamicEntityState state, Entity target) {
 		invoke(definition, target instanceof ServerPlayer player ? player : null,
@@ -478,6 +520,15 @@ public final class DynamicBehaviorRegistry {
 	public static @Nullable DynamicBehavior behavior(String name) {
 		Loaded loaded = loaded(name);
 		return loaded == null ? null : loaded.behavior;
+	}
+
+	public static void creatureEvent(DynamicContentDefinition definition, ServerLevel level, DynamicCarrierEntity entity,
+			DynamicEntityState state, DynamicCreatureEvent event) {
+		invoke(definition, event.player() instanceof ServerPlayer player ? player : null, CreatureEventBehavior.class,
+				null, null, behavior -> {
+					behavior.creatureEvent(entityContext(definition, level, entity, state), event);
+					return null;
+				});
 	}
 
 	public static void entityGoals(DynamicContentDefinition definition, DynamicEntityGoals goals) {
