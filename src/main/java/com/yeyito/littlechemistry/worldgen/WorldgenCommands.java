@@ -82,18 +82,26 @@ final class WorldgenCommands {
 		int radius = IntegerArgumentType.getInteger(context, "radius");
 		ChunkPos center = ChunkPos.containing(BlockPos.containing(source.getPosition()));
 		Map<String, Integer> counts = new TreeMap<>();
+		Map<String, BlockPos> nearest = new TreeMap<>();
+		BlockPos origin = BlockPos.containing(source.getPosition());
 		int chunks = 0;
 		for (int dx = -radius; dx <= radius; dx++) {
 			for (int dz = -radius; dz <= radius; dz++) {
 				LevelChunk chunk = level.getChunkSource().getChunkNow(center.x() + dx, center.z() + dz);
 				if (chunk == null) continue;
 				chunks++;
-				for (LevelChunkSection section : chunk.getSections()) {
+				LevelChunkSection[] sections = chunk.getSections();
+				for (int index = 0; index < sections.length; index++) {
+					LevelChunkSection section = sections[index];
 					if (section == null || section.hasOnlyAir() || !section.maybeHas(WorldgenCommands::natural)) continue;
+					int baseY = chunk.getSectionYFromSectionIndex(index) << 4;
 					for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
 						BlockState state = section.getBlockState(x, y, z);
 						String name = name(state);
-						if (name != null) counts.merge(name, 1, Integer::sum);
+						if (name == null) continue;
+						counts.merge(name, 1, Integer::sum);
+						BlockPos position = new BlockPos(chunk.getPos().getMinBlockX() + x, baseY + y, chunk.getPos().getMinBlockZ() + z);
+						nearest.merge(name, position, (old, next) -> next.distSqr(origin) < old.distSqr(origin) ? next : old);
 					}
 				}
 			}
@@ -101,8 +109,8 @@ final class WorldgenCommands {
 		StringBuilder text = new StringBuilder("Natural blocks in " + chunks + " loaded chunks (radius " + radius + "):");
 		if (counts.isEmpty()) text.append(" none");
 		final int loaded = chunks;
-		counts.forEach((name, value) -> text.append(String.format(java.util.Locale.ROOT, "\n %s: %d (%.2f per chunk)",
-				name, value, loaded == 0 ? 0.0 : value / (double) loaded)));
+		counts.forEach((name, value) -> text.append(String.format(java.util.Locale.ROOT, "\n %s: %d (%.2f per chunk), nearest %s",
+				name, value, loaded == 0 ? 0.0 : value / (double) loaded, nearest.get(name).toShortString().replace(", ", ","))));
 		String message = text.toString();
 		source.sendSuccess(() -> Component.literal(message), false);
 		LittleChemistry.LOGGER.info(message);
