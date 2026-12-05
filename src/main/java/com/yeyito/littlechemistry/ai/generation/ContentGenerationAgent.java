@@ -76,8 +76,10 @@ public final class ContentGenerationAgent {
 			throws IOException, InterruptedException {
 		DynamicContentManager manager = DynamicContentManager.active();
 		if (manager == null) throw new IOException("Dynamic content is not available yet");
+		long opening = System.nanoTime();
 		try (GenerationWorkspace workspace = GenerationWorkspace.open(
 				manager.generationWorkspaceRoot(), request)) {
+			LOGGER.info("Generation workspace {} ready in {} ms", workspace.jobId(), (System.nanoTime() - opening) / 1_000_000);
 			RecipeVisualReferences.Bundle visualReferences = RecipeVisualReferences.forRequest(request.recipeContext());
 			String entityReferences = visualReferences.entityReferenceSection(workspace.root());
 			GeneralistGenerationTools toolset = new GeneralistGenerationTools(workspace, request, entityReferences);

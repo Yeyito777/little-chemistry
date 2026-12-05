@@ -217,7 +217,9 @@ public final class LiveRepairService {
 		String behaviorPath = category + "/" + name + "/GeneratedBehaviorImpl.java";
 		AtomicReference<DynamicBehaviorCompiler.Compiled> staged = new AtomicReference<>();
 		AtomicReference<String> notSourceBug = new AtomicReference<>();
+		long opening = System.nanoTime();
 		try (GenerationWorkspace workspace = GenerationWorkspace.openRepair(worldRoot, jobRoot, definition)) {
+			LOGGER.info("Repair workspace for {} ready in {} ms", name, (System.nanoTime() - opening) / 1_000_000);
 			ExocortexAgent.ToolExecutor tools = (tool, input) -> switch (tool) {
 				case "verify" -> verify(workspace, definition, behaviorPath, staged);
 				case "not_a_source_bug" -> notSourceBug(input, notSourceBug);

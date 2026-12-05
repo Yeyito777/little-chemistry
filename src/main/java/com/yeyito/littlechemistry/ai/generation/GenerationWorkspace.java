@@ -104,8 +104,16 @@ public final class GenerationWorkspace implements AutoCloseable {
 	 * the model reads them like directories, and the app sandbox (which resolves links) keeps them read-only.
 	 */
 	private static void linkExisting(Path jobRoot, ExistingSnapshot.Lease existing) throws IOException {
-		Files.createSymbolicLink(jobRoot.resolve("existing"), existing.existing());
-		Files.createSymbolicLink(jobRoot.resolve(".existing-sourcepath"), existing.sourcePath());
+		try {
+			Files.createSymbolicLink(jobRoot.resolve("existing"), existing.existing());
+			Files.createSymbolicLink(jobRoot.resolve(".existing-sourcepath"), existing.sourcePath());
+		} catch (IOException | UnsupportedOperationException noLinks) {
+			// A file system without symbolic links (Windows without the privilege): copy, as jobs did before.
+			Files.deleteIfExists(jobRoot.resolve("existing"));
+			Files.deleteIfExists(jobRoot.resolve(".existing-sourcepath"));
+			copyTree(existing.existing(), jobRoot.resolve("existing"), 200_000, 2L << 30);
+			copyTree(existing.sourcePath(), jobRoot.resolve(".existing-sourcepath"), 200_000, 2L << 30);
+		}
 	}
 
 	/**
