@@ -37,7 +37,7 @@ final class ApiDigest {
 			"DynamicBlockModel", "DynamicWorkstationSpec", "DynamicStorageSpec", "DynamicEntityProperties",
 			"DynamicEntityModel", "DynamicArmorProperties", "DynamicArmorDisplayTextureSpec", "DynamicArmorGeometry",
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
-			"DynamicFluidSpec");
+			"DynamicFluidSpec", "DynamicBlockConnections", "DynamicTransportSpec");
 
 	private ApiDigest() {
 	}
@@ -62,6 +62,9 @@ final class ApiDigest {
 			case BLOCK -> {
 				roots.add("com.yeyito.littlechemistry.content.DynamicBlockProperties");
 				roots.add("com.yeyito.littlechemistry.content.DynamicBlockModel");
+				roots.add("com.yeyito.littlechemistry.transport.DynamicBlockConnections");
+				roots.add("com.yeyito.littlechemistry.transport.DynamicTransportSpec");
+				roots.add("com.yeyito.littlechemistry.behavior.DynamicTransportContext");
 			}
 			case ARMOR -> {
 				roots.add("com.yeyito.littlechemistry.content.DynamicArmorProperties");

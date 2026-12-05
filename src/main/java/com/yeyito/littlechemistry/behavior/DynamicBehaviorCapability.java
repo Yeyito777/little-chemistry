@@ -39,6 +39,7 @@ public enum DynamicBehaviorCapability {
 	FLUID_ENTITY_INSIDE("fluidEntityInside", FluidEntityInsideBehavior.class),
 	FLUID_CONTACT("fluidContact", FluidContactBehavior.class),
 	FLUID_RANDOM_TICK("fluidRandomTick", FluidRandomTickBehavior.class),
+	TRANSPORT_TICK("transportTick", TransportTickBehavior.class),
 	WORKSTATION("createWorkstationRecipe", WorkstationBehavior.class),
 	WORKSTATION_TICK("workstationTick", WorkstationTickBehavior.class),
 	WORKSTATION_SLOT("canUseWorkstationSlot", WorkstationSlotBehavior.class),

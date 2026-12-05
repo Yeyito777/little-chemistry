@@ -334,6 +334,14 @@ public final class DynamicBehaviorRegistry {
 				behavior -> behavior.createWorkstationRecipe(context));
 	}
 
+	/** Runs a transport block's optional server tick under the normal disable-on-throw guard. */
+	public static void transportTick(DynamicContentDefinition definition, DynamicTransportContext context) {
+		invoke(definition, null, TransportTickBehavior.class, null, null, behavior -> {
+			behavior.transportTick(context);
+			return null;
+		});
+	}
+
 	/** Runs the optional placed-workstation server tick under the normal disable-on-throw guard. */
 	public static void workstationTick(DynamicContentDefinition definition, DynamicWorkstationContext context) {
 		invoke(definition, null, WorkstationTickBehavior.class, null, null, behavior -> {

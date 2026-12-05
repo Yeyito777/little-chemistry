@@ -530,6 +530,7 @@ final class WorkspaceGenerationVerifier {
 		if (generated.storage() != null && generated.block() != null) {
 			requireVisualVariant(generated.blockModel(), "open", "Generated storage blocks");
 		}
+		com.yeyito.littlechemistry.transport.TransportVerifier.validate(generated, behaviorSource);
 		if (generated.fluid() != null) validateFluid(generated, selection, behaviorSource);
 		else if (usesFluidCallbacks(behaviorSource)) {
 			throw new IllegalArgumentException("Fluid callbacks apply only to a bucket with a DynamicFluidSpec");

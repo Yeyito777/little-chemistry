@@ -83,12 +83,29 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 	private int storageOpeners;
 	private @Nullable String transientVisualState;
 	private boolean assemblyStateNeedsReconcile;
+	private final com.yeyito.littlechemistry.transport.TransportBlockState transport =
+			new com.yeyito.littlechemistry.transport.TransportBlockState(this::transportSpec, this::markTransportChanged);
 
 	public DynamicBlockEntity(BlockPos position, BlockState state) {
 		super(DynamicContentObjects.BLOCK_ENTITY_TYPE, position, state);
 		synchronized (LIVE) {
 			LIVE.add(this);
 		}
+	}
+
+	/** Charge, tank, and connected faces of this placed block (connections and transport capabilities). */
+	public com.yeyito.littlechemistry.transport.TransportBlockState transport() {
+		return transport;
+	}
+
+	private com.yeyito.littlechemistry.transport.DynamicTransportSpec transportSpec() {
+		DynamicContentDefinition definition = contentId == null ? null : DynamicContentCatalog.find(contentId);
+		return definition == null ? null : definition.transport();
+	}
+
+	/** Saves transport changes without the workstation recipe refresh {@link #setChanged()} triggers. */
+	public void markTransportChanged() {
+		super.setChanged();
 	}
 
 	public Identifier contentId() {
@@ -179,6 +196,8 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 			DynamicBlockAssemblyRuntime.setVariant(level, entity, entity.generatedState.get("geometry"));
 			DynamicBlockAssemblyRuntime.synchronizeVisualState(level, entity, entity.generatedState.get("visual"));
 		}
+		DynamicContentDefinition linked = DynamicContentCatalog.find(entity.contentId);
+		if (linked != null) com.yeyito.littlechemistry.transport.TransportRuntime.serverTick(level, position, entity, linked);
 		DynamicContentDefinition definition = entity.workstationDefinition();
 		if (definition == null) return;
 		entity.ensureWorkstationState(definition.workstation());
@@ -983,6 +1002,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 	@Override
 	public void setRemoved() {
 		super.setRemoved();
+		if (level != null) com.yeyito.littlechemistry.transport.TransportRuntime.blockChanged(level, worldPosition);
 		synchronized (LIVE) {
 			LIVE.remove(this);
 		}
@@ -991,6 +1011,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 	@Override
 	public void clearRemoved() {
 		super.clearRemoved();
+		if (level != null) com.yeyito.littlechemistry.transport.TransportRuntime.blockChanged(level, worldPosition);
 		synchronized (LIVE) {
 			LIVE.add(this);
 		}
@@ -1026,6 +1047,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 			generatedState.clear();
 		}
 		storageOpeners = 0;
+		transport.load(input);
 		transientVisualState = input.read("transient_visual", Codec.STRING).orElse(null);
 		assemblyStateNeedsReconcile = true;
 		currentRequest = null;
@@ -1048,6 +1070,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		if (!persistentState.isEmpty()) output.store("workstation_state", LONG_STATE_CODEC, Map.copyOf(persistentState));
 		if (!uiState.isEmpty()) output.store("workstation_ui", UI_STATE_CODEC, Map.copyOf(uiState));
 		if (!generatedState.isEmpty()) output.store("generated_state", GENERATED_STATE_CODEC, Map.copyOf(generatedState));
+		transport.save(output);
 	}
 
 	@Override
@@ -1085,6 +1108,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 			if (storageOpeners > 0 && isStorage()) state.putString("visual", "open");
 			tag.put("generated_state", state);
 		}
+		transport.writeClient(tag);
 		return tag;
 	}
 

@@ -58,6 +58,12 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 		state.assemblyElements = assembled
 				? DynamicBlockAssemblyRuntime.selectedElements(definition, blockEntity.assemblyOffset(), blockEntity.getBlockState())
 				: null;
+		if (definition != null && definition.connections() != null && definition.blockModel() != null && !assembled) {
+			state.assemblyElements = com.yeyito.littlechemistry.transport.ConnectionGeometry.elements(
+					definition.blockModel().elements(), definition.connections(),
+					com.yeyito.littlechemistry.transport.TransportRuntime.localLinks(blockEntity, definition));
+		}
+		state.tank = TransportTankRenderer.extract(blockEntity, definition);
 		state.visualState = blockEntity.visualState();
 		if (state.visualState == null && assembled) {
 			state.visualState = DynamicBlockAssemblyRuntime.selectedVariantId(definition, blockEntity.getBlockState());
@@ -139,6 +145,11 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 							(pose, vertices) -> renderModelGeometry(state, textureId, pose, vertices)
 					);
 				}
+			}
+			if (state.tank != null) {
+				int tankOrder = state.model == null ? 1 : renderedTextureIds(state).size();
+				TransportTankRenderer.submit(state.tank, poseStack, nodes, tankOrder,
+						state.faceLightCoords[Direction.UP.ordinal()]);
 			}
 			if (state.breakProgress != null) {
 				int progress = Math.clamp(state.breakProgress.progress(), 0, ModelBakery.DESTROY_TYPES.size() - 1);

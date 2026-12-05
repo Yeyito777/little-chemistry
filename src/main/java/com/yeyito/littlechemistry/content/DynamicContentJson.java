@@ -26,7 +26,7 @@ import java.util.UUID;
 
 public final class DynamicContentJson {
 	/** Formats 20 and 21 belonged to an abandoned development schema and must be restored from a format-19 backup. */
-	public static final int CURRENT_FORMAT = 29;
+	public static final int CURRENT_FORMAT = 30;
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Gson COMPACT_GSON = new GsonBuilder().create();
 
@@ -85,6 +85,12 @@ public final class DynamicContentJson {
 			entry.add("storage", storage);
 		}
 		if (definition.fluid() != null) entry.add("fluid", encodeFluid(definition.fluid()));
+		if (definition.connections() != null) {
+			entry.add("connections", com.yeyito.littlechemistry.transport.TransportJson.encodeConnections(definition.connections()));
+		}
+		if (definition.transport() != null) {
+			entry.add("transport", com.yeyito.littlechemistry.transport.TransportJson.encodeTransport(definition.transport()));
+		}
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -212,6 +218,10 @@ public final class DynamicContentJson {
 				DynamicStorageSpec storage = format >= 23 && entry.has("storage")
 						? decodeStorage(entry.getAsJsonObject("storage")) : null;
 		DynamicFluidSpec fluid = format >= 29 && entry.has("fluid") ? decodeFluid(entry.getAsJsonObject("fluid")) : null;
+		var connections = format >= 30 && entry.has("connections")
+				? com.yeyito.littlechemistry.transport.TransportJson.decodeConnections(entry.getAsJsonObject("connections")) : null;
+		var transport = format >= 30 && entry.has("transport")
+				? com.yeyito.littlechemistry.transport.TransportJson.decodeTransport(entry.getAsJsonObject("transport")) : null;
 		String behaviorSource;
 		if (format >= 9) {
 			if (!entry.has("behaviorSource")) {
@@ -232,7 +242,8 @@ public final class DynamicContentJson {
 		return new DynamicContentDefinition(
 				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
-					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid
+					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+					connections, transport
 			);
 	}
 
@@ -637,7 +648,7 @@ public final class DynamicContentJson {
 		return encoded;
 	}
 
-	private static JsonObject encodeBlockModelElement(DynamicBlockModelElement element) {
+	public static JsonObject encodeBlockModelElement(DynamicBlockModelElement element) {
 		JsonObject encoded = new JsonObject();
 		encoded.add("from", coordinates(element.fromX(), element.fromY(), element.fromZ()));
 		encoded.add("to", coordinates(element.toX(), element.toY(), element.toZ()));
@@ -725,7 +736,7 @@ public final class DynamicContentJson {
 				decodeBlockFaces(encoded.getAsJsonObject("faces")), elements);
 	}
 
-	private static DynamicBlockModelElement decodeBlockModelElement(JsonObject encoded) {
+	public static DynamicBlockModelElement decodeBlockModelElement(JsonObject encoded) {
 		float[] from = decodeCoordinates(encoded.getAsJsonArray("from"));
 		float[] to = decodeCoordinates(encoded.getAsJsonArray("to"));
 		DynamicBlockElementRotation rotation = null;

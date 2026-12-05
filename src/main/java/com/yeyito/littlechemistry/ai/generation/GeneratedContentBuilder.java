@@ -39,6 +39,8 @@ public final class GeneratedContentBuilder {
 	private DynamicArmorGeometry armorGeometry;
 	private DynamicHeldModel heldModel;
 	private DynamicFluidSpec fluid;
+	private com.yeyito.littlechemistry.transport.DynamicBlockConnections connections;
+	private com.yeyito.littlechemistry.transport.DynamicTransportSpec transport;
 
 	private GeneratedContentBuilder() {
 	}
@@ -70,10 +72,21 @@ public final class GeneratedContentBuilder {
 	public GeneratedContentBuilder heldModel(DynamicHeldModel value) { heldModel = value; return this; }
 	/** Makes this item a bucket of a real placeable fluid (see the fluid contract). */
 	public GeneratedContentBuilder fluid(DynamicFluidSpec value) { fluid = value; return this; }
+	/** Joins this block to its neighbours with per-face model parts (see the connections contract). */
+	public GeneratedContentBuilder connections(com.yeyito.littlechemistry.transport.DynamicBlockConnections value) {
+		connections = value;
+		return this;
+	}
+	/** Energy, fluid, and item transport: conduits, buffers, and ports (see the transport contract). */
+	public GeneratedContentBuilder transport(com.yeyito.littlechemistry.transport.DynamicTransportSpec value) {
+		transport = value;
+		return this;
+	}
 
 	public GeneratedContentSpec build(String behaviorSource) {
 		DynamicItemVisuals visuals = heldModel == null ? itemVisuals : itemVisuals.withHeldModel(heldModel);
 		return new GeneratedContentSpec(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel,
-				rarity, description, particles, workstation, entity, entityModel, visuals, storage, armorGeometry, fluid);
+				rarity, description, particles, workstation, entity, entityModel, visuals, storage, armorGeometry, fluid,
+				connections, transport);
 	}
 }

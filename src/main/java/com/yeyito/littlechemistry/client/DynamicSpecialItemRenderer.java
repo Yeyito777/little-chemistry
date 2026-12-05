@@ -100,7 +100,7 @@ public final class DynamicSpecialItemRenderer implements SpecialModelRenderer<Dy
 		String textureHash = selectedTextureHash(definition, textureState, block);
 		return new Argument(textureHash, block,
 				block && definition.block() != null ? definition.block().shape() : DynamicBlockShape.FULL_CUBE,
-				block ? definition.blockModel() : null);
+				block ? com.yeyito.littlechemistry.transport.ConnectionGeometry.itemModel(definition) : null);
 	}
 
 	static String selectedTextureHash(DynamicContentDefinition definition, String textureState, boolean block) {

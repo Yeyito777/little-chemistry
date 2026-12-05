@@ -20,5 +20,6 @@ public final class DynamicBlockRenderState extends BlockEntityRenderState {
 	boolean fenceEast;
 	boolean fenceSouth;
 	boolean fenceWest;
+	com.yeyito.littlechemistry.client.TransportTankRenderer.Contents tank;
 	final int[] faceLightCoords = new int[Direction.values().length];
 }
