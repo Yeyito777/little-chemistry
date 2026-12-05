@@ -85,6 +85,9 @@ hook names are the Mojang names generated code reads in decompiled source.
 
 A feature's `enable` runs once per game process: on the server or single-player host when the world loads or the content
 is invented, and on each remote multiplayer client, which compiles the definition's behavior source it already receives.
+A client compiles in parallel and keeps the compiled classes in `.little-chemistry/client-behaviors/` (keyed by source,
+loaded mods and versions, and Java), so later joins load unchanged features from disk in well under a second; features
+arriving together are patched into the game in one pass.
 `verify` dry-runs `enable` and resolves every hook target before anything is attached. `/littlechemistry live` lists
 live features and whether the hook agent is attached.
 

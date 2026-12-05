@@ -77,10 +77,26 @@ public final class DynamicBehaviorCompiler {
 				throw new IllegalArgumentException(compilationFailure(diagnostics.getDiagnostics(), compilerOutput));
 			}
 
-			Map<String, byte[]> classFiles = files.classFiles();
-			if (!classFiles.containsKey(GENERATED_CLASS_NAME)) {
-				throw new IllegalArgumentException("Generated behavior did not emit " + GENERATED_CLASS_NAME);
-			}
+			return define(normalized, files.classFiles());
+		} catch (IOException error) {
+			throw new IllegalArgumentException("Java compiler I/O failed: " + safeMessage(error), error);
+		}
+	}
+
+	/**
+	 * Loads class files an earlier {@link #compile} emitted for {@code source} (see {@link Compiled#classFiles()}),
+	 * with the same checks, without running the compiler. Callers must only pass bytes compiled against the classes
+	 * now loaded; anything that does not link throws like a failed compile.
+	 */
+	public static Compiled load(String source, Map<String, byte[]> classFiles) {
+		return define(normalize(source), Map.copyOf(classFiles));
+	}
+
+	private static Compiled define(String normalized, Map<String, byte[]> classFiles) {
+		if (!classFiles.containsKey(GENERATED_CLASS_NAME)) {
+			throw new IllegalArgumentException("Generated behavior did not emit " + GENERATED_CLASS_NAME);
+		}
+		try {
 			GeneratedClassLoader classLoader = new GeneratedClassLoader(
 					DynamicBehavior.class.getClassLoader(), classFiles);
 			classLoader.linkAll();
@@ -92,9 +108,7 @@ public final class DynamicBehaviorCompiler {
 			@SuppressWarnings("unchecked")
 			Class<? extends DynamicBehavior> behaviorClass = (Class<? extends DynamicBehavior>) generated;
 			Constructor<? extends DynamicBehavior> constructor = behaviorClass.getConstructor();
-			return new Compiled(normalized, constructor, classLoader);
-		} catch (IOException error) {
-			throw new IllegalArgumentException("Java compiler I/O failed: " + safeMessage(error), error);
+			return new Compiled(normalized, constructor, classLoader, classFiles);
 		} catch (ReflectiveOperationException | LinkageError error) {
 			throw new IllegalArgumentException("Generated behavior class is invalid: " + safeMessage(error), error);
 		}
@@ -354,10 +368,12 @@ public final class DynamicBehaviorCompiler {
 		return oneLine.length() <= 2_000 ? oneLine : oneLine.substring(0, 2_000) + "…";
 	}
 
+	/** {@code classFiles} are the emitted class files by binary name, enough to {@link #load} the behavior again. */
 	public record Compiled(
 			String source,
 			Constructor<? extends DynamicBehavior> constructor,
-			ClassLoader classLoader
+			ClassLoader classLoader,
+			Map<String, byte[]> classFiles
 	) {
 		public DynamicBehavior instantiate() {
 			try {

@@ -2,6 +2,7 @@ package com.yeyito.littlechemistry.live.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.behavior.CompiledBehaviorCache;
 import com.yeyito.littlechemistry.behavior.DynamicBehavior;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorCompiler;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorSource;
@@ -12,6 +13,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -33,6 +36,20 @@ public final class LiveClientRuntime {
 		thread.setDaemon(true);
 		return thread;
 	});
+	/**
+	 * Compiles behaviors missing from the disk cache in parallel, like the server's world load. Below normal priority
+	 * and at most half the cores, so the game keeps rendering while a cold join compiles hundreds of features.
+	 */
+	private static final ExecutorService WORKERS = Executors.newFixedThreadPool(
+			Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)), runnable -> {
+				Thread thread = new Thread(runnable, "Little Chemistry live client compile worker");
+				thread.setDaemon(true);
+				thread.setPriority(Thread.NORM_PRIORITY - 1);
+				thread.setContextClassLoader(LiveClientRuntime.class.getClassLoader());
+				return thread;
+			});
+	private static volatile CompiledBehaviorCache diskCache;
+	private static boolean pruned;
 	/** Behavior source -> compiled singleton, so an unchanged definition keeps its running feature. */
 	private static final Map<String, DynamicBehavior> COMPILED = new ConcurrentHashMap<>();
 	/** Content name -> hash of the behavior source this client runs, sent with failure reports. */
@@ -88,12 +105,54 @@ public final class LiveClientRuntime {
 		if (client.hasSingleplayerServer()) return;
 		long generation = ++catalogGeneration;
 		COMPILER.execute(() -> {
+			long started = System.nanoTime();
+			Map<String, java.util.concurrent.Future<DynamicBehavior>> pending = new HashMap<>();
+			int[] fromDisk = {0};
+			sources.forEach((name, source) -> {
+				if (COMPILED.containsKey(source) || pending.containsKey(source)) return;
+				pending.put(source, WORKERS.submit(() -> {
+					DynamicBehaviorCompiler.Compiled compiled = cache().load(source);
+					if (compiled != null) {
+						synchronized (fromDisk) {
+							fromDisk[0]++;
+						}
+					} else {
+						compiled = DynamicBehaviorCompiler.compile(source);
+						cache().store(source, compiled.classFiles());
+					}
+					return instantiate(compiled);
+				}));
+			});
+			Map<String, RuntimeException> compileErrors = new HashMap<>();
+			pending.forEach((source, future) -> {
+				try {
+					COMPILED.putIfAbsent(source, future.get());
+				} catch (java.util.concurrent.ExecutionException error) {
+					compileErrors.put(source, error.getCause() instanceof RuntimeException runtime ? runtime
+							: new IllegalStateException(String.valueOf(error.getCause()), error.getCause()));
+				} catch (InterruptedException error) {
+					Thread.currentThread().interrupt();
+					compileErrors.put(source, new IllegalStateException("Interrupted", error));
+				}
+			});
+			if (!pending.isEmpty()) {
+				LittleChemistry.LOGGER.info("Prepared {} live features on this client in {} ms ({} from the class cache)",
+						pending.size(), (System.nanoTime() - started) / 1_000_000, fromDisk[0]);
+			}
+			if (!pruned) {
+				pruned = true;
+				cache().prune(java.time.Duration.ofDays(30));
+			}
 			Map<String, DynamicBehavior> behaviors = new HashMap<>();
 			List<String> failed = new java.util.ArrayList<>();
 			boolean[] brokenClasspath = {false};
 			sources.forEach((name, source) -> {
 				try {
-					behaviors.put(name, COMPILED.computeIfAbsent(source, LiveClientRuntime::instantiate));
+					RuntimeException compileError = compileErrors.get(source);
+					if (compileError != null) throw compileError;
+					DynamicBehavior behavior = COMPILED.get(source);
+					if (behavior == null) throw new IllegalStateException("No compiled behavior for " + name);
+					behaviors.put(name, behavior);
 				} catch (RuntimeException error) {
 					// Not reported for repair: the server already compiled and verified this exact source, so a
 					// failure here is this client's environment, and "repairing" correct code only churns it.
@@ -126,12 +185,52 @@ public final class LiveClientRuntime {
 		});
 	}
 
-	private static DynamicBehavior instantiate(String source) {
+	private static DynamicBehavior instantiate(DynamicBehaviorCompiler.Compiled compiled) {
 		try {
-			return DynamicBehaviorCompiler.compile(source).constructor().newInstance();
+			return compiled.constructor().newInstance();
 		} catch (ReflectiveOperationException error) {
 			throw new IllegalStateException("Could not construct live feature: " + error.getMessage(), error);
 		}
+	}
+
+	private static CompiledBehaviorCache cache() {
+		CompiledBehaviorCache cache = diskCache;
+		if (cache == null) {
+			synchronized (LiveClientRuntime.class) {
+				cache = diskCache;
+				if (cache == null) {
+					FabricLoader loader = FabricLoader.getInstance();
+					cache = new CompiledBehaviorCache(loader.getGameDir().resolve(".little-chemistry")
+							.resolve("client-behaviors").toAbsolutePath().normalize(), environment(loader));
+					diskCache = cache;
+				}
+			}
+		}
+		return cache;
+	}
+
+	/**
+	 * Everything cached class files were compiled against: every loaded mod and version (the game, Fabric API and
+	 * this mod among them), this mod's own JAR, and the Java release. A change to any of them compiles afresh.
+	 */
+	static String environment(FabricLoader loader) {
+		List<String> lines = new java.util.ArrayList<>();
+		for (ModContainer mod : loader.getAllMods()) {
+			lines.add(mod.getMetadata().getId() + "@" + mod.getMetadata().getVersion().getFriendlyString());
+		}
+		java.util.Collections.sort(lines);
+		loader.getModContainer(LittleChemistry.MOD_ID).ifPresent(own -> {
+			for (java.nio.file.Path origin : own.getOrigin().getPaths()) {
+				try {
+					lines.add("origin " + origin.getFileName() + " " + java.nio.file.Files.size(origin) + " "
+							+ java.nio.file.Files.getLastModifiedTime(origin).toMillis());
+				} catch (java.io.IOException | RuntimeException unknown) {
+					lines.add("origin " + origin);
+				}
+			}
+		});
+		lines.add("java " + Runtime.version().feature());
+		return String.join("\n", lines);
 	}
 
 	private static Object clientPart(LiveFeatureContext context) {

@@ -159,11 +159,61 @@ public final class LiveRuntime {
 				disable(active);
 			}
 		}
+		Map<String, LiveFeature> added = new LinkedHashMap<>();
 		for (Map.Entry<String, ? extends DynamicBehavior> entry : behaviors.entrySet()) {
 			if (!(entry.getValue() instanceof LiveFeature feature) || ACTIVE.containsKey(entry.getKey())) continue;
-			ACTIVE.put(entry.getKey(), enable(side, entry.getKey(), feature));
+			added.put(entry.getKey(), feature);
+		}
+		if (added.size() > 1) {
+			enableTogether(side, added);
+		} else {
+			added.forEach((name, feature) -> ACTIVE.put(name, enable(side, name, feature)));
 		}
 		HookManager.flushQuietly();
+	}
+
+	/**
+	 * Enables many features with one patch of the hooked classes. Patching per feature retransformed a class like
+	 * LivingEntity once for every feature hooking it, ~100-200 ms each on a client: a 15 s render-thread freeze for a
+	 * catalog of 300 features. When the shared patch fails, the features are enabled again one at a time so only the
+	 * feature whose hooks cannot be patched fails.
+	 */
+	private static void enableTogether(Side side, Map<String, LiveFeature> features) {
+		long started = System.nanoTime();
+		List<Active> enabled = new ArrayList<>();
+		List<Long> enableNanos = new ArrayList<>();
+		for (Map.Entry<String, LiveFeature> entry : features.entrySet()) {
+			LiveFeatureContext context = new LiveFeatureContext(entry.getKey(), false);
+			long featureStarted = System.nanoTime();
+			try {
+				entry.getValue().enable(context);
+				enabled.add(new Active(side, entry.getValue(), context, false));
+				enableNanos.add(System.nanoTime() - featureStarted);
+			} catch (Throwable failure) {
+				ACTIVE.put(entry.getKey(), failed(side, entry.getKey(), entry.getValue(), context, failure));
+			}
+		}
+		try {
+			HookManager.flush();
+		} catch (RuntimeException patchFailure) {
+			LiveLog.LOGGER.warn("Could not patch the hooks of {} live features together ({}); enabling them one at a time",
+					enabled.size(), patchFailure.getMessage());
+			for (Active active : enabled) disableContext(active.context);
+			HookManager.flushQuietly();
+			for (Active active : enabled) {
+				String name = active.context.name();
+				ACTIVE.put(name, enable(side, name, (LiveFeature) active.behavior));
+			}
+			return;
+		}
+		for (int index = 0; index < enabled.size(); index++) {
+			Active active = enabled.get(index);
+			ACTIVE.put(active.context.name(), active);
+			LiveLog.LOGGER.info("Enabled live feature {} ({} hooks, {} ms)", active.context.name(),
+					active.context.hookCount(), enableNanos.get(index) / 1_000_000);
+		}
+		LiveLog.LOGGER.info("Enabled {} live features on the {} side in {} ms", enabled.size(),
+				side.name().toLowerCase(), (System.nanoTime() - started) / 1_000_000);
 	}
 
 	private static Active enable(Side side, String name, LiveFeature feature) {
@@ -176,12 +226,17 @@ public final class LiveRuntime {
 					(System.nanoTime() - started) / 1_000_000);
 			return new Active(side, feature, context, false);
 		} catch (Throwable failure) {
-			LiveLog.LOGGER.error("Could not enable live feature {}", name, failure);
-			FeatureFailures.report(name, "LiveFeature.enable (" + side.name().toLowerCase() + " side)", failure);
-			notifyOperators("Live feature " + name + " could not be enabled: " + failure.getMessage());
-			disableContext(context);
-			return new Active(side, feature, context, true);
+			return failed(side, name, feature, context, failure);
 		}
+	}
+
+	private static Active failed(Side side, String name, LiveFeature feature, LiveFeatureContext context,
+			Throwable failure) {
+		LiveLog.LOGGER.error("Could not enable live feature {}", name, failure);
+		FeatureFailures.report(name, "LiveFeature.enable (" + side.name().toLowerCase() + " side)", failure);
+		notifyOperators("Live feature " + name + " could not be enabled: " + failure.getMessage());
+		disableContext(context);
+		return new Active(side, feature, context, true);
 	}
 
 	private static void disable(Active active) {

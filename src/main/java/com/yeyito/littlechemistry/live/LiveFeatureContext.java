@@ -127,7 +127,7 @@ public final class LiveFeatureContext implements Live, HookOwner {
 
 	@Override
 	public Hook hook(String className, String methodName, String descriptor) {
-		if (!isClient() && isClientOnly(className) && !HookManager.classExists(className)) {
+		if (isClientOnly(className) && !isClient() && !HookManager.classExists(className)) {
 			log("skipping client-only hook " + className + "." + methodName + " on a dedicated server");
 			return new FeatureHook(List.of());
 		}
