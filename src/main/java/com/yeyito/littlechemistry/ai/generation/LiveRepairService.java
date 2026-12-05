@@ -289,9 +289,7 @@ public final class LiveRepairService {
 				+ "content, dry-run any LiveFeature (resolving every hook target), and on success publish the fix live "
 				+ "to the server and every client. Repair every diagnostic and call again until it succeeds.",
 				empty, 600_000));
-		tools.add(ExocortexAgent.tool("class_source", "Decompile one runtime class (binary name, e.g. "
-				+ "net.minecraft.world.entity.LivingEntity) into reference/classes/<package path>.java and return that "
-				+ "path; then Read or Grep it.", classSchema, 120_000));
+		tools.add(GeneralistGenerationTools.classSourceTool());
 		tools.add(ExocortexAgent.tool("contract", "Return the live-feature contract (reference/contracts/live.md).",
 				empty.deepCopy(), 30_000));
 		JsonObject reasonSchema = classSchema.deepCopy();
@@ -387,17 +385,7 @@ public final class LiveRepairService {
 
 	private static ExocortexAgent.ToolOutput classSource(GenerationWorkspace workspace, JsonObject input) {
 		try {
-			String className = input.has("class") ? input.get("class").getAsString().strip() : "";
-			if (!className.matches("[A-Za-z_$][A-Za-z0-9_$.]{0,510}")) {
-				return ExocortexAgent.ToolOutput.error("class must be a binary Java class name");
-			}
-			String outer = className.contains("$") ? className.substring(0, className.indexOf('$')) : className;
-			String relative = "reference/classes/" + outer.replace('.', '/') + ".java";
-			workspace.materializeReference(relative);
-			if (!Files.isRegularFile(workspace.resolve(relative))) {
-				return ExocortexAgent.ToolOutput.error("No runtime class named " + className);
-			}
-			return ExocortexAgent.ToolOutput.ok("{\"ok\":true,\"path\":\"" + relative + "\"}");
+			return ExocortexAgent.ToolOutput.ok(PRETTY.toJson(GeneralistGenerationTools.classSource(workspace, input)));
 		} catch (IOException | RuntimeException error) {
 			return ExocortexAgent.ToolOutput.error(error.getMessage());
 		}

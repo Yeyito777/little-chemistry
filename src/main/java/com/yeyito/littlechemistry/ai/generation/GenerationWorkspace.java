@@ -283,6 +283,15 @@ public final class GenerationWorkspace implements AutoCloseable {
 		}
 	}
 
+	/** True when {@code identifier} already names content in this world or another job's staged result. */
+	static boolean identifierTaken(Path worldRoot, String identifier) {
+		synchronized (GenerationWorkspace.class) {
+			if (DynamicContentCatalog.find(identifier) != null) return true;
+			Set<String> reserved = RESERVED_IDENTIFIERS.get(worldRoot);
+			return reserved != null && reserved.contains(identifier);
+		}
+	}
+
 	void stage(WorkspaceGenerationVerifier.VerifiedGeneration verified) throws IOException {
 		synchronized (GenerationWorkspace.class) {
 			if (staged) return;
