@@ -94,6 +94,8 @@ final class GenerationContracts {
 			  `max` (fuel, heat, charge) instead of durability.
 			- `ITEM_TAGS`, `DynamicItemTags.of(ItemTags.PIGLIN_LOVED, ...)`: vanilla item-tag membership.
 			- `CRAFT_REMAINDER`, `new ItemStackTemplate(Items.GLASS_BOTTLE)`: left in the grid when a recipe consumes it.
+			Shared traits (`DynamicTraits.COMPONENT`: magnetic, metal, fuel, heat_source...) let other inventions react to
+			this one, and behavior react to any invention's traits: `reference/contracts/traits.md`.
 			Size, durability, rarity, name, enchantability, and glint come from the properties; `verify` names what it rejects.
 
 			Icon states: up to 8 `itemVisuals` textures named after held states; the icon shows the first whose
@@ -180,7 +182,8 @@ final class GenerationContracts {
 			waterlogged like stairs or chests. `BlockTickBehavior.blockTick` runs every server tick
 			per placed block, like a hopper or furnace (return early when idle); scheduled and random ticks remain for slower work.
 			A natural material, plant, or ruin may also generate in the world: `reference/contracts/worldgen.md`.
-			Wireless channels, sensors, logic, observers, pulses, and timers: `reference/contracts/traits.md`.
+			Shared traits other inventions react to, wireless channels, sensors, logic, observers, pulses, and timers:
+			`reference/contracts/traits.md`.
 			""");
 
 	private static final Contract BLOCK_RIG = new Contract("reference/contracts/block-rig.md", """
@@ -260,6 +263,7 @@ final class GenerationContracts {
 			in the world. Its inventory carrier is a native spawner item that creates `DynamicCarrierEntity`; do not substitute
 			an ordinary held item that merely manipulates a pre-existing entity. Define dimensions, movement/disposition, a
 			complete `DynamicEntityModel`, and actual interaction/lifecycle behavior such as mounting where the concept requires it.
+			Shared traits (a fiery mob's `heat_source`, a robot's `metal`/`magnetic`): `reference/contracts/traits.md`.
 			One behavior instance serves every entity: keep per-entity state in `DynamicEntityState`, and declare only static
 			final primitive/String constants as fields.
 
