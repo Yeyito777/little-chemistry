@@ -105,7 +105,8 @@ public final class ContentPreviewMeshes {
 	 * ground, mid-swing, head turned, and every declared {@code state.<name>} at 1. Rest previews use the authored pose.
 	 */
 	public static final String MOVING_POSE = "time 0.6 s, walk 1 (38 deg of stride), walk_amount 1, idle 0, speed 4, "
-			+ "on_ground 1, ridden 1, attack 0.5, head_yaw 20, head_pitch 10, sneaking 0, gliding 1, every state.* 1";
+			+ "on_ground 1, ridden 1, attack 0.5, head_yaw 20, head_pitch 10, sneaking 0, gliding 1, aggressive 1, "
+			+ "day_time 0.25, every state.* 1";
 
 	/** An entity at its logical size, feet at y=0, facing -Z; {@code width}/{@code height} are in blocks. */
 	public static PreviewMesh entity(DynamicEntityModel model, float width, float height) {
@@ -377,6 +378,8 @@ public final class ContentPreviewMeshes {
 		sources[DynamicRigSource.HEAD_YAW.slot()] = 20;
 		sources[DynamicRigSource.HEAD_PITCH.slot()] = 10;
 		sources[DynamicRigSource.GLIDING.slot()] = 1;
+		sources[DynamicRigSource.AGGRESSIVE.slot()] = 1;
+		sources[DynamicRigSource.DAY_TIME.slot()] = 0.25;
 		for (int index = DynamicRigSource.COUNT; index < sources.length; index++) sources[index] = 1;
 		return sources;
 	}

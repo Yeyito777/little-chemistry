@@ -207,6 +207,22 @@ public final class DynamicBehaviorRegistry {
 		return result == null ? resultStack : result;
 	}
 
+	public static void itemUseTick(DynamicContentDefinition definition, DynamicItemUsingContext context) {
+		invoke(definition, context.user() instanceof ServerPlayer player ? player : null, ItemUseTickBehavior.class,
+				null, null, behavior -> {
+					behavior.itemUseTick(context);
+					return null;
+				});
+	}
+
+	public static void itemReleased(DynamicContentDefinition definition, DynamicItemUsingContext context) {
+		invoke(definition, context.user() instanceof ServerPlayer player ? player : null, ItemReleaseBehavior.class,
+				null, null, behavior -> {
+					behavior.itemReleased(context);
+					return null;
+				});
+	}
+
 	public static void crafted(DynamicContentDefinition definition, ServerLevel level, ServerPlayer player,
 			ItemStack stack) {
 		invoke(definition, player, CraftedBehavior.class, null, null, behavior -> {
@@ -287,6 +303,14 @@ public final class DynamicBehaviorRegistry {
 			BlockState state, RandomSource random) {
 		invoke(definition, null, ScheduledTickBlockBehavior.class, null, null, behavior -> {
 			behavior.scheduledTickBlock(level, position, state, random, definition);
+			return null;
+		});
+	}
+
+	public static void blockTick(DynamicContentDefinition definition, ServerLevel level, BlockPos position,
+			BlockState state) {
+		invoke(definition, null, BlockTickBehavior.class, null, null, behavior -> {
+			behavior.blockTick(level, position, state, definition);
 			return null;
 		});
 	}
@@ -474,6 +498,26 @@ public final class DynamicBehaviorRegistry {
 					behavior.entityDeath(entityContext(definition, level, entity, state), source);
 					return null;
 				});
+	}
+
+	/** The loaded behavior singleton for a definition, or null when it has none or it was disabled. */
+	public static @Nullable DynamicBehavior behavior(String name) {
+		Loaded loaded = loaded(name);
+		return loaded == null ? null : loaded.behavior;
+	}
+
+	public static void entityGoals(DynamicContentDefinition definition, DynamicEntityGoals goals) {
+		invoke(definition, null, EntityGoalsBehavior.class, null, null, behavior -> {
+			behavior.entityGoals(goals);
+			return null;
+		});
+	}
+
+	/** A generated AI goal threw: that goal stops and it counts as a failing callback of the behavior that made it. */
+	static void goalFailed(@Nullable DynamicContentDefinition definition, DynamicBehavior owner, Throwable error) {
+		if (definition == null) return;
+		Loaded loaded = loaded(definition.name());
+		if (loaded != null && loaded.behavior == owner) failed(definition, loaded, EntityGoalsBehavior.class, null, error);
 	}
 
 	public static void vehicleTick(DynamicContentDefinition definition, DynamicVehicleContext context) {

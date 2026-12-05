@@ -36,6 +36,21 @@ abstract class HumanoidArmorLayerMixin {
 		if (state instanceof HumanoidRenderState humanoidState && !humanoidState.isBaby
 				&& vanillaModel instanceof HumanoidModel<?> selectedModel) {
 			var authored = DynamicArmorModels.find(stack, selectedModel);
+			String sheetHash = DynamicArmorModels.sheetHash(stack);
+			if (sheetHash != null && DynamicArmorModels.skinHash(stack) == null
+					&& com.yeyito.littlechemistry.client.DynamicTranslucency.isTranslucentArmor(sheetHash)) {
+				// Glass visors, gauze, ghostly mail: a sheet with partial alpha needs a blended pipeline, which the
+				// equipment renderer (cutout only) cannot choose. Dye layers and trims do not apply to such a sheet.
+				@SuppressWarnings("unchecked") Model<? super S> model = authored != null
+						? (Model<? super S>) authored : vanillaModel;
+				var texture = com.yeyito.littlechemistry.client.DynamicArmorAssets.textureLocation(sheetHash, layerType);
+				var renderType = stack.hasFoil()
+						? net.minecraft.client.renderer.rendertype.RenderTypes.itemTranslucentGlintSpecial(texture)
+						: net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(texture);
+				nodes.order(1).submitModel(model, state, poseStack, renderType, light,
+						net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, -1, null, outlineColor);
+				return;
+			}
 			if (authored != null) {
 				@SuppressWarnings("unchecked") Model<? super S> replacement = (Model<? super S>) authored;
 				// Vanilla trim UVs describe the fixed armor shell and have no meaningful mapping onto arbitrary authored

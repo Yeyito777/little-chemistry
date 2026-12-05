@@ -22,8 +22,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.CodeSource;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -126,15 +124,47 @@ public final class DynamicBehaviorCompiler {
 			if (!DynamicBehavior.class.isAssignableFrom(generated)) {
 				throw new IllegalArgumentException(GENERATED_CLASS_NAME + " must implement DynamicBehavior");
 			}
-			validateCapabilities(normalized, generated);
+			validateCapabilities(normalized, generated, classFiles.get(GENERATED_CLASS_NAME));
 			@SuppressWarnings("unchecked")
 			Class<? extends DynamicBehavior> behaviorClass = (Class<? extends DynamicBehavior>) generated;
 			Constructor<? extends DynamicBehavior> constructor = behaviorClass.getConstructor();
 			return new Compiled(normalized, constructor, classLoader, classFiles);
 		} catch (ReflectiveOperationException | LinkageError error) {
+			String missing = clientOnlyMissing(error);
+			if (missing != null) {
+				throw new IllegalArgumentException("Generated behavior class is invalid: " + missing + " is client-only, "
+						+ "and a dedicated server must load it to verify " + GENERATED_CLASS_NAME + "'s own code (for example "
+						+ "where a client type is assigned to or passed as a shared type such as Player or Entity). Move "
+						+ "code that uses client types into a nested class (e.g. `static final class Client { static void "
+						+ "register(Live live) {...} }`) and call it only under `if (live.isClient())`; that nested class, "
+						+ "its signatures, and lambdas there may use client types freely.", error);
+			}
 			throw new IllegalArgumentException("Generated behavior class is invalid: " + safeMessage(error), error);
 		}
 	}
+
+	/**
+	 * The binary name of a client-only class this game cannot load (a dedicated server has none), or null when
+	 * {@code error} is anything else. Every generated source compiled against the client classes too, so on a server
+	 * such a failure only means code that runs on clients.
+	 */
+	static String clientOnlyMissing(Throwable error) {
+		for (Throwable cause = error; cause != null; cause = cause.getCause() == cause ? null : cause.getCause()) {
+			if (!(cause instanceof NoClassDefFoundError) && !(cause instanceof ClassNotFoundException)) continue;
+			String message = cause.getMessage();
+			if (message == null) continue;
+			Matcher environment = KNOT_ENVIRONMENT.matcher(message);
+			String name = (environment.find() ? environment.group(1) : message.strip()).replace('/', '.');
+			if (name.startsWith("net.minecraft.client.") || name.startsWith("com.mojang.blaze3d.")
+					|| name.startsWith("com.yeyito.littlechemistry.client.")) {
+				return name;
+			}
+		}
+		return null;
+	}
+
+	private static final java.util.regex.Pattern KNOT_ENVIRONMENT =
+			java.util.regex.Pattern.compile("Cannot load class (\\S+) in environment type");
 
 	/**
 	 * A configured file manager reused across behavior compiles. A fresh one per compile reopened every class path
@@ -273,12 +303,13 @@ public final class DynamicBehaviorCompiler {
 	private static String compilationFailure(List<Diagnostic<? extends JavaFileObject>> diagnostics,
 			StringWriter compilerOutput) {
 		StringBuilder message = new StringBuilder("Java compilation failed");
-		diagnostics.stream()
-				// Errors first: a warning listed first sent models chasing unused-variable noise.
-				.sorted(Comparator.comparingInt((Diagnostic<?> diagnostic) ->
-								diagnostic.getKind() == Diagnostic.Kind.ERROR ? 0 : 1)
-						.thenComparingLong(Diagnostic::getLineNumber)
-						.thenComparingLong(Diagnostic::getColumnNumber))
+		// Only errors when there are any: warnings sent models chasing unused-variable noise and crowded out errors.
+		boolean errors = diagnostics.stream().anyMatch(diagnostic -> diagnostic.getKind() == Diagnostic.Kind.ERROR);
+		List<Diagnostic<? extends JavaFileObject>> shown = diagnostics.stream()
+				.filter(diagnostic -> !errors || diagnostic.getKind() == Diagnostic.Kind.ERROR)
+				.toList();
+		if (shown.size() > 20) message.append(" (first 20 of ").append(shown.size()).append(")");
+		shown.stream()
 				.limit(20)
 				.forEach(diagnostic -> {
 					message.append(System.lineSeparator());
@@ -313,7 +344,12 @@ public final class DynamicBehaviorCompiler {
 		}
 	}
 
-	private static void validateCapabilities(String source, Class<?> generated) {
+	private static void validateCapabilities(String source, Class<?> generated, byte[] classFile) {
+		// Read members from the class file, not reflection: reflecting resolves every signature type, and a lambda
+		// taking a client type (live.client().onTick(mc -> ...)) is legal behavior that a dedicated server cannot load.
+		java.lang.classfile.ClassModel model = java.lang.classfile.ClassFile.of().parse(classFile);
+		Set<String> methodNames = new java.util.HashSet<>();
+		model.methods().forEach(method -> methodNames.add(method.methodName().stringValue()));
 		Set<DynamicBehaviorCapability> declared = DynamicBehaviorSource.capabilities(source);
 		for (DynamicBehaviorCapability capability : DynamicBehaviorCapability.values()) {
 			if (declared.contains(capability) && !declared.containsAll(capability.requiredCapabilities())) {
@@ -327,15 +363,14 @@ public final class DynamicBehaviorCompiler {
 						+ capability.interfaceName() + " directly when implementing "
 						+ capability.callbackName());
 			}
-			boolean declaresCallback = Arrays.stream(generated.getDeclaredMethods())
-					.anyMatch(method -> method.getName().equals(capability.callbackName()));
+			boolean declaresCallback = methodNames.contains(capability.callbackName());
 			if (declaresCallback && !implemented) {
 				throw new IllegalArgumentException(GENERATED_CLASS_NAME + " declares "
 						+ capability.callbackName() + " but does not implement "
 						+ capability.interfaceName());
 			}
 		}
-		if (WorkstationBehavior.class.isAssignableFrom(generated) && hasMutableFields(generated)) {
+		if (WorkstationBehavior.class.isAssignableFrom(generated) && hasMutableFields(model)) {
 			throw new IllegalArgumentException(GENERATED_CLASS_NAME + " may only declare static final primitive or String "
 					+ "constants when implementing workstation capabilities: one instance serves every placed workstation, so "
 					+ "keep state in DynamicWorkstationContext");
@@ -346,8 +381,9 @@ public final class DynamicBehaviorCompiler {
 				|| EntityHurtBehavior.class.isAssignableFrom(generated)
 				|| EntityAttackBehavior.class.isAssignableFrom(generated)
 				|| EntityDeathBehavior.class.isAssignableFrom(generated)
+				|| EntityGoalsBehavior.class.isAssignableFrom(generated)
 				|| VehicleBehavior.class.isAssignableFrom(generated);
-		if (entityBehavior && hasMutableFields(generated)) {
+		if (entityBehavior && hasMutableFields(model)) {
 			throw new IllegalArgumentException(GENERATED_CLASS_NAME + " may only declare static final primitive or String "
 					+ "constants when implementing entity capabilities: one instance serves every entity, so keep state in "
 					+ "DynamicEntityState");
@@ -358,11 +394,15 @@ public final class DynamicBehaviorCompiler {
 	 * Primitive and String constants are shared safely; any other field (including a static final map) would be state
 	 * shared by every block or entity of this kind.
 	 */
-	private static boolean hasMutableFields(Class<?> generated) {
-		return Arrays.stream(generated.getDeclaredFields()).anyMatch(field -> !field.isSynthetic()
-				&& !(java.lang.reflect.Modifier.isStatic(field.getModifiers())
-						&& java.lang.reflect.Modifier.isFinal(field.getModifiers())
-						&& (field.getType().isPrimitive() || field.getType() == String.class)));
+	private static boolean hasMutableFields(java.lang.classfile.ClassModel generated) {
+		return generated.fields().stream().anyMatch(field -> {
+			java.lang.classfile.AccessFlags flags = field.flags();
+			if (flags.has(java.lang.reflect.AccessFlag.SYNTHETIC)) return false;
+			String descriptor = field.fieldType().stringValue();
+			boolean constantType = descriptor.length() == 1 || descriptor.equals("Ljava/lang/String;");
+			return !(flags.has(java.lang.reflect.AccessFlag.STATIC) && flags.has(java.lang.reflect.AccessFlag.FINAL)
+					&& constantType);
+		});
 	}
 
 	private static String normalize(String source) {
@@ -516,11 +556,22 @@ public final class DynamicBehaviorCompiler {
 				resolveClass(type);
 				generated.add(type);
 			}
-			// Reflection resolves every emitted member signature without running generated static initializers.
+			// Reflection links (verifies) each class and resolves its member signatures without running generated
+			// static initializers. A dedicated server has no client classes: a client-typed signature, or a nested
+			// class that only clients load, is legal there; only the behavior class's own verification must pass.
 			for (Class<?> type : generated) {
-				type.getDeclaredConstructors();
-				type.getDeclaredMethods();
-				type.getDeclaredFields();
+				try {
+					type.getDeclaredConstructors();
+				} catch (LinkageError error) {
+					if (type.getName().equals(GENERATED_CLASS_NAME) || clientOnlyMissing(error) == null) throw error;
+					continue;
+				}
+				try {
+					type.getDeclaredMethods();
+					type.getDeclaredFields();
+				} catch (LinkageError error) {
+					if (clientOnlyMissing(error) == null) throw error;
+				}
 				type.getDeclaredClasses();
 			}
 		}

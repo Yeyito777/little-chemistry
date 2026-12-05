@@ -3,6 +3,8 @@
   "package": "com.yeyito.littlechemistry.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "ExplosionDamageCalculatorMixin",
+    "LivingEntityClimbableBlockMixin",
     "AbstractContainerMenuMixin",
     "AbstractCraftingMenuAccessor",
     "AnvilMenuMixin",
@@ -24,6 +26,8 @@
     "FurnaceMenuMixin",
     "GrindstoneMenuMixin",
     "ItemCooldownsMixin",
+    "ItemStackTagsMixin",
+    "EnchantmentCarrierMixin",
     "LoomMenuMixin",
     "PistonStructureResolverMixin",
     "PlayerProjectileMixin",

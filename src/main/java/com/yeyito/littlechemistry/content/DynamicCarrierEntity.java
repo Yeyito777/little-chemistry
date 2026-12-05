@@ -3,10 +3,15 @@ package com.yeyito.littlechemistry.content;
 import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorRegistry;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorCapability;
-import com.yeyito.littlechemistry.behavior.DynamicBehaviorSource;
+import com.yeyito.littlechemistry.behavior.DynamicBehavior;
+import com.yeyito.littlechemistry.behavior.DynamicEntityGoals;
 import com.yeyito.littlechemistry.behavior.DynamicEntityState;
+import com.yeyito.littlechemistry.behavior.DynamicGeneratedEntityContext;
+import com.yeyito.littlechemistry.behavior.EntityGoalsBehavior;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -27,6 +32,8 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.GoalSelector;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
@@ -36,13 +43,19 @@ import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
+import java.util.EnumMap;
+import java.util.Map;
+
 /** Registered ground-mob carrier whose identity, mechanics, model, and behavior come from a runtime definition. */
 public class DynamicCarrierEntity extends PathfinderMob {
+	/** Item custom-data key for an entity carried as its item (named when only vehicles could be carried). */
+	public static final String STACK_DATA = "LittleChemistryVehicle";
 	private static final String SAVE_CONTENT = "LittleChemistryContent";
 	private static final String SAVE_STATE = "LittleChemistryState";
 	private static final String SAVE_INITIALIZED = "LittleChemistryInitialized";
@@ -58,6 +71,13 @@ public class DynamicCarrierEntity extends PathfinderMob {
 	private boolean deathCallbackFired;
 	private DynamicContentDefinition appliedDefinition;
 	private long definitionSeed;
+	/** Assigned by {@link #registerGoals()}, which runs inside the Mob constructor: no field initializer here. */
+	private EnumMap<DynamicEntityGoals.Default, Goal> defaultGoals;
+	/** The behavior whose {@link EntityGoalsBehavior} shaped the current goals, or null for the defaults. */
+	private @Nullable DynamicBehavior goalsOwner;
+	private boolean goalsShaped;
+	/** Last values written to {@link #RIG_STATES}; the string is rebuilt only when one changes. */
+	private float @Nullable [] syncedRigValues;
 
 	public DynamicCarrierEntity(EntityType<? extends DynamicCarrierEntity> type, Level level) {
 		super(type, level);
@@ -76,23 +96,54 @@ public class DynamicCarrierEntity extends PathfinderMob {
 
 	@Override
 	protected void registerGoals() {
-		goalSelector.addGoal(0, new FloatGoal(this));
-		goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.0, true) {
+		defaultGoals = new EnumMap<>(DynamicEntityGoals.Default.class);
+		addDefault(DynamicEntityGoals.Default.FLOAT, goalSelector, 0, new FloatGoal(this));
+		addDefault(DynamicEntityGoals.Default.MELEE, goalSelector, 2, new MeleeAttackGoal(this, 1.0, true) {
 			@Override public boolean canUse() { return canFight() && super.canUse(); }
 			@Override public boolean canContinueToUse() { return canFight() && super.canContinueToUse(); }
 		});
-		registerMovementGoal();
-		goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 8.0F));
-		goalSelector.addGoal(8, new RandomLookAroundGoal(this));
-		targetSelector.addGoal(1, new HurtByTargetGoal(this) {
+		addDefault(DynamicEntityGoals.Default.WANDER, goalSelector, 6, createWanderGoal());
+		addDefault(DynamicEntityGoals.Default.LOOK_AT_PLAYER, goalSelector, 7,
+				new LookAtPlayerGoal(this, Player.class, 8.0F));
+		addDefault(DynamicEntityGoals.Default.LOOK_AROUND, goalSelector, 8, new RandomLookAroundGoal(this));
+		addDefault(DynamicEntityGoals.Default.RETALIATE, targetSelector, 1, new HurtByTargetGoal(this) {
 			@Override public boolean canUse() { return canRetaliate() && super.canUse(); }
 		});
-		targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10,
-				true, false, (target, level) -> isHostile()));
+		addDefault(DynamicEntityGoals.Default.HUNT_PLAYERS, targetSelector, 2,
+				new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
+						(target, level) -> isHostile()));
 	}
 
-	protected void registerMovementGoal() {
-		goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 1.0));
+	private void addDefault(DynamicEntityGoals.Default key, GoalSelector selector, int priority, Goal goal) {
+		defaultGoals.put(key, goal);
+		selector.addGoal(priority, goal);
+	}
+
+	protected Goal createWanderGoal() {
+		return new WaterAvoidingRandomStrollGoal(this, 1.0);
+	}
+
+	/**
+	 * Lets an {@link EntityGoalsBehavior} shape this carrier's AI, starting from the defaults each time the loaded
+	 * behavior changes (spawn, load, repair, or a failure switching it off).
+	 */
+	private void shapeGoals(ServerLevel level, DynamicContentDefinition definition) {
+		DynamicBehavior loaded = DynamicBehaviorRegistry.behavior(definition.name());
+		DynamicBehavior owner = loaded instanceof EntityGoalsBehavior ? loaded : null;
+		if (goalsShaped && owner == goalsOwner) return;
+		boolean hadCustomGoals = goalsOwner != null;
+		goalsShaped = true;
+		goalsOwner = owner;
+		if (defaultGoals == null || (!hadCustomGoals && owner == null)) return;
+		goalSelector.removeAllGoals(goal -> true);
+		targetSelector.removeAllGoals(goal -> true);
+		registerGoals();
+		if (owner != null) {
+			Map<DynamicEntityGoals.Default, Goal> defaults = Map.copyOf(defaultGoals);
+			DynamicBehaviorRegistry.entityGoals(definition, new DynamicEntityGoals(
+					new DynamicGeneratedEntityContext(level, this, definition, dynamicState),
+					goalSelector, targetSelector, defaults, owner));
+		}
 	}
 
 	@Override
@@ -168,7 +219,8 @@ public class DynamicCarrierEntity extends PathfinderMob {
 			return;
 		}
 		if (!behaviorInitialized) initializeBehavior();
-		if (DynamicBehaviorSource.supports(definition.behaviorSource(), DynamicBehaviorCapability.ENTITY_TICK)) {
+		shapeGoals(serverLevel, definition);
+		if (DynamicBehaviorRegistry.supports(definition, DynamicBehaviorCapability.ENTITY_TICK)) {
 			DynamicBehaviorRegistry.entityTick(definition, serverLevel, this, dynamicState);
 		}
 		syncRigStates(definition);
@@ -181,10 +233,23 @@ public class DynamicCarrierEntity extends PathfinderMob {
 	protected void syncRigStates(DynamicContentDefinition definition) {
 		DynamicEntityModel model = definition.entityModel();
 		if (model == null || !model.usesRig() || model.rig().states().isEmpty()) return;
+		var names = model.rig().states();
+		if (syncedRigValues == null || syncedRigValues.length != names.size()) {
+			syncedRigValues = new float[names.size()];
+			java.util.Arrays.fill(syncedRigValues, Float.NaN);
+		}
+		boolean changed = false;
+		for (int index = 0; index < names.size(); index++) {
+			float value = (float) rigStateValue(names.get(index));
+			if (Float.compare(value, syncedRigValues[index]) != 0) {
+				syncedRigValues[index] = value;
+				changed = true;
+			}
+		}
+		if (!changed) return;
 		StringBuilder next = new StringBuilder();
-		for (String name : model.rig().states()) {
+		for (float value : syncedRigValues) {
 			if (!next.isEmpty()) next.append(',');
-			float value = (float) rigStateValue(name);
 			next.append(value == (int) value ? Integer.toString((int) value) : Float.toString(value));
 		}
 		String encoded = next.toString();
@@ -286,11 +351,15 @@ public class DynamicCarrierEntity extends PathfinderMob {
 		if (definition == null) return;
 		for (DynamicEntityDrop drop : definition.entity().drops()) {
 			if (random.nextDouble() > drop.chance()) continue;
-			var item = BuiltInRegistries.ITEM.getOptional(drop.item()).orElse(null);
-			if (item == null) continue;
+			ItemStack template = drop.createStack();
+			if (template.isEmpty()) continue;
 			int count = drop.minimum() + (drop.maximum() == drop.minimum()
 					? 0 : random.nextInt(drop.maximum() - drop.minimum() + 1));
-			if (count > 0) spawnAtLocation(level, new ItemStack(item, count));
+			while (count > 0) {
+				int size = Math.min(count, template.getMaxStackSize());
+				spawnAtLocation(level, template.copyWithCount(size));
+				count -= size;
+			}
 		}
 	}
 
@@ -350,6 +419,57 @@ public class DynamicCarrierEntity extends PathfinderMob {
 		DynamicContentDefinition definition = definition();
 		return definition == null ? Component.literal("Unresolved Little Chemistry Entity")
 				: Component.literal(definition.displayName()).withStyle(definition.rarityTier().color());
+	}
+
+	/**
+	 * This entity as its own item, carrying its {@link DynamicEntityState} (and a vehicle's fuel) so that placing the
+	 * item again restores it.
+	 */
+	public ItemStack toItem() {
+		DynamicContentDefinition definition = definition();
+		if (definition == null) return ItemStack.EMPTY;
+		ItemStack stack = DynamicContentObjects.createStack(definition);
+		CompoundTag saved = new CompoundTag();
+		writeItemData(saved);
+		if (!saved.isEmpty()) {
+			CompoundTag tag = new CompoundTag();
+			tag.put(STACK_DATA, saved);
+			stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+		}
+		return stack;
+	}
+
+	/**
+	 * Server: drops {@link #toItem()} where the entity stands and removes it without dying (no death callback, loot,
+	 * or experience). Use it for "pack up", "pick up", or "take down" interactions.
+	 */
+	public void packUp() {
+		if (isRemoved() || !(level() instanceof ServerLevel level)) return;
+		ItemStack stack = toItem();
+		if (!stack.isEmpty()) spawnAtLocation(level, stack);
+		ejectPassengers();
+		discard();
+	}
+
+	protected void writeItemData(CompoundTag saved) {
+		if (!dynamicState.snapshot().isEmpty()) saved.putString("state", dynamicState.encode());
+	}
+
+	/** Restores what {@link #toItem()} kept; called before the spawn callback when the item is placed. */
+	public void restoreFrom(ItemStack stack) {
+		CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+		CompoundTag saved = data == null ? new CompoundTag() : data.copyTag().getCompoundOrEmpty(STACK_DATA);
+		readItemData(saved);
+	}
+
+	protected void readItemData(CompoundTag saved) {
+		String state = saved.getStringOr("state", "");
+		if (state.isEmpty()) return;
+		try {
+			dynamicState.decode(state);
+		} catch (RuntimeException corrupt) {
+			LittleChemistry.LOGGER.warn("Ignored corrupt generated-entity state on an item", corrupt);
+		}
 	}
 
 	@Override
