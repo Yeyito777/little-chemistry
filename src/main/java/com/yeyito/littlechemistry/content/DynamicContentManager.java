@@ -416,6 +416,7 @@ public final class DynamicContentManager {
 					assignAlchemySlots(generated.alchemy()),
 					generated.sounds(),
 					generated.playerForm(),
+					generated.abilities(),
 					com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.assign(definitions,
 							dataFile.resolveSibling(com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.FILE),
 							generated.enchantment())

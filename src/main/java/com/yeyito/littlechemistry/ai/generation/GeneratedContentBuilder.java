@@ -42,6 +42,7 @@ public final class GeneratedContentBuilder {
 	private com.yeyito.littlechemistry.content.DynamicEnchantmentSpec enchantment;
 	private List<com.yeyito.littlechemistry.sound.DynamicSound> sounds = List.of();
 	private com.yeyito.littlechemistry.content.DynamicAlchemy alchemy = com.yeyito.littlechemistry.content.DynamicAlchemy.NONE;
+	private com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities;
 	private net.minecraft.core.component.DataComponentPatch.Builder components;
 	private com.yeyito.littlechemistry.content.DynamicPlayerForm playerForm;
 
@@ -94,6 +95,11 @@ public final class GeneratedContentBuilder {
 		alchemy = alchemy.withPotion(value);
 		return this;
 	}
+	/** Abilities on keys or use, per-player meters, and built-in HUD pieces (see the abilities contract). */
+	public GeneratedContentBuilder abilities(com.yeyito.littlechemistry.ability.DynamicAbilitySpec value) {
+		abilities = value;
+		return this;
+	}
 	/** Makes this item the tome of a real enchantment (see the enchantment contract). */
 	public GeneratedContentBuilder enchantment(com.yeyito.littlechemistry.content.DynamicEnchantmentSpec value) {
 		enchantment = value;
@@ -132,6 +138,7 @@ public final class GeneratedContentBuilder {
 				components == null ? com.yeyito.littlechemistry.content.DynamicItemComponents.NONE
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
 								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
-				alchemy, sounds, playerForm, enchantment);
+				alchemy, sounds, playerForm,
+				abilities, enchantment);
 	}
 }

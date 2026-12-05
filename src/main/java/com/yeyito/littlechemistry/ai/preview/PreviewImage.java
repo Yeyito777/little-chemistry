@@ -81,6 +81,11 @@ public final class PreviewImage {
 		drawText(text, x, y, 0xFFFFFFFF);
 	}
 
+	/** The built-in 3x5 glyph of a character as 15 '0'/'1' cells, row by row (unknown characters are blank). */
+	public static String glyph(char character) {
+		return Font.glyph(Character.toUpperCase(character));
+	}
+
 	/** Draws text in a colour with a dark shadow, in the same 3x5 font as labels. */
 	public void text(String text, int x, int y, int rgb) {
 		drawText(text, x + LABEL_SCALE, y + LABEL_SCALE, 0xFF202020);

@@ -85,6 +85,9 @@ public final class DynamicContentJson {
 			entry.add("storage", storage);
 		}
 		if (definition.fluid() != null) entry.add("fluid", encodeFluid(definition.fluid()));
+		if (definition.abilities() != null) {
+			entry.add("abilities", com.yeyito.littlechemistry.ability.AbilityJson.encode(definition.abilities()));
+		}
 		if (!definition.components().isEmpty()) entry.add("components", definition.components().json());
 		if (definition.alchemy() != null) entry.add("alchemy", DynamicAlchemyJson.encode(definition.alchemy()));
 		if (!definition.sounds().isEmpty()) {
@@ -237,6 +240,8 @@ public final class DynamicContentJson {
 		}
 		DynamicPlayerForm playerForm = format >= 30 && entry.has("playerForm")
 				? DynamicPlayerFormJson.decode(entry.getAsJsonObject("playerForm")) : null;
+		com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities = format >= 30 && entry.has("abilities")
+				? com.yeyito.littlechemistry.ability.AbilityJson.decode(entry.getAsJsonObject("abilities")) : null;
 		DynamicEnchantmentSpec enchantment = format >= 30 && entry.has("enchantment")
 				? DynamicEnchantmentJson.decode(entry.getAsJsonObject("enchantment")) : null;
 		String behaviorSource;
@@ -260,7 +265,7 @@ public final class DynamicContentJson {
 				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
-					components, alchemy, sounds, playerForm, enchantment
+					components, alchemy, sounds, playerForm, abilities, enchantment
 			);
 	}
 
