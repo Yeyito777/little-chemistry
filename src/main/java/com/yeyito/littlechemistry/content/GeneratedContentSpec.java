@@ -29,8 +29,26 @@ public record GeneratedContentSpec(
 		DynamicPlayerForm playerForm,
 		com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities,
 		DynamicEnchantmentSpec enchantment,
-		com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen
+		com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen,
+		DynamicRenderFx renderFx
 ) {
+	/** Compatibility constructor for generated source written before render effects. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid,
+			DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<com.yeyito.littlechemistry.sound.DynamicSound> sounds, DynamicPlayerForm playerForm,
+			com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities, DynamicEnchantmentSpec enchantment,
+			com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, playerForm, abilities, enchantment, worldgen, null);
+	}
+
 	/** Compatibility constructor for generated source written before natural world generation. */
 	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
 			DynamicItemProperties item, DynamicArmorProperties armor,
@@ -262,6 +280,7 @@ public record GeneratedContentSpec(
 		if (alchemy != null && alchemy.isEmpty()) alchemy = null;
 		itemVisuals = itemVisuals == null ? DynamicItemVisuals.NONE : itemVisuals;
 		components = components == null ? DynamicItemComponents.NONE : components;
+		renderFx = renderFx == null ? DynamicRenderFx.NONE : renderFx;
 		if (item == null) {
 			if (!itemVisuals.isEmpty()) throw new IllegalArgumentException("Only generated items may have item visual states");
 		} else {

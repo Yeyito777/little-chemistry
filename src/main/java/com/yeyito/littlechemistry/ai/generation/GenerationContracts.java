@@ -56,6 +56,7 @@ final class GenerationContracts {
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
 			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts; so are `sounds.md`,
 			`players.md` (player bodies), and `abilities.md`.
+			`renderfx.md` (glow layers, animated textures, beams, arcs, ropes, trails) is another.
 			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning.
 			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
 			`live.md` is the contract for changing the game itself: any result's behavior may also implement
@@ -928,6 +929,8 @@ final class GenerationContracts {
 			`verify` checks parts, sources, anchors, limits, entity ids and attribute ids. Exact signatures end this file.
 			""");
 
+	private static final Contract RENDER_FX = new Contract(RenderFxContract.PATH, RenderFxContract.CONTENT);
+
 	private static final Contract REJECTION = new Contract("reference/contracts/rejection.md", """
 			# Workstation recipe rejection
 
@@ -961,6 +964,7 @@ final class GenerationContracts {
 				PLAYERS,
 				ABILITIES,
 				WorldgenContract.document(),
+				RENDER_FX,
 				LIVE,
 				REJECTION);
 	}

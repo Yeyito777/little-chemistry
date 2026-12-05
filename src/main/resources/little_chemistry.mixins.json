@@ -100,7 +100,8 @@
     "DynamicSoundManagerMixin",
     "DynamicSoundBufferMixin",
     "DynamicBlockBreakSoundMixin",
-    "DynamicBlockHitSoundMixin"
+    "DynamicBlockHitSoundMixin",
+    "RenderFxAnimatedIconMixin"
   ],
   "injectors": {
     "defaultRequire": 1

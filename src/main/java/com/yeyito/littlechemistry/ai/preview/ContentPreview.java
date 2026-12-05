@@ -170,6 +170,7 @@ public final class ContentPreview {
 				sheets.add(new Sheet(file, "sound \"" + sound.id() + "\" could not be rendered: " + invalid.getMessage()));
 			}
 		}
+		sheets.addAll(RenderFxPreview.write(content, directory));
 		return sheets;
 	}
 
