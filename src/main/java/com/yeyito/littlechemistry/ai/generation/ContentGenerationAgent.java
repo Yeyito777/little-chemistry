@@ -76,8 +76,10 @@ public final class ContentGenerationAgent {
 			throws IOException, InterruptedException {
 		DynamicContentManager manager = DynamicContentManager.active();
 		if (manager == null) throw new IOException("Dynamic content is not available yet");
+		long opening = System.nanoTime();
 		try (GenerationWorkspace workspace = GenerationWorkspace.open(
 				manager.generationWorkspaceRoot(), request)) {
+			LOGGER.info("Generation workspace {} ready in {} ms", workspace.jobId(), (System.nanoTime() - opening) / 1_000_000);
 			RecipeVisualReferences.Bundle visualReferences = RecipeVisualReferences.forRequest(request.recipeContext());
 			String entityReferences = visualReferences.entityReferenceSection(workspace.root());
 			GeneralistGenerationTools toolset = new GeneralistGenerationTools(workspace, request, entityReferences);
@@ -85,12 +87,19 @@ public final class ContentGenerationAgent {
 			if (request.fixedType() == DynamicContentType.ENTITY) initialReferences += entityReferences;
 			AtomicReference<WorkspaceGenerationVerifier.VerifiedGeneration> staged = new AtomicReference<>();
 			AtomicReference<WorkstationRecipeRejection> rejected = new AtomicReference<>();
+			// Set once the job has failed (time limit, abort): a verify still running then must not stage a result.
+			java.util.concurrent.atomic.AtomicBoolean abandoned = new java.util.concurrent.atomic.AtomicBoolean();
 			ExocortexAgent agent = new ExocortexAgent(new ExocortexAgent.Options(
 					title(request), SYSTEM_PROMPT, workspace.root(), BUILTIN_TOOLS,
 					GeneralistGenerationTools.appToolDefinitions(), ExocortexAgent.MODEL, ExocortexAgent.EFFORT, "saved"),
 					(name, input) -> {
 						GeneralistGenerationTools.ToolResult result = toolset.executeApp(name, input);
 						synchronized (staged) {
+							if (abandoned.get() && result.verified() != null) {
+								GenerationWorkspace.discardPending(result.verified().content());
+								return new ExocortexAgent.ToolOutput("{\"ok\":false,\"message\":\"This job was stopped.\"}",
+										true);
+							}
 							if (result.verified() != null) {
 								WorkspaceGenerationVerifier.VerifiedGeneration previous = staged.getAndSet(result.verified());
 								if (previous != null && previous != result.verified()) {
@@ -103,7 +112,7 @@ public final class ContentGenerationAgent {
 						}
 						boolean ok = result.output().has("ok") && result.output().get("ok").getAsBoolean();
 						return new ExocortexAgent.ToolOutput(PRETTY.toJson(result.output()), !ok);
-					});
+					}).timeLimit(ExocortexAgent.jobTimeLimit());
 			try {
 				ExocortexAgent.Result result = agent.run(request.userPrompt(initialReferences),
 						() -> staged.get() != null || rejected.get() != null, FOLLOW_UP, MAX_FOLLOW_UPS);
@@ -114,8 +123,11 @@ public final class ContentGenerationAgent {
 							verified.displayName()), result.conversationId(), workspace.root());
 				}
 			} catch (IOException | InterruptedException | RuntimeException failure) {
-				WorkspaceGenerationVerifier.VerifiedGeneration pending = staged.get();
-				if (pending != null) GenerationWorkspace.discardPending(pending.content());
+				synchronized (staged) {
+					abandoned.set(true);
+					WorkspaceGenerationVerifier.VerifiedGeneration pending = staged.get();
+					if (pending != null) GenerationWorkspace.discardPending(pending.content());
+				}
 				throw failure;
 			}
 			if (rejected.get() != null) throw new RecipeRejectedException(rejected.get());

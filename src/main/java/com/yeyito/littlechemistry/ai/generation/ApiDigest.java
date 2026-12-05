@@ -39,7 +39,7 @@ final class ApiDigest {
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
 			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe", "DynamicPlayerForm",
 			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec",
-			"DynamicProgressionSpec");
+			"DynamicRenderFx", "DynamicProgressionSpec");
 
 	private ApiDigest() {
 	}
@@ -119,7 +119,8 @@ final class ApiDigest {
 	static String live() {
 		return CACHE.computeIfAbsent("live", ignored -> digest("Live API signatures", List.of(
 				"com.yeyito.littlechemistry.live.Live", "com.yeyito.littlechemistry.live.Hook",
-				"com.yeyito.littlechemistry.live.HookCall", "com.yeyito.littlechemistry.live.client.ClientLive")));
+				"com.yeyito.littlechemistry.live.HookCall", "com.yeyito.littlechemistry.live.TimeField",
+				"com.yeyito.littlechemistry.live.client.ClientLive")));
 	}
 
 	/** The natural-occurrence API, appended to worldgen.md. */
@@ -161,6 +162,15 @@ final class ApiDigest {
 				"com.yeyito.littlechemistry.content.DynamicPlayerShape",
 				"com.yeyito.littlechemistry.content.DynamicPlayerTrigger",
 				"com.yeyito.littlechemistry.content.DynamicPlayerForms")));
+	}
+
+	/** Render-effect records and the beam API, appended to renderfx.md. */
+	static String renderFx() {
+		return CACHE.computeIfAbsent("renderfx", ignored -> digest("Render effects signatures", List.of(
+				"com.yeyito.littlechemistry.content.DynamicRenderFx", "com.yeyito.littlechemistry.content.DynamicGlowLayer",
+				"com.yeyito.littlechemistry.content.DynamicTextureAnimation",
+				"com.yeyito.littlechemistry.content.DynamicBeamStyle", "com.yeyito.littlechemistry.renderfx.DynamicBeams",
+				"com.yeyito.littlechemistry.renderfx.BeamEndpoint")));
 	}
 
 	private static String digest(String title, List<String> roots) {

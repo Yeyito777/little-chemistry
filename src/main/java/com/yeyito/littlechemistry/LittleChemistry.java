@@ -98,8 +98,10 @@ public final class LittleChemistry implements ModInitializer {
 		com.yeyito.littlechemistry.progression.ProgressionServer.register();
 		DynamicEntityObjects.register();
 		com.yeyito.littlechemistry.vehicle.VehicleNetworking.register();
+		com.yeyito.littlechemistry.live.LocalTime.register();
 		com.yeyito.littlechemistry.sound.DynamicSoundNetworking.register();
 		com.yeyito.littlechemistry.ability.AbilityServer.register();
+		com.yeyito.littlechemistry.renderfx.DynamicBeams.register();
 		DynamicParticleRegistry.register();
 		LittleChemistryCommands.register();
 		com.yeyito.littlechemistry.live.LiveRuntime.initialize();

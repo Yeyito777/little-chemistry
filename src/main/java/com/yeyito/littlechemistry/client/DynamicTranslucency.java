@@ -54,6 +54,11 @@ public final class DynamicTranslucency {
 		TRANSLUCENT.put(hash, translucent);
 	}
 
+	/** An animation frame of this texture has semi-transparent pixels, so it needs the translucent pipelines too. */
+	static void markTranslucent(String hash) {
+		TRANSLUCENT.put(hash, true);
+	}
+
 	public static boolean isTranslucent(String hash) {
 		return hash != null && TRANSLUCENT.getOrDefault(hash, false);
 	}
