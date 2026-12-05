@@ -43,7 +43,8 @@ class ArtCatalogTest {
 				base.armorDisplayTexture(), base.block(), base.item(), base.armor(), base.behaviorSource(),
 				base.blockModel(), base.customParticles(), base.workstation(), base.entity(), base.entityModel(),
 				base.itemVisuals(), base.storage(), base.armorGeometry(), base.fluid(), base.components(), base.alchemy(),
-				base.sounds(), base.playerForm(), base.abilities(), base.enchantment(), base.worldgen(), art);
+				base.sounds(), base.playerForm(), base.abilities(), base.enchantment(), base.worldgen(),
+				base.renderFx(), base.connections(), base.transport(), base.fx(), art);
 	}
 
 	static DynamicArtSpec art(int paintingSlot, int patternSlot) {

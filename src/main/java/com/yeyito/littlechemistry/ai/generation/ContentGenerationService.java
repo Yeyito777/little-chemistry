@@ -74,7 +74,13 @@ public final class ContentGenerationService {
 			job.task = GENERATION_EXECUTOR.submit(() -> {
 				try {
 					if (!job.promise.isDone()) {
-						ContentGenerationAgent agent = new ContentGenerationAgent();
+						ContentGenerationAgent agent = new ContentGenerationAgent(notice -> server.execute(() -> {
+							ServerPlayer recipient = server.getPlayerList().getPlayer(playerId);
+							if (recipient != null) {
+								recipient.sendSystemMessage(Component.literal("[Little Chemistry] " + notice)
+										.withStyle(ChatFormatting.GRAY));
+							}
+						}));
 						job.promise.complete(agent.generate(type, requestedArmorSlot, displayName));
 					}
 				} catch (InterruptedException interrupted) {

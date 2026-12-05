@@ -471,7 +471,7 @@ public final class AiCraftingManager {
 		jobs.put(signature, job);
 		JsonObject context = signature.toAiContext();
 		try {
-			job.task = submitGeneration(job.promise, context);
+			job.task = submitGeneration(job.promise, context, job.requesters);
 		} catch (Throwable submissionFailure) {
 			jobs.remove(signature);
 			table.unlock(signature);
@@ -533,7 +533,7 @@ public final class AiCraftingManager {
 		job.requesters.add(player.getUUID());
 		smeltingJobs.put(signature, job);
 		try {
-			job.task = submitGeneration(job.promise, signature.toAiContext());
+			job.task = submitGeneration(job.promise, signature.toAiContext(), job.requesters);
 		} catch (Throwable submissionFailure) {
 			smeltingJobs.remove(signature);
 			unlockFurnace(furnace, signature);
@@ -610,7 +610,7 @@ public final class AiCraftingManager {
 		try {
 			JsonObject context = signature.toAiContext(definition, request.aiContext());
 			job.task = submitGeneration(job.promise, context, definition.workstation().recipePolicy(),
-					definition.workstation().recipeDataSchema().schema());
+					definition.workstation().recipeDataSchema().schema(), job.requesters);
 		} catch (Throwable submissionFailure) {
 			removeWorkstationJob(job);
 			finishLoadedWorkstation(workstationKey, signature, false);
@@ -1141,15 +1141,24 @@ public final class AiCraftingManager {
 
 	Future<?> submitGeneration(CompletableFuture<RecipeGenerationAgent.GeneratedRecipe> promise,
 			JsonObject context) {
-		return submitGeneration(promise, context, null, null);
+		return submitGeneration(promise, context, null, null, null);
+	}
+
+	/** As above; {@code requesters} (read on the server thread) hear the job's progress notices. */
+	Future<?> submitGeneration(CompletableFuture<RecipeGenerationAgent.GeneratedRecipe> promise,
+			JsonObject context, Set<UUID> requesters) {
+		return submitGeneration(promise, context, null, null, requesters);
 	}
 
 	private Future<?> submitGeneration(CompletableFuture<RecipeGenerationAgent.GeneratedRecipe> promise,
-			JsonObject context, String workstationPolicy, JsonObject recipeDataSchema) {
+			JsonObject context, String workstationPolicy, JsonObject recipeDataSchema, Set<UUID> requesters) {
+		java.util.function.Consumer<String> notice = requesters == null ? null : message -> server.execute(() ->
+				notifyRequesters(requesters, Component.literal("[Little Chemistry] " + message)
+						.withStyle(ChatFormatting.GRAY)));
 		return GENERATION_EXECUTOR.submit(() -> {
 			try {
 				promise.complete(new RecipeGenerationAgent().generate(
-						context, workstationPolicy, recipeDataSchema, null));
+						context, workstationPolicy, recipeDataSchema, notice));
 			} catch (InterruptedException interrupted) {
 				Thread.currentThread().interrupt();
 				promise.completeExceptionally(interrupted);

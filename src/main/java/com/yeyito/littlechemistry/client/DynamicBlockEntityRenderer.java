@@ -39,7 +39,7 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 	 */
 	@Override
 	public boolean shouldRender(DynamicBlockEntity blockEntity, Vec3 cameraPosition) {
-		return true;
+		return DynamicBlockOverhang.visible(blockEntity, cameraPosition, getViewDistance());
 	}
 
 	@Override
@@ -59,12 +59,18 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 		state.assemblyElements = assembled
 				? DynamicBlockAssemblyRuntime.selectedElements(definition, blockEntity.assemblyOffset(), blockEntity.getBlockState())
 				: null;
+		if (definition != null && definition.connections() != null && definition.blockModel() != null && !assembled) {
+			state.assemblyElements = com.yeyito.littlechemistry.transport.ConnectionGeometry.elements(
+					definition.blockModel().elements(), definition.connections(),
+					com.yeyito.littlechemistry.transport.TransportRuntime.localLinks(blockEntity, definition));
+		}
+		state.tank = TransportTankRenderer.extract(blockEntity, definition);
 		state.visualState = blockEntity.visualState();
+		state.definition = definition;
+		state.glows = RenderFxDraw.intensities(definition, RenderFxDraw.seed(blockEntity.getBlockPos().asLong()),
+				name -> blockStateValue(blockEntity, name));
 		if (state.visualState == null && assembled) {
 			state.visualState = DynamicBlockAssemblyRuntime.selectedVariantId(definition, blockEntity.getBlockState());
-		}
-		if (state.textureHash != null && blockEntity.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel clientLevel) {
-			DynamicParticleTextures.remember(clientLevel, blockEntity.getBlockPos(), state.textureHash);
 		}
 		var placement = definition == null || definition.item() == null ? null : definition.item().placement();
 		state.placedShape = placement == null ? null : placement.shape();
@@ -72,9 +78,11 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 				|| placement != null && placement.visuallyEmissive();
 		state.shape = definition == null || definition.block() == null
 				? DynamicBlockShape.FULL_CUBE : definition.block().shape();
-		state.facing = definition != null && definition.block() != null && definition.block().directional()
-				? blockEntity.getBlockState().getValue(DynamicCarrierBlock.FACING)
-				: Direction.NORTH;
+		boolean block = definition != null && definition.block() != null;
+		state.facing = block ? DynamicCarrierBlock.modelFacing(definition, blockEntity.getBlockState()) : Direction.NORTH;
+		state.orientation = block ? DynamicCarrierBlock.modelOrientation(definition, blockEntity.getBlockState())
+				: com.mojang.math.OctahedralGroup.IDENTITY;
+		DynamicBlockOverhang.extract(blockEntity, definition, state, breakProgress);
 		state.fenceNorth = state.shape == DynamicBlockShape.FENCE
 				&& blockEntity.getLevel() != null
 				&& DynamicCarrierBlock.connectsFence(blockEntity.getLevel(), blockEntity.getBlockPos(),
@@ -92,7 +100,7 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 				&& DynamicCarrierBlock.connectsFence(blockEntity.getLevel(), blockEntity.getBlockPos(),
 						DynamicCarrierBlock.orientFromNorth(Direction.WEST, state.facing));
 		state.hiddenSides = state.model == null || blockEntity.getLevel() == null ? 0
-				: hiddenSides(blockEntity.getLevel(), blockEntity.getBlockPos(), state.facing);
+				: hiddenSides(blockEntity.getLevel(), blockEntity.getBlockPos(), state.orientation);
 		state.mesh = state.model == null ? null : DynamicBlockMeshes.mesh(state.shape, state.model,
 				state.assemblyElements, state.fenceNorth, state.fenceEast, state.fenceSouth, state.fenceWest);
 		DynamicBlockRig rig = state.model == null ? null : state.model.rig();
@@ -107,7 +115,7 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 		}
 
 		for (Direction direction : Direction.values()) {
-			Direction worldDirection = DynamicCarrierBlock.orientFromNorth(direction, state.facing);
+			Direction worldDirection = state.orientation.rotate(direction);
 			int neighborLight = LightCoordsUtil.getLightCoords(
 					blockEntity.getLevel(),
 					blockEntity.getBlockPos().relative(worldDirection)
@@ -122,22 +130,27 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 		if (state.textureHash == null) {
 			return;
 		}
-		boolean rotated = state.facing != Direction.NORTH;
+		boolean rotated = state.orientation != com.mojang.math.OctahedralGroup.IDENTITY;
 		if (rotated) poseStack.pushPose();
 		try {
-			if (rotated) {
-				poseStack.rotateAround(
-						Axis.YP.rotationDegrees(180.0F - state.facing.toYRot()), 0.5F, 0.5F, 0.5F);
+			if (rotated) poseStack.rotateAround(DynamicBlockOverhang.rotation(state.orientation), 0.5F, 0.5F, 0.5F);
+			// Contents first: a translucent glass model drawn before them would hide them behind its depth.
+			int base = 0;
+			if (state.tank != null) {
+				TransportTankRenderer.submit(state.tank, poseStack, nodes, base++, state.faceLightCoords[Direction.UP.ordinal()]);
 			}
 			if (state.model == null) {
 				Identifier texture = RuntimeTextureStore.texture(state.textureHash);
-				nodes.order(0).submitCustomGeometry(
+				nodes.order(base).submitCustomGeometry(
 						poseStack,
 						DynamicTranslucency.entity(state.textureHash, texture),
 						(pose, vertices) -> renderLegacyGeometry(state, pose, vertices)
 				);
+				RenderFxClient.Glow glow = state.glows == null ? null : RenderFxClient.glow(state.definition, state.textureHash);
+				if (glow != null) RenderFxDraw.submit(nodes, base + 1, poseStack, glow, state.glows.get(state.textureHash),
+						(pose, vertices) -> renderLegacyGeometry(state, pose, vertices));
 				} else {
-						int order = 0;
+						int order = base;
 						for (String textureId : renderedTextureIds(state)) {
 						var texture = textureForState(state.model, textureId, state.visualState);
 						nodes.order(order++).submitCustomGeometry(
@@ -145,9 +158,16 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 							DynamicTranslucency.entity(texture.hash(), RuntimeTextureStore.texture(texture.hash())),
 							(pose, vertices) -> renderModelGeometry(state, textureId, pose, vertices)
 					);
+					Float intensity = state.glows == null ? null : state.glows.get(texture.hash());
+					if (intensity != null) {
+						RenderFxClient.Glow glow = RenderFxClient.glow(state.definition, texture.hash());
+						if (glow != null) RenderFxDraw.submit(nodes, order++, poseStack, glow, intensity,
+								(pose, vertices) -> renderModelGeometry(state, textureId, pose, vertices));
+					}
 				}
 			}
-			int breakOrder = state.model == null ? 1 : renderedTextureIds(state).size();
+			int breakOrder = base + (state.model == null ? 1 : renderedTextureIds(state).size())
+					+ (state.glows == null ? 0 : state.glows.size());
 			if (state.rig != null) breakOrder = submitRig(state, poseStack, nodes, breakOrder);
 			if (state.breakProgress != null) {
 				int progress = Math.clamp(state.breakProgress.progress(), 0, ModelBakery.DESTROY_TYPES.size() - 1);
@@ -176,6 +196,24 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 		}
 	}
 
+	/** {@code state.<name>} of a placed block for glow layers: numbers, or true/false. */
+	private static double blockStateValue(DynamicBlockEntity blockEntity, String name) {
+		String value;
+		try {
+			value = blockEntity.generatedState(name);
+		} catch (IllegalArgumentException invalid) {
+			return 0;
+		}
+		if (value == null) return 0;
+		if (value.equalsIgnoreCase("true")) return 1;
+		try {
+			double parsed = Double.parseDouble(value);
+			return Double.isFinite(parsed) ? parsed : 0;
+		} catch (NumberFormatException notNumber) {
+			return 0;
+		}
+	}
+
 	/** Moving parts in their rig space, skin swapped by the visual state like any model texture; returns the next order. */
 	private static int submitRig(DynamicBlockRenderState state, PoseStack poseStack, SubmitNodeCollector nodes, int order) {
 		DynamicBlockRigs.Model rig = state.rig;
@@ -193,6 +231,10 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 			nodes.order(order++).submitCustomGeometry(poseStack, type,
 					(pose, vertices) -> rig.draw(pose, vertices, posed, drawLight, OverlayTexture.NO_OVERLAY, true));
 		}
+		Float intensity = state.glows == null ? null : state.glows.get(skin.hash());
+		RenderFxClient.Glow glow = intensity == null ? null : RenderFxClient.glow(state.definition, skin.hash());
+		if (glow != null) RenderFxDraw.submit(nodes, order++, poseStack, glow, intensity,
+				(pose, vertices) -> rig.draw(pose, vertices, posed, drawLight, OverlayTexture.NO_OVERLAY, false));
 		poseStack.popPose();
 		return order;
 	}
@@ -208,10 +250,10 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 	 * blocks then draws its outer skin instead of every face of every block.
 	 */
 	static int hiddenSides(net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos position,
-			Direction facing) {
+			com.mojang.math.OctahedralGroup orientation) {
 		int hidden = 0;
 		for (Direction direction : Direction.values()) {
-			net.minecraft.core.BlockPos neighbor = position.relative(DynamicCarrierBlock.orientFromNorth(direction, facing));
+			net.minecraft.core.BlockPos neighbor = position.relative(orientation.rotate(direction));
 			net.minecraft.world.level.block.state.BlockState state = level.getBlockState(neighbor);
 			if (state.isSolidRender() || state.getBlock() instanceof DynamicCarrierBlock
 					&& state.getValue(DynamicCarrierBlock.OPAQUE)) {

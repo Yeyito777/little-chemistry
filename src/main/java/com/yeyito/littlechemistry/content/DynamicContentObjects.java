@@ -172,9 +172,9 @@ public final class DynamicContentObjects {
 		);
 			DynamicWorkstationMenu.register();
 			ItemStorage.SIDED.registerForBlockEntity((blockEntity, side) -> {
-				if (blockEntity.isWorkstation()) return new DynamicWorkstationItemStorage(blockEntity, side);
-				if (blockEntity.isStorage()) return ContainerStorage.of(blockEntity, side);
-				return null;
+				return com.yeyito.littlechemistry.transport.TransportStorages.items(blockEntity, side,
+						blockEntity.isWorkstation() ? new DynamicWorkstationItemStorage(blockEntity, side)
+						: blockEntity.isStorage() ? ContainerStorage.of(blockEntity, side) : null);
 			},
 					BLOCK_ENTITY_TYPE);
 	}

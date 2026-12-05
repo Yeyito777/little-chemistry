@@ -91,17 +91,32 @@ public final class DynamicArtSlots {
 		return art.withSlots(paintings, patterns);
 	}
 
+	/** The carriers {@link #assign} would choose when no released list reorders them; nothing is written. */
+	public static DynamicArtSpec assignDryRun(Collection<DynamicContentDefinition> definitions, DynamicArtSpec art) {
+		if (art == null || art.isEmpty()) return null;
+		return art.withSlots(dryRun(definitions, Pool.PAINTING, art.paintings().size()),
+				dryRun(definitions, Pool.PATTERN, art.patterns().size()));
+	}
+
+	private static List<Integer> dryRun(Collection<DynamicContentDefinition> definitions, Pool pool, int count) {
+		if (count == 0) return List.of();
+		List<Integer> slots = choose(used(definitions, pool), pool, List.of(), count);
+		if (slots == null) throw new IllegalArgumentException(full(pool, count));
+		return slots;
+	}
+
+	private static String full(Pool pool, int count) {
+		return "This world has no " + count + " free generated " + (pool == Pool.PAINTING ? "painting" : "banner pattern")
+				+ " carriers (of " + pool.size() + "); delete some before inventing more";
+	}
+
 	private static List<Integer> take(Collection<DynamicContentDefinition> definitions, Path dataDirectory, Pool pool,
 			int count) throws IOException {
 		if (count == 0) return List.of();
 		Path file = dataDirectory.resolve(pool.file());
 		List<Integer> released = readReleased(file, pool);
 		List<Integer> slots = choose(used(definitions, pool), pool, released, count);
-		if (slots == null) {
-			throw new IllegalArgumentException("This world has no " + count + " free generated "
-					+ (pool == Pool.PAINTING ? "painting" : "banner pattern") + " carriers (of " + pool.size()
-					+ "); delete some before inventing more");
-		}
+		if (slots == null) throw new IllegalArgumentException(full(pool, count));
 		if (released.removeAll(slots)) writeReleased(file, released);
 		return slots;
 	}
