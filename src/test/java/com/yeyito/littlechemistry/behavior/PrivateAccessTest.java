@@ -73,4 +73,26 @@ final class PrivateAccessTest {
 				"""));
 		assertTrue(failure.getMessage().contains("not visible"), failure.getMessage());
 	}
+
+	@Test
+	void minecraftPrivateMembersCompileToBoundAccesses() {
+		DynamicBehaviorCompiler.Compiled compiled = DynamicBehaviorCompiler.compile("""
+				import net.minecraft.world.entity.Display;
+				import net.minecraft.world.entity.Entity;
+				import net.minecraft.world.entity.item.ItemEntity;
+				public final class GeneratedBehaviorImpl implements com.yeyito.littlechemistry.behavior.DynamicBehavior {
+				    public GeneratedBehaviorImpl() {}
+				    static void glow(Display.BlockDisplay display, ItemEntity item, Entity entity) {
+				        display.setViewRange(4F);
+				        display.setGlowColorOverride(0xFF00FF);
+				        display.setBlockState(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+				        item.target = null;
+				        entity.setSharedFlag(6, true);
+				    }
+				}
+				""");
+		String bytes = new String(compiled.classFiles().get(DynamicBehaviorCompiler.GENERATED_CLASS_NAME),
+				java.nio.charset.StandardCharsets.ISO_8859_1);
+		assertTrue(bytes.contains("com/yeyito/littlechemistry/behavior/PrivateAccess"), "accesses were not rewritten");
+	}
 }
