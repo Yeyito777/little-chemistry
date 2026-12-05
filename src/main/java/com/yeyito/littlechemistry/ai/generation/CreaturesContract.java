@@ -52,8 +52,9 @@ final class CreaturesContract {
 			Default goals these add are `DynamicEntityGoals.Default` entries (PANIC, SIT, FOLLOW_OWNER, DEFEND_OWNER,
 			ASSIST_OWNER, GUARD, TEMPT, BREED, FOLLOW_PARENT, RETURN_TO_ARENA) you may remove. Rig sources: `swimming`,
 			`flying`, `sitting`, `baby`, `saddled`, `boss_phase`. `CreatureEventBehavior.creatureEvent(entity, event)` fires
-			on TAMED, TAME_FAILED, COMMAND, BRED (on each baby), GREW_UP, BOSS_PHASE, MINION_SUMMONED, MOUNTED, SADDLED. The
-			carrier is a `TamableAnimal`: `isTame()`, `getOwner()`, `isBaby()`, `isSaddled()`, `getControllingPassenger()`.
+			on TAMED, TAME_FAILED, COMMAND, BRED (on each baby), GREW_UP, BOSS_PHASE (also phase 0 when a fight starts),
+			MINION_SUMMONED, MOUNTED, SADDLED. The carrier is a `TamableAnimal`: `isTame()`, `getOwner()`, `isBaby()`,
+			`isSaddled()`, `getControllingPassenger()`.
 			`preview` draws creature.png (bar, phases, baby, pose, seats); `verify` checks items, minions, music, damage
 			types.
 			""";

@@ -83,7 +83,9 @@ public final class CreatureRuntime {
 
 	public void serverTick(ServerLevel level, DynamicContentDefinition definition) {
 		DynamicCreatureSpec spec = definition.entity().creature();
-		if (spec == null || spec.boss() == null) removeBar();
+		// A boss removed earlier this tick (death animation over, /kill) must not raise its bar again.
+		if (spec == null || spec.boss() == null || entity.isRemoved()) removeBar();
+		if (entity.isRemoved()) return;
 		if (spec == null) return;
 		if (spec.boss() != null) bossTick(level, definition, spec.boss());
 		if (spec.mount() != null) mountTick(spec.mount());
