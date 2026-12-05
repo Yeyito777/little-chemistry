@@ -312,100 +312,14 @@ public final class DynamicContentManager {
 
 	private DynamicContentDefinition createGeneratedChecked(DynamicContentType type, DynamicArmorSlot requestedArmorSlot,
 			String requestedName, GeneratedContentSpec generated) throws IOException {
-		validateArmorSlot(type, requestedArmorSlot);
 		String displayName = normalizeDisplayName(requestedName);
 		String name = normalizeIdentifier(displayName);
 		if (definitions.stream().anyMatch(definition -> definition.name().equals(name))) {
 			throw new IllegalArgumentException("Dynamic content named '" + name + "' already exists.");
 		}
-		if ((type == DynamicContentType.BLOCK && generated.block() == null)
-				|| (type == DynamicContentType.ITEM && generated.item() == null)
-				|| (type == DynamicContentType.ARMOR && (generated.armor() == null
-						|| generated.armor().slot() != requireArmorSlot(requestedArmorSlot)))
-				|| (type == DynamicContentType.ENTITY && generated.entity() == null)) {
-			throw new IllegalArgumentException("Generated properties do not match the requested content type");
-		}
-		if (generated.item() != null && generated.item().heldType().isNativeProjectileWeapon()) {
-			generated.itemVisuals().requireCompleteFor(generated.item().heldType());
-		}
-		if (generated.block() != null) {
-			Map<String, DynamicContentDefinition> definitionsByName = definitions.stream().collect(
-					java.util.stream.Collectors.toUnmodifiableMap(DynamicContentDefinition::name, definition -> definition));
-			generated.block().drops().validateNewTargets(name, definitionsByName::get);
-		}
-		Map<String, byte[]> textureAssets = new HashMap<>();
-		byte[] textureBytes = generated.texture().renderPng();
-		String textureHash = DynamicTextureAsset.sha256(textureBytes);
-		textureAssets.put(textureHash, textureBytes);
-		if (generated.blockModel() != null) {
-			for (DynamicBlockTexture modelTexture : generated.blockModel().textures()) {
-				byte[] bytes = modelTexture.texture().renderPng();
-				String actualHash = DynamicTextureAsset.sha256(bytes);
-				if (!actualHash.equals(modelTexture.hash())) {
-					throw new IOException("Generated block model texture hash mismatch for " + modelTexture.id());
-				}
-				textureAssets.put(actualHash, bytes);
-			}
-			DynamicBlockTexture primary = generated.blockModel().particleTextureAsset();
-			textureHash = primary.hash();
-		}
-		if (generated.entityModel() != null) {
-			for (DynamicBlockTexture modelTexture : generated.entityModel().textures()) {
-				byte[] bytes = modelTexture.texture().renderPng();
-				String actualHash = DynamicTextureAsset.sha256(bytes);
-				if (!actualHash.equals(modelTexture.hash())) {
-					throw new IOException("Generated entity model texture hash mismatch for " + modelTexture.id());
-				}
-				textureAssets.put(actualHash, bytes);
-			}
-		}
-		if (generated.armorGeometry() != null && generated.armorGeometry().skin() != null) {
-			DynamicBlockTexture skin = generated.armorGeometry().skin();
-			byte[] bytes = skin.texture().renderPng();
-			String actualHash = DynamicTextureAsset.sha256(bytes);
-			if (!actualHash.equals(skin.hash())) throw new IOException("Generated armor rig skin hash mismatch");
-			textureAssets.put(actualHash, bytes);
-		}
-		for (DynamicParticleDefinition particle : generated.customParticles()) {
-			for (DynamicParticleFrame frame : particle.frames()) {
-				byte[] bytes = frame.texture().renderPng();
-				String actualHash = DynamicTextureAsset.sha256(bytes);
-				if (!actualHash.equals(frame.textureHash())) {
-					throw new IOException("Generated custom particle texture hash mismatch for "
-							+ particle.id());
-				}
-				textureAssets.put(actualHash, bytes);
-			}
-		}
-		if (generated.itemVisuals().heldModel() != null) {
-			DynamicBlockTexture skin = generated.itemVisuals().heldModel().skin();
-			byte[] bytes = skin.texture().renderPng();
-			String actualHash = DynamicTextureAsset.sha256(bytes);
-			if (!actualHash.equals(skin.hash())) throw new IOException("Generated held model skin hash mismatch");
-			textureAssets.put(actualHash, bytes);
-		}
-		if (generated.playerForm() != null) {
-			for (DynamicBlockTexture formTexture : generated.playerForm().textures()) {
-				byte[] bytes = formTexture.texture().renderPng();
-				String actualHash = DynamicTextureAsset.sha256(bytes);
-				if (!actualHash.equals(formTexture.hash())) {
-					throw new IOException("Generated player form texture hash mismatch for " + formTexture.id());
-				}
-				textureAssets.put(actualHash, bytes);
-			}
-		}
-		for (DynamicItemTexture state : generated.itemVisuals().states()) {
-			byte[] bytes = state.texture().renderPng();
-			String actualHash = DynamicTextureAsset.sha256(bytes);
-			if (!actualHash.equals(state.hash())) {
-				throw new IOException("Generated item visual texture hash mismatch for " + state.id());
-			}
-			textureAssets.put(actualHash, bytes);
-		}
-		byte[] armorDisplayTextureBytes = generated.armorDisplayTexture() == null
-				? null : generated.armorDisplayTexture().renderPng();
-		String armorDisplayTextureHash = armorDisplayTextureBytes == null
-				? null : DynamicTextureAsset.sha256(armorDisplayTextureBytes);
+		// The same path generation verify runs (GeneratedDefinitions.check), so a verified spec commits.
+		GeneratedDefinitions.validateRequest(type, requestedArmorSlot, generated, name, definitions);
+		GeneratedDefinitions.Assets assets = GeneratedDefinitions.assets(generated);
 		// Verification already compiled this exact source on the generation worker. Reusing that artifact avoids a
 		// multi-second ECJ/classpath scan on the Minecraft server thread when an AI job completes.
 		DynamicBehaviorCompiler.Compiled compiledBehavior = GenerationWorkspace.preparedBehavior(generated);
@@ -414,52 +328,14 @@ public final class DynamicContentManager {
 		}
 		DynamicBehavior behavior = compiledBehavior.instantiate();
 		String behaviorSource = compiledBehavior.source();
-		DynamicContentDefinition definition = new DynamicContentDefinition(
-				type,
-				name,
-				displayName,
-				generated.description(),
-				generated.rarityTier(),
-				RANDOM.nextLong(),
-				textureHash,
-				generated.texture(),
-				armorDisplayTextureHash,
-				generated.armorDisplayTexture(),
-				generated.block(),
-				generated.item(),
-				generated.armor(),
-				behaviorSource,
-				generated.blockModel(),
-				generated.customParticles(),
-					generated.workstation(),
-					generated.entity(),
-					generated.entityModel(),
-					generated.itemVisuals(),
-					generated.storage(),
-					generated.armorGeometry(),
-					assignFluidSlot(generated.fluid()),
-					generated.components(),
-					assignAlchemySlots(generated.alchemy()),
-					generated.sounds(),
-					generated.playerForm(),
-					generated.abilities(),
-					com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.assign(definitions,
-							dataFile.resolveSibling(com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.FILE),
-							generated.enchantment()),
-					com.yeyito.littlechemistry.worldgen.NaturalSlots.assign(generated.worldgen(), type, generated.block(),
-							generated.workstation() != null || generated.storage() != null, definitions,
-							dataFile.resolveSibling("natural-slots.txt")),
-					generated.renderFx(),
-					generated.connections(),
-					generated.transport(),
-					generated.fx()
-				);
-		if (definition.fluid() == null && generated.fluid() != null) {
-			throw new IllegalStateException("Generated fluid was not carried into its definition");
-		}
-		if (definition.enchantment() == null && generated.enchantment() != null) {
-			throw new IllegalStateException("Generated enchantment was not carried into its definition");
-		}
+		long textureSeed = RANDOM.nextLong();
+		// Built once without reserving carriers first: a definition that cannot be built must not use up released slots.
+		GeneratedDefinitions.build(type, displayName, generated, behaviorSource, textureSeed, assets,
+				GeneratedDefinitions.dryRun(definitions));
+		DynamicContentDefinition definition = GeneratedDefinitions.build(type, displayName, generated, behaviorSource,
+				textureSeed, assets, commitSlots());
+		Map<String, byte[]> textureAssets = assets.textures();
+		byte[] armorDisplayTextureBytes = assets.armorDisplayTextureBytes();
 		GenerationWorkspace.bindPending(generated, definition);
 		DynamicContentDefinition committed = commit(
 				definition, textureAssets, armorDisplayTextureBytes, compiledBehavior, behavior);
@@ -471,8 +347,56 @@ public final class DynamicContentManager {
 		return committed;
 	}
 
+	/**
+	 * What committing this verified spec under {@code displayName} would fail on right now, or null; changes nothing.
+	 * Server thread: it checks against the live catalog exactly as {@link #createGenerated} will.
+	 */
+	public String commitProblem(DynamicContentType type, DynamicArmorSlot requestedArmorSlot, String displayName,
+			GeneratedContentSpec generated) {
+		try {
+			GeneratedDefinitions.check(type, GeneratedDefinitions.armorSlot(requestedArmorSlot, generated), displayName,
+					generated, definitions);
+			return null;
+		} catch (IOException | RuntimeException problem) {
+			Throwable root = problem;
+			while (root.getCause() != null) root = root.getCause();
+			String message = root.getMessage();
+			return message == null || message.isBlank() ? root.getClass().getSimpleName() : message;
+		}
+	}
+
 	private Path fluidSlotsFile() {
 		return dataFile.resolveSibling("fluid-slots.txt");
+	}
+
+	/** Binds a committed definition's carriers, consuming released slots oldest-first. */
+	private GeneratedDefinitions.Slots commitSlots() {
+		return new GeneratedDefinitions.Slots() {
+			@Override
+			public DynamicFluidSpec fluid(DynamicFluidSpec fluid) throws IOException {
+				return assignFluidSlot(fluid);
+			}
+
+			@Override
+			public DynamicAlchemy alchemy(DynamicAlchemy alchemy) throws IOException {
+				return assignAlchemySlots(alchemy);
+			}
+
+			@Override
+			public DynamicEnchantmentSpec enchantment(DynamicEnchantmentSpec enchantment) throws IOException {
+				return com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.assign(definitions,
+						dataFile.resolveSibling(com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.FILE),
+						enchantment);
+			}
+
+			@Override
+			public com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen(
+					com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen, DynamicContentType type,
+					DynamicBlockProperties block, boolean workstationOrStorage) throws IOException {
+				return com.yeyito.littlechemistry.worldgen.NaturalSlots.assign(worldgen, type, block, workstationOrStorage,
+						definitions, dataFile.resolveSibling("natural-slots.txt"));
+			}
+		};
 	}
 
 	/** Binds a new fluid to a free carrier, never-used carriers first. */
@@ -481,8 +405,7 @@ public final class DynamicContentManager {
 		List<Integer> released = DynamicFluidSlots.readReleased(fluidSlotsFile());
 		int slot = DynamicFluidSlots.choose(definitions, released);
 		if (slot < 0) {
-			throw new IllegalArgumentException("This world already has " + DynamicFluidSpec.SLOTS
-					+ " generated fluids; delete one before inventing another");
+			throw new IllegalArgumentException(GeneratedDefinitions.fluidsFull());
 		}
 		if (released.remove(Integer.valueOf(slot))) DynamicFluidSlots.writeReleased(fluidSlotsFile(), released);
 		return fluid.withSlot(slot);
@@ -502,9 +425,7 @@ public final class DynamicContentManager {
 		List<Integer> released = DynamicAlchemySlots.readReleased(file, pool);
 		List<Integer> slots = DynamicAlchemySlots.choose(definitions, pool, released, count);
 		if (slots == null) {
-			throw new IllegalArgumentException("This world has no " + count + " free generated "
-					+ pool.name().toLowerCase(java.util.Locale.ROOT) + " carriers (of " + pool.size()
-					+ "); delete some before inventing more");
+			throw new IllegalArgumentException(GeneratedDefinitions.alchemyFull(pool, count));
 		}
 		if (released.removeAll(slots)) DynamicAlchemySlots.writeReleased(file, released);
 		return slots;
@@ -916,17 +837,6 @@ public final class DynamicContentManager {
 	}
 
 	private record CatalogBackup(Path path, int format) {
-	}
-
-	private static DynamicArmorSlot requireArmorSlot(DynamicArmorSlot slot) {
-		if (slot == null) throw new IllegalArgumentException("Armor content must specify head, chest, leggings, or boots");
-		return slot;
-	}
-
-	private static void validateArmorSlot(DynamicContentType type, DynamicArmorSlot slot) {
-		if ((type == DynamicContentType.ARMOR) != (slot != null)) {
-			throw new IllegalArgumentException("Armor content must specify head, chest, leggings, or boots");
-		}
 	}
 
 }
