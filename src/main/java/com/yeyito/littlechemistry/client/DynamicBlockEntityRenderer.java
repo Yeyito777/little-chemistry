@@ -38,7 +38,7 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 	 */
 	@Override
 	public boolean shouldRender(DynamicBlockEntity blockEntity, Vec3 cameraPosition) {
-		return true;
+		return DynamicBlockOverhang.visible(blockEntity, cameraPosition, getViewDistance());
 	}
 
 	@Override
@@ -62,18 +62,17 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 		if (state.visualState == null && assembled) {
 			state.visualState = DynamicBlockAssemblyRuntime.selectedVariantId(definition, blockEntity.getBlockState());
 		}
-		if (state.textureHash != null && blockEntity.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel clientLevel) {
-			DynamicParticleTextures.remember(clientLevel, blockEntity.getBlockPos(), state.textureHash);
-		}
 		var placement = definition == null || definition.item() == null ? null : definition.item().placement();
 		state.placedShape = placement == null ? null : placement.shape();
 		state.visuallyEmissive = definition != null && definition.block() != null && definition.block().visuallyEmissive()
 				|| placement != null && placement.visuallyEmissive();
 		state.shape = definition == null || definition.block() == null
 				? DynamicBlockShape.FULL_CUBE : definition.block().shape();
-		state.facing = definition != null && definition.block() != null && definition.block().directional()
-				? blockEntity.getBlockState().getValue(DynamicCarrierBlock.FACING)
-				: Direction.NORTH;
+		boolean block = definition != null && definition.block() != null;
+		state.facing = block ? DynamicCarrierBlock.modelFacing(definition, blockEntity.getBlockState()) : Direction.NORTH;
+		state.orientation = block ? DynamicCarrierBlock.modelOrientation(definition, blockEntity.getBlockState())
+				: com.mojang.math.OctahedralGroup.IDENTITY;
+		DynamicBlockOverhang.extract(blockEntity, definition, state, breakProgress);
 		state.fenceNorth = state.shape == DynamicBlockShape.FENCE
 				&& blockEntity.getLevel() != null
 				&& DynamicCarrierBlock.connectsFence(blockEntity.getLevel(), blockEntity.getBlockPos(),
@@ -91,7 +90,7 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 				&& DynamicCarrierBlock.connectsFence(blockEntity.getLevel(), blockEntity.getBlockPos(),
 						DynamicCarrierBlock.orientFromNorth(Direction.WEST, state.facing));
 		state.hiddenSides = state.model == null || blockEntity.getLevel() == null ? 0
-				: hiddenSides(blockEntity.getLevel(), blockEntity.getBlockPos(), state.facing);
+				: hiddenSides(blockEntity.getLevel(), blockEntity.getBlockPos(), state.orientation);
 		state.mesh = state.model == null ? null : DynamicBlockMeshes.mesh(state.shape, state.model,
 				state.assemblyElements, state.fenceNorth, state.fenceEast, state.fenceSouth, state.fenceWest);
 		if (state.visuallyEmissive) {
@@ -104,7 +103,7 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 		}
 
 		for (Direction direction : Direction.values()) {
-			Direction worldDirection = DynamicCarrierBlock.orientFromNorth(direction, state.facing);
+			Direction worldDirection = state.orientation.rotate(direction);
 			int neighborLight = LightCoordsUtil.getLightCoords(
 					blockEntity.getLevel(),
 					blockEntity.getBlockPos().relative(worldDirection)
@@ -119,13 +118,10 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 		if (state.textureHash == null) {
 			return;
 		}
-		boolean rotated = state.facing != Direction.NORTH;
+		boolean rotated = state.orientation != com.mojang.math.OctahedralGroup.IDENTITY;
 		if (rotated) poseStack.pushPose();
 		try {
-			if (rotated) {
-				poseStack.rotateAround(
-						Axis.YP.rotationDegrees(180.0F - state.facing.toYRot()), 0.5F, 0.5F, 0.5F);
-			}
+			if (rotated) poseStack.rotateAround(DynamicBlockOverhang.rotation(state.orientation), 0.5F, 0.5F, 0.5F);
 			if (state.model == null) {
 				Identifier texture = RuntimeTextureStore.texture(state.textureHash);
 				nodes.order(0).submitCustomGeometry(
@@ -168,10 +164,10 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 	 * blocks then draws its outer skin instead of every face of every block.
 	 */
 	static int hiddenSides(net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos position,
-			Direction facing) {
+			com.mojang.math.OctahedralGroup orientation) {
 		int hidden = 0;
 		for (Direction direction : Direction.values()) {
-			net.minecraft.core.BlockPos neighbor = position.relative(DynamicCarrierBlock.orientFromNorth(direction, facing));
+			net.minecraft.core.BlockPos neighbor = position.relative(orientation.rotate(direction));
 			net.minecraft.world.level.block.state.BlockState state = level.getBlockState(neighbor);
 			if (state.isSolidRender() || state.getBlock() instanceof DynamicCarrierBlock
 					&& state.getValue(DynamicCarrierBlock.OPAQUE)) {

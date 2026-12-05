@@ -194,6 +194,7 @@ public final class DynamicContentAiDescription {
 			result.add("assemblyVariants", variants);
 		}
 		result.addProperty("visuallyEmissive", block.visuallyEmissive());
+		com.yeyito.littlechemistry.content.DynamicBlockRulesDescription.describe(result, block);
 		JsonObject drops = new JsonObject();
 		JsonArray dropEntries = new JsonArray();
 		for (DynamicDropEntry entry : block.drops().entries()) {

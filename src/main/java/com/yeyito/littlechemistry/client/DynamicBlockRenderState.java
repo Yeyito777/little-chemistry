@@ -16,6 +16,8 @@ public final class DynamicBlockRenderState extends BlockEntityRenderState {
 	DynamicBlockShape shape = DynamicBlockShape.FULL_CUBE;
 	DynamicPlacedShape placedShape;
 	Direction facing = Direction.NORTH;
+	/** The model's full rotation (facing and attach tilt), shared with the block's shapes. */
+	com.mojang.math.OctahedralGroup orientation = com.mojang.math.OctahedralGroup.IDENTITY;
 	boolean fenceNorth;
 	boolean fenceEast;
 	boolean fenceSouth;
