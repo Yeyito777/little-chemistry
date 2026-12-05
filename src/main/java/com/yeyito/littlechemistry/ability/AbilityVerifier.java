@@ -59,6 +59,11 @@ public final class AbilityVerifier {
 					ValidationProblems.report("Ability '" + ability.id() + "' uses withUse(), but using this item "
 							+ "already opens storage, empties a fluid, draws a bow, or eats; bind the ability to a key");
 				}
+				if (generated.components() != null
+						&& generated.components().sets(com.yeyito.littlechemistry.content.DynamicContentObjects.USE)) {
+					ValidationProblems.report("Ability '" + ability.id() + "' uses withUse(), but the item also has the "
+							+ "hold-to-use component; keep one: drop withUse() or bind the ability to a key");
+				}
 				if (DynamicBehaviorSource.supports(behaviorSource, DynamicBehaviorCapability.USE_AIR)) {
 					ValidationProblems.report("Ability '" + ability.id() + "' uses withUse(); right-click is then the "
 							+ "ability's, so do not also implement UseAirBehavior");

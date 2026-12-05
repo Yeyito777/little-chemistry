@@ -8,6 +8,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -140,6 +141,21 @@ final class DynamicBehaviorCompilerTest {
 		);
 		assertTrue(error.getMessage().contains("Java compilation failed"));
 		assertTrue(error.getMessage().contains("Line"));
+	}
+
+	@Test
+	void compileFailuresListOnlyErrors() {
+		String source = """
+				import java.util.List;
+				public final class GeneratedBehaviorImpl implements com.yeyito.littlechemistry.behavior.DynamicBehavior {
+				    private static java.util.function.Consumer<Object> IGNORE = ignored -> {};
+				    public GeneratedBehaviorImpl() { int unused = 0; missing(); }
+				}
+				""";
+		IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+				() -> DynamicBehaviorCompiler.compile(source));
+		assertTrue(error.getMessage().contains("error: "), error.getMessage());
+		assertFalse(error.getMessage().contains("warning: "), error.getMessage());
 	}
 
 	@Test

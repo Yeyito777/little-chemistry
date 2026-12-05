@@ -8,12 +8,24 @@ class DynamicParticleEmissionBudgetTest {
 	@Test
 	void capsPerDefinitionLiveParticlesUntilTheirLifetimeExpires() {
 		DynamicParticleEmissionBudget budget = new DynamicParticleEmissionBudget();
+		int perTick = DynamicParticleEmissionBudget.MAX_PARTICLES_PER_TICK_PER_DEFINITION;
+		int ticksToFill = DynamicParticleEmissionBudget.MAX_LIVE_PER_DEFINITION / perTick;
 
-		assertEquals(32, count(budget.reserve("embers", 10, 20, 128)));
-		assertEquals(0, count(budget.reserve("embers", 10, 20, 1)));
-		assertEquals(32, count(budget.reserve("embers", 11, 20, 128)));
-		assertEquals(0, count(budget.reserve("embers", 12, 20, 1)));
-		assertEquals(32, count(budget.reserve("embers", 30, 20, 128)));
+		assertEquals(perTick, count(budget.reserve("embers", 10, 100, 128)));
+		assertEquals(0, count(budget.reserve("embers", 10, 100, 1)));
+		for (int tick = 11; tick < 10 + ticksToFill; tick++) {
+			assertEquals(perTick, count(budget.reserve("embers", tick, 100, 128)));
+		}
+		assertEquals(0, count(budget.reserve("embers", 10 + ticksToFill, 100, 1)));
+		assertEquals(perTick, count(budget.reserve("embers", 110, 100, 128)));
+	}
+
+	@Test
+	void manyCopiesOfOneDefinitionCanEachEmitEveryTick() {
+		DynamicParticleEmissionBudget budget = new DynamicParticleEmissionBudget();
+		for (int copy = 0; copy < 24; copy++) {
+			assertEquals(1, count(budget.reserve("smoke", 1, 40, 1)));
+		}
 	}
 
 	@Test
@@ -32,7 +44,7 @@ class DynamicParticleEmissionBudgetTest {
 		DynamicParticleEmissionBudget budget = new DynamicParticleEmissionBudget();
 		int emitted = 0;
 		for (int definition = 0; definition < 16; definition++) {
-			emitted += count(budget.reserve("particle_" + definition, 1, 100, 32));
+			emitted += count(budget.reserve("particle_" + definition, 1, 100, 64));
 		}
 
 		assertEquals(DynamicParticleEmissionBudget.MAX_PARTICLES_PER_TICK_PER_LEVEL, emitted);
@@ -42,11 +54,12 @@ class DynamicParticleEmissionBudgetTest {
 	@Test
 	void refundReleasesLiveCapacityButRetainsAttemptRateLimits() {
 		DynamicParticleEmissionBudget budget = new DynamicParticleEmissionBudget();
-		DynamicParticleEmissionBudget.Reservation failed = budget.reserve("spark", 7, 100, 32);
+		int perTick = DynamicParticleEmissionBudget.MAX_PARTICLES_PER_TICK_PER_DEFINITION;
+		DynamicParticleEmissionBudget.Reservation failed = budget.reserve("spark", 7, 100, perTick);
 		budget.refund(failed);
 
 		assertEquals(0, count(budget.reserve("spark", 7, 100, 1)));
-		assertEquals(32, count(budget.reserve("spark", 8, 100, 32)));
+		assertEquals(perTick, count(budget.reserve("spark", 8, 100, perTick)));
 	}
 
 	private static int count(DynamicParticleEmissionBudget.Reservation reservation) {

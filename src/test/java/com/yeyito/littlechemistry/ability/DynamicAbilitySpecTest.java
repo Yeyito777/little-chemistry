@@ -65,7 +65,8 @@ class DynamicAbilitySpecTest {
 				DynamicRarity.COMMON, 0L, "0".repeat(64), icon("C04040FF"), null, null,
 				null, DynamicItemProperties.ordinary(1, Rarity.COMMON, false, 0, 0), null,
 				DynamicBehaviorSource.completeLegacySource(null), null, List.of(), null, null, null,
-				DynamicItemVisuals.NONE, null, null, null, spec);
+				DynamicItemVisuals.NONE, null, null, null,
+				com.yeyito.littlechemistry.content.DynamicItemComponents.NONE, spec);
 	}
 
 	@Test
@@ -73,7 +74,7 @@ class DynamicAbilitySpecTest {
 		DynamicAbilitySpec spec = staff();
 		byte[] encoded = DynamicContentJson.encode(UUID.randomUUID(), 1, List.of(item("mana_staff", spec)));
 		DynamicContentJson.Decoded decoded = DynamicContentJson.decode(encoded);
-		assertEquals(30, decoded.format());
+		assertEquals(DynamicContentJson.CURRENT_FORMAT, decoded.format());
 		assertEquals(spec, decoded.definitions().getFirst().abilities());
 	}
 
@@ -106,7 +107,8 @@ class DynamicAbilitySpecTest {
 		assertThrows(IllegalArgumentException.class, () -> new DynamicContentDefinition(DynamicContentType.BLOCK,
 				"block", "Block", "", DynamicRarity.COMMON, 0L, "0".repeat(64), icon("FFFFFFFF"), null, null,
 				null, null, null, DynamicBehaviorSource.completeLegacySource(null), null, List.of(), null, null, null,
-				DynamicItemVisuals.NONE, null, null, null, spec));
+				DynamicItemVisuals.NONE, null, null, null,
+				com.yeyito.littlechemistry.content.DynamicItemComponents.NONE, spec));
 	}
 
 	@Test

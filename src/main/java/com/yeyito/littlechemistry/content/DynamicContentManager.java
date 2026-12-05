@@ -402,6 +402,7 @@ public final class DynamicContentManager {
 					generated.storage(),
 					generated.armorGeometry(),
 					assignFluidSlot(generated.fluid()),
+					generated.components(),
 					generated.abilities()
 				);
 		if (definition.fluid() == null && generated.fluid() != null) {

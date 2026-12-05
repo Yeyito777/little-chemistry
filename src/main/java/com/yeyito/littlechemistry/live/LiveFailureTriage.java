@@ -22,10 +22,21 @@ public final class LiveFailureTriage {
 		/** The generated source may be at fault; a repair is worth trying. */
 		SOURCE,
 		/** The reporting machine's compiler cannot see Little Chemistry or Minecraft classes; no source can fix it. */
-		BROKEN_CLASSPATH
+		BROKEN_CLASSPATH,
+		/**
+		 * The reporting game could not load the hook agent (Dec 2026: a Modrinth JRE without jdk.attach made one
+		 * player's client send 116 reports, each of which reopened an agent that could only answer "not a source bug").
+		 */
+		NO_HOOK_AGENT
+	}
+
+	/** True for verdicts that no change to generated source can fix: tell the player, never repair. */
+	public static boolean isEnvironmentFault(Verdict verdict) {
+		return verdict != Verdict.SOURCE;
 	}
 
 	public static Verdict classify(String report) {
+		if (report != null && report.contains(LiveInstrumentation.FAILURE_PREFIX)) return Verdict.NO_HOOK_AGENT;
 		if (report == null || !report.contains("Java compilation failed")) return Verdict.SOURCE;
 		if (MISSING_ROOT.matcher(report).find()) return Verdict.BROKEN_CLASSPATH;
 		// The mod's own API types are always on a working class path; failing to see them is the same fault.
@@ -33,6 +44,17 @@ public final class LiveFailureTriage {
 			return Verdict.BROKEN_CLASSPATH;
 		}
 		return Verdict.SOURCE;
+	}
+
+	/** What to tell the player whose game cannot run the verdict's features. */
+	public static String advice(Verdict verdict) {
+		return verdict == Verdict.NO_HOOK_AGENT ? noHookAgentAdvice() : brokenClasspathAdvice();
+	}
+
+	public static String noHookAgentAdvice() {
+		return "this game's Java runtime cannot load the live hook agent (it lacks the jdk.attach module), so "
+				+ "inventions that change game code do not work here. Use the launcher's default Java (Mojang's runtime) "
+				+ "or a full JDK 25, then restart the game.";
 	}
 
 	/** What to tell the player whose game cannot compile generated features. */

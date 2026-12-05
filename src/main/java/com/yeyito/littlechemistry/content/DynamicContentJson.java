@@ -26,7 +26,7 @@ import java.util.UUID;
 
 public final class DynamicContentJson {
 	/** Formats 20 and 21 belonged to an abandoned development schema and must be restored from a format-19 backup. */
-	public static final int CURRENT_FORMAT = 30;
+	public static final int CURRENT_FORMAT = 31;
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Gson COMPACT_GSON = new GsonBuilder().create();
 
@@ -88,6 +88,7 @@ public final class DynamicContentJson {
 		if (definition.abilities() != null) {
 			entry.add("abilities", com.yeyito.littlechemistry.ability.AbilityJson.encode(definition.abilities()));
 		}
+		if (!definition.components().isEmpty()) entry.add("components", definition.components().json());
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -215,7 +216,9 @@ public final class DynamicContentJson {
 				DynamicStorageSpec storage = format >= 23 && entry.has("storage")
 						? decodeStorage(entry.getAsJsonObject("storage")) : null;
 		DynamicFluidSpec fluid = format >= 29 && entry.has("fluid") ? decodeFluid(entry.getAsJsonObject("fluid")) : null;
-		com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities = format >= 30 && entry.has("abilities")
+		DynamicItemComponents components = format >= 30 && entry.has("components")
+				? DynamicItemComponents.fromJson(entry.getAsJsonObject("components")) : DynamicItemComponents.NONE;
+		com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities = format >= 31 && entry.has("abilities")
 				? com.yeyito.littlechemistry.ability.AbilityJson.decode(entry.getAsJsonObject("abilities")) : null;
 		String behaviorSource;
 		if (format >= 9) {
@@ -238,6 +241,7 @@ public final class DynamicContentJson {
 				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+					components,
 					abilities
 			);
 	}
@@ -830,6 +834,8 @@ public final class DynamicContentJson {
 		encoded.addProperty("visuallyEmissive", block.visuallyEmissive());
 		encoded.add("drops", encodeBlockDrops(block.drops()));
 		if (block.assembly() != null) encoded.add("assembly", encodeBlockAssembly(block.assembly()));
+		if (block.hasBlastResistance()) encoded.addProperty("blastResistance", block.blastResistance());
+		if (block.climbable()) encoded.addProperty("climbable", true);
 		JsonArray particles = new JsonArray();
 		for (DynamicParticleEmitter emitter : block.particles()) {
 			JsonObject particle = new JsonObject();
@@ -966,7 +972,9 @@ public final class DynamicContentJson {
 				encoded.get("visuallyEmissive").getAsBoolean(),
 				particles,
 				encoded.get("drops") instanceof JsonObject drops ? decodeBlockDrops(drops) : DynamicBlockDrops.DEFAULT,
-				encoded.get("assembly") instanceof JsonObject assembly ? decodeBlockAssembly(assembly) : null
+				encoded.get("assembly") instanceof JsonObject assembly ? decodeBlockAssembly(assembly) : null,
+				encoded.has("blastResistance") ? encoded.get("blastResistance").getAsFloat() : -1.0F,
+				encoded.has("climbable") && encoded.get("climbable").getAsBoolean()
 		);
 	}
 

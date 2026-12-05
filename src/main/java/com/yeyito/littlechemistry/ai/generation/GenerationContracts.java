@@ -25,7 +25,8 @@ final class GenerationContracts {
 			`GeneratedBehaviorImpl` has no `package` line (up to 262144 chars). Shared code goes in `helpers/<id>/` (package
 			`helpers.<id>`); import your own or an ingredient's (`existing/helpers/`) and it ships with you. Descriptions: at
 			most 200 chars, say how to use it. Texture IDs: `[a-z][a-z0-9_]{0,31}`. `verify` lists every problem at once.
-			Decompile with `class_source` (names in `reference/classes/INDEX.txt`) instead of guessing. 26.3 changes:
+			Decompile with `class_source` (names in `reference/classes/INDEX.txt`) instead of guessing. Keep scratch files in
+			`.littlechemistry/`: tools may write only inside this workspace. 26.3 changes:
 
 			| Older | 26.3 |
 			|---|---|
@@ -40,14 +41,15 @@ final class GenerationContracts {
 			| `CHICKEN_AMBIENT` | `CHICKEN_SOUNDS` variant map; many sounds are `Holder<SoundEvent>` |
 			| `FarmBlock`, `AxeItem` | `FarmlandBlock`; axes are plain `Item`s |
 
-			Native `Rarity` must equal `DynamicRarity.vanillaRarity()`.
+			Native `Rarity` must equal `DynamicRarity.vanillaRarity()`. Any result's stacks may carry native item components
+			(`builder.component(DataComponents.X, value)`, see `item.md`).
 
 			Textures: draw PNG files under `textures/<id>/` and load them with `DynamicTextureSpec.fromPng("textures/<id>/x.png")`
 			(`DynamicArmorDisplayTextureSpec.fromPng` for armor sheets); `fromArgb` and palette/rows text also work. Up to 256
 			colours and 256x256 pixels; one model's textures share a 65,536-pixel budget. Icons are 16x16 and equipped armor
 			is 64x32. Use the hash-producing `GeneratedContentApi` helpers or `DynamicTextureAsset.sha256(texture.renderPng())`
 			so persisted hashes are exact. Pixels with partial alpha (0 < a < 255) render translucent on blocks, entities, worn
-			rigs, and items (glass, liquids, flames). `preview` renders what the factory builds into PNGs to Read.
+			armor, and items (glass, liquids, flames). `preview` renders what the factory builds into PNGs to Read.
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
 			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` is an optional cross-cutting contract,
@@ -66,6 +68,30 @@ final class GenerationContracts {
 			This `ordinary` capability is for an item whose primary gameplay remains in a hand or inventory without native storage
 			or bow/crossbow mechanics. Do not substitute an unrelated passive or particle effect for the interaction naturally
 			promised by the recipe. An item with real depth in hand may add a 3D model: `reference/contracts/held-model.md`.
+
+			A weapon that does not mine (dagger, club, whip, scythe) is an ordinary maxStack-1 item with attack damage/speed
+			(per-attack wear needs durability); only mining tools take a tool category. Generated tools enchant like vanilla
+			ones, and axes/shovels/hoes strip, flatten, and till.
+
+			Native components: `builder.component(DataComponents.X, value)` puts any saved vanilla data component on every
+			stack, so express what 26.3 expresses as components instead of hooking or patching stacks: a drink
+			(`CONSUMABLE` from `Consumables.defaultDrink()`, its sound and effects; it overrides food's eating), `USE_REMAINDER`
+			(empty bowl or bottle), `DAMAGE_RESISTANT` (fireproof), `ATTRIBUTE_MODIFIERS` (speed, step height, safe fall,
+			mining speed...; added to the engine's attack/reach ones), `EQUIPPABLE` (hats, masks, wearable non-armor),
+			`GLIDER` (glides like elytra while worn), `BLOCKS_ATTACKS` (shield), `KINETIC_WEAPON`, `REPAIRABLE`,
+			`USE_COOLDOWN`, `DEATH_PROTECTION`, `TOOL` (custom mining rules), `BLOCK_TRANSFORMER`. Read a component's record
+			with `class_source`. Little Chemistry adds four (`DynamicContentObjects.X`):
+			- `USE`, `DynamicItemUse.hold(ItemUseAnimation.BOW)` or `.timed(animation, seconds)`: holding use uses the item
+			  without consuming it (beams, charge-ups, horns). `ItemUseTickBehavior` runs every server tick of use,
+			  `ItemReleaseBehavior` on an early release, `FinishUsingBehavior` when a timed use completes.
+			- `ITEM_BAR`, `new DynamicItemBar(state, max, rgb)`: the slot bar shows `DynamicHeldState` value `state` out of
+			  `max` (fuel, heat, charge) instead of durability.
+			- `ITEM_TAGS`, `DynamicItemTags.of(ItemTags.PIGLIN_LOVED, ...)`: vanilla item-tag membership.
+			- `CRAFT_REMAINDER`, `new ItemStackTemplate(Items.GLASS_BOTTLE)`: left in the grid when a recipe consumes it.
+			Size, durability, rarity, name, enchantability, and glint come from the properties; `verify` names what it rejects.
+
+			Icon states: up to 8 `itemVisuals` textures named after held states; the icon shows the first whose
+			`DynamicHeldState` value is non-zero (lit, full, charged); behavior sets it on the server.
 			""");
 
 	private static final Contract HELD_MODEL = new Contract("reference/contracts/held-model.md", """
@@ -98,7 +124,7 @@ final class GenerationContracts {
 			`charged` (crossbow: 1 arrow, 2 firework), `day_time` (0..1, 0 = noon), `in_hand`, `first_person`, and
 			`state.<name>` for each `rig.state(name)`. Behavior sets a state on the server with
 			`DynamicHeldState.set(stack, name, value)` / `setBoolean`; it is a stack component, so it saves, syncs to every
-			client, and changing it does not re-play the equip bob or reset block breaking. Up to 8 states.
+			client, and changing it does not re-play the equip bob or reset block breaking. Up to 16 states.
 
 			Views (`DynamicHeldView`): `FIRST_PERSON`, `THIRD_PERSON`, `GROUND`, `ITEM_FRAME`, `HEAD`, `GUI`, `SHELF`. Each
 			defaults to the vanilla transform for the item's held type (generated, handheld tool, rod, bow, crossbow, mace,
@@ -132,8 +158,20 @@ final class GenerationContracts {
 				physical variant, independently of the texture-only `visual` state.
 				Read the three assembly record sources before authoring one; this is a general geometry option, not a door preset.
 				An assembly requires `shape` CUSTOM and `directional` true.
-				Custom models take up to 128 elements and 32 textures. `GeneratedContentApi.rotate(element, ox, oy, oz, x, y, z)`
+				Custom models take up to 256 elements and 64 textures. `GeneratedContentApi.rotate(element, ox, oy, oz, x, y, z)`
 				rotates an element by any degrees about an origin like a vanilla element (collision keeps the unrotated box).
+
+			Redstone, light, and physical traits are native; do not hook the carrier block for them. `redstonePower` (weak, every
+			side, like a redstone block), `comparatorPower`, and `lightLevel` are placement defaults. At runtime
+			`DynamicBlockState` drives redstone persistently and updates neighbours: `setRedstone(power)`, `setRedstone(toward,
+			power)`, `setStrongRedstone(toward, power)` (also powers through the block it reaches, like a lever), and
+			`setComparator(n)`/`clearComparator()`; storage and workstations otherwise read their fullness like a chest. Change light
+			with `level.setBlock(pos, state.setValue(DynamicCarrierBlock.LIGHT_LEVEL, n), 3)`. A block whose every side is fully
+			covered by opaque faces blocks light and casts shadows like stone; see-through pixels or gaps let light through.
+			`blastResistance` -1 means stone's 6 (wood 3, glass 0.3, obsidian 1200); `climbable` makes it a ladder, vine, or
+			scaffold for bodies inside it, so give it a non-full collision. Blocks with a non-full collision placed in water stay
+			waterlogged like stairs or chests. `BlockTickBehavior.blockTick` runs every server tick
+			per placed block, like a hopper or furnace (return early when idle); scheduled and random ticks remain for slower work.
 			""");
 
 	private static final Contract ARMOR = new Contract("reference/contracts/armor.md", """
@@ -155,6 +193,12 @@ final class GenerationContracts {
 			samples the 64x32 sheet). Animations may read `time`, `walk`, `walk_amount`, `idle`, `in_water`, `attack`, `hurt`,
 			`head_yaw`, `head_pitch`, `sneaking`, `gliding`. Baby humanoids fall back to the wrapped shell, and trims are
 			omitted for authored geometry.
+
+			Native item components work on armor as on items (`builder.component`, see `item.md`): `GLIDER` on a chestplate
+			glides like elytra, `ATTRIBUTE_MODIFIERS` in the armor's slot group add movement speed, step height, safe fall,
+			oxygen, or scale while worn, `DAMAGE_RESISTANT` survives lava, `DynamicContentObjects.ITEM_TAGS` with
+			`ItemTags.PIGLIN_SAFE_ARMOR` or `FREEZE_IMMUNE_WEARABLES` joins those vanilla rules, and `EQUIPPABLE` changes the
+			equip sound or camera overlay (slot and worn artwork stay the armor's).
 			""");
 
 	private static final Contract ENTITY = new Contract("reference/contracts/entity.md", """
@@ -167,6 +211,17 @@ final class GenerationContracts {
 			One behavior instance serves every entity: keep per-entity state in `DynamicEntityState`, and declare only static
 			final primitive/String constants as fields.
 
+			Mobs start with default goals (float, melee, wander, look at players, look around; targets: retaliate, hunt
+			players for hostiles). `EntityGoalsBehavior.entityGoals(DynamicEntityGoals goals)` reshapes them on every spawn
+			and load: `goals.remove(Default.WANDER, ...)` or `removeDefaults()`, then `add`/`addTarget(priority, goal)` any
+			vanilla goal (`TemptGoal`, `PanicGoal`, `AvoidEntityGoal`, `FollowMobGoal`, `NearestAttackableTargetGoal<>(
+			goals.entity(), Monster.class, true)`) or your own `Goal` subclass (per entity, so it may hold fields): guards,
+			pets that follow an owner kept in state, ranged attackers, machines that stand still. Drops are
+			`new DynamicEntityDrop(Identifier.parse(id), min, max, chance)`, where `id` may be `little_chemistry:<name>` of
+			generated content or the entity's own id. `entity.toItem()` is its spawner item carrying its state, and
+			`entity.packUp()` drops that and removes it (no death): placing the item restores the state before
+			`entitySpawned`.
+
 			Build the model as a vanilla-style rig: `GeneratedContentApi.rig()` returns a `DynamicRigBuilder` shaped like
 			`PartDefinition`/`CubeListBuilder`, and `GeneratedContentApi.rigModel(rig.build(), skin)` puts it on one skin
 			(any size up to the texture limit; that size is the UV space). Units are vanilla entity-model pixels: 16 = 1 block,
@@ -174,15 +229,16 @@ final class GenerationContracts {
 			hitbox is just the physical box. `bone(id, parent)` (null parent = root) takes `pivot` and a degree `rotation`;
 			`texOffs(u,v).addBox(x,y,z,w,h,d)` unwraps vanilla box UV (`2*(d+w)` by `d+h` pixels, nets must not overlap),
 			`mirror()`/`inflate(f)` act as in vanilla, and `face(DynamicRigFace.FRONT,u0,v0,u1,v1)` overrides one face of the
-			next box. Caps: 64 bones, 256 cubes, 128 channels, 8 states.
+			next box. Caps: 64 bones, 256 cubes, 128 channels, 16 states.
 
 			Animate with `rotate`/`move`/`scale(bone, x, y, z)`: each axis is an expression or null. Rotation adds degrees,
 			move adds pixels to the pivot, scale multiplies (0 hides the bone and its children). Expressions use numbers,
 			`+ - * / %`, comparisons, `&& || !`, `c ? a : b`, and `sin cos` (degrees) `abs min max clamp lerp sqrt floor ceil
 			round sign step smoothstep pulse(period,duty,x)`. Sources: `time` (s), `walk`, `walk_amount`, `idle`, `speed`,
 			`vertical_speed` (blocks/s), `on_ground`, `in_water`, `ridden`, `attack`, `hurt`, `dying`, `head_yaw`,
-			`head_pitch`, and `state.<name>` for each `rig.state(name)`; behavior sets it with `state.setBoolean/setDouble`
-			on the entity state and it syncs to clients.
+			`head_pitch`, `aggressive` (1 while fighting), `day_time` (0..1, 0 at noon, 0.5 at midnight), and
+			`state.<name>` for each `rig.state(name)`; behavior sets it with `state.setBoolean/setDouble` on the entity state
+			and it syncs to clients.
 
 			```java
 			var rig = GeneratedContentApi.rig();
@@ -206,11 +262,13 @@ final class GenerationContracts {
 			hurtSound, breakSound, handling)`, not Live hooks. Handling is data, speeds in blocks/s and turns in degrees/s:
 			`DynamicVehicleSpec.ground|boat(top, accel, turn)`, `submarine|hover(top, accel, turn, climb)`, or
 			`plane(top, accel, turn, stallSpeed)`. Chain `withSeats(new DynamicVehicleSeat(right, up, forward), ...)` (the first seat
-			pilots), `withFuel(capacity, burnPerSecond, Map.of(itemId, energyPerItem))`, `withRocket(true)` (thrust ignores thin air
+			pilots), `withFuel(capacity, burnPerSecond, Map.of(itemId, energyPerItem))` (ids may be `little_chemistry:<name>`
+			generated fuels), `withRocket(true)` (thrust ignores thin air
 			and reaches space), `withStepHeight`, `withGrip`, or `withFloats`. Mounting, sneak to dismount, smooth driving, breaking
 			into its item with fuel kept, and the speed/fuel HUD are built in. WASD, jump, and sprint (down) drive; planes take W/S as
 			throttle and steer by view. Extra behavior implements `com.yeyito.littlechemistry.behavior.VehicleBehavior`, whose server-side
-			`vehicleTick(DynamicVehicleContext v)` reads `input()` (V/B are `action1`/`action2`) and `throttle()`/`speed()`, and acts
+			`vehicleTick(DynamicVehicleContext v)` runs every tick, piloted or parked (`pilot()` is null then), reads
+			`input()` (V/B are `action1`/`action2`) and `throttle()`/`speed()`, and acts
 			through `useEnergy(n)`, `setPower(0..8)`, `push(vec)`, `hud(text)`, and `state()`, whose values drive the rig's
 			`state.<name>` animations (props, wheels, flaps). The model pitches and banks with the vehicle on its own.
 
@@ -255,7 +313,8 @@ final class GenerationContracts {
 			Author a visibly distinct `<baseTextureId>_active` model texture. The engine selects `active` while inventory or
 			processing is present; behavior may use `DynamicWorkstationContext.state()` for additional synchronized state. The engine
 				already supplies persistent inventory, the generic screen, recipe locking/cache and transactions, opening, automation,
-				and the `AI Workstation` tooltip marker—use those native capabilities rather than imitating them. A workstation whose
+				and the `AI Workstation` tooltip marker—use those native capabilities rather than imitating them. Comparators read its
+				fullness; `context.state()` drives redstone like any block (`reference/contracts/block.md`). A workstation whose
 				footprint or collision truly changes may also use the general `DynamicBlockAssembly`; inspect its three record sources.
 			""");
 
@@ -290,7 +349,8 @@ final class GenerationContracts {
 			`new DynamicStorageSpec(rows)` gently rejects container-bearing items at the slot boundary. Use the explicit immutable
 				constructor `new DynamicStorageSpec(rows, true)` only when intentional nesting is coherent and safe. A storage block must
 				author a distinct `<baseTextureId>_open` model texture; the engine selects `open` while viewed. Do not fake opening with
-				sounds. If opening changes physical geometry or the object spans cells, block storage may use the general
+				sounds. A `UsePlacedBlockBehavior` runs before the inventory opens (waxing, dials, sneak actions); PASS opens it.
+				If opening changes physical geometry or the object spans cells, block storage may use the general
 				`DynamicBlockAssembly`; inspect its three record sources. A storage item may add a 3D model in hand:
 				`reference/contracts/held-model.md`.
 			""");
@@ -395,7 +455,8 @@ final class GenerationContracts {
 			thread and the client render thread; calls from background threads (chunk generation, saving, lighting,
 			networking) skip them, because world access there deadlocks the server. Add `.anyThread()` before
 			registering only for handlers that never touch the world, or that must change world generation itself. Handler exceptions are caught and
-			logged; a feature that keeps failing is switched off, so write defensive code instead of relying on that.
+			logged; a feature that keeps failing is switched off, so write defensive code instead of relying on that. A value
+			whose type does not fit the method (`cancel`, `setReturnValue`, `setArg`) is dropped and reported the same way.
 
 			Choose real authority: change server state on the server (`ServerPlayer`, `ServerLevel`) and let vanilla sync it;
 			client-predicted things such as the local player's own movement must change on the client (`LocalPlayer`, or the
@@ -409,8 +470,9 @@ final class GenerationContracts {
 			`live.client()`: `onTick`, `onKeyPress(key, …)`/`isKeyDown(key)` with SDL scancodes from
 			`com.mojang.blaze3d.platform.InputConstants.KEY_*` (26.3 uses SDL, never GLFW codes), and
 			`hud((GuiGraphicsExtractor graphics, DeltaTracker delta) -> …)`. Guard client registrations with
-			`if (live.isClient())` and keep client-only types (`net.minecraft.client.*`) inside those branches or in separate
-			nested classes so a dedicated server never loads them. Helpers for this content: `is(stack)`, `createStack(n)`,
+			`if (live.isClient())`. A dedicated server has no client classes (`net.minecraft.client.*`, `com.mojang.blaze3d.*`)
+			yet loads `GeneratedBehaviorImpl`, so call client code from that branch into a nested class (`static final class
+			Client { static void register(Live live) {…} }`); its code, signatures, and lambdas may use client types freely. Helpers for this content: `is(stack)`, `createStack(n)`,
 			`isWearing(entity)`, `isHolding(entity)`, `isPlacedAt(level, pos)`, `name()`, `contentId()`, `log(message)`.
 
 			Exact `Live`, `Hook`, `HookCall`, and `ClientLive` signatures end this file. Read the exact Minecraft method you

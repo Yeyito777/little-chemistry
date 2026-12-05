@@ -20,7 +20,11 @@ public record DynamicBlockElementRotation(float originX, float originY, float or
 		if (Math.abs(x) > 180 || Math.abs(y) > 180 || Math.abs(z) > 180) {
 			throw new IllegalArgumentException("Element rotation angles are degrees within +/-180");
 		}
-		if (x == 0 && y == 0 && z == 0) throw new IllegalArgumentException("Element rotation needs a non-zero angle; omit it instead");
+	}
+
+	/** No angle at all: the element is drawn exactly as unrotated (the element drops such a rotation). */
+	public boolean isIdentity() {
+		return x == 0 && y == 0 && z == 0;
 	}
 
 	/** Single-axis convenience, e.g. {@code axis('y', 45)} about the block centre. */

@@ -98,6 +98,11 @@ public final class DynamicSpecialItemRenderer implements SpecialModelRenderer<Dy
 		}
 		boolean block = stack.is(DynamicContentObjects.BLOCK_ITEM);
 		String textureHash = selectedTextureHash(definition, textureState, block);
+		if (!block && textureState.equals("base") && definition.item() != null
+				&& !definition.item().heldType().isNativeProjectileWeapon()) {
+			String stateHash = definition.itemVisuals().heldStateTextureHash(stack.get(DynamicContentObjects.HELD_STATE));
+			if (stateHash != null) textureHash = stateHash;
+		}
 		return new Argument(textureHash, block,
 				block && definition.block() != null ? definition.block().shape() : DynamicBlockShape.FULL_CUBE,
 				block ? definition.blockModel() : null);
