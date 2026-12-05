@@ -800,6 +800,9 @@ public final class GenerationWorkspace implements AutoCloseable {
 				if (contract.path().equals(GenerationContracts.ABILITIES_CONTRACT_PATH)) {
 					content = contract.content() + "\n" + ApiDigest.abilities() + "\n";
 				}
+				if (contract.path().equals(GenerationContracts.SCREENS_CONTRACT_PATH)) {
+					content = contract.content() + "\n" + ApiDigest.screens() + "\n";
+				}
 				if (contract.path().equals(RenderFxContract.PATH)) {
 					content = contract.content() + "\n" + ApiDigest.renderFx() + "\n";
 				}

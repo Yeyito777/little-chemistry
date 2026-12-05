@@ -128,6 +128,9 @@ public final class DynamicContentAiDescription {
 		if (definition.abilities() != null) {
 			result.add("abilities", com.yeyito.littlechemistry.ability.AbilityDescriptions.describe(definition));
 		}
+		if (definition.screens() != null) {
+			result.add("screens", com.yeyito.littlechemistry.screen.ScreenJson.describe(definition.screens()));
+		}
 		if (definition.fluid() != null) {
 			var spec = definition.fluid();
 			JsonObject fluid = new JsonObject();
@@ -172,6 +175,12 @@ public final class DynamicContentAiDescription {
 		}
 		if (!definition.fx().isEmpty()) {
 			result.add("screenFx", com.yeyito.littlechemistry.screenfx.DynamicFxJson.describe(definition.fx()));
+		}
+		if (definition.progression() != null) {
+			JsonArray progression = new JsonArray();
+			com.yeyito.littlechemistry.progression.ProgressionDescriptions.summary(definition.progression(), definition.name())
+					.forEach(progression::add);
+			result.add("progression", progression);
 		}
 		if (definition.worldgen() != null) {
 			JsonArray natural = new JsonArray();

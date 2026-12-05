@@ -256,6 +256,7 @@ public final class DynamicContentObjects {
 			stack.set(DataComponents.MAX_STACK_SIZE, 64);
 		}
 		applyGeneratedComponents(stack, definition, DynamicRegistryAccess.current());
+		com.yeyito.littlechemistry.screen.ScreenServer.applyBook(definition, stack);
 		if (definition.enchantment() != null) {
 			com.yeyito.littlechemistry.enchantment.DynamicEnchantments.decorateTome(definition, stack);
 		}

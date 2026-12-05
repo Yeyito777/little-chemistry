@@ -28,6 +28,7 @@
     "little_chemistry.players.mixins.json",
     "little_chemistry.effects.mixins.json",
     "little_chemistry.weather.mixins.json",
+    "little_chemistry.progression.mixins.json",
     "little_chemistry.bake.mixins.json"
   ],
   "depends": {

@@ -515,6 +515,8 @@ final class WorkspaceGenerationVerifier {
 		validateSemanticCapabilities(selection, generated, behaviorSource);
 		com.yeyito.littlechemistry.ability.AbilityVerifier.validate(generated, behaviorSource, selection.type(),
 				DynamicContentManager.normalizeIdentifier(selection.displayName()));
+		com.yeyito.littlechemistry.screen.ScreenVerifier.validate(generated, behaviorSource, selection.type(),
+				DynamicContentManager.normalizeIdentifier(selection.displayName()));
 		if (generated.block() == null) validateIcon(generated.texture());
 		else generated.block().drops().validateNewTargets(
 				DynamicContentManager.normalizeIdentifier(selection.displayName()), DynamicContentCatalog::find);
@@ -566,6 +568,9 @@ final class WorkspaceGenerationVerifier {
 		com.yeyito.littlechemistry.transport.TransportVerifier.validate(generated, behaviorSource);
 		DynamicContentManager worldgenCatalog = DynamicContentManager.active();
 		com.yeyito.littlechemistry.worldgen.WorldgenValidation.validate(generated, selection.type(),
+				worldgenCatalog == null ? List.of() : worldgenCatalog.definitions());
+		com.yeyito.littlechemistry.progression.ProgressionValidation.validate(generated.progression(),
+				DynamicContentManager.normalizeIdentifier(selection.displayName()), selection.type(),
 				worldgenCatalog == null ? List.of() : worldgenCatalog.definitions());
 		validateRenderFx(generated, behaviorSource);
 		com.yeyito.littlechemistry.weather.WeatherValidation.validate(generated, behaviorSource,

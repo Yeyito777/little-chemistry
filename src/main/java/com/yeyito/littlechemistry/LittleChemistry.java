@@ -100,6 +100,7 @@ public final class LittleChemistry implements ModInitializer {
 		com.yeyito.littlechemistry.effect.DynamicEffects.register();
 		com.yeyito.littlechemistry.transport.TransportRuntime.register();
 		com.yeyito.littlechemistry.worldgen.NaturalWorldgen.register();
+		com.yeyito.littlechemistry.progression.ProgressionServer.register();
 		com.yeyito.littlechemistry.weather.DynamicWeather.register();
 		DynamicEntityObjects.register();
 		com.yeyito.littlechemistry.vehicle.VehicleNetworking.register();
@@ -107,6 +108,7 @@ public final class LittleChemistry implements ModInitializer {
 		com.yeyito.littlechemistry.sound.DynamicSoundNetworking.register();
 		com.yeyito.littlechemistry.ability.AbilityServer.register();
 		com.yeyito.littlechemistry.renderfx.DynamicBeams.register();
+		com.yeyito.littlechemistry.screen.ScreenServer.register();
 		DynamicParticleRegistry.register();
 		LittleChemistryCommands.register();
 		com.yeyito.littlechemistry.live.LiveRuntime.initialize();

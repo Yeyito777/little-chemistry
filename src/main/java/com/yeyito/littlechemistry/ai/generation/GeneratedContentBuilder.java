@@ -23,6 +23,7 @@ import java.util.List;
 
 /** A composable convenience builder available to world-authored generated Java. */
 public final class GeneratedContentBuilder {
+	private com.yeyito.littlechemistry.screen.DynamicScreenSpec screens;
 	private DynamicTextureSpec texture;
 	private DynamicBlockProperties block;
 	private DynamicItemProperties item;
@@ -51,6 +52,7 @@ public final class GeneratedContentBuilder {
 	private com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx;
 	private com.yeyito.littlechemistry.content.DynamicPlayerForm playerForm;
 	private com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen;
+	private com.yeyito.littlechemistry.progression.DynamicProgressionSpec progression;
 	private com.yeyito.littlechemistry.weather.DynamicWeatherSpec weather;
 
 	private GeneratedContentBuilder() {
@@ -159,6 +161,15 @@ public final class GeneratedContentBuilder {
 	/** Invented weather events and sky objects (see the weather contract). */
 	public GeneratedContentBuilder weather(com.yeyito.littlechemistry.weather.DynamicWeatherSpec value) { weather = value; return this; }
 
+	/** Screens, world text/image displays, and a written book (see the screens contract). */
+	public GeneratedContentBuilder screens(com.yeyito.littlechemistry.screen.DynamicScreenSpec value) { screens = value; return this; }
+
+	/** Plugs it into progression: villager trades, an invented profession, loot, advancements, quests (see progression.md). */
+	public GeneratedContentBuilder progression(com.yeyito.littlechemistry.progression.DynamicProgressionSpec value) {
+		progression = value;
+		return this;
+	}
+
 	public GeneratedContentSpec build(String behaviorSource) {
 		DynamicItemVisuals visuals = heldModel == null ? itemVisuals : itemVisuals.withHeldModel(heldModel);
 		return new GeneratedContentSpec(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel,
@@ -167,6 +178,6 @@ public final class GeneratedContentBuilder {
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
 								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
 				alchemy, sounds, playerForm,
-				abilities, enchantment, worldgen, renderFx, connections, transport, fx, weather);
+				abilities, enchantment, worldgen, renderFx, connections, transport, fx, weather, screens, progression);
 	}
 }
