@@ -37,7 +37,7 @@ final class ApiDigest {
 			"DynamicBlockModel", "DynamicWorkstationSpec", "DynamicStorageSpec", "DynamicEntityProperties",
 			"DynamicEntityModel", "DynamicArmorProperties", "DynamicArmorDisplayTextureSpec", "DynamicArmorGeometry",
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
-			"DynamicFluidSpec");
+			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy");
 
 	private ApiDigest() {
 	}
@@ -94,6 +94,21 @@ final class ApiDigest {
 		return digest("Signatures for " + kind + " (" + capability + ")", roots);
 	}
 
+	/** Invented effects and potions: specs, effect callbacks, and the DynamicEffects helpers, appended to effects.md. */
+	static String effects() {
+		return CACHE.computeIfAbsent("effects", ignored -> digest("Effect and potion API signatures", List.of(
+				"com.yeyito.littlechemistry.content.DynamicEffectSpec", "com.yeyito.littlechemistry.content.DynamicPotionSpec",
+				"com.yeyito.littlechemistry.content.DynamicPotionEffect",
+				"com.yeyito.littlechemistry.content.DynamicBrewingRecipe",
+				"com.yeyito.littlechemistry.behavior.DynamicEffectContext",
+				"com.yeyito.littlechemistry.behavior.EffectTickBehavior",
+				"com.yeyito.littlechemistry.behavior.EffectStartedBehavior",
+				"com.yeyito.littlechemistry.behavior.EffectEndedBehavior",
+				"com.yeyito.littlechemistry.behavior.EffectHurtBehavior",
+				"com.yeyito.littlechemistry.behavior.EffectAttackBehavior",
+				"com.yeyito.littlechemistry.effect.DynamicEffects")));
+	}
+
 	/** The live-feature API (Live, Hook, HookCall, ClientLive), appended to live.md. */
 	static String live() {
 		return CACHE.computeIfAbsent("live", ignored -> digest("Live API signatures", List.of(
@@ -139,6 +154,7 @@ final class ApiDigest {
 			return capability.equals("projectile_weapon");
 		}
 		if (callback.name().startsWith("FLUID_")) return capability.equals("fluid");
+		if (callback.name().startsWith("EFFECT_")) return false; // Listed in effects.md's own digest.
 		if (capability.equals("fluid") && (callback == DynamicBehaviorCapability.USE_AIR
 				|| callback == DynamicBehaviorCapability.USE_ON_BLOCK)) return false;
 		try {

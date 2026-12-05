@@ -86,6 +86,7 @@ public final class DynamicContentJson {
 		}
 		if (definition.fluid() != null) entry.add("fluid", encodeFluid(definition.fluid()));
 		if (!definition.components().isEmpty()) entry.add("components", definition.components().json());
+		if (definition.alchemy() != null) entry.add("alchemy", DynamicAlchemyJson.encode(definition.alchemy()));
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -148,6 +149,7 @@ public final class DynamicContentJson {
 		validateUniqueNames(definitions);
 		DynamicBlockDrops.validateCatalog(definitions);
 		DynamicFluidSlots.validateCatalog(definitions);
+		DynamicAlchemySlots.validateCatalog(definitions);
 		return new Decoded(format, serverId, revision, List.copyOf(definitions), Map.copyOf(recoveryDefinitionDigests));
 	}
 
@@ -215,6 +217,8 @@ public final class DynamicContentJson {
 		DynamicFluidSpec fluid = format >= 29 && entry.has("fluid") ? decodeFluid(entry.getAsJsonObject("fluid")) : null;
 		DynamicItemComponents components = format >= 30 && entry.has("components")
 				? DynamicItemComponents.fromJson(entry.getAsJsonObject("components")) : DynamicItemComponents.NONE;
+		DynamicAlchemy alchemy = format >= 30 && entry.has("alchemy")
+				? DynamicAlchemyJson.decode(entry.getAsJsonObject("alchemy")) : null;
 		String behaviorSource;
 		if (format >= 9) {
 			if (!entry.has("behaviorSource")) {
@@ -236,7 +240,7 @@ public final class DynamicContentJson {
 				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
-					components
+					components, alchemy
 			);
 	}
 
@@ -386,6 +390,7 @@ public final class DynamicContentJson {
 			validateUniqueNames(result);
 			DynamicBlockDrops.validateCatalog(result);
 			DynamicFluidSlots.validateCatalog(result);
+			DynamicAlchemySlots.validateCatalog(result);
 			return List.copyOf(result);
 		}
 	}
@@ -475,7 +480,7 @@ public final class DynamicContentJson {
 		}
 	}
 
-	private static JsonObject encodeTexture(DynamicTextureSpec texture) {
+	static JsonObject encodeTexture(DynamicTextureSpec texture) {
 		JsonObject encoded = new JsonObject();
 		JsonArray palette = new JsonArray();
 		texture.palette().forEach(palette::add);
@@ -486,7 +491,7 @@ public final class DynamicContentJson {
 		return encoded;
 	}
 
-	private static DynamicTextureSpec decodeTexture(JsonObject encoded) {
+	static DynamicTextureSpec decodeTexture(JsonObject encoded) {
 		List<String> palette = new ArrayList<>();
 		encoded.getAsJsonArray("palette").forEach(value -> palette.add(value.getAsString()));
 		List<String> rows = new ArrayList<>();

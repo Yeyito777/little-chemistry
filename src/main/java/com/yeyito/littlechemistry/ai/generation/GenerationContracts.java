@@ -51,7 +51,7 @@ final class GenerationContracts {
 			armor, and items (glass, liquids, flames). `preview` renders what the factory builds into PNGs to Read.
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
-			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` is an optional cross-cutting contract.
+			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts.
 			`live.md` is the cross-cutting contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
 			""";
@@ -66,6 +66,8 @@ final class GenerationContracts {
 			This `ordinary` capability is for an item whose primary gameplay remains in a hand or inventory without native storage
 			or bow/crossbow mechanics. Do not substitute an unrelated passive or particle effect for the interaction naturally
 			promised by the recipe. An item with real depth in hand may add a 3D model: `reference/contracts/held-model.md`.
+			Food, drinks, and brewing ingredients whose effect no vanilla status effect expresses invent it (and its potions):
+			`reference/contracts/effects.md`.
 
 			A weapon that does not mine (dagger, club, whip, scythe) is an ordinary maxStack-1 item with attack damage/speed
 			(per-attack wear needs durability); only mining tools take a tool category. Generated tools enchant like vanilla
@@ -411,7 +413,67 @@ final class GenerationContracts {
 			fluid that no contact rule covers (return the block this fluid becomes, or null), and
 			`FluidRandomTickBehavior.fluidRandomTick` drives slow change such as cooling into a solid or evaporating. Emptying
 			and filling the bucket are engine-owned; do not implement `UseAirBehavior` or `UseOnBlockBehavior`. `preview`
-			draws a small pool with a stream falling off its edge, and the still and flowing frames.
+			draws a small pool with a stream falling off its edge, and the still and flowing frames. A liquid that afflicts or
+			empowers what bathes in it may invent that status effect: `reference/contracts/effects.md`.
+			""");
+
+	static final String EFFECTS_CONTRACT_PATH = "reference/contracts/effects.md";
+
+	private static final Contract EFFECTS = new Contract(EFFECTS_CONTRACT_PATH, """
+			# Invented status effects and potions (cross-cutting)
+
+			Any result (food, drink, fluid bucket, armor, weapon, block, workstation, entity, brewing ingredient) may own up to 4
+			new status effects and 8 potion types, when no vanilla effect says what the concept does ("Quicksilver
+			Poisoning", "Clockwork Haste", "Featherweight"). They are real Minecraft effects and potions: an icon in the HUD
+			and inventory, particles, `/effect give @s little_chemistry:<id>`, milk cures them, they save with the entity,
+			and its potions brew in a real brewing stand as drinkable, splash, and lingering bottles and tipped arrows. The
+			engine binds each to a pre-registered carrier: no slot, registry, or client code is yours to write. Prefer a
+			vanilla effect (`minecraft:poison`, `minecraft:speed`) when one already fits.
+
+			Effects: `builder.effect(DynamicEffectSpec.harmful|beneficial|neutral(id, "Display Name", 0xRRGGBB, icon))` and
+			refine with `with...`:
+			- `id` is `[a-z][a-z0-9_]{0,47}`, unique in the world (`existing/` lists ids already taken). Other content and
+			  commands name it `little_chemistry:<id>`.
+			- `icon` is an 18x18 status icon (`DynamicTextureSpec.fromPng("textures/<id>/effect.png")`; a 9x9 one is drawn
+			  doubled). Vanilla's are a bold single symbol with a dark 1-px outline on a transparent background, centred,
+			  readable at 18 px (speed: a running boot; poison: a green drop); the HUD draws it in a small grey square.
+			- `color` tints the swirl particles and, blended over the effects, the potion liquid. `withParticle("flame")` or
+			  `withParticle("custom:<id>")` (this content's particles) replaces the swirl.
+			- `withAttribute(attribute, amount, operation)`: any registered attribute while active, amount x (amplifier + 1):
+			  `scale` (add_multiplied_base -0.5 halves size), `gravity` (base 0.08; add_multiplied_base -0.5 floats),
+			  `movement_speed` (add_multiplied_total 0.2 = +20%/level), `attack_damage`, `attack_speed`, `armor`,
+			  `armor_toughness`, `max_health`, `jump_strength`, `step_height`, `safe_fall_distance`, `fall_damage_multiplier`,
+			  `knockback_resistance`, `block_interaction_range`, `entity_interaction_range`, `block_break_speed`,
+			  `mining_efficiency`, `oxygen_bonus`, `water_movement_efficiency`, `burning_time`, `luck`, ...
+			- `withPulse(health, lethal)` + `withTickInterval(ticks)`: health change every interval, x (amplifier + 1); positive
+			  heals, negative is magic damage (poison is -1 every 25 ticks; it stops at half a heart unless `lethal`).
+			- `asInstant()`: no duration, applies once when drunk or splashed (like Instant Health).
+			Behavior hooks (implement on `GeneratedBehaviorImpl`; `effect.id()` says which effect): `EffectTickBehavior`
+			(`boolean effectTick(DynamicEffectContext)`, every tick interval; return false to end it), `EffectStartedBehavior`,
+			`EffectEndedBehavior` (expired, cured, or `died`), `EffectHurtBehavior` (`float effectHurt(effect, source, damage)`:
+			return the damage the affected entity takes) and `EffectAttackBehavior` (`float effectAttack(effect, target, source,
+			damage)`: return the damage it deals). For anything wider (flight, blocks reacting, AI targeting), add a live feature
+			that checks `DynamicEffects.has(entity, "<id>")`.
+
+			Applying effects: food lists them like vanilla ones, `new DynamicFoodEffect(Identifier.parse(
+			"little_chemistry:<id>"), seconds, amplifier, probability, false, true, true)`. From any behavior (fluid inside,
+			armor inventoryTick, weapon postHurtEnemy, workstation, entity): `DynamicEffects.apply(living, "<id>", ticks,
+			amplifier)`; also `has`, `amplifier`, `duration`, `remove`, `instance`, `potionStack(id, Items.SPLASH_POTION)`.
+
+			Potions: `builder.potion(DynamicPotionSpec.of(id, "Clockwork Haste", new DynamicPotionEffect("<effect id>" or
+			"minecraft:speed", ticks, amplifier), ...).brewedFrom("minecraft:awkward", "little_chemistry:<this content's
+			name>"))`. Bottles read "Potion of <name>", "Splash Potion of <name>", "Lingering Potion of <name>", "Arrow of
+			<name>". `brewedFrom(base, reagent)`: base is a potion id (`minecraft:awkward`, `minecraft:water`,
+			`minecraft:mundane`, `minecraft:thick`, any vanilla potion, or another invented potion's id) and the reagent an
+			item id or `little_chemistry:<content name>`; it works for all three bottle kinds, and gunpowder / dragon's breath
+			convert invented potions like vanilla's. Add longer or stronger versions as separate potions with the same name
+			brewed from this one with `minecraft:redstone` / `minecraft:glowstone_dust` (vanilla: 3:00 -> 8:00, level I ->
+			II at half duration). Colour blends the effects' colours; `withColor(rgb)` overrides it. A brewing ingredient that
+			exists to make a potion is an ordinary item that declares the potion with itself as the reagent.
+
+			`preview` writes `effects.png`: each icon at real size and enlarged, the HUD square and inventory row, and each
+			potion's drinkable, splash, and lingering bottles and arrow in its colour. `verify` checks ids, icons, attributes,
+			particles, effect and potion references, recipe bases and reagents, and free carriers.
 			""");
 
 	private static final Contract PARTICLES = new Contract("reference/contracts/particles.md", """
@@ -515,8 +577,8 @@ final class GenerationContracts {
 	}
 
 	static List<Contract> documents() {
-		return List.of(ITEM, HELD_MODEL, BLOCK, ARMOR, ENTITY, WORKSTATION, PROJECTILE, STORAGE, FLUID, PARTICLES, LIVE,
-				REJECTION);
+		return List.of(ITEM, HELD_MODEL, BLOCK, ARMOR, ENTITY, WORKSTATION, PROJECTILE, STORAGE, FLUID, PARTICLES, EFFECTS,
+				LIVE, REJECTION);
 	}
 
 	static Contract contractForResult(GenerationRequest request, String encoded) {
