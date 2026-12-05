@@ -91,6 +91,9 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 				&& blockEntity.getLevel() != null
 				&& DynamicCarrierBlock.connectsFence(blockEntity.getLevel(), blockEntity.getBlockPos(),
 						DynamicCarrierBlock.orientFromNorth(Direction.WEST, state.facing));
+		state.displays = definition == null || definition.screens() == null ? null
+				: com.yeyito.littlechemistry.client.screen.DisplayRendering.block(blockEntity, definition,
+						state.facing.toYRot(), cameraPosition);
 		state.hiddenSides = state.model == null || blockEntity.getLevel() == null ? 0
 				: hiddenSides(blockEntity.getLevel(), blockEntity.getBlockPos(), state.facing);
 		state.mesh = state.model == null ? null : DynamicBlockMeshes.mesh(state.shape, state.model,
@@ -119,6 +122,7 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 	@Override
 	public void submit(DynamicBlockRenderState state, PoseStack poseStack, SubmitNodeCollector nodes,
 			CameraRenderState cameraState) {
+		com.yeyito.littlechemistry.client.screen.DisplayRendering.submit(state.displays, poseStack, nodes, cameraState);
 		if (state.textureHash == null) {
 			return;
 		}

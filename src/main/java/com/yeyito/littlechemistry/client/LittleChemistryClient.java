@@ -63,6 +63,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		EntityRendererRegistry.register(DynamicEntityObjects.VEHICLE, DynamicEntityRenderer::new);
 		com.yeyito.littlechemistry.client.vehicle.VehicleClient.initialize();
 		com.yeyito.littlechemistry.client.ability.AbilityClient.initialize();
+		com.yeyito.littlechemistry.client.screen.ScreenClient.initialize();
 		DynamicFluidClient.initialize();
 		com.yeyito.littlechemistry.client.sound.DynamicSoundClient.initialize();
 		DynamicEffectIcons.initialize();

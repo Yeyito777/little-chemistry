@@ -22,8 +22,11 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.List;
+
 /** One fixed menu implementation for every synchronized AI-defined workstation layout. */
-public final class DynamicWorkstationMenu extends AbstractContainerMenu implements AiRecipeMenuAccess {
+public final class DynamicWorkstationMenu extends AbstractContainerMenu implements AiRecipeMenuAccess,
+		com.yeyito.littlechemistry.screen.WidgetMenu {
 	public static MenuType<DynamicWorkstationMenu> TYPE;
 
 	private final DynamicWorkstationSpec specification;
@@ -34,6 +37,8 @@ public final class DynamicWorkstationMenu extends AbstractContainerMenu implemen
 	private int clientRecipeState;
 	private final int[] clientUiState;
 	private final int[] clientLockWords = new int[4];
+	private final Player viewer;
+	private final com.yeyito.littlechemistry.screen.WidgetSync widgetSync;
 
 	public static void register() {
 		TYPE = Registry.register(BuiltInRegistries.MENU, LittleChemistry.id("dynamic_workstation"),
@@ -62,6 +67,12 @@ public final class DynamicWorkstationMenu extends AbstractContainerMenu implemen
 		this.serverWorkstation = serverWorkstation;
 		this.machineSlots = specification.slots().size();
 		this.clientUiState = new int[specification.ui().stateChannels().size()];
+		this.viewer = inventory.player;
+		java.util.LinkedHashSet<String> widgetBindings = new java.util.LinkedHashSet<>();
+		for (com.yeyito.littlechemistry.screen.DynamicWidget widget : specification.ui().widgets()) {
+			widgetBindings.addAll(widget.bindings());
+		}
+		this.widgetSync = new com.yeyito.littlechemistry.screen.WidgetSync(List.copyOf(widgetBindings));
 		for (int index = 0; index < machineSlots; index++) {
 			this.addSlot(new WorkstationSlot(workstation, index, specification.slots().get(index), inventory.player));
 		}
@@ -158,6 +169,49 @@ public final class DynamicWorkstationMenu extends AbstractContainerMenu implemen
 		if (button == null) return false;
 		return (button.visibleChannel() == null || uiState(button.visibleChannel()) != 0)
 				&& (button.enabledChannel() == null || uiState(button.enabledChannel()) != 0);
+	}
+
+	@Override
+	public List<com.yeyito.littlechemistry.screen.DynamicWidget> widgets() {
+		return specification.ui().widgets();
+	}
+
+	@Override
+	public com.yeyito.littlechemistry.screen.WidgetSync widgetSync() {
+		return widgetSync;
+	}
+
+	@Override
+	public DynamicContentDefinition widgetOwner() {
+		return DynamicContentCatalog.find(workstationName);
+	}
+
+	@Override
+	public void widgetAction(ServerPlayer player, int index, double number, String text) {
+		com.yeyito.littlechemistry.screen.ScreenHost host = widgetHost();
+		if (host == null || player != viewer || serverWorkstation.isWorkstationLocked()) return;
+		com.yeyito.littlechemistry.screen.WidgetActions.apply(specification.ui().widgets(), index, number, text, host,
+				player, "workstation");
+	}
+
+	@Override
+	public void broadcastChanges() {
+		super.broadcastChanges();
+		if (widgetSync.bindings().isEmpty() || !(viewer instanceof ServerPlayer serverPlayer)) return;
+		com.yeyito.littlechemistry.screen.ScreenHost host = widgetHost();
+		if (host != null) {
+			widgetSync.serverTick(serverPlayer, containerId,
+					com.yeyito.littlechemistry.screen.ScreenValues.server(host, serverPlayer));
+		}
+	}
+
+	private com.yeyito.littlechemistry.screen.ScreenHost widgetHost() {
+		if (serverWorkstation == null || !(serverWorkstation.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) {
+			return null;
+		}
+		DynamicContentDefinition definition = serverWorkstation.workstationDefinition();
+		return definition == null ? null
+				: new com.yeyito.littlechemistry.screen.ScreenHost.Block(level, serverWorkstation.getBlockPos(), definition);
 	}
 
 	@Override

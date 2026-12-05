@@ -149,6 +149,8 @@ public final class DynamicCarrierItem extends Item implements DynamicItemCarrier
 				return InteractionResult.CONSUME;
 			}
 		}
+		InteractionResult screenResult = com.yeyito.littlechemistry.screen.ScreenServer.useItem(level, player, hand, definition);
+		if (screenResult != null) return screenResult;
 		if (definition != null && definition.abilities() != null
 				&& definition.abilities().abilities().stream().anyMatch(com.yeyito.littlechemistry.ability.DynamicAbility::onUse)) {
 			if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.SUCCESS;

@@ -102,6 +102,9 @@ public final class DynamicContentJson {
 		if (definition.worldgen() != null) {
 			entry.add("worldgen", com.yeyito.littlechemistry.worldgen.DynamicWorldgenJson.encode(definition.worldgen()));
 		}
+		if (definition.screens() != null) {
+			entry.add("screens", com.yeyito.littlechemistry.screen.ScreenJson.encode(definition.screens()));
+		}
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -271,7 +274,9 @@ public final class DynamicContentJson {
 				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
-					components, alchemy, sounds, playerForm, abilities, enchantment, worldgen
+					components, alchemy, sounds, playerForm, abilities, enchantment, worldgen,
+					format >= 30 && entry.has("screens")
+							? com.yeyito.littlechemistry.screen.ScreenJson.decode(entry.getAsJsonObject("screens")) : null
 			);
 	}
 

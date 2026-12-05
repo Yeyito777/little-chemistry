@@ -82,6 +82,7 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 		}
 		this.model = selected == null ? emptyModel : selected;
 		super.submit(state, poseStack, nodes, camera);
+		com.yeyito.littlechemistry.client.screen.DisplayRendering.submit(state.displays, poseStack, nodes, camera);
 		if (!ready || state.profile.usesVanillaModel() || state.profile == DynamicEntityVisualProfile.RIG
 				|| (state.isInvisible && !state.appearsGlowing())) return;
 
@@ -136,6 +137,10 @@ public final class DynamicEntityRenderer extends MobRenderer<DynamicCarrierEntit
 		HumanoidMobRenderer.extractHumanoidRenderState(entity, state, partialTick, this.itemModelResolver);
 		state.contentName = entity.contentName();
 		var definition = entity.definition();
+		state.displays = definition == null || definition.screens() == null ? null
+				: com.yeyito.littlechemistry.client.screen.DisplayRendering.entity(entity, definition,
+						net.minecraft.util.Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot),
+						net.minecraft.client.Minecraft.getInstance().gameRenderer.mainCamera().position(), partialTick);
 		state.flying = definition != null && definition.entity().movement() == DynamicEntityMovement.FLYING;
 		state.logicalWidth = definition == null ? 1.0F : definition.entity().width();
 		state.logicalHeight = definition == null ? 1.0F : definition.entity().height();

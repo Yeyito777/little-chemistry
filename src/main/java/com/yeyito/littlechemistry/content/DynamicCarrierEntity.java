@@ -62,6 +62,9 @@ public class DynamicCarrierEntity extends PathfinderMob {
 	private static final String SAVE_DEFINITION_SEED = "LittleChemistryDefinitionSeed";
 	private static final EntityDataAccessor<String> CONTENT_NAME = SynchedEntityData.defineId(
 			DynamicCarrierEntity.class, EntityDataSerializers.STRING);
+	/** Entity-state values its world displays read ({@code state:<key>}), mirrored from {@link #dynamicState()}. */
+	private static final EntityDataAccessor<String> DISPLAY_STATE = SynchedEntityData.defineId(
+			DynamicCarrierEntity.class, net.minecraft.network.syncher.EntityDataSerializers.STRING);
 	/** Values of the rig's declared {@code state.<name>} animation variables, mirrored from {@link #dynamicState()}. */
 	private static final EntityDataAccessor<String> RIG_STATES = SynchedEntityData.defineId(
 			DynamicCarrierEntity.class, EntityDataSerializers.STRING);
@@ -151,6 +154,7 @@ public class DynamicCarrierEntity extends PathfinderMob {
 		super.defineSynchedData(builder);
 		builder.define(CONTENT_NAME, "");
 		builder.define(RIG_STATES, "");
+		builder.define(DISPLAY_STATE, "");
 	}
 
 	public void setDefinition(DynamicContentDefinition definition) {
@@ -224,6 +228,15 @@ public class DynamicCarrierEntity extends PathfinderMob {
 			DynamicBehaviorRegistry.entityTick(definition, serverLevel, this, dynamicState);
 		}
 		syncRigStates(definition);
+		if (definition.screens() != null && !definition.screens().displays().isEmpty() && tickCount % 5 == 0) {
+			String displayState = com.yeyito.littlechemistry.screen.ScreenServer.entityDisplayState(this, definition);
+			if (!displayState.equals(entityData.get(DISPLAY_STATE))) entityData.set(DISPLAY_STATE, displayState);
+		}
+	}
+
+	/** Client: a {@code state:} value this entity's displays read, or null. */
+	public @Nullable String displayState(String key) {
+		return com.yeyito.littlechemistry.screen.ScreenServer.decodeState(entityData.get(DISPLAY_STATE), key);
 	}
 
 	/**
@@ -293,6 +306,11 @@ public class DynamicCarrierEntity extends PathfinderMob {
 			InteractionResult result = DynamicBehaviorRegistry.entityInteract(
 					definition, serverLevel, this, dynamicState, serverPlayer, hand, player.getItemInHand(hand));
 			if (result != InteractionResult.PASS) return result;
+			InteractionResult screen = com.yeyito.littlechemistry.screen.ScreenServer.interactEntity(this, serverPlayer, definition);
+			if (screen != null) return screen;
+		} else if (definition != null && level().isClientSide() && definition.screens() != null
+				&& definition.screens().useScreen() != null && !player.isSecondaryUseActive()) {
+			return InteractionResult.SUCCESS;
 		}
 		return super.mobInteract(player, hand);
 	}

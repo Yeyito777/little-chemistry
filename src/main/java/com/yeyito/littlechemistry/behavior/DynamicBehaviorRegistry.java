@@ -508,6 +508,13 @@ public final class DynamicBehaviorRegistry {
 		return Boolean.TRUE.equals(used);
 	}
 
+	public static void screenAction(DynamicScreenContext context) {
+		invoke(context.definition(), context.player(), ScreenBehavior.class, null, null, behavior -> {
+			behavior.screenAction(context);
+			return null;
+		});
+	}
+
 	public static void fluidEntityInside(DynamicFluidContext fluid, Entity entity) {
 		invoke(fluid.definition(), entity instanceof ServerPlayer player ? player : null,
 				FluidEntityInsideBehavior.class, null, null, behavior -> {

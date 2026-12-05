@@ -54,7 +54,7 @@ final class GenerationContracts {
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
 			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts; so are `sounds.md`,
-			`players.md` (player bodies), and `abilities.md`.
+			`players.md` (player bodies), `abilities.md`, and `screens.md`.
 			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning.
 			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
 			`live.md` is the contract for changing the game itself: any result's behavior may also implement
@@ -369,7 +369,8 @@ final class GenerationContracts {
 				and the `AI Workstation` tooltip marker—use those native capabilities rather than imitating them. Comparators read its
 				fullness; `context.state()` drives redstone like any block (`reference/contracts/block.md`). A workstation whose
 				footprint or collision truly changes may also use the general `DynamicBlockAssembly`; inspect its three record sources.
-				Moving parts: `reference/contracts/block-rig.md`.
+				Moving parts: `reference/contracts/block-rig.md`. Sliders, toggles, readouts, lists, and pictures on its screen:
+				`DynamicWorkstationUi.withWidgets` (`reference/contracts/screens.md`).
 			""");
 
 	private static final Contract PROJECTILE = new Contract("reference/contracts/projectile-weapon.md", """
@@ -827,6 +828,84 @@ final class GenerationContracts {
 			references to other content, scopes, and textures.
 			""");
 
+	static final String SCREENS_CONTRACT_PATH = "reference/contracts/screens.md";
+
+	private static final Contract SCREENS = new Contract(SCREENS_CONTRACT_PATH, """
+			# Screens, world displays, and books (optional, any result)
+
+			Any result may have its own GUI screens, text and pictures floating on or above it in the world, or (items) be a
+			written book. The engine draws, syncs, and saves everything from data; actions run on the server in one callback:
+
+			```java
+			builder.screens(DynamicScreenSpec.create()
+			        .texture("logo", DynamicTextureSpec.fromPng("textures/<id>/logo.png"))
+			        .screen(DynamicScreen.of("main", "Reactor Terminal", 200, 120).withOpenOnUse().widgets(
+			                DynamicWidget.image(8, 18, 32, 32, "logo"),
+			                DynamicWidget.label(46, 20, "Core {state:heat}°C / output {state:power|1} kW"),
+			                DynamicWidget.progress(46, 32, 140, 8, "state:heat").withRange(0, 1000).withColor(0xFFE05020),
+			                DynamicWidget.slider("rods", 46, 46, 140, "state:rods", 0, 10).withStep(1),
+			                DynamicWidget.toggle("auto", 46, 64, "state:auto", "Auto-scram"),
+			                DynamicWidget.button("scram", 46, 86, 70, 20, "SCRAM")))
+			        .display(DynamicDisplay.text("{state:heat}°C").at(0, 1.1, 0).billboard().withGlow(true)));
+			// GeneratedBehaviorImpl implements com.yeyito.littlechemistry.behavior.ScreenBehavior:
+			public void screenAction(DynamicScreenContext c) {
+			    if (c.action().equals("click") && c.widget().equals("scram")) c.setInt("rods", 10);
+			}
+			```
+
+			Screens (`DynamicScreen.of(id, title, width 64-400, height 40-300)`, at most 8, ids `[a-z][a-z0-9_]{0,31}`):
+			`withOpenOnUse()` (one per result) opens it on block use, item right-click, or entity interact (not sneaking);
+			otherwise open from any callback with `Screens.open(player, definition, id)` (values on the player; e.g. from an
+			ability), `Screens.openOnBlock(player, id, pos)`, `openOnEntity(player, id, entity)`, `openOnItem(player, id,
+			hand)`, `Screens.close(player)`. `withBackground(argb)`, `withBackgroundTexture(id)`, `withTitleColor`,
+			`withPlayerInventory(x, y)` (the player's 36 slots, 162x76; needed with slot widgets). Coordinates are GUI pixels
+			from the screen's top-left; the title sits at 8,6 (empty title = none). At most 96 widgets, drawn in order.
+
+			Widgets (`DynamicWidget`): `panel(x,y,w,h)` (`withBackground`, `withBorder`), `label(x,y,template)` (wraps at
+			`withWidth`; `withScale(1-4)`, `withAlign`, `withShadow`), `button(id,x,y,w,h,label)`, `slider(id,x,y,w,binding,
+			min,max)` (`withStep`), `toggle(id,x,y,binding,label)`, `textField(id,x,y,w,binding)` (`withMaxLength(1-256)`),
+			`slot(x,y,index)` (the host block's storage or workstation slot), `progress(x,y,w,h,binding)` (`withRange`,
+			default 0..100; `withDirection(BOTTOM_TO_TOP` etc.), `withTexture` fill), `image(x,y,w,h,texture)` (`withFrames(
+			ticksPerFrame, ids...)` animates), `list(id,x,y,w,h,binding)` (rows = the value's lines; scrolls; a click
+			selects a row), `tabs(id,x,y,"id:Label",...)` with `withTab(tabId)` on the widgets each tab shows, `item(x,y,
+			itemId or content name)` (or `withBinding` to a value holding one). All: `withWhen(binding)` (shown while
+			truthy: non-zero, non-empty, not "false"), `withEnabledWhen`, `withTooltip`, `withColor`, `withSize`.
+
+			Bindings name a value: `state:<key>` (the host's own saved state: a block's `context.state()`, an entity's
+			state, the held stack's state, or the player's for `Screens.open`), `channel:<id>` (workstation state channel),
+			`meter:<m>`/`meter_max:`/`meter_min:`, `value:<n>`, `text:<n>`, `timer:<n>`, `cooldown:<ability>` (the viewing
+			player's, as in `abilities.md`), `player:health|max_health|food|saturation|air|armor|level|xp|x|y|z`,
+			`world:time|day|raining|thundering`, `host:x|y|z|redstone|health|max_health`. Labels and display text are
+			templates: `"{state:mode}"`, `"{meter:mana|1}"` (decimals 0-3). Sliders, toggles, and text fields write their
+			binding on the server (`state:`, `channel:`, `value:`, `text:`, `meter:` only), so the common case needs no
+			code; buttons and list rows need `ScreenBehavior`. `screenAction` gets every action: `open`, `close`, `click`,
+			`change` (slider/toggle, after the write), `submit` (text field), `select` (list row in `number()`); read and
+			write host state with `getString/getInt/getDouble/getBoolean/set...`, reach `blockPos()`, `entity()`,
+			`stack()`, `workstation()`, and `open(otherScreen)` / `close()`. Values sync to viewers only when they change.
+
+			Workstations: add the same widgets to the generic workstation screen with `DynamicWorkstationUi.withWidgets(
+			...)` (no slot widgets; bind `channel:<id>`; their image textures go in `builder.screens(DynamicScreenSpec
+			.create().texture(...))`); `screenAction` receives them with screen `workstation`.
+
+			World displays (`DynamicDisplay`, at most 8, blocks and entities and placeable items): `text(template)` or
+			`image(textureIds...)` (frames, `withFrameTicks`; up to 128x128 pixels each, `withSize(w, h)` in blocks).
+			`at(dx, dy, dz)` in blocks from the block's centre or the entity's feet, turned with the host (+z = the front
+			the player faced when placing; |dx|,|dz| <= 4, dy -2..8). Facing: `billboard()` (default, faces the viewer),
+			`vertical()` (turns about y only), `fixed(yaw, pitch)` (a sign or monitor face: `fixed(0, 0)` at `at(0, 0,
+			0.51)` lies on the front face). `withScale` (1 = vanilla text-display size: 40 text pixels per block),
+			`withLineWidth`, `withColor`, `withBackground(argb)` (0 = none), `withGlow(true)` (full bright),
+			`withSeeThrough`, `withRange(4-128)`, `withWhen`. Text re-lays out only when its values change. Displays read
+			`state:` from the block or entity, which every nearby player sees; `value:`/`meter:` read the viewer's own.
+
+			Books (items only): `.book(DynamicBook.of(title, author).page(text).page(text))`, 1-64 pages of up to 1024
+			characters; using the item opens the vanilla book reader (no other use action). A page shows 14 lines of about
+			19 characters; `\\n` breaks a line.
+
+			Draw textures like any other (`DynamicTextureSpec`, at most 32, 262144 pixels in all) and Read
+			`preview/screens.png`, `preview/displays.png`, and `preview/book.png`. `verify` checks layout, ids, bindings,
+			channels, meters, slots, textures, use conflicts, and that buttons have a callback.
+			""");
+
 	static final String PLAYERS_CONTRACT_PATH = "reference/contracts/players.md";
 
 	private static final Contract PLAYERS = new Contract(PLAYERS_CONTRACT_PATH, """
@@ -943,6 +1022,7 @@ final class GenerationContracts {
 				SOUNDS,
 				PLAYERS,
 				ABILITIES,
+				SCREENS,
 				WorldgenContract.document(),
 				LIVE,
 				REJECTION);

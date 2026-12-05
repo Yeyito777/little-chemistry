@@ -7,6 +7,8 @@ import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 
 /** Render-thread snapshot for a logical generated carrier entity. */
 public final class DynamicEntityRenderState extends HumanoidRenderState {
+	/** World displays (text, pictures) prepared this frame, or null. */
+	public java.util.List<com.yeyito.littlechemistry.client.screen.DisplayRendering.Prepared> displays;
 	public String contentName = "";
 	public String modelTextureHash = "";
 	public DynamicEntityVisualProfile profile = DynamicEntityVisualProfile.CUSTOM;

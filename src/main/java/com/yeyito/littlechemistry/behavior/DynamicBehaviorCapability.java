@@ -59,6 +59,7 @@ public enum DynamicBehaviorCapability {
 	WORKSTATION_BUTTON("workstationButtonPressed", WorkstationButtonBehavior.class),
 	WORKSTATION_AUTOMATION("canAutomateWorkstationSlot", WorkstationAutomationBehavior.class),
 	ABILITY("activateAbility", AbilityBehavior.class),
+	SCREEN("screenAction", ScreenBehavior.class),
 	LIVE("enable", LiveFeature.class);
 
 	private static final String PACKAGE_PREFIX = "com.yeyito.littlechemistry.behavior.";

@@ -206,13 +206,16 @@ public final class DynamicWorkstationJson {
 			stateChannels.add(value);
 		}
 		encoded.add("stateChannels", stateChannels);
+		if (!ui.widgets().isEmpty()) {
+			encoded.add("widgets", com.yeyito.littlechemistry.screen.ScreenJson.encodeWidgets(ui.widgets()));
+		}
 		return encoded;
 	}
 
 	private static DynamicWorkstationUi decodeUi(JsonObject encoded) {
 		requireOnly(encoded, "width", "height", "playerInventoryX", "playerInventoryY", "titleX", "titleY",
 				"playerInventoryLabelX", "playerInventoryLabelY", "backgroundColor",
-				"labels", "gauges", "buttons", "stateChannels");
+				"labels", "gauges", "buttons", "stateChannels", "widgets");
 		List<DynamicWorkstationLabel> labels = new ArrayList<>();
 		JsonArray encodedLabels = requiredArray(encoded, "labels");
 		if (encodedLabels.size() > DynamicWorkstationUi.MAX_LABELS) {
@@ -280,7 +283,9 @@ public final class DynamicWorkstationJson {
 				requiredInt(encoded, "playerInventoryX"), requiredInt(encoded, "playerInventoryY"),
 				requiredInt(encoded, "titleX"), requiredInt(encoded, "titleY"),
 				requiredInt(encoded, "playerInventoryLabelX"), requiredInt(encoded, "playerInventoryLabelY"),
-				requiredString(encoded, "backgroundColor"), labels, gauges, buttons, channels);
+				requiredString(encoded, "backgroundColor"), labels, gauges, buttons, channels,
+				encoded.get("widgets") instanceof JsonArray widgets
+						? com.yeyito.littlechemistry.screen.ScreenJson.decodeWidgets(widgets) : List.of());
 	}
 
 	private static void requireOnly(JsonObject object, String... allowed) {

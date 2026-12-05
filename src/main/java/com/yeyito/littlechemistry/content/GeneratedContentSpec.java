@@ -29,8 +29,26 @@ public record GeneratedContentSpec(
 		DynamicPlayerForm playerForm,
 		com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities,
 		DynamicEnchantmentSpec enchantment,
-		com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen
+		com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen,
+		com.yeyito.littlechemistry.screen.DynamicScreenSpec screens
 ) {
+	/** Compatibility constructor for generated source written before generated screens and world displays. */
+	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
+			DynamicItemProperties item, DynamicArmorProperties armor,
+			DynamicArmorDisplayTextureSpec armorDisplayTexture, String behaviorSource,
+			DynamicBlockModel blockModel, DynamicRarity rarityTier, String description,
+			List<DynamicParticleDefinition> customParticles, DynamicWorkstationSpec workstation,
+			DynamicEntityProperties entity, DynamicEntityModel entityModel, DynamicItemVisuals itemVisuals,
+			DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry, DynamicFluidSpec fluid,
+			DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<com.yeyito.littlechemistry.sound.DynamicSound> sounds, DynamicPlayerForm playerForm,
+			com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities, DynamicEnchantmentSpec enchantment,
+			com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen) {
+		this(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel, rarityTier, description,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, playerForm, abilities, enchantment, worldgen, null);
+	}
+
 	/** Compatibility constructor for generated source written before natural world generation. */
 	public GeneratedContentSpec(DynamicTextureSpec texture, DynamicBlockProperties block,
 			DynamicItemProperties item, DynamicArmorProperties armor,
@@ -302,6 +320,9 @@ public record GeneratedContentSpec(
 			if (item == null) throw new IllegalArgumentException("Only a generated item (the tome) may define an enchantment");
 			DynamicContentDefinition.requireTomeItem(item, storage, fluid);
 		}
+		screens = com.yeyito.littlechemistry.screen.ScreenRules.forDefinition(screens, block != null
+				? DynamicContentType.BLOCK : entity != null ? DynamicContentType.ENTITY
+				: armor != null ? DynamicContentType.ARMOR : DynamicContentType.ITEM);
 		if (worldgen != null && worldgen.isEmpty()) worldgen = null;
 		if (worldgen != null) {
 			worldgen.validateFor(block != null ? DynamicContentType.BLOCK : entity != null ? DynamicContentType.ENTITY

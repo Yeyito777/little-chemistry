@@ -128,6 +128,9 @@ public final class DynamicContentAiDescription {
 		if (definition.abilities() != null) {
 			result.add("abilities", com.yeyito.littlechemistry.ability.AbilityDescriptions.describe(definition));
 		}
+		if (definition.screens() != null) {
+			result.add("screens", com.yeyito.littlechemistry.screen.ScreenJson.describe(definition.screens()));
+		}
 		if (definition.fluid() != null) {
 			var spec = definition.fluid();
 			JsonObject fluid = new JsonObject();

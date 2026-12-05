@@ -153,6 +153,7 @@ public final class ContentPreview {
 					+ "letters at the default bindings; top: meters at 70% and the first ability recharging, bottom: "
 					+ "meters at 15% with unaffordable abilities tinted red. Sample values; the text font is approximate"));
 		}
+		sheets.addAll(ScreenPreview.write(content, directory));
 		if (content.enchantment() != null) sheets.addAll(EnchantmentPreview.write(content, directory));
 		sheets.addAll(WorldgenPreview.write(content, directory));
 		if (!content.customParticles().isEmpty()) {
