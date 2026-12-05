@@ -55,6 +55,8 @@ app session. The conversation's tools run in Exocortex's app sandbox: writes onl
 `existing/` and `request.json` stay read-only), no network, and `~/.ssh`-style secrets hidden, because prompts carry
 player-chosen text such as renamed ingredients. Exocortex older than Dec 3 2026 ignores the sandbox;
 `-Dlittlechemistry.generationSandbox=false` turns it off on a host that cannot run one (no `bwrap`).
+A generation or repair job that runs longer than 30 minutes is aborted and its player told;
+`-Dlittlechemistry.generationTimeLimitMinutes=N` changes the limit (0: none).
 
 ## Live features
 

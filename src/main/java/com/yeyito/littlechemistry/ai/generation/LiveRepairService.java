@@ -270,7 +270,7 @@ public final class LiveRepairService {
 			ExocortexAgent.ToolExecutor tools) {
 		return new ExocortexAgent(new ExocortexAgent.Options("Repair " + definition.displayName(), SYSTEM_PROMPT,
 				workspace.root(), ContentGenerationAgent.BUILTIN_TOOLS, toolDefinitions(), ExocortexAgent.MODEL,
-				ExocortexAgent.EFFORT, "saved"), tools);
+				ExocortexAgent.EFFORT, "saved"), tools).timeLimit(ExocortexAgent.jobTimeLimit());
 	}
 
 	static JsonArray toolDefinitions() {
