@@ -52,7 +52,7 @@ final class GenerationContracts {
 			armor, and items (glass, liquids, flames). `preview` renders what the factory builds into PNGs to Read.
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
-			`workstation.md`, `projectile-weapon.md`, `storage.md`, `fluid.md`, and `enchantment.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts; so are `sounds.md`
+			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts; so are `sounds.md`
 			and `players.md` (player bodies).
 			`live.md` is the cross-cutting contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
