@@ -38,7 +38,8 @@ final class ApiDigest {
 			"DynamicEntityModel", "DynamicArmorProperties", "DynamicArmorDisplayTextureSpec", "DynamicArmorGeometry",
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
 			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe", "DynamicPlayerForm",
-			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec");
+			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec",
+			"DynamicWeatherSpec");
 
 	private ApiDigest() {
 	}
@@ -125,6 +126,22 @@ final class ApiDigest {
 	static String worldgen() {
 		return CACHE.computeIfAbsent("worldgen", ignored -> digest("Worldgen API signatures", List.of(
 				"com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec")));
+	}
+
+	/** Invented weather and sky objects, appended to weather.md. */
+	static String weather() {
+		return CACHE.computeIfAbsent("weather", ignored -> digest("Weather API signatures", List.of(
+				"com.yeyito.littlechemistry.weather.DynamicWeatherSpec",
+				"com.yeyito.littlechemistry.weather.DynamicWeatherEvent",
+				"com.yeyito.littlechemistry.weather.DynamicPrecipitation",
+				"com.yeyito.littlechemistry.weather.DynamicSkyTint",
+				"com.yeyito.littlechemistry.weather.DynamicSkyObject",
+				"com.yeyito.littlechemistry.weather.DynamicWeather",
+				"com.yeyito.littlechemistry.behavior.DynamicWeatherContext",
+				"com.yeyito.littlechemistry.behavior.WeatherTickBehavior",
+				"com.yeyito.littlechemistry.behavior.WeatherStartedBehavior",
+				"com.yeyito.littlechemistry.behavior.WeatherEndedBehavior",
+				"com.yeyito.littlechemistry.behavior.WeatherExposureBehavior")));
 	}
 
 	/** The abilities/meters/HUD API, appended to abilities.md. */

@@ -26,7 +26,8 @@
   "mixins": [
     "little_chemistry.mixins.json",
     "little_chemistry.players.mixins.json",
-    "little_chemistry.effects.mixins.json"
+    "little_chemistry.effects.mixins.json",
+    "little_chemistry.weather.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.20.1",

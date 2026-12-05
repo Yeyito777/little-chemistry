@@ -543,6 +543,8 @@ final class WorkspaceGenerationVerifier {
 		DynamicContentManager worldgenCatalog = DynamicContentManager.active();
 		com.yeyito.littlechemistry.worldgen.WorldgenValidation.validate(generated, selection.type(),
 				worldgenCatalog == null ? List.of() : worldgenCatalog.definitions());
+		com.yeyito.littlechemistry.weather.WeatherValidation.validate(generated, behaviorSource,
+				com.yeyito.littlechemistry.weather.DynamicWeather.server());
 		if (generated.fluid() != null) validateFluid(generated, selection, behaviorSource);
 		else if (usesFluidCallbacks(behaviorSource)) {
 			throw new IllegalArgumentException("Fluid callbacks apply only to a bucket with a DynamicFluidSpec");

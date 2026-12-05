@@ -59,6 +59,10 @@ public enum DynamicBehaviorCapability {
 	WORKSTATION_BUTTON("workstationButtonPressed", WorkstationButtonBehavior.class),
 	WORKSTATION_AUTOMATION("canAutomateWorkstationSlot", WorkstationAutomationBehavior.class),
 	ABILITY("activateAbility", AbilityBehavior.class),
+	WEATHER_TICK("weatherTick", WeatherTickBehavior.class),
+	WEATHER_STARTED("weatherStarted", WeatherStartedBehavior.class),
+	WEATHER_ENDED("weatherEnded", WeatherEndedBehavior.class),
+	WEATHER_EXPOSED("weatherExposed", WeatherExposureBehavior.class),
 	LIVE("enable", LiveFeature.class);
 
 	private static final String PACKAGE_PREFIX = "com.yeyito.littlechemistry.behavior.";

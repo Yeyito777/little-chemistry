@@ -606,6 +606,35 @@ public final class DynamicBehaviorRegistry {
 				});
 	}
 
+	public static void weatherTick(DynamicWeatherContext weather) {
+		invoke(weather.definition(), null, WeatherTickBehavior.class, null, null, behavior -> {
+			behavior.weatherTick(weather);
+			return null;
+		});
+	}
+
+	public static void weatherStarted(DynamicWeatherContext weather) {
+		invoke(weather.definition(), null, WeatherStartedBehavior.class, null, null, behavior -> {
+			behavior.weatherStarted(weather);
+			return null;
+		});
+	}
+
+	public static void weatherEnded(DynamicWeatherContext weather) {
+		invoke(weather.definition(), null, WeatherEndedBehavior.class, null, null, behavior -> {
+			behavior.weatherEnded(weather);
+			return null;
+		});
+	}
+
+	public static void weatherExposed(DynamicWeatherContext weather, LivingEntity entity) {
+		invoke(weather.definition(), entity instanceof ServerPlayer player ? player : null,
+				WeatherExposureBehavior.class, null, null, behavior -> {
+					behavior.weatherExposed(weather, entity);
+					return null;
+				});
+	}
+
 	/** Whether the loaded behavior of this definition implements a callback (cheap, for hot paths). */
 	public static boolean implementsCallback(DynamicContentDefinition definition, Class<? extends DynamicBehavior> type) {
 		Loaded loaded = loaded(definition.name());

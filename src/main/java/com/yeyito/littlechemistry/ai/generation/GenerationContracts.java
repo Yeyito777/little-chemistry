@@ -56,6 +56,7 @@ final class GenerationContracts {
 			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts; so are `sounds.md`,
 			`players.md` (player bodies), and `abilities.md`.
 			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning.
+			`weather.md` (optional) invents weather events and sky objects.
 			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
 			`live.md` is the contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
@@ -944,6 +945,7 @@ final class GenerationContracts {
 				PLAYERS,
 				ABILITIES,
 				WorldgenContract.document(),
+				WeatherContract.document(),
 				LIVE,
 				REJECTION);
 	}
