@@ -53,6 +53,7 @@ public final class NpcConversations {
 	private NpcConfig config;
 	private List<DynamicContentDefinition> seenCatalog;
 	private Set<String> npcNames = Set.of();
+	private boolean seenOnce;
 	private final AtomicLong messages = new AtomicLong();
 	private final AtomicLong outputTokens = new AtomicLong();
 	private final AtomicLong contextTokens = new AtomicLong();
@@ -181,13 +182,14 @@ public final class NpcConversations {
 		NpcSpeech.bubble(level, session.npc, "…", 20 * 30);
 		send(session, false, "");
 		String turn = NpcBrain.playerTurn(facts(session), text);
+		String history = transcript(session.lines);
 		session.outcomes.clear();
 		boolean lastTurn = session.turns >= config.maxTurnsPerConversation();
 		NpcConfig used = config;
 		Thread.ofVirtual().name("Little Chemistry NPC reply").start(() -> {
 			long started = System.currentTimeMillis();
 			try {
-				NpcModel.Turn result = reply(session, turn, used);
+				NpcModel.Turn result = reply(session, turn, history, used);
 				messages.incrementAndGet();
 				outputTokens.addAndGet(result.outputTokens());
 				contextTokens.addAndGet(result.contextTokens());
@@ -212,13 +214,13 @@ public final class NpcConversations {
 	}
 
 	/** Runs one model turn, starting the conversation first and replacing it once if the daemon lost it. */
-	private NpcModel.Turn reply(Session session, String turn, NpcConfig used) throws Exception {
+	private NpcModel.Turn reply(Session session, String turn, String history, NpcConfig used) throws Exception {
 		for (int attempt = 0; ; attempt++) {
 			String conversation;
 			synchronized (session) {
 				if (session.conversation == null) {
 					String system = session.systemPrompt;
-					if (attempt > 0) system = system + "\n\nThe conversation so far (continue it):\n" + transcript(session);
+					if (attempt > 0) system = system + "\n\nThe conversation so far (continue it):\n" + history;
 					session.conversation = model.open(session.spec.name() + " with "
 							+ session.player.getScoreboardName(), system);
 				}
@@ -235,14 +237,13 @@ public final class NpcConversations {
 		}
 	}
 
-	private static String transcript(Session session) {
+	/** The lines so far as plain text, for a conversation that has to be started again (server thread). */
+	private static String transcript(List<NpcChatPayload.Line> lines) {
 		StringBuilder text = new StringBuilder();
-		synchronized (session) {
-			for (NpcChatPayload.Line line : session.lines) {
-				if (line.speaker() == NpcChatPayload.Line.GAME) continue;
-				text.append(line.speaker() == NpcChatPayload.Line.NPC ? "You: " : "Player: ").append(line.text())
-						.append('\n');
-			}
+		for (NpcChatPayload.Line line : lines) {
+			if (line.speaker() == NpcChatPayload.Line.GAME) continue;
+			text.append(line.speaker() == NpcChatPayload.Line.NPC ? "You: " : "Player: ").append(line.text())
+					.append('\n');
 		}
 		return text.toString();
 	}
@@ -495,11 +496,10 @@ public final class NpcConversations {
 	public void tick() {
 		long gameTime = server.overworld().getGameTime();
 		NpcSpeech.tick(gameTime);
-		for (Session session : List.copyOf(byPlayer.values())) {
-			if (!session.closing && !session.typing) {
-				session.npc.getNavigation().stop();
-			}
-			if (!session.closing) session.npc.getLookControl().setLookAt(session.player);
+		for (Session session : byPlayer.values()) {
+			if (session.closing) continue;
+			session.npc.getNavigation().stop();
+			session.npc.getLookControl().setLookAt(session.player);
 		}
 		if (gameTime % 20 == 0) everySecond(gameTime);
 		if (gameTime % 10 == 0) moveFollowers();
@@ -529,8 +529,14 @@ public final class NpcConversations {
 					names.add(definition.name());
 				}
 			}
+			if (seenOnce && !catalog.isEmpty()) {
+				// An NPC invention deleted while the server runs takes its memories with it.
+				for (String gone : npcNames) {
+					if (DynamicContentCatalog.find(gone) == null) memory.forget(gone, null);
+				}
+			}
+			seenOnce = true;
 			npcNames = names;
-			memory.retainOnly(catalog.stream().map(DynamicContentDefinition::name).toList());
 		}
 		long now = System.currentTimeMillis();
 		for (Session session : List.copyOf(byPlayer.values())) {
@@ -659,13 +665,13 @@ public final class NpcConversations {
 				config.maxReplyChars());
 	}
 
-	/** One line per invented thing (newest first): name, kind, and the start of its description. */
+	/** One line per invented thing (up to {@code entries}): name, kind, and the start of its description. */
 	public static String worldSummary(int entries) {
 		List<DynamicContentDefinition> catalog = DynamicContentCatalog.definitions();
 		StringBuilder summary = new StringBuilder();
 		int listed = 0;
-		for (int index = catalog.size() - 1; index >= 0 && listed < entries; index--) {
-			DynamicContentDefinition definition = catalog.get(index);
+		for (DynamicContentDefinition definition : catalog) {
+			if (listed >= entries) break;
 			String description = definition.description() == null ? "" : definition.description().strip();
 			if (description.length() > 90) description = description.substring(0, 89) + "…";
 			summary.append("- ").append(definition.displayName()).append(" (")

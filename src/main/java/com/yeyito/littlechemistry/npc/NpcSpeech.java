@@ -52,8 +52,9 @@ public final class NpcSpeech {
 		if (display != null) display.discard();
 		display = create(level, npc, text);
 		if (display == null) return;
-		level.addFreshEntity(display);
+		// Registered first: adding it fires ENTITY_LOAD, which removes bubbles it does not know (stale ones).
 		BUBBLES.put(npc.getUUID(), new Bubble(npc, display, level.getGameTime() + ticks));
+		level.addFreshEntity(display);
 	}
 
 	public static void clear(Entity npc) {
