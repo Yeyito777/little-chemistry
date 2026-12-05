@@ -7,6 +7,7 @@ import com.yeyito.littlechemistry.content.DynamicBlockDrops;
 import com.yeyito.littlechemistry.content.DynamicBlockElementRotation;
 import com.yeyito.littlechemistry.content.DynamicBlockModelElement;
 import com.yeyito.littlechemistry.content.DynamicEntityModel;
+import com.yeyito.littlechemistry.content.DynamicBlockRig;
 import com.yeyito.littlechemistry.content.DynamicHeldModel;
 import com.yeyito.littlechemistry.content.DynamicRig;
 import com.yeyito.littlechemistry.content.DynamicRigBuilder;
@@ -106,6 +107,15 @@ public final class GeneratedContentApi {
 	 */
 	public static DynamicHeldModel heldModel(DynamicRig rig, DynamicTextureSpec skin) throws IOException {
 		return new DynamicHeldModel(rig, modelTexture("held", skin));
+	}
+
+	/**
+	 * Moving parts for a placed block: a rig on its own skin texture {@code "rig"}, in the cell's rig space (x -8..8 with
+	 * +x west, y 0..16 downward from the top, z -8..8 with -z the front; element point = (8 - x, 16 - y, 8 + z)).
+	 * Attach with {@code model.withRig(...)}; see {@code reference/contracts/block-rig.md}.
+	 */
+	public static DynamicBlockRig blockRig(DynamicRig rig, DynamicTextureSpec skin) throws IOException {
+		return new DynamicBlockRig(rig, modelTexture(DynamicBlockRig.DEFAULT_SKIN_ID, skin));
 	}
 
 	/** One view's placement: rotation degrees X/Y/Z, translation in pixels, uniform scale (Minecraft display terms). */

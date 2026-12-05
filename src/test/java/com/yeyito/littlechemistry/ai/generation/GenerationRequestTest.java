@@ -129,7 +129,11 @@ final class GenerationRequestTest {
 		assertTrue(contract("reference/contracts/particles.md").contains("GeneratedContentBuilder.particles"));
 		assertTrue(contract("reference/contracts/particles.md").contains("DynamicParticles.spawn"));
 		assertTrue(contract("reference/contracts/particles.md").contains("Prefer an appropriate\nvanilla particle"));
-		assertTrue(index.contains("`particles.md` is an optional cross-cutting contract"));
+		assertTrue(index.contains("`particles.md` and `effects.md` (invented status effects and potions) are optional "
+				+ "cross-cutting contracts"));
+		assertTrue(contract("reference/contracts/effects.md").contains("DynamicEffectSpec"));
+		assertTrue(contract("reference/contracts/sounds.md").contains("DynamicSound.fromJson"));
+		assertTrue(contract("reference/contracts/sounds.md").contains("`vehicle.engine` (entity, loop)"));
 		assertTrue(contract("reference/contracts/workstation.md").contains("aiContext"));
 		assertTrue(contract("reference/contracts/workstation.md").contains("cacheDiscriminator"));
 		assertTrue(contract("reference/contracts/workstation.md").contains("visualReferenceDigest"));

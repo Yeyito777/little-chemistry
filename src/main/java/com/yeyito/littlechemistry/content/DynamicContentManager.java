@@ -407,7 +407,9 @@ public final class DynamicContentManager {
 					generated.storage(),
 					generated.armorGeometry(),
 					assignFluidSlot(generated.fluid()),
-					generated.components()
+					generated.components(),
+					assignAlchemySlots(generated.alchemy()),
+					generated.sounds()
 				);
 		if (definition.fluid() == null && generated.fluid() != null) {
 			throw new IllegalStateException("Generated fluid was not carried into its definition");
@@ -438,6 +440,33 @@ public final class DynamicContentManager {
 		}
 		if (released.remove(Integer.valueOf(slot))) DynamicFluidSlots.writeReleased(fluidSlotsFile(), released);
 		return fluid.withSlot(slot);
+	}
+
+	/** Binds new effects and potions to free carriers, never-used carriers first. */
+	private DynamicAlchemy assignAlchemySlots(DynamicAlchemy alchemy) throws IOException {
+		if (alchemy == null || alchemy.isEmpty()) return null;
+		List<Integer> effectSlots = takeAlchemySlots(DynamicAlchemySlots.Pool.EFFECT, alchemy.effects().size());
+		List<Integer> potionSlots = takeAlchemySlots(DynamicAlchemySlots.Pool.POTION, alchemy.potions().size());
+		return alchemy.withSlots(effectSlots, potionSlots);
+	}
+
+	private List<Integer> takeAlchemySlots(DynamicAlchemySlots.Pool pool, int count) throws IOException {
+		if (count == 0) return List.of();
+		Path file = dataFile.resolveSibling(pool.file());
+		List<Integer> released = DynamicAlchemySlots.readReleased(file, pool);
+		List<Integer> slots = DynamicAlchemySlots.choose(definitions, pool, released, count);
+		if (slots == null) {
+			throw new IllegalArgumentException("This world has no " + count + " free generated "
+					+ pool.name().toLowerCase(java.util.Locale.ROOT) + " carriers (of " + pool.size()
+					+ "); delete some before inventing more");
+		}
+		if (released.removeAll(slots)) DynamicAlchemySlots.writeReleased(file, released);
+		return slots;
+	}
+
+	/** Free effect or potion carriers left in this world. */
+	public int freeAlchemySlots(DynamicAlchemySlots.Pool pool) {
+		return DynamicAlchemySlots.free(definitions, pool);
 	}
 
 	/** Free fluid carriers left in this world. */
@@ -509,6 +538,10 @@ public final class DynamicContentManager {
 		return definitions.stream().anyMatch(definition -> definition.name().equals(name));
 	}
 
+	public MinecraftServer server() {
+		return server;
+	}
+
 	public List<DynamicContentDefinition> definitions() {
 		return List.copyOf(definitions);
 	}
@@ -547,10 +580,23 @@ public final class DynamicContentManager {
 		long started = System.nanoTime();
 		Set<String> removed = new HashSet<>();
 		List<Integer> freedFluidSlots = new ArrayList<>();
+		boolean freedAlchemy = false;
 		for (DynamicContentDefinition definition : definitions) {
 			if (names.contains(definition.name())) {
 				removed.add(definition.name());
 				if (definition.fluid() != null) freedFluidSlots.add(definition.fluid().slot());
+				if (definition.alchemy() != null) {
+					freedAlchemy = true;
+					for (DynamicAlchemySlots.Pool pool : DynamicAlchemySlots.Pool.values()) {
+						Path file = dataFile.resolveSibling(pool.file());
+						try {
+							DynamicAlchemySlots.writeReleased(file, DynamicAlchemySlots.release(
+									DynamicAlchemySlots.readReleased(file, pool), DynamicAlchemySlots.slots(definition, pool)));
+						} catch (IOException error) {
+							LittleChemistry.LOGGER.warn("Could not record freed {} carriers", pool, error);
+						}
+					}
+				}
 			}
 		}
 		if (!freedFluidSlots.isEmpty()) {
@@ -569,6 +615,7 @@ public final class DynamicContentManager {
 		if (craftingManager != null) craftingManager.removeRecipesFor(names);
 		purgeLoadedReferences(names);
 		if (!freedFluidSlots.isEmpty()) com.yeyito.littlechemistry.fluid.DynamicFluids.removeLoaded(server, freedFluidSlots);
+		if (freedAlchemy) com.yeyito.littlechemistry.effect.DynamicEffects.purgeUnbound(server);
 		removeUnusedAssets();
 		sync.published(delta, definitions);
 		logCommit("Deleted " + removed, started);

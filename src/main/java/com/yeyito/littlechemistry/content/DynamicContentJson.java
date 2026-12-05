@@ -86,6 +86,12 @@ public final class DynamicContentJson {
 		}
 		if (definition.fluid() != null) entry.add("fluid", encodeFluid(definition.fluid()));
 		if (!definition.components().isEmpty()) entry.add("components", definition.components().json());
+		if (definition.alchemy() != null) entry.add("alchemy", DynamicAlchemyJson.encode(definition.alchemy()));
+		if (!definition.sounds().isEmpty()) {
+			JsonArray sounds = new JsonArray();
+			definition.sounds().forEach(sound -> sounds.add(sound.encode()));
+			entry.add("sounds", sounds);
+		}
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -148,6 +154,7 @@ public final class DynamicContentJson {
 		validateUniqueNames(definitions);
 		DynamicBlockDrops.validateCatalog(definitions);
 		DynamicFluidSlots.validateCatalog(definitions);
+		DynamicAlchemySlots.validateCatalog(definitions);
 		return new Decoded(format, serverId, revision, List.copyOf(definitions), Map.copyOf(recoveryDefinitionDigests));
 	}
 
@@ -215,6 +222,14 @@ public final class DynamicContentJson {
 		DynamicFluidSpec fluid = format >= 29 && entry.has("fluid") ? decodeFluid(entry.getAsJsonObject("fluid")) : null;
 		DynamicItemComponents components = format >= 30 && entry.has("components")
 				? DynamicItemComponents.fromJson(entry.getAsJsonObject("components")) : DynamicItemComponents.NONE;
+		DynamicAlchemy alchemy = format >= 30 && entry.has("alchemy")
+				? DynamicAlchemyJson.decode(entry.getAsJsonObject("alchemy")) : null;
+		List<com.yeyito.littlechemistry.sound.DynamicSound> sounds = new ArrayList<>();
+		if (format >= 30 && entry.has("sounds")) {
+			for (JsonElement sound : entry.getAsJsonArray("sounds")) {
+				sounds.add(com.yeyito.littlechemistry.sound.DynamicSound.decode(sound.getAsJsonObject()));
+			}
+		}
 		String behaviorSource;
 		if (format >= 9) {
 			if (!entry.has("behaviorSource")) {
@@ -236,7 +251,7 @@ public final class DynamicContentJson {
 				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
-					components
+					components, alchemy, sounds
 			);
 	}
 
@@ -386,6 +401,7 @@ public final class DynamicContentJson {
 			validateUniqueNames(result);
 			DynamicBlockDrops.validateCatalog(result);
 			DynamicFluidSlots.validateCatalog(result);
+			DynamicAlchemySlots.validateCatalog(result);
 			return List.copyOf(result);
 		}
 	}
@@ -475,7 +491,7 @@ public final class DynamicContentJson {
 		}
 	}
 
-	private static JsonObject encodeTexture(DynamicTextureSpec texture) {
+	static JsonObject encodeTexture(DynamicTextureSpec texture) {
 		JsonObject encoded = new JsonObject();
 		JsonArray palette = new JsonArray();
 		texture.palette().forEach(palette::add);
@@ -486,7 +502,7 @@ public final class DynamicContentJson {
 		return encoded;
 	}
 
-	private static DynamicTextureSpec decodeTexture(JsonObject encoded) {
+	static DynamicTextureSpec decodeTexture(JsonObject encoded) {
 		List<String> palette = new ArrayList<>();
 		encoded.getAsJsonArray("palette").forEach(value -> palette.add(value.getAsString()));
 		List<String> rows = new ArrayList<>();
@@ -638,7 +654,42 @@ public final class DynamicContentJson {
 		JsonArray elements = new JsonArray();
 		for (DynamicBlockModelElement element : model.elements()) elements.add(encodeBlockModelElement(element));
 		encoded.add("elements", elements);
+		if (model.rig() != null) encoded.add("rig", encodeBlockRig(model.rig()));
 		return encoded;
+	}
+
+	/** Format 30: the rig, its skin's texture ID, eased states and glowing bones; the skin's pixels are a model texture. */
+	private static JsonObject encodeBlockRig(DynamicBlockRig rig) {
+		JsonObject encoded = new JsonObject();
+		encoded.add("rig", DynamicRigJson.encode(rig.rig()));
+		encoded.addProperty("skin", rig.skin().id());
+		if (!rig.ease().isEmpty()) {
+			JsonObject ease = new JsonObject();
+			rig.ease().forEach(ease::addProperty);
+			encoded.add("ease", ease);
+		}
+		if (!rig.glowingBones().isEmpty()) {
+			JsonArray glowing = new JsonArray();
+			rig.glowingBones().forEach(glowing::add);
+			encoded.add("glowingBones", glowing);
+		}
+		return encoded;
+	}
+
+	private static DynamicBlockRig decodeBlockRig(JsonObject encoded, List<DynamicBlockTexture> textures) {
+		String skinId = encoded.get("skin").getAsString();
+		DynamicBlockTexture skin = null;
+		for (DynamicBlockTexture texture : textures) if (texture.id().equals(skinId)) skin = texture;
+		if (skin == null) throw new IllegalArgumentException("Block rig skin '" + skinId + "' is not a model texture");
+		java.util.Map<String, Float> ease = new java.util.LinkedHashMap<>();
+		if (encoded.has("ease")) {
+			for (var entry : encoded.getAsJsonObject("ease").entrySet()) ease.put(entry.getKey(), entry.getValue().getAsFloat());
+		}
+		List<String> glowing = new ArrayList<>();
+		if (encoded.has("glowingBones")) {
+			for (JsonElement element : encoded.getAsJsonArray("glowingBones")) glowing.add(element.getAsString());
+		}
+		return new DynamicBlockRig(DynamicRigJson.decode(encoded.getAsJsonObject("rig")), skin, ease, glowing);
 	}
 
 	private static JsonObject encodeBlockModelElement(DynamicBlockModelElement element) {
@@ -725,8 +776,9 @@ public final class DynamicContentJson {
 		for (JsonElement element : encoded.getAsJsonArray("elements")) {
 			elements.add(decodeBlockModelElement(element.getAsJsonObject()));
 		}
+		DynamicBlockRig rig = encoded.has("rig") ? decodeBlockRig(encoded.getAsJsonObject("rig"), textures) : null;
 		return new DynamicBlockModel(textures, encoded.get("particleTexture").getAsString(),
-				decodeBlockFaces(encoded.getAsJsonObject("faces")), elements);
+				decodeBlockFaces(encoded.getAsJsonObject("faces")), elements, rig);
 	}
 
 	private static DynamicBlockModelElement decodeBlockModelElement(JsonObject encoded) {
