@@ -73,12 +73,14 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		DynamicFluidClient.initialize();
 		com.yeyito.littlechemistry.client.screenfx.ScreenFxClient.initialize();
 		com.yeyito.littlechemistry.client.screenfx.DynamicLights.initialize();
+		com.yeyito.littlechemistry.client.npc.NpcClient.register();
 		com.yeyito.littlechemistry.client.sound.DynamicSoundClient.initialize();
 		DynamicEffectIcons.initialize();
 		PlayerFormRendering.init();
 		DynamicEnchantmentClient.initialize();
 		DimensionClient.initialize();
 		RenderFxClient.initialize();
+		com.yeyito.littlechemistry.art.client.ArtClient.initialize();
 		ClientCatalogSync.initialize();
 		ClientPlayNetworking.registerGlobalReceiver(DynamicAssetPayload.TYPE,
 					(payload, context) -> applyAsset(context.client(), payload));

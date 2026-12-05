@@ -43,7 +43,9 @@ final class ApiDigest {
 			"DynamicScreenEffect", "DynamicFxTrigger", "DynamicFxOverlay",
 			"DynamicCreatureSpec", "DynamicBossSpec", "DynamicBossPhase", "DynamicMinions", "DynamicTamingSpec",
 			"DynamicBreedingSpec", "DynamicMountSpec", "DynamicItemMatcher",
-			"DynamicWeatherSpec", "DynamicScreenSpec", "DynamicProgressionSpec", "DynamicDimensionSpec");
+			"DynamicWeatherSpec", "DynamicScreenSpec", "DynamicProgressionSpec", "DynamicDimensionSpec",
+			"DynamicArtSpec", "DynamicPaintingSpec", "DynamicBannerPatternSpec",
+			"DynamicNpcSpec", "DynamicNpcTrade", "DynamicNpcGift", "DynamicNpcStack");
 
 	private ApiDigest() {
 	}
@@ -68,6 +70,8 @@ final class ApiDigest {
 				roots.add("com.yeyito.littlechemistry.content.DynamicHeldModel");
 				roots.add("com.yeyito.littlechemistry.content.DynamicHeldView");
 				roots.add("com.yeyito.littlechemistry.content.DynamicHeldState");
+				roots.add("com.yeyito.littlechemistry.art.DynamicPaintingSpec");
+				roots.add("com.yeyito.littlechemistry.art.DynamicBannerPatternSpec");
 			}
 			case BLOCK -> {
 				roots.add("com.yeyito.littlechemistry.content.DynamicBlockProperties");
@@ -130,6 +134,13 @@ final class ApiDigest {
 				"com.yeyito.littlechemistry.live.Live", "com.yeyito.littlechemistry.live.Hook",
 				"com.yeyito.littlechemistry.live.HookCall", "com.yeyito.littlechemistry.live.TimeField",
 				"com.yeyito.littlechemistry.live.client.ClientLive")));
+	}
+
+	/** The talking-NPC persona API, appended to npc.md. */
+	static String npc() {
+		return CACHE.computeIfAbsent("npc", ignored -> digest("NPC API signatures", List.of(
+				"com.yeyito.littlechemistry.npc.DynamicNpcSpec", "com.yeyito.littlechemistry.npc.DynamicNpcTrade",
+				"com.yeyito.littlechemistry.npc.DynamicNpcGift", "com.yeyito.littlechemistry.npc.DynamicNpcStack")));
 	}
 
 	/** The natural-occurrence API, appended to worldgen.md. */

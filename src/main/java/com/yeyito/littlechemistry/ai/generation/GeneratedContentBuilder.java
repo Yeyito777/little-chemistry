@@ -51,10 +51,12 @@ public final class GeneratedContentBuilder {
 	private DynamicRenderFx renderFx = DynamicRenderFx.NONE;
 	private com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx;
 	private com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension;
+	private com.yeyito.littlechemistry.npc.DynamicNpcSpec npc;
 	private com.yeyito.littlechemistry.content.DynamicPlayerForm playerForm;
 	private com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen;
 	private com.yeyito.littlechemistry.progression.DynamicProgressionSpec progression;
 	private com.yeyito.littlechemistry.weather.DynamicWeatherSpec weather;
+	private com.yeyito.littlechemistry.art.DynamicArtSpec art = com.yeyito.littlechemistry.art.DynamicArtSpec.NONE;
 
 	private GeneratedContentBuilder() {
 	}
@@ -174,6 +176,21 @@ public final class GeneratedContentBuilder {
 	/** Opens a whole new dimension (a realm) reached by portal or behavior code (see the dimension contract). */
 	public GeneratedContentBuilder dimension(com.yeyito.littlechemistry.dimension.DynamicDimensionSpec value) { dimension = value; return this; }
 
+	/** Adds an AI-painted painting variant this item places (see the art contract). */
+	public GeneratedContentBuilder painting(com.yeyito.littlechemistry.art.DynamicPaintingSpec value) {
+		art = art.withPainting(value);
+		return this;
+	}
+
+	/** Adds a banner pattern this item provides in the loom (see the art contract). */
+	public GeneratedContentBuilder bannerPattern(com.yeyito.littlechemistry.art.DynamicBannerPatternSpec value) {
+		art = art.withPattern(value);
+		return this;
+	}
+
+	/** Makes this entity a character players talk to (see the npc contract). */
+	public GeneratedContentBuilder npc(com.yeyito.littlechemistry.npc.DynamicNpcSpec value) { npc = value; return this; }
+
 	public GeneratedContentSpec build(String behaviorSource) {
 		DynamicItemVisuals visuals = heldModel == null ? itemVisuals : itemVisuals.withHeldModel(heldModel);
 		return new GeneratedContentSpec(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel,
@@ -182,6 +199,6 @@ public final class GeneratedContentBuilder {
 						: com.yeyito.littlechemistry.content.DynamicItemComponents.encode(components.build(),
 								com.yeyito.littlechemistry.content.DynamicRegistryAccess.serverOrCurrent()),
 				alchemy, sounds, playerForm,
-				abilities, enchantment, worldgen, renderFx, connections, transport, fx, weather, screens, progression, dimension);
+				abilities, enchantment, worldgen, renderFx, connections, transport, fx, weather, screens, progression, dimension, art, npc);
 	}
 }

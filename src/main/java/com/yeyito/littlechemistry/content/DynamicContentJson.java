@@ -105,6 +105,7 @@ public final class DynamicContentJson {
 		if (definition.enchantment() != null) {
 			entry.add("enchantment", DynamicEnchantmentJson.encode(definition.enchantment()));
 		}
+		if (definition.art() != null) entry.add("art", com.yeyito.littlechemistry.art.DynamicArtJson.encode(definition.art()));
 		if (definition.worldgen() != null) {
 			entry.add("worldgen", com.yeyito.littlechemistry.worldgen.DynamicWorldgenJson.encode(definition.worldgen()));
 		}
@@ -124,6 +125,7 @@ public final class DynamicContentJson {
 		if (definition.screens() != null) {
 			entry.add("screens", com.yeyito.littlechemistry.screen.ScreenJson.encode(definition.screens()));
 		}
+		if (definition.npc() != null) entry.add("npc", com.yeyito.littlechemistry.npc.DynamicNpcJson.encode(definition.npc()));
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -190,6 +192,7 @@ public final class DynamicContentJson {
 		com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.validateCatalog(definitions);
 		com.yeyito.littlechemistry.worldgen.NaturalSlots.validateCatalog(definitions);
 		com.yeyito.littlechemistry.dimension.RealmSlots.validateCatalog(definitions);
+		com.yeyito.littlechemistry.art.DynamicArtSlots.validateCatalog(definitions);
 		return new Decoded(format, serverId, revision, List.copyOf(definitions), Map.copyOf(recoveryDefinitionDigests));
 	}
 
@@ -257,6 +260,8 @@ public final class DynamicContentJson {
 		DynamicFluidSpec fluid = format >= 29 && entry.has("fluid") ? decodeFluid(entry.getAsJsonObject("fluid")) : null;
 		com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen = format >= 30 && entry.has("worldgen")
 				? com.yeyito.littlechemistry.worldgen.DynamicWorldgenJson.decode(entry.getAsJsonObject("worldgen")) : null;
+		com.yeyito.littlechemistry.art.DynamicArtSpec art = format >= 30 && entry.has("art")
+				? com.yeyito.littlechemistry.art.DynamicArtJson.decode(entry.getAsJsonObject("art")) : null;
 		com.yeyito.littlechemistry.progression.DynamicProgressionSpec progression = format >= 30 && entry.has("progression")
 				? com.yeyito.littlechemistry.progression.ProgressionJson.decode(entry.getAsJsonObject("progression")) : null;
 		com.yeyito.littlechemistry.weather.DynamicWeatherSpec weather = format >= 30 && entry.has("weather")
@@ -287,6 +292,8 @@ public final class DynamicContentJson {
 				? com.yeyito.littlechemistry.screenfx.DynamicFxJson.decode(entry.getAsJsonObject("fx")) : null;
 		com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension = format >= 30 && entry.has("dimension")
 				? com.yeyito.littlechemistry.dimension.RealmJson.decode(entry.getAsJsonObject("dimension")) : null;
+		com.yeyito.littlechemistry.npc.DynamicNpcSpec npc = format >= 30 && entry.has("npc")
+				? com.yeyito.littlechemistry.npc.DynamicNpcJson.decode(entry.getAsJsonObject("npc")) : null;
 		String behaviorSource;
 		if (format >= 9) {
 			if (!entry.has("behaviorSource")) {
@@ -312,7 +319,8 @@ public final class DynamicContentJson {
 					renderFx, connections, transport, fx, weather,
 					format >= 30 && entry.has("screens")
 							? com.yeyito.littlechemistry.screen.ScreenJson.decode(entry.getAsJsonObject("screens")) : null,
-					progression, dimension
+					progression, dimension,
+					art, npc
 			);
 	}
 
@@ -466,6 +474,7 @@ public final class DynamicContentJson {
 			com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.validateCatalog(result);
 			com.yeyito.littlechemistry.worldgen.NaturalSlots.validateCatalog(result);
 			com.yeyito.littlechemistry.dimension.RealmSlots.validateCatalog(result);
+			com.yeyito.littlechemistry.art.DynamicArtSlots.validateCatalog(result);
 			return List.copyOf(result);
 		}
 	}

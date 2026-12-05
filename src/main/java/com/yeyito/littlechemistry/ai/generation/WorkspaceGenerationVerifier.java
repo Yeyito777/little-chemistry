@@ -501,6 +501,12 @@ final class WorkspaceGenerationVerifier {
 		};
 		if (!typeMatches) throw new IllegalArgumentException("Factory property kind does not match the requested result");
 		com.yeyito.littlechemistry.screenfx.ScreenFxVerification.validate(generated.fx(), behaviorSource);
+		if (generated.npc() != null) {
+			List<String> npcProblems = com.yeyito.littlechemistry.npc.NpcVerification.problems(generated.npc(),
+					generated.entityModel(), DynamicContentManager.normalizeIdentifier(selection.displayName()),
+					com.yeyito.littlechemistry.npc.NpcItems::exists);
+			if (!npcProblems.isEmpty()) throw new IllegalArgumentException(String.join("\n", npcProblems));
+		}
 		validateWorkstationKind(selection.resultKind(), generated.workstation() != null);
 		validateSelectedCapability(selection, generated);
 		if (generated.description().isBlank()) {
@@ -595,6 +601,8 @@ final class WorkspaceGenerationVerifier {
 		if (!traitProblems.isEmpty()) throw new IllegalArgumentException(String.join("; ", traitProblems));
 		AlchemyVerification.validate(DynamicContentManager.normalizeIdentifier(selection.displayName()), generated,
 				behaviorSource);
+		com.yeyito.littlechemistry.art.ArtVerification.validate(generated,
+				DynamicContentManager.normalizeIdentifier(selection.displayName()), DynamicContentCatalog.definitions());
 	}
 
 	private static final java.util.regex.Pattern BEAM_CALL = java.util.regex.Pattern.compile(
@@ -920,7 +928,9 @@ final class WorkspaceGenerationVerifier {
 	}
 
 	private static void validateIcon(DynamicTextureSpec texture) {
-		texture.requireDimensions(16, 16);
+		com.yeyito.littlechemistry.content.DynamicIconSizes.require(texture);
+		String problem = com.yeyito.littlechemistry.art.ArtChecks.iconProblem(texture);
+		if (problem != null) throw new IllegalArgumentException(problem);
 	}
 
 	private static void validateModelTextures(List<DynamicBlockTexture> textures) throws IOException {

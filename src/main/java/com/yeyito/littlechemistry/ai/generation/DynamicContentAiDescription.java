@@ -182,10 +182,22 @@ public final class DynamicContentAiDescription {
 					.forEach(progression::add);
 			result.add("progression", progression);
 		}
+		if (definition.npc() != null) result.add("npc", com.yeyito.littlechemistry.npc.DynamicNpcJson.encode(definition.npc()));
 		if (definition.worldgen() != null) {
 			JsonArray natural = new JsonArray();
 			com.yeyito.littlechemistry.worldgen.WorldgenDescription.lines(definition.worldgen()).forEach(natural::add);
 			result.add("naturalOccurrence", natural);
+		}
+		if (definition.art() != null) {
+			com.google.gson.JsonArray art = new com.google.gson.JsonArray();
+			for (var painting : definition.art().paintings()) {
+				art.add("painting \"" + painting.title() + "\" " + painting.width() + "x" + painting.height() + " blocks ("
+						+ painting.pixelsPerBlock() + " px/block, variant little_chemistry:art_" + painting.slot() + ")");
+			}
+			for (var pattern : definition.art().patterns()) {
+				art.add("banner pattern \"" + pattern.name() + "\" (little_chemistry:pattern_" + pattern.slot() + ")");
+			}
+			result.add("art", art);
 		}
 		if (definition.dimension() != null) {
 			JsonArray realm = new JsonArray();

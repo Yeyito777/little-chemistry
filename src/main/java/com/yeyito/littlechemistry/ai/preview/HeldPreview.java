@@ -135,8 +135,8 @@ final class HeldPreview {
 		if (!model.guiModel()) {
 			PreviewImage image = new PreviewImage(cell, cell, 0xFF8B8B8B);
 			int texel = Math.max(1, (cell - 64) / 16);
-			image.texture(ContentPreviewMeshes.texture("icon", icon), (cell - 16 * texel) / 2, (cell - 16 * texel) / 2 + 8,
-					texel, false);
+			ArtPreview.fit(image, ContentPreviewMeshes.texture("icon", icon), (cell - 16 * texel) / 2,
+					(cell - 16 * texel) / 2 + 8, 16 * texel);
 			image.label("inventory (flat icon)", 6, 6);
 			return image;
 		}
