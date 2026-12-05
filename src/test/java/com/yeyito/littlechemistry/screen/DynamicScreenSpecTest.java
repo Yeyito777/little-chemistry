@@ -255,4 +255,35 @@ class DynamicScreenSpecTest {
 						new DynamicWorkstationParticleEffect("electric_spark", 2, 0.32, 0.08, 0.04),
 						new DynamicWorkstationParticleEffect("happy_villager", 2, 0.32, 0.08, 0.04)));
 	}
+
+	@Test
+	void defaultTextLightensOnDarkBackdrops() {
+		WidgetPainter.State light = backdropState(WidgetPainter.LIGHT_BACKDROP);
+		WidgetPainter.State dark = backdropState(0xFF101820);
+		List<DynamicWidget> widgets = List.of(
+				DynamicWidget.panel(0, 0, 100, 40).withBackground(0xFF202040),
+				DynamicWidget.label(4, 4, "On the panel"),
+				DynamicWidget.label(4, 60, "Below the panel"));
+		assertEquals(0xFF202040, WidgetPainter.backdropAt(widgets, 1, light));
+		assertEquals(WidgetPainter.LIGHT_BACKDROP, WidgetPainter.backdropAt(widgets, 2, light));
+		assertEquals(0xFF101820, WidgetPainter.backdropAt(widgets, 2, dark));
+		assertTrue(WidgetPainter.dark(0xFF202040));
+		assertFalse(WidgetPainter.dark(WidgetPainter.LIGHT_BACKDROP));
+		assertFalse(WidgetPainter.dark(0x00000000), "a see-through backdrop keeps the default text");
+	}
+
+	private static WidgetPainter.State backdropState(int backdrop) {
+		return new WidgetPainter.State() {
+			@Override public String value(String binding) { return ""; }
+			@Override public boolean tabActive(String tab) { return true; }
+			@Override public int hovered() { return -1; }
+			@Override public int focused() { return -1; }
+			@Override public String editing(int index) { return null; }
+			@Override public int scroll(int index) { return 0; }
+			@Override public int selected(int index) { return -1; }
+			@Override public double dragging(int index) { return Double.NaN; }
+			@Override public long ticks() { return 0; }
+			@Override public int backdrop() { return backdrop; }
+		};
+	}
 }

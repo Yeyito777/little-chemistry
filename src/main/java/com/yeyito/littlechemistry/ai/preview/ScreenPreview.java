@@ -102,7 +102,7 @@ public final class ScreenPreview {
 		PreviewImage image = panel(screen.width(), screen.height());
 		Canvas canvas = new Canvas(image, MARGIN, MARGIN);
 		WidgetPainter.frame(canvas, screen, textures);
-		WidgetPainter.paint(canvas, screen.widgets(), textures, new SampleState(samples, tab, screen.widgets()));
+		WidgetPainter.paint(canvas, screen.widgets(), textures, new SampleState(samples, tab, screen.widgets(), screen.background()));
 		image.label(caption, 6, image.height() - PreviewImage.labelHeight() - 4);
 		return image;
 	}
@@ -122,7 +122,7 @@ public final class ScreenPreview {
 				canvas.slot(ui.playerInventoryX() - 1 + column * 18, ui.playerInventoryY() + 57);
 			}
 		}
-		WidgetPainter.paint(canvas, ui.widgets(), textures, new SampleState(samples, tab, ui.widgets()));
+		WidgetPainter.paint(canvas, ui.widgets(), textures, new SampleState(samples, tab, ui.widgets(), argb(ui.backgroundColor())));
 		image.label("workstation widgets " + ui.width() + "x" + ui.height() + (tab == null ? "" : " / tab " + tab)
 				+ " (legacy labels, gauges, buttons not drawn)", 6, image.height() - PreviewImage.labelHeight() - 4);
 		return image;
@@ -559,7 +559,8 @@ public final class ScreenPreview {
 	}
 
 	/** Painter state for a still picture: one tab shown, nothing hovered or focused, list row 0 selected. */
-	private record SampleState(Samples samples, String tab, List<DynamicWidget> widgets) implements WidgetPainter.State {
+	private record SampleState(Samples samples, String tab, List<DynamicWidget> widgets, int backdrop)
+			implements WidgetPainter.State {
 		@Override
 		public String value(String binding) {
 			if (isWhen(binding)) return "1";

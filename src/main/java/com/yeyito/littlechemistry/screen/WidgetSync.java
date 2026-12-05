@@ -31,12 +31,16 @@ public final class WidgetSync {
 	/** Server: resolves every binding and sends the changed ones. */
 	public void serverTick(ServerPlayer player, int containerId, ScreenValues.Context context) {
 		int changed = 0;
-		int[] changedIndexes = new int[values.length];
-		String[] changedValues = new String[values.length];
+		int[] changedIndexes = null;
+		String[] changedValues = null;
 		for (int i = 0; i < values.length; i++) {
 			String value = ScreenValues.resolve(bindings.get(i), context);
 			String normalized = value == null ? "" : value;
 			if (!primed || !normalized.equals(values[i])) {
+				if (changedIndexes == null) {
+					changedIndexes = new int[values.length];
+					changedValues = new String[values.length];
+				}
 				values[i] = normalized;
 				changedIndexes[changed] = i;
 				changedValues[changed++] = normalized;

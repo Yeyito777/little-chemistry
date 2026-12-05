@@ -177,6 +177,17 @@ public final class DynamicWorkstationMenu extends AbstractContainerMenu implemen
 	}
 
 	@Override
+	public int backdrop() {
+		try {
+			long rgba = Long.parseUnsignedLong(specification.ui().backgroundColor(), 16);
+			return (int) (rgba & 0xFFL) << 24 | (int) (rgba >>> 8);
+		} catch (RuntimeException invalid) {
+			return com.yeyito.littlechemistry.screen.WidgetPainter.LIGHT_BACKDROP;
+		}
+	}
+
+
+	@Override
 	public com.yeyito.littlechemistry.screen.WidgetSync widgetSync() {
 		return widgetSync;
 	}

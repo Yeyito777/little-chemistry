@@ -91,6 +91,11 @@ public final class DynamicScreenMenu extends AbstractContainerMenu implements Wi
 	}
 
 	@Override
+	public int backdrop() {
+		return screen.background();
+	}
+
+	@Override
 	public WidgetSync widgetSync() {
 		return sync;
 	}

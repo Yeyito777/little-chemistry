@@ -59,12 +59,34 @@ public final class DisplayRendering {
 	/** One display ready to draw: its layout or texture, light, and world-space placement. */
 	public record Prepared(DynamicDisplay display, Layout layout, Identifier texture, boolean translucent, int light,
 			float hostYaw, float originX, float originY, float originZ) {
+		Prepared withHostYaw(float yaw) {
+			return new Prepared(display, layout, texture, translucent, light, yaw, originX, originY, originZ);
+		}
+	}
+
+	/** A host's displays as last prepared; values change at most once a tick, so frames within a tick reuse them. */
+	private record Recent(long tick, DynamicContentDefinition definition, List<Prepared> prepared) {
+	}
+
+	private static final long TICK_NANOS = 50_000_000L;
+	private static final Map<Object, Recent> RECENT = new java.util.WeakHashMap<>();
+
+	private static List<Prepared> recent(Object host, DynamicContentDefinition definition, long tick) {
+		Recent recent = RECENT.get(host);
+		return recent != null && recent.tick() == tick && recent.definition() == definition ? recent.prepared() : null;
+	}
+
+	private static List<Prepared> remember(Object host, DynamicContentDefinition definition, long tick,
+			List<Prepared> prepared) {
+		RECENT.put(host, new Recent(tick, definition, prepared == null ? List.of() : prepared));
+		return prepared;
 	}
 
 	public static void clear() {
 		synchronized (LAYOUTS) {
 			LAYOUTS.clear();
 		}
+		RECENT.clear();
 	}
 
 	/** Displays of a placed block; null when it has none in range. */
@@ -72,6 +94,9 @@ public final class DisplayRendering {
 			Vec3 camera) {
 		DynamicScreenSpec spec = definition == null ? null : definition.screens();
 		if (spec == null || spec.displays().isEmpty() || entity.getLevel() == null) return null;
+		long tick = System.nanoTime() / TICK_NANOS;
+		List<Prepared> cached = recent(entity, definition, tick);
+		if (cached != null) return cached.isEmpty() ? null : cached;
 		BlockPos position = entity.getBlockPos();
 		Level level = entity.getLevel();
 		ScreenValues.Context context = new ClientContext(definition, level) {
@@ -86,8 +111,8 @@ public final class DisplayRendering {
 				};
 			}
 		};
-		return prepare(spec, context, level, position.getX() + 0.5, position.getY() + 0.5, position.getZ() + 0.5,
-				facingYaw, 0.5F, 0.5F, 0.5F, camera);
+		return remember(entity, definition, tick, prepare(spec, context, level, position.getX() + 0.5,
+				position.getY() + 0.5, position.getZ() + 0.5, facingYaw, 0.5F, 0.5F, 0.5F, camera));
 	}
 
 	/** Displays of a generated entity; null when it has none in range. */
@@ -95,6 +120,15 @@ public final class DisplayRendering {
 			Vec3 camera, float partialTick) {
 		DynamicScreenSpec spec = definition == null ? null : definition.screens();
 		if (spec == null || spec.displays().isEmpty()) return null;
+		long tick = System.nanoTime() / TICK_NANOS;
+		List<Prepared> cached = recent(entity, definition, tick);
+		if (cached != null) {
+			if (cached.isEmpty()) return null;
+			if (cached.getFirst().hostYaw() == bodyYaw) return cached;
+			List<Prepared> turned = new ArrayList<>(cached.size());
+			for (Prepared item : cached) turned.add(item.withHostYaw(bodyYaw));
+			return turned;
+		}
 		Level level = entity.level();
 		ScreenValues.Context context = new ClientContext(definition, level) {
 			@Override public String state(String key) { return entity.displayState(key); }
@@ -110,7 +144,8 @@ public final class DisplayRendering {
 			}
 		};
 		Vec3 position = entity.getPosition(partialTick);
-		return prepare(spec, context, level, position.x, position.y, position.z, bodyYaw, 0, 0, 0, camera);
+		return remember(entity, definition, tick, prepare(spec, context, level, position.x, position.y, position.z,
+				bodyYaw, 0, 0, 0, camera));
 	}
 
 	private static List<Prepared> prepare(DynamicScreenSpec spec, ScreenValues.Context context, Level level,

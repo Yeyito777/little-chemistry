@@ -15,6 +15,11 @@ public final class WidgetPainter {
 	public static final int LINE = 10;
 	public static final int ROW = 11;
 	public static final int DISABLED_TEXT = 0xFFA0A0A0;
+	/** Vanilla's container background; also the default backdrop. */
+	public static final int LIGHT_BACKDROP = 0xFFC6C6C6;
+	/** The default label/toggle text colour (vanilla container labels), lightened on dark backdrops. */
+	public static final int DEFAULT_TEXT = 0xFF404040;
+	private static final int LIGHT_TEXT = 0xFFE0E0E0;
 
 	private WidgetPainter() {
 	}
@@ -70,6 +75,11 @@ public final class WidgetPainter {
 		double dragging(int index);
 
 		long ticks();
+
+		/** The screen's background colour under the widgets (ARGB). */
+		default int backdrop() {
+			return LIGHT_BACKDROP;
+		}
 	}
 
 	public static void paint(Canvas canvas, List<DynamicWidget> widgets, Map<String, DynamicTextureSpec> textures,
@@ -78,8 +88,32 @@ public final class WidgetPainter {
 			DynamicWidget widget = widgets.get(index);
 			if (!visible(widget, state)) continue;
 			boolean enabled = widget.enabledWhen() == null || ScreenBinding.truthy(state.value(widget.enabledWhen()));
+			if (widget.color() == DEFAULT_TEXT && (widget.kind() == DynamicWidget.Kind.LABEL
+					|| widget.kind() == DynamicWidget.Kind.TOGGLE) && dark(backdropAt(widgets, index, state))) {
+				widget = widget.withColor(LIGHT_TEXT);
+			}
 			draw(canvas, widget, index, textures, state, enabled);
 		}
+	}
+
+	/** The colour under a widget's top-left: the last opaque panel drawn before it that contains it, else the screen. */
+	static int backdropAt(List<DynamicWidget> widgets, int index, State state) {
+		DynamicWidget widget = widgets.get(index);
+		for (int i = index - 1; i >= 0; i--) {
+			DynamicWidget panel = widgets.get(i);
+			if (panel.kind() != DynamicWidget.Kind.PANEL || (panel.background() >>> 24) < 128) continue;
+			if (widget.x() >= panel.x() && widget.y() >= panel.y() && widget.x() < panel.x() + panel.effectiveWidth()
+					&& widget.y() < panel.y() + panel.effectiveHeight() && visible(panel, state)) {
+				return panel.background();
+			}
+		}
+		return state.backdrop();
+	}
+
+	static boolean dark(int argb) {
+		if ((argb >>> 24) < 128) return false;
+		double luminance = 0.2126 * (argb >> 16 & 255) + 0.7152 * (argb >> 8 & 255) + 0.0722 * (argb & 255);
+		return luminance < 100;
 	}
 
 	public static boolean visible(DynamicWidget widget, State state) {

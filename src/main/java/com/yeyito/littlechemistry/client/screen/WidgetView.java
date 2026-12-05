@@ -71,6 +71,11 @@ public final class WidgetView implements WidgetPainter.State {
 		notifyTabs();
 	}
 
+	@Override
+	public int backdrop() {
+		return menu.backdrop();
+	}
+
 	public boolean isEmpty() {
 		return widgets.isEmpty();
 	}
@@ -148,6 +153,7 @@ public final class WidgetView implements WidgetPainter.State {
 			case TEXT_FIELD -> {
 				focused = index;
 				editing = value(widget.binding());
+				textInput(true);
 			}
 			case LIST -> {
 				int row = (y - widget.y() - 1) / WidgetPainter.ROW + scroll(index);
@@ -228,6 +234,7 @@ public final class WidgetView implements WidgetPainter.State {
 			case InputConstants.KEY_ESCAPE -> {
 				focused = -1;
 				editing = null;
+				textInput(false);
 			}
 			default -> {
 				if (paste) {
@@ -261,6 +268,14 @@ public final class WidgetView implements WidgetPainter.State {
 		send(focused, 0, text);
 		focused = -1;
 		editing = null;
+		textInput(false);
+	}
+
+	/** SDL delivers typed characters only while the screen reports a focused text input. */
+	private static void textInput(boolean focused) {
+		Minecraft minecraft = Minecraft.getInstance();
+		net.minecraft.client.gui.screens.Screen screen = minecraft.gui.screen();
+		if (screen != null) minecraft.onTextInputFocusChange(screen, focused);
 	}
 
 	/** Called when the screen closes: an unfinished text edit still counts. */

@@ -15,4 +15,9 @@ public interface WidgetMenu {
 
 	/** Server: a validated client action on widget {@code index}. */
 	void widgetAction(net.minecraft.server.level.ServerPlayer player, int index, double number, String text);
+
+	/** The screen's background colour (ARGB), so default-coloured text stays readable on dark screens. */
+	default int backdrop() {
+		return WidgetPainter.LIGHT_BACKDROP;
+	}
 }
