@@ -25,8 +25,8 @@ record GenerationRequest(
 			block when opening an inventory is primary. Do not substitute a cosmetic or unrelated passive effect for the natural
 			interaction. Record capability `ordinary` for ordinary items/blocks, `storage` for native containers,
 			`projectile_weapon` for bows/crossbows, `fluid` for a bucket of a placeable liquid, `enchantment` for the tome of a new enchantment, and the matching `workstation`, `armor`, or `entity` capability otherwise. Select
-			first, then call the `contract` tool, which returns only that focused implementation contract. Follow it before
-			authoring source instead of reading unrelated capability documentation. Any result may also change the game itself
+			first, then call the `contract` tool, which returns that focused implementation contract. Follow it, and the
+			optional contracts it names, before authoring source. Any result may also change the game itself
 			through a live feature (reference/contracts/live.md) when its concept naturally reaches beyond its own callbacks.
 			""";
 	private static final String TEXTURE_DIRECTION = """
@@ -180,7 +180,7 @@ record GenerationRequest(
 						.append("bench. Then call the `contract` tool and follow the focused contract it returns before authoring source.\n\n");
 				} else {
 					GenerationContracts.Contract contract = GenerationContracts.fixedContract(this);
-					prompt.append("The already selected focused implementation contract follows; do not read unrelated contracts:\n\n")
+					prompt.append("The already selected focused implementation contract follows:\n\n")
 							.append(contract.content()).append("\n\n")
 							.append(GenerationContracts.OPTIONAL_PARTICLES_DIRECTION).append('\n');
 				}

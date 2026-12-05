@@ -113,6 +113,7 @@ final class GeneralistGenerationTools {
 			String kind = request.fixedType() == com.yeyito.littlechemistry.content.DynamicContentType.ARMOR
 					? "armor" : "entity";
 			output.addProperty("signatures", ApiDigest.forResult(kind, kind, request.fixedType()));
+			addRouting(output, CapabilityMap.requestText(request, null), kind);
 			return new ToolResult(output, null);
 		}
 		String encoded = Files.readString(selection, StandardCharsets.UTF_8);
@@ -129,11 +130,24 @@ final class GeneralistGenerationTools {
 		}
 		if (!contract.path().equals("reference/contracts/rejection.md")) {
 			output.addProperty("liveContractPath", GenerationContracts.LIVE_CONTRACT_PATH);
-			output.addProperty("nextStep", "Follow this contract. When the concept changes the game beyond its own "
-					+ "item/block/entity callbacks, also read " + GenerationContracts.LIVE_CONTRACT_PATH + ". "
-					+ GenerationContracts.OPTIONAL_PARTICLES_DIRECTION);
+			WorkspaceGenerationVerifier.ContractChoice choice =
+					WorkspaceGenerationVerifier.validateContractSelection(request, encoded);
+			addRouting(output, CapabilityMap.requestText(request, choice.displayName()), choice.kind());
 		}
 		return new ToolResult(output, null);
+	}
+
+	/** Points the model at the optional contracts its request needs: words in the request, then the kind's usual ones. */
+	private static void addRouting(JsonObject output, String requestText, String kind) {
+		String routing = CapabilityMap.routing(requestText, switch (kind) {
+			case "helmet", "chestplate", "leggings", "boots" -> "armor";
+			default -> kind;
+		});
+		if (routing != null) output.addProperty("optionalContracts", routing);
+		output.addProperty("nextStep", "Follow this contract, and read every optional contract in reference/API.md whose "
+				+ "use fits the concept" + (routing == null ? "" : " (`optionalContracts` names the likely ones)")
+				+ " before writing code. When the concept changes the game beyond its own item/block/entity callbacks, also read "
+				+ GenerationContracts.LIVE_CONTRACT_PATH + ". " + GenerationContracts.OPTIONAL_PARTICLES_DIRECTION);
 	}
 
 	/** Writes the chosen result's factory and behavior skeleton (if absent) and names their exact paths. */
@@ -154,6 +168,36 @@ final class GeneralistGenerationTools {
 		paths.addProperty("behavior", files.get(1));
 		output.add("sourceFiles", paths);
 		output.addProperty("signatures", ApiDigest.forResult(choice.kind(), choice.capability(), choice.type()));
+	}
+
+	/** The display name in result.json, or null (fixed jobs, or none chosen yet). */
+	private String selectedDisplayName() {
+		try {
+			Path selection = workspace.root().resolve(".littlechemistry/result.json");
+			if (!Files.isRegularFile(selection)) return null;
+			JsonElement json = JsonParser.parseString(Files.readString(selection, StandardCharsets.UTF_8));
+			return json instanceof JsonObject object && object.get("displayName") instanceof com.google.gson.JsonPrimitive name
+					&& name.isString() ? name.getAsString() : null;
+		} catch (IOException | RuntimeException unreadable) {
+			return null;
+		}
+	}
+
+	/** Every Java file this job authored (its result and helpers), for capability-use hints. */
+	private String authoredSources() {
+		StringBuilder sources = new StringBuilder();
+		for (String category : List.of("items", "blocks", "armors", "entities", "workstations", "helpers")) {
+			Path directory = workspace.root().resolve(category);
+			if (!Files.isDirectory(directory)) continue;
+			try (var files = Files.walk(directory)) {
+				for (Path file : (Iterable<Path>) files.filter(path -> path.toString().endsWith(".java"))::iterator) {
+					sources.append(Files.readString(file, StandardCharsets.UTF_8)).append('\n');
+				}
+			} catch (IOException | java.io.UncheckedIOException unreadable) {
+				// A hint is optional; an unreadable file simply drops out of it.
+			}
+		}
+		return sources.toString();
 	}
 
 	private boolean nameTaken(String id) {
@@ -187,6 +231,8 @@ final class GeneralistGenerationTools {
 		output.addProperty("renderMs", (System.nanoTime() - start) / 1_000_000);
 		output.addProperty("next", sheets.isEmpty() ? "The factory built nothing visual to preview."
 				: "Read each file to see it; fix what looks wrong, then preview again or verify.");
+		String unused = CapabilityMap.unusedHint(CapabilityMap.requestText(request, selectedDisplayName()), authoredSources());
+		if (unused != null) output.addProperty("optionalContracts", unused);
 		return new ToolResult(output, null);
 	}
 

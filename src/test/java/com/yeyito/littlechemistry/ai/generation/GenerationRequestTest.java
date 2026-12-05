@@ -74,7 +74,7 @@ final class GenerationRequestTest {
 		assertTrue(prompt.contains("`displayName` is the player-facing title"));
 		assertTrue(prompt.contains("never a lowercase underscore identifier"));
 		assertTrue(compactPrompt.contains("entity for an independently placed world object, creature, vehicle, or mount"));
-		assertTrue(compactPrompt.contains("Select first, then call the `contract` tool, which returns only that focused"));
+		assertTrue(compactPrompt.contains("Select first, then call the `contract` tool, which returns that focused"));
 		assertTrue(compactPrompt.contains("live feature (reference/contracts/live.md)"));
 		assertTrue(prompt.contains("not a template to trace or recolour"));
 		assertFalse(prompt.contains("DynamicWorkstationSpec"));
@@ -130,8 +130,8 @@ final class GenerationRequestTest {
 		assertTrue(contract("reference/contracts/particles.md").contains("GeneratedContentBuilder.particles"));
 		assertTrue(contract("reference/contracts/particles.md").contains("DynamicParticles.spawn"));
 		assertTrue(contract("reference/contracts/particles.md").contains("Prefer an appropriate\nvanilla particle"));
-		assertTrue(index.contains("`particles.md` and `effects.md` (invented status effects and potions) are optional "
-				+ "cross-cutting contracts"));
+		assertTrue(index.contains("- `particles.md`: "));
+		assertTrue(index.contains("- `effects.md`: a status effect or potion"));
 		assertTrue(contract("reference/contracts/effects.md").contains("DynamicEffectSpec"));
 		assertTrue(contract("reference/contracts/sounds.md").contains("DynamicSound.fromJson"));
 		assertTrue(contract("reference/contracts/sounds.md").contains("`vehicle.engine` (entity, loop)"));

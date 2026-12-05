@@ -1,0 +1,17 @@
+{
+  "about": "Held-out requests written before the capability map's trigger words were tuned; never tune triggers on these. Score them separately to see whether discoverability generalizes beyond battery.json.",
+  "cases": [
+    {"type": "item", "name": "Ice Wand", "expect": [["abilities"]]},
+    {"type": "block", "name": "Doorbell", "expect": [["sounds"]]},
+    {"type": "item", "name": "Sleeping Draught", "expect": [["effects"]]},
+    {"type": "entity", "name": "Pet Hamster", "expect": [["creatures"]]},
+    {"type": "block", "name": "Mystic Gateway To The Shadow Lands", "expect": [["dimension"]]},
+    {"type": "block", "name": "Silver Ore", "expect": [["worldgen"]]},
+    {"type": "block", "name": "Arcade Machine", "expect": [["screens"]]},
+    {"type": "block", "name": "Lightning Rod Tower That Calls Storms", "expect": [["weather"]]},
+    {"type": "block", "name": "Steam Engine Generator", "expect": [["transport"]]},
+    {"type": "armor head", "name": "Miner's Helmet With A Headlamp", "expect": [["screenfx"]]},
+    {"type": "item", "name": "Ancient Gold Relic", "expect": [["progression"]]},
+    {"type": "armor head", "name": "Angel Halo", "expect": [["players"]]}
+  ]
+}

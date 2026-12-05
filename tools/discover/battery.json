@@ -1,0 +1,33 @@
+{
+  "about": "Short plain player requests that each clearly call for an optional capability. `expect` is a list of groups; a group is satisfied when the result uses any capability in it. Capability names are the keys of MARKERS in discover.py.",
+  "cases": [
+    {"type": "item", "name": "Mana Staff That Shoots Fireballs", "expect": [["abilities"]]},
+    {"type": "block", "name": "Radio That Plays Music", "expect": [["sounds"]]},
+    {"type": "item", "name": "Frostbite Potion", "expect": [["effects"]]},
+    {"type": "entity", "name": "Pet Baby Dragon", "expect": [["creatures"]]},
+    {"type": "block", "name": "Portal To A Crystal World", "expect": [["dimension"]]},
+    {"type": "block", "name": "Glowing Mushroom That Grows In Caves", "expect": [["worldgen"]]},
+    {"type": "armor chest", "name": "Rocket Jetpack", "expect": [["abilities", "players"]]},
+    {"type": "block", "name": "Reactor Control Panel", "expect": [["screens"]]},
+    {"type": "block", "name": "Weather Machine", "expect": [["weather"]]},
+    {"type": "block", "name": "Copper Pipe", "expect": [["transport"]]},
+    {"type": "block", "name": "Magnetic Ore", "expect": [["traits"], ["worldgen"]]},
+    {"type": "item", "name": "Painting Of A Sunset Over The Sea", "expect": [["art"]]},
+    {"type": "item", "name": "Torch Sword That Lights Up Caves", "expect": [["screenfx"]]},
+    {"type": "item", "name": "Stun Grenade", "expect": [["screenfx"]]},
+    {"type": "item", "name": "Pirate Gold Coin", "expect": [["progression"]]},
+    {"type": "item", "name": "Lifesteal Enchantment", "expect": [["enchantment"]]},
+    {"type": "item", "name": "Bucket Of Liquid Chocolate", "expect": [["fluid"]]},
+    {"type": "block", "name": "Wooden Windmill", "expect": [["blockrig"]]},
+    {"type": "armor chest", "name": "Fairy Wings", "expect": [["players"]]},
+    {"type": "block", "name": "Tesla Coil", "expect": [["renderfx"]]},
+    {"type": "block", "name": "Iron Railing", "expect": [["connections"]]},
+    {"type": "entity", "name": "Fire Breathing Dragon Boss", "expect": [["creatures"]]},
+    {"type": "item", "name": "Book Of Ancient Lore", "expect": [["screens"]]},
+    {"type": "item", "name": "Kazoo", "expect": [["sounds"]]},
+    {"type": "item", "name": "Grappling Hook", "expect": [["renderfx"]]},
+    {"type": "entity", "name": "Rideable Giant Snail", "expect": [["creatures"]]},
+    {"type": "block", "name": "Ancient Desert Shrine", "expect": [["worldgen"]]},
+    {"type": "item", "name": "Wireless Redstone Remote", "expect": [["traits"]]}
+  ]
+}

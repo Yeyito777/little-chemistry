@@ -19,55 +19,32 @@ final class GenerationContracts {
 	static final String API_INDEX = """
 			# Generated Java API index
 
-			Choose the result before studying implementation details: write `.littlechemistry/result.json`, then call
-			`contract` once. It writes the source skeleton and returns its paths and the signatures of the types that kind uses.
+			Choose the result first: write `.littlechemistry/result.json`, then call `contract` once; it writes the source
+			skeleton and returns your kind's contract and signatures. The factory implements
+			`GeneratedContentFactory.create(String behaviorSource)`, usually via `GeneratedContentBuilder`;
+			`GeneratedBehaviorImpl` has no `package` line. Shared code: `helpers/<id>/` (package `helpers.<id>`), yours or an
+			ingredient's (`existing/helpers/`). Descriptions: at most 200 chars, say how to use it. Texture IDs:
+			`[a-z][a-z0-9_]{0,31}`. Use private game members directly. Scratch files go in `.littlechemistry/`. `verify`
+			lists every problem at once.
 
-			The factory implements `GeneratedContentFactory.create(String behaviorSource)`, usually via `GeneratedContentBuilder`.
-			`GeneratedBehaviorImpl` has no `package` line (up to 262144 chars). Shared code goes in `helpers/<id>/` (package
-			`helpers.<id>`); import your own or an ingredient's (`existing/helpers/`) and it ships with you. Descriptions: at
-			most 200 chars, say how to use it. Texture IDs: `[a-z][a-z0-9_]{0,31}`. `verify` lists every problem at once.
-			Decompile with `class_source` (names in `reference/classes/INDEX.txt`) instead of guessing. Keep scratch files in
-			`.littlechemistry/`: tools may write only inside this workspace. Use private game members directly. 26.3
-			changes:
+			26.3: `hurtMarked`->`needsSync`; `invulnerableTime`->`get/setInvulnerableTime`; `drop(stack, false)`->`drop(stack,
+			false, Prediction.SERVER_ONLY)`/`spawnAtLocation(level, stack)`; `swing(hand, SwingAnimation.DEFAULT, true)`;
+			`displayClientMessage`->`sendOverlayMessage`/`sendSystemMessage`; `knockback(d, x, z, DamageSource, float)`;
+			`WOOL.white()`, `CARPET.pick(DyeColor.RED)`, `COPPER_BLOCK.weathering().oxidized()`; `CHICKEN_SOUNDS` variant maps,
+			many sounds are `Holder<SoundEvent>`; `FarmlandBlock`; axes are plain `Item`s. Native `Rarity` must equal
+			`DynamicRarity.vanillaRarity()`. Stacks may carry native components (`builder.component(DataComponents.X, value)`,
+			see `item.md`).
 
-			| Older | 26.3 |
-			|---|---|
-			| `hurtMarked = true` | `needsSync = true` |
-			| `invulnerableTime` | `get/setInvulnerableTime` |
-			| `drop(stack, false)` | `drop(stack, false, Prediction.SERVER_ONLY)`, `spawnAtLocation(level, stack)` |
-			| `swing(hand[, true])` | `swing(hand, SwingAnimation.DEFAULT, true)` |
-			| `displayClientMessage` | `sendOverlayMessage` / `sendSystemMessage` |
-			| `knockback(d, x, z)` | `knockback(d, x, z, DamageSource, float)` |
-			| `WHITE_WOOL`, `RED_CARPET` | `WOOL.white()`, `CARPET.pick(DyeColor.RED)` |
-			| `COPPER_BLOCK` | `COPPER_BLOCK.weathering().oxidized()` |
-			| `CHICKEN_AMBIENT` | `CHICKEN_SOUNDS` variant map; many sounds are `Holder<SoundEvent>` |
-			| `FarmBlock`, `AxeItem` | `FarmlandBlock`; axes are plain `Item`s |
+			Textures: PNGs under `textures/<id>/` loaded with `DynamicTextureSpec.fromPng("textures/<id>/x.png")`. Up to 256
+			colours and 256x256; a model's textures share 65,536 pixels. Icons 16x16, worn armor 64x32. Hash with the
+			`GeneratedContentApi` helpers or `DynamicTextureAsset.sha256(texture.renderPng())`. Partial alpha renders
+			translucent. `preview` renders the result.
 
-			Native `Rarity` must equal `DynamicRarity.vanillaRarity()`. Any result's stacks may carry native item components
-			(`builder.component(DataComponents.X, value)`, see `item.md`).
-
-			Textures: draw PNG files under `textures/<id>/` and load them with `DynamicTextureSpec.fromPng("textures/<id>/x.png")`
-			(`DynamicArmorDisplayTextureSpec.fromPng` for armor sheets); `fromArgb` and palette/rows text also work. Up to 256
-			colours and 256x256 pixels; one model's textures share a 65,536-pixel budget. Icons are 16x16 (32x32 or 64x64 for
-			fine detail, see `art.md`) and equipped armor is 64x32. Use the hash-producing `GeneratedContentApi` helpers or `DynamicTextureAsset.sha256(texture.renderPng())`
-			so persisted hashes are exact. Pixels with partial alpha (0 < a < 255) render translucent on blocks, entities, worn
-			armor, and items (glass, liquids, flames). `preview` renders what the factory builds into PNGs to Read.
-
-			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
-			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts; so are `sounds.md`,
-			`players.md` (player bodies), `abilities.md`, `traits.md` (shared traits, wireless redstone, sensors),
-			and `screens.md` (GUIs, world text and images, books).
-			`renderfx.md` (glow layers, animated textures, beams, arcs, ropes, trails) is another.
-			`screen-fx.md` (light carried content casts; camera and screen effects) is too.
-			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning; `dimension.md` opens a new dimension.
-			`progression.md` (optional): read it when the result is a trade good or treasure (villager trades, chest, fishing,
-			or mob loot), a job site (its own villager profession), a milestone (advancement), or a quest giver.
-			`weather.md` (optional) invents weather events and sky objects.
-			`art.md` (optional): higher-resolution icons, invented paintings, and banner/shield patterns.
-			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
-			`live.md` is the contract for changing the game itself: any result's behavior may also implement
-			`LiveFeature` and hook any Minecraft method live.
-			""";
+			## Contracts (`reference/contracts/`)
+			Kinds (`contract` returns yours): `item`, `block`, `armor`, `entity`, `workstation`, `projectile-weapon`,
+			`storage`, `fluid` (a bucket of a new liquid), `enchantment` (the tome of a new enchantment). Optional ones add a
+			capability to ANY result, often several to one: read each whose use fits before coding.
+			""" + CapabilityMap.indexLines();
 
 	private static final Contract ITEM = new Contract("reference/contracts/item.md", """
 			# Ordinary item contract
