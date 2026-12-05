@@ -43,6 +43,7 @@ public enum DynamicBehaviorCapability {
 	ENTITY_ATTACK("entityAttack", EntityAttackBehavior.class),
 	ENTITY_DEATH("entityDeath", EntityDeathBehavior.class),
 	ENTITY_GOALS("entityGoals", EntityGoalsBehavior.class),
+	CREATURE_EVENT("creatureEvent", CreatureEventBehavior.class),
 	VEHICLE_TICK("vehicleTick", VehicleBehavior.class),
 	FLUID_ENTITY_INSIDE("fluidEntityInside", FluidEntityInsideBehavior.class),
 	FLUID_CONTACT("fluidContact", FluidContactBehavior.class),
@@ -64,6 +65,11 @@ public enum DynamicBehaviorCapability {
 	WORKSTATION_BUTTON("workstationButtonPressed", WorkstationButtonBehavior.class),
 	WORKSTATION_AUTOMATION("canAutomateWorkstationSlot", WorkstationAutomationBehavior.class),
 	ABILITY("activateAbility", AbilityBehavior.class),
+	WEATHER_TICK("weatherTick", WeatherTickBehavior.class),
+	WEATHER_STARTED("weatherStarted", WeatherStartedBehavior.class),
+	WEATHER_ENDED("weatherEnded", WeatherEndedBehavior.class),
+	WEATHER_EXPOSED("weatherExposed", WeatherExposureBehavior.class),
+	SCREEN("screenAction", ScreenBehavior.class),
 	LIVE("enable", LiveFeature.class);
 
 	private static final String PACKAGE_PREFIX = "com.yeyito.littlechemistry.behavior.";

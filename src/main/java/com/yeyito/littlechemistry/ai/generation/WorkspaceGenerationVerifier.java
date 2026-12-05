@@ -515,6 +515,8 @@ final class WorkspaceGenerationVerifier {
 		validateSemanticCapabilities(selection, generated, behaviorSource);
 		com.yeyito.littlechemistry.ability.AbilityVerifier.validate(generated, behaviorSource, selection.type(),
 				DynamicContentManager.normalizeIdentifier(selection.displayName()));
+		com.yeyito.littlechemistry.screen.ScreenVerifier.validate(generated, behaviorSource, selection.type(),
+				DynamicContentManager.normalizeIdentifier(selection.displayName()));
 		if (generated.block() == null) validateIcon(generated.texture());
 		else generated.block().drops().validateNewTargets(
 				DynamicContentManager.normalizeIdentifier(selection.displayName()), DynamicContentCatalog::find);
@@ -569,7 +571,12 @@ final class WorkspaceGenerationVerifier {
 				worldgenCatalog == null ? List.of() : worldgenCatalog.definitions());
 		com.yeyito.littlechemistry.dimension.DimensionValidation.validate(generated, selection.type(),
 				worldgenCatalog == null ? List.of() : worldgenCatalog.definitions());
+		com.yeyito.littlechemistry.progression.ProgressionValidation.validate(generated.progression(),
+				DynamicContentManager.normalizeIdentifier(selection.displayName()), selection.type(),
+				worldgenCatalog == null ? List.of() : worldgenCatalog.definitions());
 		validateRenderFx(generated, behaviorSource);
+		com.yeyito.littlechemistry.weather.WeatherValidation.validate(generated, behaviorSource,
+				com.yeyito.littlechemistry.weather.DynamicWeather.server());
 		if (generated.fluid() != null) validateFluid(generated, selection, behaviorSource);
 		else if (usesFluidCallbacks(behaviorSource)) {
 			throw new IllegalArgumentException("Fluid callbacks apply only to a bucket with a DynamicFluidSpec");
@@ -582,6 +589,8 @@ final class WorkspaceGenerationVerifier {
 		List<String> componentProblems = com.yeyito.littlechemistry.content.DynamicItemComponentsCheck.problems(
 				selection.type(), generated);
 		if (!componentProblems.isEmpty()) throw new IllegalArgumentException(String.join("; ", componentProblems));
+		List<String> traitProblems = com.yeyito.littlechemistry.trait.TraitVerification.problems(generated);
+		if (!traitProblems.isEmpty()) throw new IllegalArgumentException(String.join("; ", traitProblems));
 		AlchemyVerification.validate(DynamicContentManager.normalizeIdentifier(selection.displayName()), generated,
 				behaviorSource);
 	}
@@ -824,6 +833,7 @@ final class WorkspaceGenerationVerifier {
 	}
 
 	private static void validateEntityRegistries(GeneratedContentSpec generated, String ownName) {
+		com.yeyito.littlechemistry.creature.CreatureVerifier.validate(generated, ownName);
 		boolean vehicleCallback = DynamicBehaviorSource.capabilities(generated.behaviorSource())
 				.contains(DynamicBehaviorCapability.VEHICLE_TICK);
 		if (vehicleCallback && generated.entity().vehicle() == null) {
@@ -886,7 +896,7 @@ final class WorkspaceGenerationVerifier {
 		if (capability == DynamicBehaviorCapability.ABILITY) return true;
 		boolean entity = switch (capability) {
 			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_DAMAGE, ENTITY_ATTACK, ENTITY_DEATH,
-					ENTITY_GOALS,
+					ENTITY_GOALS, CREATURE_EVENT,
 					VEHICLE_TICK -> true;
 			default -> false;
 		};

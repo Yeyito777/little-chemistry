@@ -115,6 +115,15 @@ public final class DynamicContentJson {
 		if (!definition.fx().isEmpty()) {
 			entry.add("fx", com.yeyito.littlechemistry.screenfx.DynamicFxJson.encode(definition.fx()));
 		}
+		if (definition.progression() != null) {
+			entry.add("progression", com.yeyito.littlechemistry.progression.ProgressionJson.encode(definition.progression()));
+		}
+		if (definition.weather() != null) {
+			entry.add("weather", com.yeyito.littlechemistry.weather.DynamicWeatherJson.encode(definition.weather()));
+		}
+		if (definition.screens() != null) {
+			entry.add("screens", com.yeyito.littlechemistry.screen.ScreenJson.encode(definition.screens()));
+		}
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -248,6 +257,10 @@ public final class DynamicContentJson {
 		DynamicFluidSpec fluid = format >= 29 && entry.has("fluid") ? decodeFluid(entry.getAsJsonObject("fluid")) : null;
 		com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen = format >= 30 && entry.has("worldgen")
 				? com.yeyito.littlechemistry.worldgen.DynamicWorldgenJson.decode(entry.getAsJsonObject("worldgen")) : null;
+		com.yeyito.littlechemistry.progression.DynamicProgressionSpec progression = format >= 30 && entry.has("progression")
+				? com.yeyito.littlechemistry.progression.ProgressionJson.decode(entry.getAsJsonObject("progression")) : null;
+		com.yeyito.littlechemistry.weather.DynamicWeatherSpec weather = format >= 30 && entry.has("weather")
+				? com.yeyito.littlechemistry.weather.DynamicWeatherJson.decode(entry.getAsJsonObject("weather")) : null;
 		DynamicItemComponents components = format >= 30 && entry.has("components")
 				? DynamicItemComponents.fromJson(entry.getAsJsonObject("components")) : DynamicItemComponents.NONE;
 		DynamicAlchemy alchemy = format >= 30 && entry.has("alchemy")
@@ -296,7 +309,10 @@ public final class DynamicContentJson {
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
 					components, alchemy, sounds, playerForm, abilities, enchantment, worldgen,
-					renderFx, connections, transport, fx, dimension
+					renderFx, connections, transport, fx, weather,
+					format >= 30 && entry.has("screens")
+							? com.yeyito.littlechemistry.screen.ScreenJson.decode(entry.getAsJsonObject("screens")) : null,
+					progression, dimension
 			);
 	}
 
@@ -1320,6 +1336,9 @@ public final class DynamicContentJson {
 		}
 		encoded.add("drops", drops);
 		if (entity.vehicle() != null) encoded.add("vehicle", encodeVehicle(entity.vehicle()));
+		if (entity.creature() != null) {
+			encoded.add("creature", com.yeyito.littlechemistry.creature.DynamicCreatureJson.encode(entity.creature()));
+		}
 		return encoded;
 	}
 
@@ -1348,7 +1367,9 @@ public final class DynamicContentJson {
 			JsonObject fuel = new JsonObject();
 			fuel.addProperty("capacity", vehicle.fuel().capacity());
 			fuel.addProperty("burnPerSecond", vehicle.fuel().burnPerSecond());
-			fuel.add("items", encodeFuelItems(vehicle.fuel().items()));
+			JsonObject items = encodeFuelItems(vehicle.fuel().items());
+			new java.util.TreeMap<>(vehicle.fuel().tags()).forEach((tag, energy) -> items.addProperty("#" + tag, energy));
+			fuel.add("items", items);
 			encoded.add("fuel", fuel);
 		}
 		return encoded;
@@ -1375,11 +1396,16 @@ public final class DynamicContentJson {
 		if (encoded.has("fuel")) {
 			JsonObject value = encoded.getAsJsonObject("fuel");
 			Map<Identifier, Double> items = new java.util.LinkedHashMap<>();
+			Map<Identifier, Double> tags = new java.util.LinkedHashMap<>();
 			for (var item : value.getAsJsonObject("items").entrySet()) {
-				items.put(Identifier.parse(item.getKey()), item.getValue().getAsDouble());
+				if (item.getKey().startsWith("#")) {
+					tags.put(Identifier.parse(item.getKey().substring(1)), item.getValue().getAsDouble());
+				} else {
+					items.put(Identifier.parse(item.getKey()), item.getValue().getAsDouble());
+				}
 			}
 			fuel = new DynamicVehicleFuel(value.get("capacity").getAsDouble(),
-					value.get("burnPerSecond").getAsDouble(), items);
+					value.get("burnPerSecond").getAsDouble(), items, tags);
 		}
 		return new DynamicVehicleSpec(
 				DynamicVehicleMode.parse(encoded.get("mode").getAsString()),
@@ -1433,7 +1459,9 @@ public final class DynamicContentJson {
 				Identifier.parse(encoded.get("hurtSound").getAsString()),
 				Identifier.parse(encoded.get("deathSound").getAsString()),
 				drops,
-				encoded.has("vehicle") ? decodeVehicle(encoded.getAsJsonObject("vehicle")) : null);
+				encoded.has("vehicle") ? decodeVehicle(encoded.getAsJsonObject("vehicle")) : null,
+				encoded.has("creature") ? com.yeyito.littlechemistry.creature.DynamicCreatureJson.decode(
+						encoded.getAsJsonObject("creature")) : null);
 	}
 
 	private static void validateUniqueNames(List<DynamicContentDefinition> definitions) {

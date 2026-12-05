@@ -128,6 +128,9 @@ public final class DynamicContentAiDescription {
 		if (definition.abilities() != null) {
 			result.add("abilities", com.yeyito.littlechemistry.ability.AbilityDescriptions.describe(definition));
 		}
+		if (definition.screens() != null) {
+			result.add("screens", com.yeyito.littlechemistry.screen.ScreenJson.describe(definition.screens()));
+		}
 		if (definition.fluid() != null) {
 			var spec = definition.fluid();
 			JsonObject fluid = new JsonObject();
@@ -173,6 +176,12 @@ public final class DynamicContentAiDescription {
 		if (!definition.fx().isEmpty()) {
 			result.add("screenFx", com.yeyito.littlechemistry.screenfx.DynamicFxJson.describe(definition.fx()));
 		}
+		if (definition.progression() != null) {
+			JsonArray progression = new JsonArray();
+			com.yeyito.littlechemistry.progression.ProgressionDescriptions.summary(definition.progression(), definition.name())
+					.forEach(progression::add);
+			result.add("progression", progression);
+		}
 		if (definition.worldgen() != null) {
 			JsonArray natural = new JsonArray();
 			com.yeyito.littlechemistry.worldgen.WorldgenDescription.lines(definition.worldgen()).forEach(natural::add);
@@ -182,6 +191,11 @@ public final class DynamicContentAiDescription {
 			JsonArray realm = new JsonArray();
 			com.yeyito.littlechemistry.dimension.RealmDescription.lines(definition.name(), definition.dimension()).forEach(realm::add);
 			result.add("dimension", realm);
+		}
+		if (definition.weather() != null) {
+			JsonArray weather = new JsonArray();
+			com.yeyito.littlechemistry.weather.WeatherDescription.lines(definition.weather()).forEach(weather::add);
+			result.add("weather", weather);
 		}
 		if (definition.enchantment() != null) {
 			var spec = definition.enchantment();
