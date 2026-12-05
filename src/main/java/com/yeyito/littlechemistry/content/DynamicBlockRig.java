@@ -31,6 +31,11 @@ public record DynamicBlockRig(DynamicRig rig, DynamicBlockTexture skin, Map<Stri
 	public static final float MAX_EASE_SECONDS = 30;
 	/** Rest pose may overhang the reserved footprint by this many pixels on every side. */
 	public static final float OVERHANG = 16;
+	/**
+	 * Slack on that limit: a canopy or blade rotated at rest pokes its corners a fraction of a pixel past a box sized to
+	 * the limit (market_parasol's 18-degree panels reached -16.33). Bounds only size culling, so this costs nothing.
+	 */
+	public static final float OVERHANG_TOLERANCE = 0.5F;
 	public static final String DEFAULT_SKIN_ID = "rig";
 
 	public DynamicBlockRig {
@@ -137,7 +142,7 @@ public record DynamicBlockRig(DynamicRig rig, DynamicBlockTexture skin, Map<Stri
 		float[] high = {(maxX + 1) * 16 + OVERHANG, (maxY + 1) * 16 + OVERHANG, (maxZ + 1) * 16 + OVERHANG};
 		float[] bounds = restElementBounds();
 		for (int axis = 0; axis < 3; axis++) {
-			if (bounds[axis] < low[axis] - 1e-3F || bounds[axis + 3] > high[axis] + 1e-3F) {
+			if (bounds[axis] < low[axis] - OVERHANG_TOLERANCE || bounds[axis + 3] > high[axis] + OVERHANG_TOLERANCE) {
 				throw new IllegalArgumentException("Block rig rest pose covers element x " + fmt(bounds[0]) + ".."
 						+ fmt(bounds[3]) + ", y " + fmt(bounds[1]) + ".." + fmt(bounds[4]) + ", z " + fmt(bounds[2])
 						+ ".." + fmt(bounds[5]) + " pixels; keep it within x " + fmt(low[0]) + ".." + fmt(high[0])

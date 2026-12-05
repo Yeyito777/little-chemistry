@@ -166,6 +166,9 @@ final class WorkspaceGenerationVerifier {
 				});
 				problems.addAll(checked.problems());
 				if (checked.failure() != null) problems.add(safeMessage(checked.failure()));
+				for (String problem : definitionProblems(chosen, content)) {
+					if (!problems.contains(problem)) problems.add(problem);
+				}
 				if (compiledBehavior != null && checked.failure() == null) {
 					try {
 						validateLiveFeature(identifier, compiledBehavior);
@@ -187,6 +190,25 @@ final class WorkspaceGenerationVerifier {
 			workspace.deleteSnapshot(snapshot);
 			throw failure;
 		}
+	}
+
+	/**
+	 * Builds the definition exactly as the server-thread commit will (same constructor, catalog room for carrier slots,
+	 * drop targets, texture hashes) against the current catalog, so a spec that passes {@code verify} also commits.
+	 */
+	static List<String> definitionProblems(DynamicContentType type, DynamicArmorSlot armorSlot, String displayName,
+			GeneratedContentSpec generated) {
+		var built = com.yeyito.littlechemistry.content.ValidationProblems.collect(() ->
+				com.yeyito.littlechemistry.content.GeneratedDefinitions.check(type,
+						com.yeyito.littlechemistry.content.GeneratedDefinitions.armorSlot(armorSlot, generated),
+						displayName, generated, DynamicContentCatalog.definitions()));
+		List<String> problems = new java.util.ArrayList<>(built.problems());
+		if (built.failure() != null) problems.add(safeMessage(built.failure()));
+		return problems;
+	}
+
+	private static List<String> definitionProblems(Selection selection, GeneratedContentSpec generated) {
+		return definitionProblems(selection.type(), selection.armorSlot(), selection.displayName(), generated);
 	}
 
 	/**
@@ -478,6 +500,7 @@ final class WorkspaceGenerationVerifier {
 			case ENTITY -> generated.entity() != null;
 		};
 		if (!typeMatches) throw new IllegalArgumentException("Factory property kind does not match the requested result");
+		com.yeyito.littlechemistry.screenfx.ScreenFxVerification.validate(generated.fx(), behaviorSource);
 		validateWorkstationKind(selection.resultKind(), generated.workstation() != null);
 		validateSelectedCapability(selection, generated);
 		if (generated.description().isBlank()) {
@@ -540,9 +563,11 @@ final class WorkspaceGenerationVerifier {
 		if (generated.storage() != null && generated.block() != null && !rigShowsOpening(generated.blockModel())) {
 			requireVisualVariant(generated.blockModel(), "open", "Generated storage blocks");
 		}
+		com.yeyito.littlechemistry.transport.TransportVerifier.validate(generated, behaviorSource);
 		DynamicContentManager worldgenCatalog = DynamicContentManager.active();
 		com.yeyito.littlechemistry.worldgen.WorldgenValidation.validate(generated, selection.type(),
 				worldgenCatalog == null ? List.of() : worldgenCatalog.definitions());
+		validateRenderFx(generated, behaviorSource);
 		if (generated.fluid() != null) validateFluid(generated, selection, behaviorSource);
 		else if (usesFluidCallbacks(behaviorSource)) {
 			throw new IllegalArgumentException("Fluid callbacks apply only to a bucket with a DynamicFluidSpec");
@@ -557,6 +582,25 @@ final class WorkspaceGenerationVerifier {
 		if (!componentProblems.isEmpty()) throw new IllegalArgumentException(String.join("; ", componentProblems));
 		AlchemyVerification.validate(DynamicContentManager.normalizeIdentifier(selection.displayName()), generated,
 				behaviorSource);
+	}
+
+	private static final java.util.regex.Pattern BEAM_CALL = java.util.regex.Pattern.compile(
+			"DynamicBeams\\s*\\.\\s*(?:beam|trail)\\s*\\(\\s*[^,;\"]+,\\s*[^,;\"]+,\\s*\"([^\"]*)\"");
+
+	/** Glow and animation targets must be this content's own textures; started beam styles must be declared. */
+	static void validateRenderFx(GeneratedContentSpec generated, String behaviorSource) {
+		var fx = generated.renderFx();
+		String kind = generated.block() != null ? "block" : generated.armor() != null ? "armor piece"
+				: generated.entity() != null ? "entity" : "item";
+		if (!fx.isEmpty()) fx.validateTargets(com.yeyito.littlechemistry.content.DynamicRenderFx.textureSizes(generated), kind);
+		java.util.regex.Matcher matcher = BEAM_CALL.matcher(behaviorSource);
+		while (matcher.find()) {
+			if (fx.beam(matcher.group(1)) == null) {
+				com.yeyito.littlechemistry.content.ValidationProblems.report("Behavior starts beam style '" + matcher.group(1)
+						+ "' but renderFx declares " + fx.beams().stream()
+						.map(com.yeyito.littlechemistry.content.DynamicBeamStyle::id).toList());
+			}
+		}
 	}
 
 	private static boolean usesFluidCallbacks(String behaviorSource) {
@@ -840,8 +884,9 @@ final class WorkspaceGenerationVerifier {
 		if (capability.name().startsWith("EFFECT_")) return true; // Any content may own invented effects.
 		if (capability == DynamicBehaviorCapability.ABILITY) return true;
 		boolean entity = switch (capability) {
-			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_ATTACK, ENTITY_DEATH, ENTITY_GOALS,
-					CREATURE_EVENT, VEHICLE_TICK -> true;
+			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_DAMAGE, ENTITY_ATTACK, ENTITY_DEATH,
+					ENTITY_GOALS, CREATURE_EVENT,
+					VEHICLE_TICK -> true;
 			default -> false;
 		};
 		if (type == DynamicContentType.ENTITY) return entity;

@@ -451,6 +451,8 @@ public final class DynamicVehicleEntity extends DynamicCarrierEntity {
 		if (isRemoved() || isInvulnerableTo(level, source)) return false;
 		if (source.getEntity() instanceof Player player && source.getDirectEntity() == player) {
 			if (hasPassenger(player)) return false;
+			amount = incomingDamage(level, source, amount);
+			if (!(amount > 0) || isRemoved()) return false;
 			DynamicContentDefinition definition = definition();
 			if (definition != null) {
 				DynamicBehaviorRegistry.entityHurt(definition, level, this, dynamicState(), source, amount);

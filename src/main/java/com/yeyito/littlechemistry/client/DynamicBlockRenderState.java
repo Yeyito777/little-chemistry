@@ -16,6 +16,8 @@ public final class DynamicBlockRenderState extends BlockEntityRenderState {
 	DynamicBlockShape shape = DynamicBlockShape.FULL_CUBE;
 	DynamicPlacedShape placedShape;
 	Direction facing = Direction.NORTH;
+	/** The model's full rotation (facing and attach tilt), shared with the block's shapes. */
+	com.mojang.math.OctahedralGroup orientation = com.mojang.math.OctahedralGroup.IDENTITY;
 	boolean fenceNorth;
 	boolean fenceEast;
 	boolean fenceSouth;
@@ -23,6 +25,7 @@ public final class DynamicBlockRenderState extends BlockEntityRenderState {
 	DynamicBlockMeshes.Mesh mesh;
 	/** Model-space sides hidden behind solid neighbours, a bit per face ordinal. */
 	int hiddenSides;
+	com.yeyito.littlechemistry.client.TransportTankRenderer.Contents tank;
 	final int[] faceLightCoords = new int[Direction.values().length];
 	/** Set when this cell draws its block's (or assembly's) moving parts this frame. */
 	DynamicBlockRigs.Model rig;
@@ -31,4 +34,7 @@ public final class DynamicBlockRenderState extends BlockEntityRenderState {
 	int rigOffsetX;
 	int rigOffsetY;
 	int rigOffsetZ;
+	/** Glow intensity by texture hash this frame (render effects), or null. */
+	java.util.Map<String, Float> glows;
+	com.yeyito.littlechemistry.content.DynamicContentDefinition definition;
 }

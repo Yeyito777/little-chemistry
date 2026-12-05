@@ -27,7 +27,8 @@ final class GenerationContracts {
 			`helpers.<id>`); import your own or an ingredient's (`existing/helpers/`) and it ships with you. Descriptions: at
 			most 200 chars, say how to use it. Texture IDs: `[a-z][a-z0-9_]{0,31}`. `verify` lists every problem at once.
 			Decompile with `class_source` (names in `reference/classes/INDEX.txt`) instead of guessing. Keep scratch files in
-			`.littlechemistry/`: tools may write only inside this workspace. 26.3 changes:
+			`.littlechemistry/`: tools may write only inside this workspace. Use private game members directly. 26.3
+			changes:
 
 			| Older | 26.3 |
 			|---|---|
@@ -55,6 +56,8 @@ final class GenerationContracts {
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
 			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts; so are `sounds.md`,
 			`players.md` (player bodies), and `abilities.md`.
+			`renderfx.md` (glow layers, animated textures, beams, arcs, ropes, trails) is another.
+			`screen-fx.md` (light carried content casts; camera and screen effects) is too.
 			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning.
 			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
 			`live.md` is the contract for changing the game itself: any result's behavior may also implement
@@ -98,6 +101,68 @@ final class GenerationContracts {
 
 			Icon states: up to 8 `itemVisuals` textures named after held states; the icon shows the first whose
 			`DynamicHeldState` value is non-zero (lit, full, charged); behavior sets it on the server.
+
+			Light it casts while carried, and effects on the player's view: `reference/contracts/screen-fx.md`.
+			""");
+
+	private static final Contract SCREEN_FX = new Contract("reference/contracts/screen-fx.md", """
+			# Optional screen-fx contract: carried light and camera/screen effects
+
+			Any result may cast real light around it while it is carried and may change how a player sees: camera shake,
+			FOV zoom or pulse, roll, a colour tint or flash, a coloured vignette, a full-screen overlay picture (a helmet
+			visor, frost creeping in, goggle lenses), blur, heat-haze distortion, a colour grade, chromatic aberration, and
+			fog. Use them when the concept is about light or sight (a lantern sword lighting caves, a flashbang, night-vision
+			goggles); do not decorate content whose concept never touches either. The types are in package
+			`com.yeyito.littlechemistry.screenfx` (`DynamicFxSpec`, `DynamicLightSpec`, `DynamicScreenEffect`,
+			`DynamicFxOverlay`, `DynamicFxTrigger`, `DynamicScreenFx`).
+
+			```java
+			builder.fx(DynamicFxSpec.light(DynamicLightSpec.of(13, 0xFFC46B))      // held, worn and dropped
+			        .withOverlay(new DynamicFxOverlay("visor", DynamicTextureSpec.fromPng("textures/<id>/visor.png")))
+			        .withEffect(DynamicScreenEffect.of("visor").whileWorn().envelope(0.3F, 0, 0.3F)
+			                .overlay("visor", 0.9F).grade(0.2F, 1.2F, 0.15F).tint(0x3022FF44))
+			        .withEffect(DynamicScreenEffect.of("blast").envelope(0.02F, 0.15F, 1.2F)
+			                .shake(0.9F, 18).flash(0xFFFFFF, 0.8F).fov(1.12F).blur(4)));
+			// behavior, server side:
+			DynamicScreenFx.playAround(level, context.definition(), "blast", x, y, z, 14);
+			```
+
+			Light (`DynamicLightSpec`): `of(level 1..15[, 0xRRGGBB colour])` shines held (either hand of any player, mob, or
+			armor stand), worn, and dropped (item entities, thrown item projectiles, item frames); `.withWhen(When.HELD, ...)`
+			narrows that. A generated entity glows itself with `new DynamicLightSpec(level, colour, Set.of(When.SELF))`.
+			Torches are 14, lanterns 15. Light falls off one level per block from the carrier and follows it as it moves; it
+			passes walls like other moving-light mods. A colour tints the blocks it dominates (in daylight or next to brighter
+			lamps it fades); keep `0xFFFFFF` for plain light.
+
+			Screen effects (`DynamicScreenEffect.of("id")`, then chain; each call returns a new effect):
+			- `envelope(attack 0..10, hold 0..60, release 0..10)` seconds (default 0.1, 0.5, 0.5); `pulse(hz 0..3, depth 0..1)`
+			- `shake(strength 0..1, frequency 0.5..25 Hz)`, `fov(multiplier 0.5..1.6)` (below 1 zooms in), `roll(degrees -25..25)`
+			- `tint(0xAARRGGBB)` with alpha at most `0xD9`, `flash(0xRRGGBB, strength 0..0.85)`, `vignette(0xRRGGBB, 0..1)`
+			- `overlay("overlayId", alpha 0..1)`: one of this content's overlays, stretched over the screen in first person
+			- world view only (the HUD stays sharp): `blur(radius 0..10)`, `distortion(amount 0..1, speed 0.05..4)`,
+			  `grade(saturation 0..2, contrast 0.5..2, brightness -0.5..0.5)`, `aberration(0..1)`
+			- `fog(0xRRGGBB, start, end)` in blocks (end 1..512); it only ever brings fog nearer
+
+			Triggers. By default an effect is played by behavior: `DynamicScreenFx.play(serverPlayer, definition, "id"[,
+			intensity 0..1])`, `DynamicScreenFx.playAround(serverLevel, definition, "id", x, y, z, radius 1..128)` (full
+			strength at the point, nothing at the radius), `DynamicScreenFx.stop(serverPlayer, definition, "id")` (fades out
+			over release), and `DynamicScreenFx.playLocal(live.name(), "id", intensity)` from a live feature's client half.
+			Pass the context's definition and a literal id. A state trigger instead runs on each viewer's own client with no
+			code, fading in over attack while the state holds and out over release: `whileHeld()`, `whileInMainHand()`,
+			`whileUsing()` (drawing, eating, holding use), `whileWorn()` (armor), `whileInFluid()` (camera inside this
+			bucket's fluid), `whileEffect("minecraft:night_vision")` (any mob effect id).
+
+			Overlays: `new DynamicFxOverlay(id, texture)`, 16x16 up to 256x256, stretched to the screen (draw for 16:9, e.g.
+			256x144); transparent pixels show the world and partial alpha blends. Paint the visor/frost/crack shapes at the
+			edges and keep the centre clear enough to play.
+
+			Limits: 8 effects and 4 overlays per content. Running effects stack (shake and roll add, FOV multiplies, the
+			strongest blur and distortion win, tints and overlays layer) and expire by themselves. Players' Distortion
+			Effects and FOV Effects settings scale motion, distortion and zoom; more than 3 strong flashes a second are
+			dimmed; a player takes at most 8 plays of one effect per second. `preview` writes `screen-fx.png` (each effect on
+			a sample view through its envelope, with its curve) and `light.png` (the lit area around the carrier, top-down
+			and on a cave wall, beside a torch); `verify` checks every range, id, overlay reference, that each trigger fits
+			the content kind, and every literal id passed to `DynamicScreenFx`.
 			""");
 
 	private static final Contract HELD_MODEL = new Contract("reference/contracts/held-model.md", """
@@ -155,18 +220,39 @@ final class GenerationContracts {
 			Do not describe a machine or crafting bench as functional unless the result kind is `workstation` and that contract
 			is implemented.
 
-				Placed callbacks may use `DynamicPlacedBlockUseContext.persistentState()`. Setting state key `visual` to `foo`
-				selects an authored model texture named `<baseTextureId>_foo`, with base fallback. Do not promise opening, processing,
-				or a visual transition unless native capability, state mutation, and matching model variants implement it. When the
-				intended object occupies multiple cells or changes physical shape, use an optional `DynamicBlockAssembly`: every named
-				variant reserves the same face-connected footprint and supplies cell-local rendered cuboids whose `collision` flags are
-				also the live collision shape. The engine places/removes the footprint atomically; state key `geometry` selects its named
-				physical variant, independently of the texture-only `visual` state.
-				Read the three assembly record sources before authoring one; this is a general geometry option, not a door preset.
-				An assembly requires `shape` CUSTOM and `directional` true.
-				Custom models take up to 256 elements and 64 textures. `GeneratedContentApi.rotate(element, ox, oy, oz, x, y, z)`
-				rotates an element by any degrees about an origin like a vanilla element (collision keeps the unrotated box).
-				Parts that move (spin, open, sway, bob, slide): `reference/contracts/block-rig.md`.
+			Placed callbacks may use `DynamicPlacedBlockUseContext.persistentState()` (up to 256 keys, 8192 characters per
+			value, 32768 in all; a write past that throws with the numbers). `BlockDropsBehavior.blockDrops` edits the drop list
+			from the block's state when it breaks, and `KeepContentsBehavior` keeps its items and state in the dropped block
+			item, shulker-box style. Setting state key `visual` to `foo`
+			selects an authored model texture named `<baseTextureId>_foo`, with base fallback. Do not promise opening, processing,
+			or a visual transition unless native capability, state mutation, and matching model variants implement it. When the
+			intended object occupies multiple cells or changes physical shape, use an optional `DynamicBlockAssembly`: every named
+			variant reserves the same face-connected footprint and supplies cell-local rendered cuboids whose `collision` flags are
+			also the live collision shape. The engine places/removes the footprint atomically; state key `geometry` selects its named
+			physical variant, independently of the texture-only `visual` state.
+			Read the three assembly record sources before authoring one; this is a general geometry option, not a door preset.
+			An assembly requires `shape` CUSTOM; it turns to face the player when `directional`, else it is placed facing north.
+			Custom models take up to 256 elements and 64 textures. `GeneratedContentApi.rotate(element, ox, oy, oz, x, y, z)`
+			rotates an element by any degrees about an origin like a vanilla element (collision keeps the unrotated box).
+			Like vanilla, elements may reach one block past their cell (coordinates -16..32): a statue or a wide canopy on one
+			cell. Collision and the outline follow them; the default UV crop of a face past the cell is shifted back into the
+			texture and faces over 16 px stretch it, so give such faces explicit UVs. `preview` adds `block-overhang.png`.
+			Parts that move (spin, open, sway, bob, slide): `reference/contracts/block-rig.md`.
+
+			World rules are data on `DynamicBlockProperties`; do not hook `FireBlock`, `BlockItem`, or `getPlacementState` for
+			them. `withFlammability(ignite, burn)` uses vanilla's fire odds (planks 5/20, wool 30/60, hay 60/20) and lava sets
+			it alight; blocks are fireproof by default, and a storage block or workstation made flammable drops its contents when
+			it burns. `withMiningTier(DynamicBreakingPower.IRON)` needs that tier of `preferredTool` or better for drops (with
+			`requiresCorrectTool`). `withPlacement(DynamicBlockPlacement.on(DynamicBlockAttach.FLOOR, ...))` sets where it attaches
+			(FLOOR, WALL, CEILING), `withSupports(...)` what the block it attaches to must be (`sturdy` like torches, `center`
+			like lanterns hanging from chains and fences, `any`, `self` so ropes and vines hang from each other, a block id, or
+			`#minecraft:dirt`-style tags); it breaks and drops when that goes. `withRotation(DynamicBlockRotation.X)`: FACING
+			(front toward the player), AXIS (laid along the clicked face like a log), ATTACHED (bottom onto the support like a
+			button; upside down under ceilings; on walls the front points up). `withReplaceable(true)` lets other placements
+			replace it like grass. Models are authored standing with the front to the north; `preview` adds
+			`block-placement.png` with each face. Examples: lantern `on(FLOOR, CEILING).withSupports("center")`; vine
+			`on(WALL).withSupports("sturdy", "self").withRotation(ATTACHED)`; flower `on(FLOOR).withSupports("#minecraft:dirt")`;
+			pillar `on(FLOOR).withRotation(AXIS)`.
 
 			Redstone, light, and physical traits are native; do not hook the carrier block for them. `redstonePower` (weak, every
 			side, like a redstone block), `comparatorPower`, and `lightLevel` are placement defaults. At runtime
@@ -180,6 +266,103 @@ final class GenerationContracts {
 			waterlogged like stairs or chests. `BlockTickBehavior.blockTick` runs every server tick
 			per placed block, like a hopper or furnace (return early when idle); scheduled and random ticks remain for slower work.
 			A natural material, plant, or ruin may also generate in the world: `reference/contracts/worldgen.md`.
+
+			A block that joins its neighbours (fence, wall, pane, rail, hedge, pipe) reads `reference/contracts/connections.md`;
+			one that generates, stores, carries, or uses energy, fluids, or items reads `reference/contracts/transport.md`.
+			""");
+
+	private static final Contract CONNECTIONS = new Contract("reference/contracts/connections.md", """
+			# Optional block connections contract
+
+			`GeneratedContentBuilder.connections(DynamicBlockConnections)` makes a `shape` CUSTOM block join its neighbours.
+			Its `blockModel` elements are the core (a post, a pipe joint); for each connected face the engine adds the `arm`
+			elements, authored on the NORTH face (z = 0 side) and turned to east/south/west/up/down. Connected faces are
+			recomputed on the server when a neighbour changes and synced, and element `collision` flags make the live
+			collision shape, so a fence arm blocks and a rail does not. Directional blocks turn the whole result.
+
+			```java
+			var post = new DynamicBlockModelElement(6, 0, 6, 10, 16, 10, true, GeneratedContentApi.uniformFaces("wood"));
+			var rail = new DynamicBlockModelElement(7, 12, 0, 9, 15, 6, true, GeneratedContentApi.uniformFaces("wood"));
+			var low = new DynamicBlockModelElement(7, 6, 0, 9, 9, 6, true, GeneratedContentApi.uniformFaces("wood"));
+			builder.blockModel(new DynamicBlockModel(textures, "wood", GeneratedContentApi.uniformFaces("wood"), List.of(post)))
+			       .connections(DynamicBlockConnections.to("same", "tag:minecraft:fences", "solid").traits("wooden_fence")
+			               .arm(rail, low));
+			```
+
+			Rules (`to(...)`, any match connects): `same` (this block), `trait:<id>` (a generated block declaring that trait
+			with `.traits(...)`, so your hedge joins another invention's hedge), `solid` (a sturdy neighbour face),
+			`tag:<namespace:path>` (vanilla block tags such as `minecraft:fences`, `minecraft:walls`, `minecraft:logs`),
+			`block:<namespace:path>`, and `energy`/`fluid`/`item`/`port` (a conduit or port of that medium facing this block; for
+			fluid/item also any vanilla tank or inventory). `.sides(DynamicConnectionSides.HORIZONTAL | ALL | VERTICAL)` picks the
+			faces that may join (default horizontal; pipes use ALL).
+
+			Optional parts: `.armUp(...)`/`.armDown(...)` replace the turned arm vertically; `.straight(...)` replaces the core
+			when exactly two opposite faces join (authored north-south: a wall loses its post, a pipe its joint; turned for
+			east-west and up-down); `.cap(...)` is drawn on each allowed face that does NOT join (authored north: pipe flanges,
+			fence end knobs); `.mergeFaces(true)` hides element faces lying on a joined side of the block, so glass, hedges,
+			and pipes read as one continuous piece. Parts are unrotated cuboids (up to 16 elements each, 32 for `straight`)
+			using the model's textures; a face without an explicit UV takes the UV of its position. `preview` draws the block
+			alone, in a straight run, and at a junction. Connections cannot be combined with an assembly. Do not animate here.
+			""");
+
+	private static final Contract TRANSPORT = new Contract("reference/contracts/transport.md", """
+			# Optional transport contract (energy, fluids, items)
+
+			Inventions from different recipes work together through one shared transport system:
+			`GeneratedContentBuilder.transport(DynamicTransportSpec)`. Energy is one unit, **charge**; fluids are counted in
+			millibuckets (1000 = a bucket); items are real stacks. Any cable joins any other cable, any fluid pipe any fluid
+			pipe, any item pipe any item pipe, whoever invented them, and networks reach every block whose port faces them.
+
+			A block is either a **conduit segment** or a **machine**:
+			- Conduits: `DynamicTransportSpec.conduit(DynamicConduit.cable(chargePerTick))`,
+			  `DynamicConduit.fluidPipe(mbPerTick, extract)`, `DynamicConduit.itemPipe(itemsPerSecond, extract)`,
+			  `DynamicConduit.belt(blocksPerSecond)`. The slowest segment limits a network. A cable or pipe needs `connections`
+			  (see `connections.md`; it always joins its own medium, so `.sides(ALL)` plus an `arm` is enough). An `extract`
+			  pipe also pulls from adjacent tanks/inventories that declare no ports (vanilla chests, furnaces, hoppers, cauldrons,
+			  generated storage); every pipe pushes into such neighbours. A belt is a low `directional` CUSTOM block (about 2-5
+			  pixels high): whatever lies or stands on it (dropped items, mobs, players) rides toward its front, items hop onto the
+			  next belt, and the last belt hands items into the inventory ahead; pipes and hoppers drop items onto it.
+			- Machines: `DynamicTransportSpec.machine(energyOrNull, tankOrNull, ports...)` with
+			  `DynamicEnergyBuffer.of(capacity, maxInput, maxOutput)` (per tick, through ports) and/or
+			  `DynamicFluidTank.of(capacityMb)` (`.accepting("water", "molten_iron")` limits fluids by name: `water`, `lava`,
+			  a generated fluid's bucket content name, or a registry id; `.contentsBox(...)` sets where the contents render,
+			  `.hiddenContents()` hides them), and ports
+			  `DynamicTransportPort.of(DynamicTransportMedium.ENERGY|FLUID|ITEM, DynamicPortSide.FRONT|BACK|LEFT|RIGHT|UP|DOWN|SIDES|ALL,
+			  DynamicPortMode.IN|OUT|BOTH)`. FRONT is the model's north face (z = 0), LEFT x = 0, RIGHT x = 16; sides turn with a
+			  directional block. OUT = generator/producer, IN = consumer, BOTH = storage (battery, tank). Networks feed IN from OUT
+			  first, put surplus into BOTH, and draw BOTH for IN; nothing flows between two storages. ITEM ports expose the block's
+			  storage or workstation inventory on those faces only (workstation slot rules still apply).
+
+			Behavior: implement `TransportTickBehavior.transportTick(DynamicTransportContext ctx)`, called every server tick:
+			`ctx.energy()` (`stored`, `capacity`, `add(n)` generates, `use(n)` takes exactly n or nothing, `take`, `set`,
+			`fraction`), `ctx.tank()` (`fluid()`, `amountMb`, `capacityMb`, `fill(name, mb)`, `drain(mb)`, `use(name, mb)`),
+			`ctx.setLightLevel(0-15)`, `ctx.persistentState()` (`visual` selects `<texture>_<visual>` variants),
+			`ctx.inventory()`, `ctx.facing()`, `ctx.level()`, `ctx.position()`. Any other callback (a workstation tick, a use)
+			reaches the same buffers with `DynamicTransportContext.at(level, pos)`. Buckets (water, lava, generated fluids) empty
+			into and fill from tanks by right-click.
+
+			Conduits have no `transportTick`, but any of their behaviors (use, scheduled or random tick, placed) can call
+			`Transport.network(level, pos, medium)` for a `NetworkInfo` (`conduits`, `sources`, `consumers`, `stores`, `rate`,
+			`lastMoved`, `active` = something moved in the last second), `Transport.conduits(...)` for its segment positions,
+			and `Transport.setExtracting(level, pos, open)` / `isExtracting` for a per-segment valve: an open segment drains
+			whatever it touches, two-way tanks included, into the rest of the network (a pump or valve). Changing only a
+			block's look, light, or contents never rebuilds a network; do not reach into engine internals by reflection.
+
+			```java
+			// generator: makes charge while water flows beside it
+			builder.transport(DynamicTransportSpec.machine(DynamicEnergyBuffer.of(4000, 0, 40), null,
+			        DynamicTransportPort.of(DynamicTransportMedium.ENERGY, DynamicPortSide.ALL, DynamicPortMode.OUT)));
+			public void transportTick(DynamicTransportContext ctx) { if (waterBeside(ctx)) ctx.energy().add(20); }
+			// lamp: glows while it can draw 4 charge per tick
+			... DynamicEnergyBuffer.of(200, 20, 0), null, DynamicTransportPort.of(ENERGY, ALL, IN)
+			public void transportTick(DynamicTransportContext ctx) { ctx.setLightLevel(ctx.energy().use(4) ? 15 : 0); }
+			```
+
+			Pick rates and capacities that fit the concept and each other (a hand-cranked dynamo makes ~5 charge/tick, a big
+			turbine ~200; a copper wire carries ~64/tick). `preview` draws conduits joined and tanks part full; `verify` checks
+			that ports have buffers, item ports have an inventory, cables/pipes have connections, belts are directional, and
+			`TransportTickBehavior` has a buffer. A block's transport and connections show in later recipes' ingredient data, so
+			new inventions can be built to plug into old ones.
 			""");
 
 	private static final Contract BLOCK_RIG = new Contract("reference/contracts/block-rig.md", """
@@ -250,6 +433,9 @@ final class GenerationContracts {
 			oxygen, or scale while worn, `DAMAGE_RESISTANT` survives lava, `DynamicContentObjects.ITEM_TAGS` with
 			`ItemTags.PIGLIN_SAFE_ARMOR` or `FREEZE_IMMUNE_WEARABLES` joins those vanilla rules, and `EQUIPPABLE` changes the
 			equip sound or camera overlay (slot and worn artwork stay the armor's).
+
+			Light it casts while worn, and effects on the wearer's view (visors, goggles, tinted lenses):
+			`reference/contracts/screen-fx.md`.
 			""");
 
 	private static final Contract ENTITY = new Contract("reference/contracts/entity.md", """
@@ -260,7 +446,8 @@ final class GenerationContracts {
 			an ordinary held item that merely manipulates a pre-existing entity. Define dimensions, movement/disposition, a
 			complete `DynamicEntityModel`, and actual interaction/lifecycle behavior such as mounting where the concept requires it.
 			One behavior instance serves every entity: keep per-entity state in `DynamicEntityState`, and declare only static
-			final primitive/String constants as fields.
+			final primitive/String constants as fields. `EntityDamageBehavior.entityDamage` returns the damage actually taken:
+			resist, amplify, or return 0 to ignore a hit (or handle it yourself, e.g. drop parts, `discard()`, return 0).
 
 			Mobs start with default goals (float, melee, wander, look at players, look around; targets: retaliate, hunt
 			players for hostiles). `EntityGoalsBehavior.entityGoals(DynamicEntityGoals goals)` reshapes them on every spawn
@@ -344,10 +531,10 @@ final class GenerationContracts {
 			bench. Attach it through `GeneratedContentBuilder.workstation(...)`. Define at least one recipe-input slot, exactly one
 			primary `OUTPUT`, and a `DynamicWorkstationUi` with exactly one `MAKE_RECIPE` button. Slot `emptySlotIcon` values are
 			GUI-atlas sprite IDs such as `minecraft:container/slot/lapis_lazuli` from
-				`reference/vanilla/GUI_SPRITES.txt`, or null when none fits.
-				Use `DynamicWorkstationSlot`'s shorter constructor for ordinary slots: input/fuel/catalyst items remain extractable,
-				outputs reject insertion, and the engine's temporary invention lock still freezes the relevant recipe slots. Choose the
-				full boolean constructor only for an intentional permanent slot rule, never to imitate processing lock behavior.
+			`reference/vanilla/GUI_SPRITES.txt`, or null when none fits.
+			Use `DynamicWorkstationSlot`'s shorter constructor for ordinary slots: input/fuel/catalyst items remain extractable,
+			outputs reject insertion, and the engine's temporary invention lock still freezes the relevant recipe slots. Choose the
+			full boolean constructor only for an intentional permanent slot rule, never to imitate processing lock behavior.
 
 			Implement deterministic capture/ingredient use in `WorkstationBehavior.createWorkstationRecipe` and placement-local
 			processing, progress, fuel, and state in `WorkstationTickBehavior.workstationTick`; the behavior entry implements both.
@@ -366,32 +553,35 @@ final class GenerationContracts {
 
 			Author a visibly distinct `<baseTextureId>_active` model texture. The engine selects `active` while inventory or
 			processing is present; behavior may use `DynamicWorkstationContext.state()` for additional synchronized state. The engine
-				already supplies persistent inventory, the generic screen, recipe locking/cache and transactions, opening, automation,
-				and the `AI Workstation` tooltip marker—use those native capabilities rather than imitating them. Comparators read its
-				fullness; `context.state()` drives redstone like any block (`reference/contracts/block.md`). A workstation whose
-				footprint or collision truly changes may also use the general `DynamicBlockAssembly`; inspect its three record sources.
-				Moving parts: `reference/contracts/block-rig.md`.
+			already supplies persistent inventory, the generic screen, recipe locking/cache and transactions, opening, automation,
+			and the `AI Workstation` tooltip marker—use those native capabilities rather than imitating them. Comparators read its
+			fullness; `context.state()` drives redstone like any block, and fire, placement, and mining-tier rules are the
+			block ones (`reference/contracts/block.md`; fireproof unless it opts in, then burning drops its contents). A workstation whose
+			footprint or collision truly changes may also use the general `DynamicBlockAssembly`; inspect its three record sources.
+			Moving parts: `reference/contracts/block-rig.md`.
+			A workstation that runs on charge, takes or outputs fluids, or is fed by pipes and belts reads
+			`reference/contracts/transport.md`.
 			""");
 
 	private static final Contract PROJECTILE = new Contract("reference/contracts/projectile-weapon.md", """
-				# Projectile-weapon contract
+			# Projectile-weapon contract
 
-				Use ordinary item kind with held type `BOW` or `CROSSBOW`. Look at the matching vanilla state family with `read_texture`
-				for its animation progression, then draw this weapon's own frames.
-				Attach `DynamicItemVisuals`; bows provide distinct `pulling_0..2`, and crossbows additionally provide `charged` and
-				`charged_firework` when those states can occur.
+			Use ordinary item kind with held type `BOW` or `CROSSBOW`. Look at the matching vanilla state family with `read_texture`
+			for its animation progression, then draw this weapon's own frames.
+			Attach `DynamicItemVisuals`; bows provide distinct `pulling_0..2`, and crossbows additionally provide `charged` and
+			`charged_firework` when those states can occur.
 
-				Choose mechanics rather than assuming them. A null projectile spec preserves legacy vanilla behavior;
-				`DynamicProjectileWeaponSpec.nativeBow/nativeCrossbow` is the good native default, with optional synchronized item/tag/
-				dynamic-content ammunition overrides. Native mechanics may still transform shots through `ProjectileCreatedBehavior`
-				using helpers such as `context.replacement(...)` or `context.firework(...)`, and react through
-				`ProjectileImpactBehavior`. Select `CUSTOM` when the concept should own use, charge/release, ammunition,
-				consumption, durability, sounds, or firing. `UseAirBehavior`, `ProjectileWeaponUseTickBehavior`, and
-				`ProjectileWeaponReleaseBehavior` receive live server context with explicit consume, damage, mark, and launch helpers;
-				ordinary Minecraft APIs remain available. Defaults are conveniences, not restrictions—implement the interaction naturally
-				promised by the recipe. A 3D model in hand may read `pull`, `charged`, and `using`:
-				`reference/contracts/held-model.md`.
-				""");
+			Choose mechanics rather than assuming them. A null projectile spec preserves legacy vanilla behavior;
+			`DynamicProjectileWeaponSpec.nativeBow/nativeCrossbow` is the good native default, with optional synchronized item/tag/
+			dynamic-content ammunition overrides. Native mechanics may still transform shots through `ProjectileCreatedBehavior`
+			using helpers such as `context.replacement(...)` or `context.firework(...)`, and react through
+			`ProjectileImpactBehavior`. Select `CUSTOM` when the concept should own use, charge/release, ammunition,
+			consumption, durability, sounds, or firing. `UseAirBehavior`, `ProjectileWeaponUseTickBehavior`, and
+			`ProjectileWeaponReleaseBehavior` receive live server context with explicit consume, damage, mark, and launch helpers;
+			ordinary Minecraft APIs remain available. Defaults are conveniences, not restrictions—implement the interaction naturally
+			promised by the recipe. A 3D model in hand may read `pull`, `charged`, and `using`:
+			`reference/contracts/held-model.md`. Scope zoom, recoil shake, impact flashes: `reference/contracts/screen-fx.md`.
+			""");
 
 	private static final Contract STORAGE = new Contract("reference/contracts/storage.md", """
 			# Native generated-storage contract
@@ -402,13 +592,17 @@ final class GenerationContracts {
 			nesting protection, drops, presentation, and a storage tooltip, so generated behavior must not hand-roll a menu.
 
 			`new DynamicStorageSpec(rows)` gently rejects container-bearing items at the slot boundary. Use the explicit immutable
-				constructor `new DynamicStorageSpec(rows, true)` only when intentional nesting is coherent and safe. A storage block must
-				author a distinct `<baseTextureId>_open` model texture; the engine selects `open` while viewed. Do not fake opening with
-				sounds. A `UsePlacedBlockBehavior` runs before the inventory opens (waxing, dials, sneak actions); PASS opens it.
-				If opening changes physical geometry or the object spans cells, block storage may use the general
-				`DynamicBlockAssembly`; inspect its three record sources. A lid that opens can be a rig reading `opened`:
-				`reference/contracts/block-rig.md`. A storage item may add a 3D model in hand:
-				`reference/contracts/held-model.md`.
+			constructor `new DynamicStorageSpec(rows, true)` only when intentional nesting is coherent and safe. A storage block that
+			keeps its items when mined (shulker box) implements `KeepContentsBehavior`; the engine also drops it packed when a
+			creative player breaks it and keeps packed ones out of shulker boxes and bundles. A storage block must
+			author a distinct `<baseTextureId>_open` model texture; the engine selects `open` while viewed. Do not fake opening with
+			sounds. A `UsePlacedBlockBehavior` runs before the inventory opens (waxing, dials, sneak actions); PASS opens it.
+			Block storage is fireproof unless it opts into `withFlammability` (then burning drops its contents); fire,
+			placement, and mining-tier rules are in `reference/contracts/block.md`.
+			If opening changes physical geometry or the object spans cells, block storage may use the general
+			`DynamicBlockAssembly`; inspect its three record sources. A lid that opens can be a rig reading `opened`:
+			`reference/contracts/block-rig.md`. A storage item may add a 3D model in hand:
+			`reference/contracts/held-model.md`.
 			""");
 
 	private static final Contract FLUID = new Contract("reference/contracts/fluid.md", """
@@ -449,7 +643,8 @@ final class GenerationContracts {
 			`FluidRandomTickBehavior.fluidRandomTick` drives slow change such as cooling into a solid or evaporating. Emptying
 			and filling the bucket are engine-owned; do not implement `UseAirBehavior` or `UseOnBlockBehavior`. `preview`
 			draws a small pool with a stream falling off its edge, and the still and flowing frames. A liquid that afflicts or
-			empowers what bathes in it may invent that status effect: `reference/contracts/effects.md`.
+			empowers what bathes in it may invent that status effect: `reference/contracts/effects.md`. How the view looks from
+			inside it beyond fog colour and distance (blur, distortion, an overlay): `reference/contracts/screen-fx.md`.
 			""");
 
 	static final String EFFECTS_CONTRACT_PATH = "reference/contracts/effects.md";
@@ -732,7 +927,7 @@ final class GenerationContracts {
 			`level().isClientSide()` (or `self instanceof ServerPlayer`) to act on the right side. Keep handlers on hot paths
 			(ticks, rendering, movement) cheap and return early when they do not apply. Handlers run only on the server
 			thread and the client render thread; calls from background threads (chunk generation, saving, lighting,
-			networking) skip them, because world access there deadlocks the server. Add `.anyThread()` before
+			networking) skip them, because world access there deadlocks the server; so do calls made while chunks unload or save. Add `.anyThread()` before
 			registering only for handlers that never touch the world, or that must change world generation itself. Handler exceptions are caught and
 			logged; a feature that keeps failing is switched off, so write defensive code instead of relying on that. A value
 			whose type does not fit the method (`cancel`, `setReturnValue`, `setArg`) is dropped and reported the same way.
@@ -743,6 +938,16 @@ final class GenerationContracts {
 			`client().sendToServer(channel, tag)` with `live.onClientMessage(channel, (player, tag) -> …)` for client-detected
 			input that needs server authority, and `sendToClient`/`sendToAllClients` with `client().onServerMessage` for the
 			reverse.
+
+			For this content's own stacks use `live.onStackCreated(stack -> stack.set(…))` (every new stack, both sides) and
+			`live.tooltip((stack, lines, advanced) -> lines.accept(…))` (tooltip lines computed from the stack each time it
+			shows) rather than hooking Little Chemistry's classes. Private and protected game members can be used directly.
+
+			Time effects (freeze, slow, haste) use local time, never hooks on the game's tick methods:
+			`live.timeArea(level, aabb, rate)`, `live.timeAround(entity, radius, rate)` (moves with it, the anchor is
+			exempt) or `live.timeFor(entity, rate)` return a `TimeField`; rate 0 freezes, 0.5 halves, up to 10 speeds up.
+			It covers entities, block entities and random ticks (scheduled ticks only pause), skips players unless
+			`includePlayers(true)`, syncs to clients, and lasts until `close()`, the feature's disable, or the entity's end.
 
 			Other registrations: `live.onServerTick(server -> …)`, `live.schedule(ticks, task)`, `live.command(Commands.literal(…))`,
 			`live.onDisable(cleanup)`, `live.data()` + `live.markDirty()` for persistent world state, and on clients
@@ -912,6 +1117,8 @@ final class GenerationContracts {
 			`verify` checks parts, sources, anchors, limits, entity ids and attribute ids. Exact signatures end this file.
 			""");
 
+	private static final Contract RENDER_FX = new Contract(RenderFxContract.PATH, RenderFxContract.CONTENT);
+
 	private static final Contract REJECTION = new Contract("reference/contracts/rejection.md", """
 			# Workstation recipe rejection
 
@@ -930,8 +1137,11 @@ final class GenerationContracts {
 		return List.of(
 				ITEM,
 				HELD_MODEL,
+				SCREEN_FX,
 				BLOCK,
 				BLOCK_RIG,
+				CONNECTIONS,
+				TRANSPORT,
 				ARMOR,
 				ENTITY,
 				WORKSTATION,
@@ -946,6 +1156,7 @@ final class GenerationContracts {
 				ABILITIES,
 				WorldgenContract.document(),
 				CreaturesContract.document(),
+				RENDER_FX,
 				LIVE,
 				REJECTION);
 	}

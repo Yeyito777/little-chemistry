@@ -209,11 +209,14 @@ public final class ExocortexConnection implements AutoCloseable {
 	/** Finds the daemon socket the way Exocortex documents: $EXOCORTEX_SOCKET, else `exocortexd socket`. */
 	static final class ExocortexLocator {
 		private static volatile Path cached;
+		/** A test's fake daemon; wins over the environment. */
+		static volatile Path testSocket;
 
 		private ExocortexLocator() {
 		}
 
 		static Path socket() throws IOException {
+			if (testSocket != null) return testSocket;
 			String configured = System.getenv("EXOCORTEX_SOCKET");
 			if (configured != null && !configured.isBlank()) return Path.of(configured);
 			String property = System.getProperty("littlechemistry.exocortexSocket");

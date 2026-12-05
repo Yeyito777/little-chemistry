@@ -138,7 +138,7 @@ public final class StationRecipes {
 		job.requesters.add(player.getUUID());
 		jobs.put(signature, job);
 		try {
-			job.task = manager.submitGeneration(job.promise, signature.toAiContext());
+			job.task = manager.submitGeneration(job.promise, signature.toAiContext(), job.requesters);
 		} catch (Throwable submissionFailure) {
 			jobs.remove(signature);
 			player.sendSystemMessage(AiCraftingManager.error("Could not start the recipe generation job."));
