@@ -29,6 +29,7 @@ final class GeneralistGenerationTools {
 	private static final int MAX_TEXT_ARGUMENT = 512 * 1024;
 	private static final int MAX_TOOL_OUTPUT = 80 * 1024;
 	private static final int MAX_WALK_FILES = 50_000;
+	private static final int MAX_FIND_OUTPUT = 24 * 1024;
 	private static final Set<String> NAMES = Set.of(
 			"bash", "read", "read_texture", "read_entity_reference",
 			"grep", "glob", "write", "edit", "patch", "verify");
@@ -102,11 +103,7 @@ final class GeneralistGenerationTools {
 				"After writing .littlechemistry/result.json, returns the focused authoring contract for the selected result "
 						+ "kind (plus native entity references for entities). Call it once before authoring source.",
 				objectSchema(new String[0]), 60_000));
-		tools.add(com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent.tool("class_source",
-				"Decompile one runtime class (Minecraft, Fabric, or Little Chemistry) into reference/classes/<package path>.java "
-						+ "and return that path; then use Read/Grep on it. Binary name, e.g. net.minecraft.world.entity.LivingEntity "
-						+ "or com.yeyito.littlechemistry.live.Live. Search reference/classes/INDEX.txt for names.",
-				objectSchema(new String[] {"class"}, property("class", stringSchema(1, 512))), 120_000));
+		tools.add(classSourceTool());
 		tools.add(com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent.tool("read_texture",
 				"Export one installed texture (a reference/vanilla/... path from reference/vanilla/TEXTURES.txt) as a PNG in "
 						+ "the workspace, plus an enlarged copy when small, and return their paths to Read. rows=true also "
@@ -129,7 +126,7 @@ final class GeneralistGenerationTools {
 		try {
 			return switch (name) {
 				case "contract" -> contract();
-				case "class_source" -> classSource(arguments);
+				case "class_source" -> new ToolResult(classSource(workspace, arguments), null);
 				case "preview" -> preview(arguments);
 				case "verify", "read_texture", "read_entity_reference" -> execute(name, arguments);
 				default -> failure("UNKNOWN_TOOL", "Unknown Little Chemistry tool: " + name);
@@ -190,12 +187,26 @@ final class GeneralistGenerationTools {
 				WorkspaceGenerationVerifier.validateContractSelection(request, encodedSelection);
 		if (choice.type() == null) return;
 		String id = com.yeyito.littlechemistry.content.DynamicContentManager.normalizeIdentifier(choice.displayName());
+		if (request.flexible() && nameTaken(id)) {
+			// Caught here, before any source exists; verify would only find it after the whole job is authored.
+			throw new IllegalArgumentException("\"" + choice.displayName() + "\" (`" + id + "`) already names content in "
+					+ "this world (see existing/); choose another displayName in .littlechemistry/result.json and call "
+					+ "contract again");
+		}
 		List<String> files = GenerationWorkspace.writeSkeleton(workspace.root(), choice.type(), id);
 		JsonObject paths = new JsonObject();
 		paths.addProperty("factory", files.get(0));
 		paths.addProperty("behavior", files.get(1));
 		output.add("sourceFiles", paths);
 		output.addProperty("signatures", ApiDigest.forResult(choice.kind(), choice.capability(), choice.type()));
+	}
+
+	private boolean nameTaken(String id) {
+		if (GenerationWorkspace.identifierTaken(workspace.worldRoot(), id)) return true;
+		for (String category : List.of("items", "blocks", "armors", "entities", "workstations")) {
+			if (Files.isDirectory(workspace.root().resolve("existing").resolve(category).resolve(id))) return true;
+		}
+		return false;
 	}
 
 	private ToolResult preview(JsonObject arguments) throws Exception {
@@ -224,22 +235,114 @@ final class GeneralistGenerationTools {
 		return new ToolResult(output, null);
 	}
 
-	private ToolResult classSource(JsonObject arguments) throws IOException {
-		requireOnly(arguments, "class");
-		String className = requiredString(arguments, "class").strip();
-		if (!className.matches("[A-Za-z_$][A-Za-z0-9_$.]{0,510}")) {
-			throw new IllegalArgumentException("class must be a binary Java class name such as net.minecraft.world.item.Item");
+	static JsonObject classSourceTool() {
+		return com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent.tool("class_source",
+				"Decompile one runtime class (Minecraft, Fabric, Little Chemistry, or a library) into "
+						+ "reference/classes/<package path>.java and return that path. `class` is a binary name "
+						+ "(net.minecraft.world.entity.LivingEntity) or a simple name (LivingEntity, FluidTags) looked up in "
+						+ "reference/classes/INDEX.txt. Optional `find` (Java regex) also returns the matching lines with "
+						+ "line numbers, each followed by `context` more lines (default 0), e.g. find \"void jumpFromGround|"
+						+ "getJumpPower\" with context 8.",
+				objectSchema(new String[] {"class"}, property("class", stringSchema(1, 512)),
+						property("find", stringSchema(1, 1_024)), property("context", integerSchema(0, 80))),
+				120_000);
+	}
+
+	/** The class_source tool, shared with the repair agent. */
+	static JsonObject classSource(GenerationWorkspace workspace, JsonObject arguments) throws IOException {
+		requireOnly(arguments, "class", "find", "context");
+		String requested = requiredString(arguments, "class").strip();
+		if (!requested.matches("[A-Za-z_$][A-Za-z0-9_$.]{0,510}")) {
+			throw new IllegalArgumentException("class must be a Java class name such as net.minecraft.world.item.Item or Item");
+		}
+		Pattern find = null;
+		if (arguments.has("find")) {
+			try {
+				find = Pattern.compile(requiredString(arguments, "find"));
+			} catch (PatternSyntaxException invalid) {
+				throw new IllegalArgumentException("find is not a valid Java regular expression: " + invalid.getDescription());
+			}
+		}
+		int context = optionalInt(arguments, "context", 0, 0, 80);
+		JsonObject output = success();
+		String className = requested;
+		if (!requested.contains(".")) {
+			List<String> named = classesNamed(workspace, requested);
+			if (named.isEmpty()) {
+				throw new IllegalArgumentException("No runtime class is named " + requested + " in reference/classes/INDEX.txt");
+			}
+			className = named.getFirst();
+			if (named.size() > 1) output.add("alsoNamed", stringArray(named.subList(1, Math.min(named.size(), 9))));
 		}
 		String outer = className.contains("$") ? className.substring(0, className.indexOf('$')) : className;
 		String relative = "reference/classes/" + outer.replace('.', '/') + ".java";
-		workspace.materializeReference(relative);
+		try {
+			workspace.materializeReference(relative);
+		} catch (IOException unknown) {
+			// Reported below with where the class lives now, when it exists elsewhere.
+		}
 		Path path = workspace.resolve(relative);
-		if (!Files.isRegularFile(path)) throw new IllegalArgumentException("No runtime class named " + className);
-		JsonObject output = success();
+		if (!Files.isRegularFile(path)) {
+			// Usually a class 26.3 moved (FluidTags, MagmaCube): name where it lives now.
+			String simple = className.substring(Math.max(className.lastIndexOf('.'), className.lastIndexOf('$')) + 1);
+			List<String> elsewhere = classesNamed(workspace, simple);
+			throw new IllegalArgumentException("No runtime class named " + className + (elsewhere.isEmpty() ? ""
+					: "; " + simple + " is " + String.join(", ", elsewhere.subList(0, Math.min(elsewhere.size(), 8)))));
+		}
+		List<String> lines = Files.readAllLines(path, StandardCharsets.UTF_8);
+		output.addProperty("class", className);
 		output.addProperty("path", relative);
-		output.addProperty("lines", Files.readString(path, StandardCharsets.UTF_8).lines().count());
-		output.addProperty("next", "Read or Grep " + relative);
-		return new ToolResult(output, null);
+		output.addProperty("lines", lines.size());
+		if (find == null) {
+			output.addProperty("next", "Read or Grep " + relative + ", or call again with find");
+			return output;
+		}
+		StringBuilder found = new StringBuilder();
+		int matches = 0;
+		int shownThrough = -1;
+		for (int index = 0; index < lines.size(); index++) {
+			if (!find.matcher(lines.get(index)).find()) continue;
+			matches++;
+			if (index <= shownThrough || found.length() >= MAX_FIND_OUTPUT) continue;
+			if (shownThrough >= 0 && index > shownThrough + 1) found.append("--\n");
+			int end = Math.min(lines.size() - 1, index + context);
+			for (int line = index; line <= end; line++) found.append(line + 1).append(": ").append(lines.get(line)).append('\n');
+			shownThrough = end;
+		}
+		output.addProperty("matches", matches);
+		output.addProperty("found", found.length() <= MAX_FIND_OUTPUT ? found.toString()
+				: found.substring(0, MAX_FIND_OUTPUT) + "\n…truncated; narrow find or Read " + relative);
+		return output;
+	}
+
+	/**
+	 * Binary names in INDEX.txt whose simple name (or nested {@code Outer$Inner} suffix) is {@code simpleName}: the game
+	 * first, then Little Chemistry, Fabric, and libraries.
+	 */
+	private static List<String> classesNamed(GenerationWorkspace workspace, String simpleName) throws IOException {
+		Path index = workspace.resolve("reference/classes/INDEX.txt");
+		if (!Files.isRegularFile(index)) return List.of();
+		List<String[]> found = new ArrayList<>();
+		for (String line : Files.readAllLines(index, StandardCharsets.UTF_8)) {
+			int tab = line.indexOf('\t');
+			if (tab < 0) continue;
+			String binary = line.substring(tab + 1).strip();
+			if (binary.endsWith("." + simpleName) || binary.endsWith("$" + simpleName)) {
+				found.add(new String[] {line.substring(0, tab), binary});
+			}
+		}
+		found.sort(Comparator.<String[]>comparingInt(entry -> switch (entry[0]) {
+			case "minecraft", "client" -> 0;
+			case "little_chemistry" -> 1;
+			default -> entry[0].startsWith("fabric") ? 2 : 3;
+		}).thenComparingInt(entry -> entry[1].contains("$") ? 1 : 0).thenComparing(entry -> entry[1]));
+		return found.stream().map(entry -> entry[1]).toList();
+	}
+
+	private static JsonArray stringArray(List<String> values) {
+		JsonArray array = new JsonArray();
+		values.forEach(array::add);
+		return array;
 	}
 
 	ToolResult execute(String name, JsonObject arguments) {

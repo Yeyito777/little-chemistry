@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EnchantmentPreviewTest {
 	private static DynamicEnchantmentSpec sharpnessLike() {
-		return DynamicEnchantmentSpec.of("Keen", 5, List.of("#little_chemistry:swords"), List.of("mainhand"))
+		return DynamicEnchantmentSpec.of("Keen", 5, List.of("#minecraft:enchantable/sword"), List.of("mainhand"))
 				.withCosts(1, 11, 21, 11).withWeight(10);
 	}
 

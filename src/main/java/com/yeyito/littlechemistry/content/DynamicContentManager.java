@@ -402,6 +402,7 @@ public final class DynamicContentManager {
 					generated.storage(),
 					generated.armorGeometry(),
 					assignFluidSlot(generated.fluid()),
+					generated.components(),
 					com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.assign(definitions,
 							dataFile.resolveSibling(com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.FILE),
 							generated.enchantment())

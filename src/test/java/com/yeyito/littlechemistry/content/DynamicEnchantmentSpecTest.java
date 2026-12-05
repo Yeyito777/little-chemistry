@@ -25,7 +25,7 @@ public class DynamicEnchantmentSpecTest {
 	}
 
 	public static DynamicEnchantmentSpec magnetism() {
-		return DynamicEnchantmentSpec.of("Magnetism", 3, List.of("#minecraft:enchantable/armor", "#little_chemistry:boots"),
+		return DynamicEnchantmentSpec.of("Magnetism", 3, List.of("#minecraft:enchantable/armor", "#minecraft:foot_armor"),
 				List.of("feet")).withWeight(2).withCosts(10, 10, 40, 10).withAnvilCost(4)
 				.withEffects("{\"minecraft:damage\":[{\"effect\":{\"type\":\"minecraft:add\",\"value\":1.0}}]}");
 	}
@@ -35,12 +35,12 @@ public class DynamicEnchantmentSpecTest {
 				DynamicRarity.RARE, 0L, "0".repeat(64), DynamicFluidSpecTest.frame(16, "00000000", "6040A0FF"), null, null,
 				null, DynamicItemProperties.ordinary(1, Rarity.RARE, true, 0, 0), null,
 				DynamicBehaviorSource.completeLegacySource(null), null, List.of(), null, null, null,
-				DynamicItemVisuals.NONE, null, null, null, spec);
+				DynamicItemVisuals.NONE, null, null, null, DynamicItemComponents.NONE, spec);
 	}
 
 	@Test
 	void defaultsAreAnUncommonTableEnchantment() {
-		DynamicEnchantmentSpec spec = DynamicEnchantmentSpec.of("Frost Bite", 2, List.of("#little_chemistry:swords"),
+		DynamicEnchantmentSpec spec = DynamicEnchantmentSpec.of("Frost Bite", 2, List.of("#minecraft:enchantable/sword"),
 				List.of("mainhand"));
 		assertEquals(-1, spec.slot());
 		assertEquals(5, spec.weight());
@@ -95,7 +95,7 @@ public class DynamicEnchantmentSpecTest {
 				"Tome", "A tome.", DynamicRarity.RARE, 0L, "0".repeat(64), DynamicFluidSpecTest.frame(16, "00000000", "6040A0FF"),
 				null, null, null, DynamicItemProperties.ordinary(16, Rarity.RARE, true, 0, 0), null,
 				DynamicBehaviorSource.completeLegacySource(null), null, List.of(), null, null, null,
-				DynamicItemVisuals.NONE, null, null, null, magnetism().withSlot(0)));
+				DynamicItemVisuals.NONE, null, null, null, DynamicItemComponents.NONE, magnetism().withSlot(0)));
 	}
 
 	@Test

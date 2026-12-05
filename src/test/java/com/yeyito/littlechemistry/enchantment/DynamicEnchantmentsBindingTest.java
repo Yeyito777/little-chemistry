@@ -102,7 +102,7 @@ class DynamicEnchantmentsBindingTest {
 				.withPrimaryItems("minecraft:spyglass").withExclusive("minecraft:sharpness")
 				.withTags("minecraft:smelts_loot");
 		DynamicContentDefinition tome = DynamicEnchantmentSpecTest.tome("tome_of_magnetism",
-				DynamicEnchantmentSpec.of("Magnetism", 3, List.of("minecraft:spyglass", "#little_chemistry:boots"),
+				DynamicEnchantmentSpec.of("Magnetism", 3, List.of("minecraft:spyglass", "#minecraft:foot_armor"),
 						List.of("feet")).withExclusive("minecraft:sharpness").withTags("minecraft:smelts_loot")
 						.withEffects(spec.effects()).withSlot(5));
 

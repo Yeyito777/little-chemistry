@@ -85,6 +85,7 @@ public final class DynamicContentJson {
 			entry.add("storage", storage);
 		}
 		if (definition.fluid() != null) entry.add("fluid", encodeFluid(definition.fluid()));
+		if (!definition.components().isEmpty()) entry.add("components", definition.components().json());
 		if (definition.enchantment() != null) {
 			entry.add("enchantment", DynamicEnchantmentJson.encode(definition.enchantment()));
 		}
@@ -216,6 +217,8 @@ public final class DynamicContentJson {
 				DynamicStorageSpec storage = format >= 23 && entry.has("storage")
 						? decodeStorage(entry.getAsJsonObject("storage")) : null;
 		DynamicFluidSpec fluid = format >= 29 && entry.has("fluid") ? decodeFluid(entry.getAsJsonObject("fluid")) : null;
+		DynamicItemComponents components = format >= 30 && entry.has("components")
+				? DynamicItemComponents.fromJson(entry.getAsJsonObject("components")) : DynamicItemComponents.NONE;
 		DynamicEnchantmentSpec enchantment = format >= 30 && entry.has("enchantment")
 				? DynamicEnchantmentJson.decode(entry.getAsJsonObject("enchantment")) : null;
 		String behaviorSource;
@@ -239,7 +242,7 @@ public final class DynamicContentJson {
 				type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
-					enchantment
+					components, enchantment
 			);
 	}
 

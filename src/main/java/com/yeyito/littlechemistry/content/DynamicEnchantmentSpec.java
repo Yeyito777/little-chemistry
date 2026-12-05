@@ -16,10 +16,8 @@ import java.util.regex.Pattern;
  *
  * <p>Item targets ({@code supportedItems}, {@code primaryItems}) are strings: a vanilla item tag
  * ({@code #minecraft:enchantable/sword}), a vanilla item ({@code minecraft:shears}), a generated item by its content name
- * ({@code little_chemistry:frost_saber}), or a generated category ({@code #little_chemistry:swords}, {@code pickaxes},
- * {@code axes}, {@code shovels}, {@code hoes}, {@code tools}, {@code bows}, {@code crossbows}, {@code helmets},
- * {@code chestplates}, {@code leggings}, {@code boots}, {@code armor}, {@code items}). Vanilla enchantable tags also cover
- * the matching generated items (a generated sword counts as {@code #minecraft:enchantable/sword}).</p>
+ * ({@code little_chemistry:frost_saber}). Generated items answer vanilla tags themselves ({@code DynamicItemTags}): a
+ * generated sword is in {@code #minecraft:enchantable/sword}, generated armor in {@code #minecraft:foot_armor}, etc.</p>
  *
  * @param slot           engine-assigned carrier slot; -1 in generated source (the engine assigns one when it commits)
  * @param name           the enchantment's own name shown in tooltips, without a level ("Magnetism")
@@ -75,8 +73,6 @@ public record DynamicEnchantmentSpec(
 	public static final int MAX_LEVEL = 10;
 	public static final Set<String> SLOT_GROUPS = Set.of("any", "mainhand", "offhand", "hand", "head", "chest", "legs",
 			"feet", "armor", "body", "saddle");
-	public static final Set<String> CATEGORIES = Set.of("swords", "pickaxes", "axes", "shovels", "hoes", "tools", "bows",
-			"crossbows", "helmets", "chestplates", "leggings", "boots", "armor", "items");
 	private static final Pattern ID = Pattern.compile("#?[a-z0-9_.-]+:[a-z0-9_./-]+");
 
 	public DynamicEnchantmentSpec {
@@ -242,9 +238,10 @@ public record DynamicEnchantmentSpec(
 				ValidationProblems.report("Enchantment " + field + " target '" + value + "' is not an item id or #tag");
 				continue;
 			}
-			if (target.startsWith("#little_chemistry:") && !CATEGORIES.contains(target.substring(18))) {
-				ValidationProblems.report("Unknown generated category " + target + "; use #little_chemistry: one of "
-						+ CATEGORIES);
+			if (target.startsWith("#little_chemistry:")) {
+				ValidationProblems.report("Enchantment " + field + " target " + target + " is not a tag; generated items "
+						+ "answer vanilla tags (a generated sword is in #minecraft:enchantable/sword), and one generated "
+						+ "item is little_chemistry:<content name>");
 				continue;
 			}
 			normalized.add(target);
