@@ -198,6 +198,7 @@ public final class LittleChemistry implements ModInitializer {
 		com.yeyito.littlechemistry.food.FoodStatsSync.register();
 		com.yeyito.littlechemistry.player.PlayerForms.init();
 		com.yeyito.littlechemistry.screenfx.DynamicScreenFx.register();
+		com.yeyito.littlechemistry.npc.NpcServer.register();
 		ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) -> {
 			for (var recipe : player.level().getServer().getRecipeManager().getRecipes()) {
 				player.getRecipeBook().add(recipe.id());

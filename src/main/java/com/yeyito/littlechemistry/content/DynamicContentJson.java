@@ -125,6 +125,7 @@ public final class DynamicContentJson {
 		if (definition.screens() != null) {
 			entry.add("screens", com.yeyito.littlechemistry.screen.ScreenJson.encode(definition.screens()));
 		}
+		if (definition.npc() != null) entry.add("npc", com.yeyito.littlechemistry.npc.DynamicNpcJson.encode(definition.npc()));
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -291,6 +292,8 @@ public final class DynamicContentJson {
 				? com.yeyito.littlechemistry.screenfx.DynamicFxJson.decode(entry.getAsJsonObject("fx")) : null;
 		com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension = format >= 30 && entry.has("dimension")
 				? com.yeyito.littlechemistry.dimension.RealmJson.decode(entry.getAsJsonObject("dimension")) : null;
+		com.yeyito.littlechemistry.npc.DynamicNpcSpec npc = format >= 30 && entry.has("npc")
+				? com.yeyito.littlechemistry.npc.DynamicNpcJson.decode(entry.getAsJsonObject("npc")) : null;
 		String behaviorSource;
 		if (format >= 9) {
 			if (!entry.has("behaviorSource")) {
@@ -317,7 +320,7 @@ public final class DynamicContentJson {
 					format >= 30 && entry.has("screens")
 							? com.yeyito.littlechemistry.screen.ScreenJson.decode(entry.getAsJsonObject("screens")) : null,
 					progression, dimension,
-					art
+					art, npc
 			);
 	}
 

@@ -64,6 +64,7 @@ final class GenerationContracts {
 			or mob loot), a job site (its own villager profession), a milestone (advancement), or a quest giver.
 			`weather.md` (optional) invents weather events and sky objects.
 			`art.md` (optional): higher-resolution icons, invented paintings, and banner/shield patterns.
+			`npc.md`: talking characters.
 			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
 			`live.md` is the contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
@@ -544,6 +545,7 @@ final class GenerationContracts {
 
 			A creature that belongs in the wild may spawn naturally or come with a lair: `reference/contracts/worldgen.md`.
 			Swimming and flying styles, bosses, pets, breeding, and mounts (rideable creatures): `reference/contracts/creatures.md`.
+			A character players talk to (merchant, sage, guard): `reference/contracts/npc.md`.
 			""");
 
 	private static final Contract WORKSTATION = new Contract("reference/contracts/workstation.md", """
@@ -1262,6 +1264,7 @@ final class GenerationContracts {
 				TraitsContract.document(),
 				CreaturesContract.document(),
 				DimensionContract.document(),
+				NpcContract.document(),
 				RENDER_FX,
 				ProgressionContract.document(),
 				WeatherContract.document(),

@@ -427,9 +427,20 @@ public class DynamicCarrierEntity extends TamableAnimal {
 				&& definition.screens().useScreen() != null && !player.isSecondaryUseActive()) {
 			return InteractionResult.SUCCESS;
 		}
+		// A talking creature: an empty hand talks, except on a mount (right-click rides; the Talk key still talks);
+		// an item in hand feeds, tames or saddles first.
+		boolean emptyHand = player.getItemInHand(hand).isEmpty();
+		boolean talkFirst = emptyHand && (definition == null || definition.entity() == null
+				|| definition.entity().creature() == null || definition.entity().creature().mount() == null);
+		if (talkFirst && com.yeyito.littlechemistry.npc.NpcInteraction.talk(player, hand, this, definition)) {
+			return InteractionResult.SUCCESS;
+		}
 		if (definition != null && definition.entity().creature() != null) {
 			InteractionResult result = CreatureInteractions.interact(this, definition.entity().creature(), player, hand);
 			if (result != InteractionResult.PASS) return result;
+		}
+		if (!talkFirst && com.yeyito.littlechemistry.npc.NpcInteraction.talk(player, hand, this, definition)) {
+			return InteractionResult.SUCCESS;
 		}
 		return super.mobInteract(player, hand);
 	}
