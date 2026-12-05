@@ -1,6 +1,5 @@
 package com.yeyito.littlechemistry.client.npc;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.content.DynamicCarrierEntity;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
@@ -17,11 +16,11 @@ import net.minecraft.world.phys.AABB;
 
 import java.util.Comparator;
 
-/** Client side of talking NPCs: the chat screen and the Talk key (G by default). */
+/** Client side of talking NPCs: the chat screen and the Talk key (N by default). */
 public final class NpcClient {
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(LittleChemistry.id("npc"));
 	public static final KeyMapping TALK = KeyMappingHelper.registerKeyMapping(
-			new KeyMapping("key.little_chemistry.npc_talk", InputConstants.KEY_G, CATEGORY));
+			new KeyMapping("key.little_chemistry.npc_talk", com.yeyito.littlechemistry.client.LittleChemistryKeys.NPC_TALK, CATEGORY));
 
 	private NpcClient() {
 	}

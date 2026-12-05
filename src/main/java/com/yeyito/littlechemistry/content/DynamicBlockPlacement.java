@@ -114,7 +114,7 @@ public record DynamicBlockPlacement(
 				}
 				default -> {
 					if (rule.startsWith("#")) {
-						if (support.is(TagKey.create(Registries.BLOCK, Identifier.parse(rule.substring(1))))) return true;
+						if (support.is(BlockTags26.tag(rule.substring(1)))) return true;
 					} else {
 						Block block = BuiltInRegistries.BLOCK.getOptional(Identifier.parse(rule)).orElse(null);
 						if (block != null && support.is(block)) return true;

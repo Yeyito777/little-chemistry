@@ -53,6 +53,7 @@ public final class LiveFeatureContext implements Live, HookOwner {
 
 	private final String name;
 	private final boolean validationOnly;
+	private final boolean ambient;
 	private volatile boolean enabled;
 	private final List<Consumer<MinecraftServer>> serverTicks = new CopyOnWriteArrayList<>();
 	private final PriorityQueue<Scheduled> scheduled = new PriorityQueue<>();
@@ -71,9 +72,30 @@ public final class LiveFeatureContext implements Live, HookOwner {
 	private int hookCount;
 
 	LiveFeatureContext(String name, boolean validationOnly) {
+		this(name, validationOnly, false);
+	}
+
+	/**
+	 * @param ambient a context handed to content that is not a {@link com.yeyito.littlechemistry.behavior.LiveFeature}
+	 *                ({@link Live#of}): it may use the live facilities but not register hooks or handlers, which
+	 *                belong in {@code enable}
+	 */
+	LiveFeatureContext(String name, boolean validationOnly, boolean ambient) {
 		this.name = name;
 		this.validationOnly = validationOnly;
+		this.ambient = ambient;
 		this.enabled = true;
+	}
+
+	private void requireRegistrable(String what) {
+		if (ambient) {
+			throw new IllegalStateException(what + " is a registration: implement LiveFeature and call it once in "
+					+ "enable(live); Live.of(...) gives callbacks time fields, schedule, data, messages, and helpers");
+		}
+	}
+
+	boolean ambient() {
+		return ambient;
 	}
 
 	@Override
@@ -129,6 +151,7 @@ public final class LiveFeatureContext implements Live, HookOwner {
 
 	@Override
 	public Hook hook(String className, String methodName, String descriptor) {
+		requireRegistrable("hook(...)");
 		if (isClientOnly(className) && !isClient() && !HookManager.classExists(className)) {
 			log("skipping client-only hook " + className + "." + methodName + " on a dedicated server");
 			return new FeatureHook(List.of());
@@ -223,6 +246,7 @@ public final class LiveFeatureContext implements Live, HookOwner {
 
 	@Override
 	public void onServerTick(Consumer<MinecraftServer> handler) {
+		requireRegistrable("onServerTick(...)");
 		if (handler == null) throw new IllegalArgumentException("Tick handler is null");
 		if (!validationOnly) serverTicks.add(handler);
 	}
@@ -243,6 +267,7 @@ public final class LiveFeatureContext implements Live, HookOwner {
 
 	@Override
 	public void command(LiteralArgumentBuilder<CommandSourceStack> command) {
+		requireRegistrable("command(...)");
 		if (command == null) throw new IllegalArgumentException("Command is null");
 		MinecraftServer server = server();
 		if (validationOnly || server == null) return;
@@ -324,6 +349,7 @@ public final class LiveFeatureContext implements Live, HookOwner {
 
 	@Override
 	public void onStackCreated(Consumer<ItemStack> handler) {
+		requireRegistrable("onStackCreated(...)");
 		if (handler == null) throw new IllegalArgumentException("Stack handler is null");
 		if (validationOnly) return;
 		stackCreated.add(handler);
@@ -332,6 +358,7 @@ public final class LiveFeatureContext implements Live, HookOwner {
 
 	@Override
 	public void tooltip(Tooltip tooltip) {
+		requireRegistrable("tooltip(...)");
 		if (tooltip == null) throw new IllegalArgumentException("Tooltip is null");
 		if (validationOnly) return;
 		tooltips.add(tooltip);
@@ -440,6 +467,7 @@ public final class LiveFeatureContext implements Live, HookOwner {
 
 	@Override
 	public void onClientMessage(String channel, BiConsumer<ServerPlayer, CompoundTag> handler) {
+		requireRegistrable("onClientMessage(...)");
 		if (handler == null) throw new IllegalArgumentException("Message handler is null");
 		if (!validationOnly) clientMessages.put(channel, handler);
 	}
@@ -458,6 +486,7 @@ public final class LiveFeatureContext implements Live, HookOwner {
 
 	@Override
 	public ClientLive client() {
+		requireRegistrable("client()");
 		if (!isClient()) throw new IllegalStateException("Live.client() is unavailable on a dedicated server; check isClient()");
 		if (clientPart == null) clientPart = LiveRuntime.clientBridge().create(this, validationOnly);
 		return (ClientLive) clientPart;

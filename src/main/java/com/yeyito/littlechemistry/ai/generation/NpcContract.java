@@ -8,7 +8,7 @@ final class NpcContract {
 			# Optional talking-NPC contract
 
 			A generated entity may be a character players talk to: right-click it (or press Talk, G) and a chat screen
-			opens; a small fast model plays the persona you write here and answers live. Use it when the concept is a
+			opens; a language model plays the persona you write here and answers live. Use it when the concept is a
 			person or a thinking creature with something to say (a smith, a hermit, an oracle, a merchant, a ghost); an
 			animal, a machine or a monster should stay silent. Everything is data:
 
@@ -25,7 +25,7 @@ final class NpcContract {
 			```
 
 			Persona (`DynamicNpcSpec`): `name` (<= 32 chars), `role` (<= 60), `greeting` (<= 200, said without a model
-			call), `personality` (<= 600), `speakingStyle` (<= 300), `knowledge` (<= 1500: history, the place, rumours,
+			call), optional `withReturningGreeting(...)` (<= 200, said instead to a player it has met before), `personality` (<= 600), `speakingStyle` (<= 300), `knowledge` (<= 1500: history, the place, rumours,
 			secrets it shares only when earned), `goals` (<= 400). The chat model reads them as its character sheet.
 			Personality and speaking style are required, and knowledge or goals. `withWorldKnowledge(true)` also gives it a compact list of the world's invented things
 			(names, kinds, one-line descriptions); `withFollow(true)` lets it follow the player it talks to and stay when

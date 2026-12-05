@@ -32,6 +32,9 @@ public final class TransportVerifier {
 				String unknown = ConnectionRules.unknownReference(rule);
 				if (unknown != null) ValidationProblems.report(unknown);
 			}
+			for (String problem : com.yeyito.littlechemistry.trait.TraitVerification.connectionRuleProblems(generated)) {
+				ValidationProblems.report(problem);
+			}
 			if (generated.connections().arm().isEmpty() && generated.connections().straight() == null
 					&& generated.connections().cap().isEmpty() && !generated.connections().mergeFaces()) {
 				ValidationProblems.report("Connections without an arm, straight, cap, or mergeFaces change nothing visible");

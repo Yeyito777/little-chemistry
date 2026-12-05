@@ -30,7 +30,7 @@ public final class WorldgenRefs {
 		List<TagKey<Block>> tags = new ArrayList<>();
 		for (String reference : references) {
 			if (reference.startsWith("#")) {
-				tags.add(TagKey.create(Registries.BLOCK, Identifier.parse(reference.substring(1))));
+				tags.add(com.yeyito.littlechemistry.content.BlockTags26.tag(reference.substring(1)));
 			} else {
 				Identifier id = Identifier.parse(reference);
 				if (!BuiltInRegistries.BLOCK.containsKey(id)) throw new IllegalArgumentException("Unknown block " + reference);

@@ -50,15 +50,15 @@ class NpcLimitsTest {
 
 	@Test
 	void configDefaultsOverridesAndClamps(@TempDir Path directory) throws Exception {
-		assertEquals("claude-haiku-5-5", NpcConfig.DEFAULTS.model());
+		assertEquals("claude-sonnet-5-5", NpcConfig.DEFAULTS.model());
 		assertEquals("never", NpcConfig.DEFAULTS.credits());
 		JsonObject json = new JsonObject();
-		json.addProperty("model", "claude-sonnet-5-5");
+		json.addProperty("model", "claude-haiku-5-5");
 		json.addProperty("maxReplyChars", 5);
 		json.addProperty("credits", "maybe");
 		json.addProperty("unknown", 3);
 		NpcConfig config = NpcConfig.fromJson(json);
-		assertEquals("claude-sonnet-5-5", config.model());
+		assertEquals("claude-haiku-5-5", config.model());
 		assertEquals(40, config.maxReplyChars());
 		assertEquals("never", config.credits());
 		assertEquals(NpcConfig.DEFAULTS.idleSeconds(), config.idleSeconds());

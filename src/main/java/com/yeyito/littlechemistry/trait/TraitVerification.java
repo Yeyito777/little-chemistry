@@ -41,6 +41,31 @@ public final class TraitVerification {
 		return names;
 	}
 
+	/**
+	 * Problems with a block's {@code trait:<id>} connection rules: each must name a trait of the shared vocabulary
+	 * (built-in, coined in the world, or coined by this result) or an older block's connection trait.
+	 */
+	public static List<String> connectionRuleProblems(GeneratedContentSpec spec) {
+		if (spec.connections() == null) return List.of();
+		Map<String, DynamicTraitDefinition> known = vocabulary();
+		for (DynamicTraitDefinition coined : declared(spec.components()).coined()) known.putIfAbsent(coined.name(), coined);
+		return connectionRuleProblems(spec.connections().connectTo(), known, connectionTraits(spec));
+	}
+
+	static List<String> connectionRuleProblems(List<String> rules, Map<String, DynamicTraitDefinition> known,
+			Set<String> connectionTraits) {
+		List<String> problems = new ArrayList<>();
+		for (String rule : rules) {
+			if (!rule.startsWith("trait:")) continue;
+			String name = rule.substring("trait:".length());
+			if (known.containsKey(name) || connectionTraits.contains(name)) continue;
+			problems.add("Connection rule \"trait:" + name + "\" names a trait that does not exist in this world"
+					+ suggestion(name, known) + ". It matches any block with that shared trait (existing/TRAITS.md); "
+					+ "coin it in this result's DynamicTraitSet if it is new");
+		}
+		return problems;
+	}
+
 	static Map<String, DynamicTraitDefinition> vocabulary() {
 		Map<String, DynamicTraitDefinition> known = new LinkedHashMap<>();
 		for (DynamicTraitDefinition definition : DynamicTraitRegistry.all()) known.put(definition.name(), definition);

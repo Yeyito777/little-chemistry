@@ -16,7 +16,8 @@ import java.nio.file.Path;
  * defaults when missing; missing keys keep their defaults). {@code /lcnpc reload} re-reads it.
  *
  * @param enabled                 NPC chat on at all
- * @param model                   Exocortex model id for NPC replies (a cheap fast one)
+ * @param model                   Exocortex model id for NPC replies (Sonnet at low effort: Haiku misjudged riddles
+ *                                and promised actions it could not take)
  * @param effort                  its reasoning effort
  * @param credits                 {@code never}: subscription accounts only; {@code allow}: Claude API credits when
  *                                every subscription is at its limit
@@ -41,12 +42,12 @@ public record NpcConfig(boolean enabled, String model, String effort, String cre
 		int maxPlayerChars, int maxTurnsPerConversation, int idleSeconds, double maxDistance, double playerCooldownSeconds,
 		int playerMessagesPerHour, int globalMessagesPerHour, int maxConcurrentReplies, int maxConversations,
 		double chatRange, boolean bubbles, int memoryChars, int worldSummaryEntries, int replyTimeoutSeconds) {
-	public static final NpcConfig DEFAULTS = new NpcConfig(true, "claude-haiku-5-5", "low", "never", 280, 200, 16, 120,
+	public static final NpcConfig DEFAULTS = new NpcConfig(true, "claude-sonnet-5-5", "low", "never", 280, 200, 16, 120,
 			10, 2, 60, 400, 4, 16, 16, true, 500, 40, 45);
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
 	public NpcConfig {
-		model = model == null || model.isBlank() ? DEFAULTS == null ? "claude-haiku-5-5" : DEFAULTS.model : model.strip();
+		model = model == null || model.isBlank() ? DEFAULTS == null ? "claude-sonnet-5-5" : DEFAULTS.model : model.strip();
 		effort = effort == null || effort.isBlank() ? "low" : effort.strip();
 		credits = "allow".equals(credits) ? "allow" : "never";
 		maxReplyChars = clamp(maxReplyChars, 40, 1000);

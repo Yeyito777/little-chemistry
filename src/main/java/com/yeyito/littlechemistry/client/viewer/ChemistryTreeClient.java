@@ -1,6 +1,5 @@
 package com.yeyito.littlechemistry.client.viewer;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import com.yeyito.littlechemistry.LittleChemistry;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -16,7 +15,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 /** Entry points to the Chemistry Tree: a key mapping, a pause menu button and a recipe viewer button. */
 public final class ChemistryTreeClient {
 	public static final KeyMapping TREE = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-			"key.little_chemistry.chemistry_tree", InputConstants.UNKNOWN.getValue(), RecipeViewerClient.CATEGORY));
+			"key.little_chemistry.chemistry_tree", com.yeyito.littlechemistry.client.LittleChemistryKeys.CHEMISTRY_TREE, RecipeViewerClient.CATEGORY));
 
 	private ChemistryTreeClient() {
 	}
