@@ -54,7 +54,7 @@ final class GenerationContracts {
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
 			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` and `effects.md` (invented status effects and potions) are optional cross-cutting contracts; so are `sounds.md`,
-			`players.md` (player bodies), `abilities.md`, and `screens.md`.
+			`players.md` (player bodies), `abilities.md`, and `screens.md` (GUIs, world text and images, books).
 			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning.
 			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
 			`live.md` is the contract for changing the game itself: any result's behavior may also implement
