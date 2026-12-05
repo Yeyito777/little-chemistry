@@ -231,10 +231,28 @@ final class GenerationContracts {
 			also the live collision shape. The engine places/removes the footprint atomically; state key `geometry` selects its named
 			physical variant, independently of the texture-only `visual` state.
 			Read the three assembly record sources before authoring one; this is a general geometry option, not a door preset.
-			An assembly requires `shape` CUSTOM and `directional` true.
+			An assembly requires `shape` CUSTOM; it turns to face the player when `directional`, else it is placed facing north.
 			Custom models take up to 256 elements and 64 textures. `GeneratedContentApi.rotate(element, ox, oy, oz, x, y, z)`
 			rotates an element by any degrees about an origin like a vanilla element (collision keeps the unrotated box).
+			Like vanilla, elements may reach one block past their cell (coordinates -16..32): a statue or a wide canopy on one
+			cell. Collision and the outline follow them; the default UV crop of a face past the cell is shifted back into the
+			texture and faces over 16 px stretch it, so give such faces explicit UVs. `preview` adds `block-overhang.png`.
 			Parts that move (spin, open, sway, bob, slide): `reference/contracts/block-rig.md`.
+
+			World rules are data on `DynamicBlockProperties`; do not hook `FireBlock`, `BlockItem`, or `getPlacementState` for
+			them. `withFlammability(ignite, burn)` uses vanilla's fire odds (planks 5/20, wool 30/60, hay 60/20) and lava sets
+			it alight; blocks are fireproof by default, and a storage block or workstation made flammable drops its contents when
+			it burns. `withMiningTier(DynamicBreakingPower.IRON)` needs that tier of `preferredTool` or better for drops (with
+			`requiresCorrectTool`). `withPlacement(DynamicBlockPlacement.on(DynamicBlockAttach.FLOOR, ...))` sets where it attaches
+			(FLOOR, WALL, CEILING), `withSupports(...)` what the block it attaches to must be (`sturdy` like torches, `center`
+			like lanterns hanging from chains and fences, `any`, `self` so ropes and vines hang from each other, a block id, or
+			`#minecraft:dirt`-style tags); it breaks and drops when that goes. `withRotation(DynamicBlockRotation.X)`: FACING
+			(front toward the player), AXIS (laid along the clicked face like a log), ATTACHED (bottom onto the support like a
+			button; upside down under ceilings; on walls the front points up). `withReplaceable(true)` lets other placements
+			replace it like grass. Models are authored standing with the front to the north; `preview` adds
+			`block-placement.png` with each face. Examples: lantern `on(FLOOR, CEILING).withSupports("center")`; vine
+			`on(WALL).withSupports("sturdy", "self").withRotation(ATTACHED)`; flower `on(FLOOR).withSupports("#minecraft:dirt")`;
+			pillar `on(FLOOR).withRotation(AXIS)`.
 
 			Redstone, light, and physical traits are native; do not hook the carrier block for them. `redstonePower` (weak, every
 			side, like a redstone block), `comparatorPower`, and `lightLevel` are placement defaults. At runtime
@@ -536,7 +554,8 @@ final class GenerationContracts {
 			processing is present; behavior may use `DynamicWorkstationContext.state()` for additional synchronized state. The engine
 			already supplies persistent inventory, the generic screen, recipe locking/cache and transactions, opening, automation,
 			and the `AI Workstation` tooltip marker—use those native capabilities rather than imitating them. Comparators read its
-			fullness; `context.state()` drives redstone like any block (`reference/contracts/block.md`). A workstation whose
+			fullness; `context.state()` drives redstone like any block, and fire, placement, and mining-tier rules are the
+			block ones (`reference/contracts/block.md`; fireproof unless it opts in, then burning drops its contents). A workstation whose
 			footprint or collision truly changes may also use the general `DynamicBlockAssembly`; inspect its three record sources.
 			Moving parts: `reference/contracts/block-rig.md`.
 			A workstation that runs on charge, takes or outputs fluids, or is fed by pipes and belts reads
@@ -577,6 +596,8 @@ final class GenerationContracts {
 			creative player breaks it and keeps packed ones out of shulker boxes and bundles. A storage block must
 			author a distinct `<baseTextureId>_open` model texture; the engine selects `open` while viewed. Do not fake opening with
 			sounds. A `UsePlacedBlockBehavior` runs before the inventory opens (waxing, dials, sneak actions); PASS opens it.
+			Block storage is fireproof unless it opts into `withFlammability` (then burning drops its contents); fire,
+			placement, and mining-tier rules are in `reference/contracts/block.md`.
 			If opening changes physical geometry or the object spans cells, block storage may use the general
 			`DynamicBlockAssembly`; inspect its three record sources. A lid that opens can be a rig reading `opened`:
 			`reference/contracts/block-rig.md`. A storage item may add a 3D model in hand:
