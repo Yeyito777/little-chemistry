@@ -18,7 +18,6 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -94,7 +93,7 @@ public final class DynamicBeams {
 		if (removed == null) return;
 		RenderFxPayload stop = RenderFxPayload.stop(handle);
 		for (ServerPlayer player : level.players()) {
-			if (removed.sentTo.contains(player.getUUID())) ServerPlayNetworking.send(player, stop);
+			ServerPlayNetworking.send(player, stop); // also players who left range and may still draw it
 		}
 	}
 
@@ -154,7 +153,7 @@ public final class DynamicBeams {
 					if (orphaned && !expired) {
 						RenderFxPayload stop = RenderFxPayload.stop(beam.payload.handle());
 						for (ServerPlayer player : level.players()) {
-							if (beam.sentTo.contains(player.getUUID())) ServerPlayNetworking.send(player, stop);
+							ServerPlayNetworking.send(player, stop);
 						}
 					}
 					continue;
@@ -164,20 +163,32 @@ public final class DynamicBeams {
 		}
 	}
 
-	/** Sends to every player in range who has not seen it yet. */
+	/**
+	 * Sends to every player in range who has not seen it yet. Players are keyed by entity id, which changes when they
+	 * rejoin, respawn or change dimension (when their client drops its beams), and are forgotten once well out of
+	 * range, so a returning player is sent the beam again.
+	 */
 	private static void send(ServerLevel level, Active beam) {
 		Vec3 a = beam.payload.from().resolve(level, 1.0F);
 		Vec3 b = beam.payload.to().resolve(level, 1.0F);
 		if (a == null && b == null) return;
 		int age = (int) Math.max(0, level.getGameTime() - beam.started);
+		double range = RANGE * RANGE;
+		double forget = (RANGE + 16) * (RANGE + 16);
+		Set<Integer> present = new HashSet<>();
 		for (ServerPlayer player : level.players()) {
-			if (beam.sentTo.contains(player.getUUID())) continue;
-			double range = RANGE * RANGE;
-			boolean near = a != null && player.distanceToSqr(a) <= range || b != null && player.distanceToSqr(b) <= range;
-			if (!near) continue;
+			double distance = Math.min(a == null ? Double.MAX_VALUE : player.distanceToSqr(a),
+					b == null ? Double.MAX_VALUE : player.distanceToSqr(b));
+			if (beam.sentTo.contains(player.getId())) {
+				if (distance <= forget) present.add(player.getId());
+				continue;
+			}
+			if (distance > range) continue;
 			ServerPlayNetworking.send(player, age == 0 ? beam.payload : beam.payload.aged(age));
-			beam.sentTo.add(player.getUUID());
+			present.add(player.getId());
 		}
+		beam.sentTo.retainAll(present);
+		beam.sentTo.addAll(present);
 	}
 
 	private static DynamicBeamStyle style(DynamicContentDefinition content, String style) {
@@ -202,7 +213,7 @@ public final class DynamicBeams {
 		final RenderFxPayload payload;
 		final long started;
 		final int duration;
-		final Set<UUID> sentTo = new HashSet<>();
+		final Set<Integer> sentTo = new HashSet<>();
 
 		Active(RenderFxPayload payload, long started, int duration) {
 			this.payload = payload;
