@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.content;
 
-/** One named, content-addressed 16x16 visual state for a generated item. */
+/** One named, content-addressed icon (16, 32, or 64 px square) visual state for a generated item. */
 public record DynamicItemTexture(String id, String hash, DynamicTextureSpec texture) {
 	public DynamicItemTexture {
 		if (id == null || !id.matches("[a-z][a-z0-9_]{0,31}")) {
@@ -10,6 +10,6 @@ public record DynamicItemTexture(String id, String hash, DynamicTextureSpec text
 			throw new IllegalArgumentException("Item visual state texture hash is invalid");
 		}
 		if (texture == null) throw new IllegalArgumentException("Item visual state texture is required");
-		texture.requireDimensions(DynamicTextureAsset.WIDTH, DynamicTextureAsset.HEIGHT);
+		DynamicIconSizes.require(texture);
 	}
 }

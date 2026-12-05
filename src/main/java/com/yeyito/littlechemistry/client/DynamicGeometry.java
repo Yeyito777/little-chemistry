@@ -17,34 +17,36 @@ final class DynamicGeometry {
 				0, 0, ITEM_FRONT_Z, 1, 0, ITEM_FRONT_Z, 1, 1, ITEM_FRONT_Z, 0, 1, ITEM_FRONT_Z,
 				0, 0, 1);
 		backQuad(pose, vertices, light, overlay, ITEM_BACK_Z);
-		if (opaquePixels == null || opaquePixels.length != 256) return;
+		int size = com.yeyito.littlechemistry.content.DynamicIconSizes.sideOf(opaquePixels);
+		if (size == 0) return;
+		float pixel = 1.0F / size;
 
-		for (int y = 0; y < 16; y++) {
-			for (int x = 0; x < 16; x++) {
-				if (!opaque(opaquePixels, x, y)) continue;
-				float left = x / 16.0F;
-				float right = (x + 1) / 16.0F;
-				float top = 1.0F - y / 16.0F;
-				float bottom = 1.0F - (y + 1) / 16.0F;
-				float sampleU = (x + 0.5F) / 16.0F;
-				float sampleV = (y + 0.5F) / 16.0F;
+		for (int y = 0; y < size; y++) {
+			for (int x = 0; x < size; x++) {
+				if (!opaque(opaquePixels, size, x, y)) continue;
+				float left = x * pixel;
+				float right = (x + 1) * pixel;
+				float top = 1.0F - y * pixel;
+				float bottom = 1.0F - (y + 1) * pixel;
+				float sampleU = (x + 0.5F) * pixel;
+				float sampleV = (y + 0.5F) * pixel;
 
-				if (!opaque(opaquePixels, x - 1, y)) {
+				if (!opaque(opaquePixels, size, x - 1, y)) {
 					edgeQuad(pose, vertices, light, overlay, sampleU, sampleV, -1, 0, 0,
 							left, bottom, ITEM_BACK_Z, left, bottom, ITEM_FRONT_Z,
 							left, top, ITEM_FRONT_Z, left, top, ITEM_BACK_Z);
 				}
-				if (!opaque(opaquePixels, x + 1, y)) {
+				if (!opaque(opaquePixels, size, x + 1, y)) {
 					edgeQuad(pose, vertices, light, overlay, sampleU, sampleV, 1, 0, 0,
 							right, bottom, ITEM_FRONT_Z, right, bottom, ITEM_BACK_Z,
 							right, top, ITEM_BACK_Z, right, top, ITEM_FRONT_Z);
 				}
-				if (!opaque(opaquePixels, x, y - 1)) {
+				if (!opaque(opaquePixels, size, x, y - 1)) {
 					edgeQuad(pose, vertices, light, overlay, sampleU, sampleV, 0, 1, 0,
 							left, top, ITEM_FRONT_Z, right, top, ITEM_FRONT_Z,
 							right, top, ITEM_BACK_Z, left, top, ITEM_BACK_Z);
 				}
-				if (!opaque(opaquePixels, x, y + 1)) {
+				if (!opaque(opaquePixels, size, x, y + 1)) {
 					edgeQuad(pose, vertices, light, overlay, sampleU, sampleV, 0, -1, 0,
 							left, bottom, ITEM_BACK_Z, right, bottom, ITEM_BACK_Z,
 							right, bottom, ITEM_FRONT_Z, left, bottom, ITEM_FRONT_Z);
@@ -63,8 +65,8 @@ final class DynamicGeometry {
 		vertex(pose, vertices, 0, 0, z, 0, 1, light, overlay, 0, 0, -1);
 	}
 
-	private static boolean opaque(boolean[] pixels, int x, int y) {
-		return x >= 0 && x < 16 && y >= 0 && y < 16 && pixels[y * 16 + x];
+	private static boolean opaque(boolean[] pixels, int size, int x, int y) {
+		return x >= 0 && x < size && y >= 0 && y < size && pixels[y * size + x];
 	}
 
 	private static void edgeQuad(PoseStack.Pose pose, VertexConsumer vertices, int light, int overlay,

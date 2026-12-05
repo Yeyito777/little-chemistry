@@ -97,11 +97,11 @@ public final class EnchantmentPreview {
 		PreviewTexture glinted = glint(icon);
 		int texel = 16;
 		PreviewImage cell = new PreviewImage(16 * texel + 200, 16 * texel + 40, PreviewImage.BACKGROUND);
-		cell.texture(glinted, 8, 32, texel, true);
+		cell.texture(glinted, 8, 32, 16 * texel / glinted.width(), true);
 		cell.label("tome with glint", 6, 6);
 		int slotX = 16 * texel + 40;
 		cell.fill(slotX, 40, 3 * 18 + 8, 3 * 18 + 8, 0xFF8B8B8B);
-		cell.texture(glinted, slotX + 4, 44, 3, false);
+		ArtPreview.fit(cell, glinted, slotX + 4, 44, 48);
 		cell.label("in slot", slotX, 120);
 		return cell;
 	}

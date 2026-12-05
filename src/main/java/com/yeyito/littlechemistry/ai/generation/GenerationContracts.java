@@ -48,8 +48,8 @@ final class GenerationContracts {
 
 			Textures: draw PNG files under `textures/<id>/` and load them with `DynamicTextureSpec.fromPng("textures/<id>/x.png")`
 			(`DynamicArmorDisplayTextureSpec.fromPng` for armor sheets); `fromArgb` and palette/rows text also work. Up to 256
-			colours and 256x256 pixels; one model's textures share a 65,536-pixel budget. Icons are 16x16 and equipped armor
-			is 64x32. Use the hash-producing `GeneratedContentApi` helpers or `DynamicTextureAsset.sha256(texture.renderPng())`
+			colours and 256x256 pixels; one model's textures share a 65,536-pixel budget. Icons are 16x16 (32x32 or 64x64 for
+			fine detail, see `art.md`) and equipped armor is 64x32. Use the hash-producing `GeneratedContentApi` helpers or `DynamicTextureAsset.sha256(texture.renderPng())`
 			so persisted hashes are exact. Pixels with partial alpha (0 < a < 255) render translucent on blocks, entities, worn
 			armor, and items (glass, liquids, flames). `preview` renders what the factory builds into PNGs to Read.
 
@@ -63,7 +63,8 @@ final class GenerationContracts {
 			`progression.md` (optional): read it when the result is a trade good or treasure (villager trades, chest, fishing,
 			or mob loot), a job site (its own villager profession), a milestone (advancement), or a quest giver.
 			`weather.md` (optional) invents weather events and sky objects.
-			`npc.md` (optional) makes an entity a character players talk to.
+			`art.md` (optional): higher-resolution icons, invented paintings, and banner/shield patterns.
+			`npc.md`: talking characters.
 			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
 			`live.md` is the contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
@@ -109,6 +110,8 @@ final class GenerationContracts {
 			Shared traits (`DynamicTraits.COMPONENT`: magnetic, metal, fuel, heat_source...) let other inventions react to
 			this one, and behavior react to any invention's traits: `reference/contracts/traits.md`.
 			Size, durability, rarity, name, enchantability, and glint come from the properties; `verify` names what it rejects.
+
+			A painting or a banner pattern item: `reference/contracts/art.md`.
 
 			Icon states: up to 8 `itemVisuals` textures named after held states; the icon shows the first whose
 			`DynamicHeldState` value is non-zero (lit, full, charged); behavior sets it on the server.
@@ -1265,6 +1268,7 @@ final class GenerationContracts {
 				RENDER_FX,
 				ProgressionContract.document(),
 				WeatherContract.document(),
+				ArtContract.document(),
 				LIVE,
 				REJECTION);
 	}

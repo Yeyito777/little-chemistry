@@ -238,9 +238,9 @@ public final class RuntimeTextureStore {
 		NativeImage leggings = null;
 		NativeImage baby = null;
 		try {
-			if (roles.loadOpacity() && (source.getWidth() != DynamicTextureAsset.WIDTH
-					|| source.getHeight() != DynamicTextureAsset.HEIGHT)) {
-				throw new IOException("Runtime inventory texture must be 16x16 pixels");
+			if (roles.loadOpacity() && !com.yeyito.littlechemistry.content.DynamicIconSizes.isIconSize(
+					source.getWidth(), source.getHeight())) {
+				throw new IOException("Runtime inventory texture must be 16x16, 32x32, or 64x64 pixels");
 			}
 			boolean[] opacity = roles.loadOpacity() ? opacity(source) : null;
 			if (roles.loadArmor()) {
@@ -531,10 +531,11 @@ public final class RuntimeTextureStore {
 	}
 
 	private static boolean[] opacity(NativeImage image) {
-		boolean[] opacity = new boolean[DynamicTextureAsset.WIDTH * DynamicTextureAsset.HEIGHT];
-		for (int y = 0; y < DynamicTextureAsset.HEIGHT; y++) {
-			for (int x = 0; x < DynamicTextureAsset.WIDTH; x++) {
-				opacity[y * DynamicTextureAsset.WIDTH + x] = ((image.getPixel(x, y) >>> 24) & 0xFF) != 0;
+		int width = image.getWidth();
+		boolean[] opacity = new boolean[width * image.getHeight()];
+		for (int y = 0; y < image.getHeight(); y++) {
+			for (int x = 0; x < width; x++) {
+				opacity[y * width + x] = ((image.getPixel(x, y) >>> 24) & 0xFF) != 0;
 			}
 		}
 		return opacity;

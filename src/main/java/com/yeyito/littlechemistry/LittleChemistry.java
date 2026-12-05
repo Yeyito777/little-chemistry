@@ -97,6 +97,7 @@ public final class LittleChemistry implements ModInitializer {
 		com.yeyito.littlechemistry.trait.TraitCommands.register();
 		com.yeyito.littlechemistry.fluid.DynamicFluids.register();
 		com.yeyito.littlechemistry.enchantment.DynamicEnchantmentHooks.register();
+		com.yeyito.littlechemistry.art.DynamicArt.register();
 		com.yeyito.littlechemistry.effect.DynamicEffects.register();
 		com.yeyito.littlechemistry.transport.TransportRuntime.register();
 		com.yeyito.littlechemistry.worldgen.NaturalWorldgen.register();

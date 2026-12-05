@@ -403,6 +403,12 @@ public final class DynamicContentManager {
 				return com.yeyito.littlechemistry.dimension.RealmSlots.assign(dimension, definitions,
 						dataFile.resolveSibling(com.yeyito.littlechemistry.dimension.RealmSlots.FILE));
 			}
+
+			@Override
+			public com.yeyito.littlechemistry.art.DynamicArtSpec art(com.yeyito.littlechemistry.art.DynamicArtSpec art)
+					throws IOException {
+				return com.yeyito.littlechemistry.art.DynamicArtSlots.assign(definitions, dataFile.getParent(), art);
+			}
 		};
 	}
 
@@ -556,6 +562,7 @@ public final class DynamicContentManager {
 		List<Integer> freedFluidSlots = new ArrayList<>();
 		boolean freedAlchemy = false;
 		List<Integer> freedEnchantmentSlots = new ArrayList<>();
+		boolean freedArt = false;
 		for (DynamicContentDefinition definition : definitions) {
 			if (names.contains(definition.name())) {
 				removed.add(definition.name());
@@ -573,6 +580,10 @@ public final class DynamicContentManager {
 					}
 				}
 				if (definition.enchantment() != null) freedEnchantmentSlots.add(definition.enchantment().slot());
+				if (definition.art() != null) {
+					freedArt = true;
+					com.yeyito.littlechemistry.art.DynamicArtSlots.release(dataFile.getParent(), definition);
+				}
 			}
 		}
 		if (!freedFluidSlots.isEmpty()) {
@@ -595,6 +606,7 @@ public final class DynamicContentManager {
 		purgeLoadedReferences(names);
 		if (!freedFluidSlots.isEmpty()) com.yeyito.littlechemistry.fluid.DynamicFluids.removeLoaded(server, freedFluidSlots);
 		if (freedAlchemy) com.yeyito.littlechemistry.effect.DynamicEffects.purgeUnbound(server);
+		if (freedArt) com.yeyito.littlechemistry.art.DynamicArt.purgeUnbound(server);
 		if (!freedEnchantmentSlots.isEmpty()) {
 			com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.released(
 					dataFile.resolveSibling(com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.FILE),
