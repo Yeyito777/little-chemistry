@@ -1,5 +1,6 @@
 package com.yeyito.littlechemistry.client.screenfx;
 
+import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.content.DynamicCarrierEntity;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
@@ -51,6 +52,10 @@ public final class DynamicLights {
 	private static ClientLevel trackedLevel;
 	/** Nanoseconds spent in the last tick's collection (for the frame-cost measurement). */
 	private static volatile long lastTickNanos;
+	/** {@code -Dlittlechemistry.lightStats=true} logs collection cost, source count and frame rate every 5 s. */
+	private static final boolean STATS = Boolean.getBoolean("littlechemistry.lightStats");
+	private static long statsNanos, statsMaxNanos, statsDirty;
+	private static int statsTicks;
 
 	private DynamicLights() {
 	}
@@ -183,8 +188,20 @@ public final class DynamicLights {
 		if (count > 0 || changed || !field.isEmpty()) {
 			field = count == 0 ? DynamicLightField.EMPTY : new DynamicLightField(xs, ys, zs, levels, colors, count);
 		}
-		flushDirty(client);
+		int flushed = flushDirty(client);
 		lastTickNanos = System.nanoTime() - started;
+		if (STATS) stats(client, count, flushed);
+	}
+
+	private static void stats(Minecraft client, int sources, int flushed) {
+		statsNanos += lastTickNanos;
+		statsMaxNanos = Math.max(statsMaxNanos, lastTickNanos);
+		statsDirty += flushed;
+		if (++statsTicks < 100) return;
+		LittleChemistry.LOGGER.info("[lightStats] sources={} tick avg={}us max={}us remeshed={} sections/5s fps={}",
+				sources, statsNanos / statsTicks / 1000, statsMaxNanos / 1000, statsDirty, client.getFps());
+		statsNanos = statsMaxNanos = statsDirty = 0;
+		statsTicks = 0;
 	}
 
 	/** The light an entity casts: its own (generated entities) or the brightest carried stack's. */
@@ -249,9 +266,11 @@ public final class DynamicLights {
 		return value << shift >> shift;
 	}
 
-	private static void flushDirty(Minecraft client) {
+	private static int flushDirty(Minecraft client) {
 		int budget = MAX_DIRTY_SECTIONS_PER_TICK;
+		int flushed = 0;
 		while (budget-- > 0 && !pending.isEmpty()) {
+			flushed++;
 			long key = pending.dequeueLong();
 			pendingSet.remove(key);
 			int sx = signExtend((int) (key >>> 42) & 0x3FFFFF, 22);
@@ -259,6 +278,7 @@ public final class DynamicLights {
 			int sz = signExtend((int) key & 0x3FFFFF, 22);
 			client.levelExtractor.setSectionDirty(sx, sy, sz);
 		}
+		return flushed;
 	}
 
 	public static void clear() {
