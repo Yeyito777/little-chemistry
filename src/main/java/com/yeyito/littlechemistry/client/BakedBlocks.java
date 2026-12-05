@@ -364,7 +364,9 @@ public final class BakedBlocks {
 							+ "%d Mpx, uploads last tick=%d, slots that did not fit=%d", quads, quads * 4 * 28 / 1e6,
 							SECTIONS.size(), BakedBlockAtlas.slots(), BakedBlockAtlas.usedPixels() / 1e6,
 							BakedBlockAtlas.PAGES * BakedBlockAtlas.PAGE_SIZE * BakedBlockAtlas.PAGE_SIZE / 1_000_000,
-							BakedBlockAtlas.uploadsLastTick(), BakedBlockAtlas.failedAllocations()));
+							BakedBlockAtlas.uploadsLastTick(), BakedBlockAtlas.failedAllocations()),
+					String.format("heap used=%d MB", (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory())
+							/ 1_000_000));
 		}
 	}
 }
