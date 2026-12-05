@@ -30,7 +30,7 @@ final class CapabilityMap {
 	}
 
 	private static final List<Capability> CAPABILITIES = List.of(
-			of("abilities.md", "an active power on a key (cast, shoot, dash, thrust, breathe fire), cooldowns, a mana/heat meter, HUD", "staff wand spell cast caster fireball firebolt mana magic magical "
+			of("abilities.md", "an active power on a key (cast, shoot, dash, thrust, breathe fire), cooldowns, a mana meter, HUD", "staff wand spell cast caster fireball firebolt mana magic magical "
 					+ "sorcerer wizard dash blink jetpack thruster ability power superpower cooldown",
 					"DynamicAbilitySpec|\\.abilities\\(", "armor"),
 			of("sounds.md", "its own sounds: music, instruments, radios, engines, machine hums, alarms, creature calls",

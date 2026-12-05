@@ -24,8 +24,8 @@ final class GenerationContracts {
 			`GeneratedContentFactory.create(String behaviorSource)`, usually via `GeneratedContentBuilder`;
 			`GeneratedBehaviorImpl` has no `package` line. Shared code: `helpers/<id>/` (package `helpers.<id>`), yours or an
 			ingredient's (`existing/helpers/`). Descriptions: at most 200 chars, say how to use it. Texture IDs:
-			`[a-z][a-z0-9_]{0,31}`. Use private game members directly. Scratch files go in `.littlechemistry/`. `verify`
-			lists every problem at once.
+			`[a-z][a-z0-9_]{0,31}`. Use private game members directly. Scratch files: `.littlechemistry/`. `verify` lists
+			every problem at once.
 
 			26.3: `hurtMarked`->`needsSync`; `invulnerableTime`->`get/setInvulnerableTime`; `drop(stack, false)`->`drop(stack,
 			false, Prediction.SERVER_ONLY)`/`spawnAtLocation(level, stack)`; `swing(hand, SwingAnimation.DEFAULT, true)`;
@@ -36,14 +36,14 @@ final class GenerationContracts {
 			see `item.md`).
 
 			Textures: PNGs under `textures/<id>/` loaded with `DynamicTextureSpec.fromPng("textures/<id>/x.png")`. Up to 256
-			colours and 256x256; a model's textures share 65,536 pixels. Icons 16x16, worn armor 64x32. Hash with the
+			colours and 256x256 pixels; a model's textures share a 65,536-pixel budget. Icons 16x16, worn armor 64x32. Hash with the
 			`GeneratedContentApi` helpers or `DynamicTextureAsset.sha256(texture.renderPng())`. Partial alpha renders
 			translucent.
 
 			## Contracts (`reference/contracts/`)
-			Kinds (`contract` returns yours): `item`, `block`, `armor`, `entity`, `workstation`, `projectile-weapon`,
-			`storage`, `fluid` (a bucket of a new liquid), `enchantment` (the tome of a new enchantment). Optional ones add a
-			capability to ANY result, often several to one: read each whose use fits before coding.
+			Kinds (`contract` returns yours): `item.md`, `block.md`, `armor.md`, `entity.md`, `workstation.md`,
+			`projectile-weapon.md`, `storage.md`, `fluid.md` (a liquid's bucket), `enchantment.md` (its tome). Optional ones
+			add a capability to ANY result, often several to one: read each whose use fits before coding.
 			""" + CapabilityMap.indexLines();
 
 	private static final Contract ITEM = new Contract("reference/contracts/item.md", """
