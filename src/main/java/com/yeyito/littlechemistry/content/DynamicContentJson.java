@@ -895,6 +895,16 @@ public final class DynamicContentJson {
 		JsonArray rows = new JsonArray();
 		texture.rows().forEach(rows::add);
 		encoded.add("rows", rows);
+		if (!texture.states().isEmpty()) {
+			JsonArray states = new JsonArray();
+			for (DynamicArmorDisplayTextureSpec.State state : texture.states()) {
+				JsonObject encodedState = encodeArmorDisplayTexture(state.sheet());
+				encodedState.addProperty("state", state.name());
+				encodedState.addProperty("hash", state.hash());
+				states.add(encodedState);
+			}
+			encoded.add("states", states);
+		}
 		return encoded;
 	}
 
@@ -903,7 +913,15 @@ public final class DynamicContentJson {
 		encoded.getAsJsonArray("palette").forEach(value -> palette.add(value.getAsString()));
 		List<String> rows = new ArrayList<>();
 		encoded.getAsJsonArray("rows").forEach(value -> rows.add(value.getAsString()));
-		return new DynamicArmorDisplayTextureSpec(palette, rows);
+		List<DynamicArmorDisplayTextureSpec.State> states = new ArrayList<>();
+		if (encoded.has("states")) {
+			for (var value : encoded.getAsJsonArray("states")) {
+				JsonObject state = value.getAsJsonObject();
+				states.add(new DynamicArmorDisplayTextureSpec.State(state.get("state").getAsString(),
+						state.has("hash") ? state.get("hash").getAsString() : null, decodeArmorDisplayTexture(state)));
+			}
+		}
+		return new DynamicArmorDisplayTextureSpec(palette, rows, states);
 	}
 
 	private static JsonObject encodeBlock(DynamicBlockProperties block) {

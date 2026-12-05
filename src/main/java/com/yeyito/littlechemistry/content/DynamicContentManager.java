@@ -643,6 +643,9 @@ public final class DynamicContentManager {
 			retained.addAll(definition.renderTextureHashes());
 			retained.addAll(definition.customParticleTextureHashes());
 			if (definition.armorDisplayTextureHash() != null) retained.add(definition.armorDisplayTextureHash());
+			if (definition.armorDisplayTexture() != null) {
+				for (var state : definition.armorDisplayTexture().states()) retained.add(state.hash());
+			}
 		}
 		var iterator = assets.entrySet().iterator();
 		while (iterator.hasNext()) {
@@ -761,6 +764,9 @@ public final class DynamicContentManager {
 		if (definition.armorDisplayTexture() != null) {
 			ensureAsset(definition.armorDisplayTextureHash(), definition.armorDisplayTexture().renderPng(),
 					definition.name() + " armor display texture");
+			for (var state : definition.armorDisplayTexture().states()) {
+				ensureAsset(state.hash(), state.sheet().renderPng(), definition.name() + " armor sheet state " + state.name());
+			}
 		}
 		for (DynamicParticleDefinition particle : definition.customParticles()) {
 			for (DynamicParticleFrame frame : particle.frames()) {

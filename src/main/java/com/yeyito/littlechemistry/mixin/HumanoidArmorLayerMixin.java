@@ -33,10 +33,13 @@ abstract class HumanoidArmorLayerMixin {
 			EquipmentClientInfo.LayerType layerType, ResourceKey<EquipmentAsset> asset,
 			Model<? super S> vanillaModel, S state, ItemStack stack, PoseStack poseStack,
 			SubmitNodeCollector nodes, int light, int outlineColor) {
+		// A sheet state selected by the stack's held state (visor up, runes lit) swaps the worn sheet.
+		var activeSheet = DynamicArmorModels.activeSheet(stack);
+		if (activeSheet != null) asset = com.yeyito.littlechemistry.content.DynamicContentObjects.armorAsset(activeSheet.hash());
 		if (state instanceof HumanoidRenderState humanoidState && !humanoidState.isBaby
 				&& vanillaModel instanceof HumanoidModel<?> selectedModel) {
 			var authored = DynamicArmorModels.find(stack, selectedModel);
-			String sheetHash = DynamicArmorModels.sheetHash(stack);
+			String sheetHash = activeSheet != null ? activeSheet.hash() : DynamicArmorModels.sheetHash(stack);
 			if (sheetHash != null && DynamicArmorModels.skinHash(stack) == null
 					&& com.yeyito.littlechemistry.client.DynamicTranslucency.isTranslucentArmor(sheetHash)) {
 				// Glass visors, gauze, ghostly mail: a sheet with partial alpha needs a blended pipeline, which the

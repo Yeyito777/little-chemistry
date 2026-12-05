@@ -440,4 +440,14 @@ final class WorkspaceGenerationVerifierTest {
 						new DynamicWorkstationParticleEffect("electric_spark", 2, 0.32, 0.08, 0.04),
 						new DynamicWorkstationParticleEffect("happy_villager", 2, 0.32, 0.08, 0.04)));
 	}
+
+	@Test
+	void toolsMayRewriteTheirDropsButEntitiesMayNot() {
+		String source = "public final class GeneratedBehaviorImpl implements "
+				+ "com.yeyito.littlechemistry.behavior.ToolDropsBehavior {}";
+		WorkspaceGenerationVerifier.validateCapabilities(com.yeyito.littlechemistry.content.DynamicContentType.ITEM, source);
+		org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () ->
+				WorkspaceGenerationVerifier.validateCapabilities(
+						com.yeyito.littlechemistry.content.DynamicContentType.ENTITY, source));
+	}
 }
