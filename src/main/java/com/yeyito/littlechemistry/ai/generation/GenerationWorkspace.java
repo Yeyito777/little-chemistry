@@ -194,20 +194,6 @@ public final class GenerationWorkspace implements AutoCloseable {
 		return path;
 	}
 
-	void requireWritable(String relative) {
-		Path normalized = Path.of(relative == null ? "" : relative).normalize();
-		if (normalized.isAbsolute() || normalized.startsWith("..")) {
-			throw new IllegalArgumentException("Path escapes the generation workspace");
-		}
-		if (normalized.getNameCount() > 0) {
-			String first = normalized.getName(0).toString();
-			if (first.equals("existing") || first.equals("reference") || first.equals("request.json")
-					|| first.equals(".verification") || first.equals(".existing-sourcepath")) {
-				throw new IllegalArgumentException(first + " is read-only");
-			}
-		}
-	}
-
 	void materializeReference(String relative) throws IOException {
 		Path path = Path.of(relative).normalize();
 		if (path.isAbsolute() || path.startsWith("..") || path.getNameCount() < 3
