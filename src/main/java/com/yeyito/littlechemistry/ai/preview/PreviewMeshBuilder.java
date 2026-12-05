@@ -1,5 +1,6 @@
 package com.yeyito.littlechemistry.ai.preview;
 
+import com.yeyito.littlechemistry.content.DynamicBoxShaping;
 import com.yeyito.littlechemistry.content.DynamicPlateExtrusion;
 
 import java.util.ArrayDeque;
@@ -93,11 +94,12 @@ public final class PreviewMeshBuilder {
 	}
 
 	/**
-	 * {@code plate} draws a thin cut-out box as the game does for authored parts ({@link DynamicPlateExtrusion}),
-	 * sampling the registered {@code texture}; vanilla model boxes pass false.
+	 * {@code shaped} draws the box as the game does for LC-textured boxes ({@link DynamicBoxShaping}: floating caps
+	 * hidden, coplanar sides parted, thin cut-outs extruded), sampling the registered {@code texture}; the plain
+	 * mannequin and vanilla-profile bodies pass false.
 	 */
 	public PreviewMeshBuilder boxUv(String texture, float u, float v, float minX, float minY, float minZ,
-			float width, float height, float depth, float growX, float growY, float growZ, boolean mirror, boolean plate) {
+			float width, float height, float depth, float growX, float growY, float growZ, boolean mirror, boolean shaped) {
 		float maxX = minX + width + growX;
 		float maxY = minY + height + growY;
 		float maxZ = minZ + depth + growZ;
@@ -122,7 +124,7 @@ public final class PreviewMeshBuilder {
 				polygon(mirror, u2, v1, u3, v2, l1, t1, t2, l2),
 				polygon(mirror, u3, v1, u4, v2, l0, l1, l2, l3));
 		PreviewTexture registered = textures.get(texture);
-		if (!plate || registered == null) {
+		if (!shaped || registered == null) {
 			for (float[][] face : faces) quad(face[0], face[1], texture, true);
 			return this;
 		}
@@ -130,12 +132,12 @@ public final class PreviewMeshBuilder {
 				registered.argb());
 		List<DynamicPlateExtrusion.Face<String>> plateFaces = new ArrayList<>(6);
 		for (float[][] face : faces) plateFaces.add(new DynamicPlateExtrusion.Face<>(face[0], face[1], texels, texture));
-		return plate(plateFaces, DynamicPlateExtrusion.extrude(plateFaces));
+		return plate(plateFaces, DynamicBoxShaping.shape(plateFaces));
 	}
 
 	/**
 	 * Emits {@code faces} (each sampling the registered texture its tag names) as drawn, or, when {@code plate} is
-	 * not null, its kept broad faces followed by its walls, exactly as the client renderers do.
+	 * not null, its kept faces followed by its walls, exactly as the client renderers do.
 	 */
 	public PreviewMeshBuilder plate(List<DynamicPlateExtrusion.Face<String>> faces,
 			DynamicPlateExtrusion.Plate<String> plate) {
@@ -143,9 +145,7 @@ public final class PreviewMeshBuilder {
 			for (DynamicPlateExtrusion.Face<String> face : faces) quad(face.positions(), face.texels(), face.tag(), true);
 			return this;
 		}
-		for (DynamicPlateExtrusion.Face<String> face : faces) {
-			if (plate.kept().contains(face)) quad(face.positions(), face.texels(), face.tag(), true);
-		}
+		for (DynamicPlateExtrusion.Face<String> face : plate.kept()) quad(face.positions(), face.texels(), face.tag(), true);
 		for (DynamicPlateExtrusion.Wall<String> wall : plate.walls()) {
 			PreviewTexture source = textures.get(wall.source());
 			float u = wall.u() * source.width();

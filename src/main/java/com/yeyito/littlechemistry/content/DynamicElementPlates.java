@@ -17,7 +17,7 @@ public final class DynamicElementPlates {
 	private DynamicElementPlates() {
 	}
 
-	/** The element as a plate, or null when it draws as an ordinary cuboid. */
+	/** The element as {@link DynamicBoxShaping} draws it, or null when it draws as an ordinary cuboid. */
 	public static DynamicPlateExtrusion.Plate<Direction> plate(DynamicBlockModelElement element,
 			Function<String, DynamicTextureSpec> textures) {
 		Map<String, DynamicPlateExtrusion.Texels> decoded = new HashMap<>();
@@ -41,7 +41,7 @@ public final class DynamicElementPlates {
 			faces.add(new DynamicPlateExtrusion.Face<>(positions, new float[] {u0, v1, u1, v1, u1, v0, u0, v0},
 					texels, direction));
 		}
-		return DynamicPlateExtrusion.extrude(faces);
+		return DynamicBoxShaping.shape(faces);
 	}
 
 	/** Corner order of {@code DynamicBlockModelRenderer.cuboid}, in 0..16 model pixels. */

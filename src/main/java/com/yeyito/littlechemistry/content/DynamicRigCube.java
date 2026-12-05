@@ -1,7 +1,9 @@
 package com.yeyito.littlechemistry.content;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -45,6 +47,30 @@ public record DynamicRigCube(
 	/** Plain box-UV cube, the common case. */
 	public DynamicRigCube(float x, float y, float z, float width, float height, float depth, int u, int v) {
 		this(x, y, z, width, height, depth, u, v, 0, false, Map.of());
+	}
+
+	/**
+	 * A bone's cubes as drawn: any cube lying flush inside a larger cube's face is grown by
+	 * {@link DynamicBoxShaping#flushLifts} so it draws over that face instead of z-fighting it.
+	 */
+	public static List<DynamicRigCube> liftedFlush(List<DynamicRigCube> cubes) {
+		if (cubes.size() < 2) return cubes;
+		List<float[]> boxes = new ArrayList<>(cubes.size());
+		for (DynamicRigCube cube : cubes) {
+			float grow = cube.inflate;
+			boxes.add(new float[] {cube.x - grow, cube.y - grow, cube.z - grow,
+					cube.x + cube.width + grow, cube.y + cube.height + grow, cube.z + cube.depth + grow});
+		}
+		float[] lifts = DynamicBoxShaping.flushLifts(boxes);
+		List<DynamicRigCube> result = null;
+		for (int index = 0; index < cubes.size(); index++) {
+			DynamicRigCube cube = cubes.get(index);
+			if (lifts[index] == 0 || cube.inflate + lifts[index] > 8) continue;
+			if (result == null) result = new ArrayList<>(cubes);
+			result.set(index, new DynamicRigCube(cube.x, cube.y, cube.z, cube.width, cube.height, cube.depth, cube.u,
+					cube.v, cube.inflate + lifts[index], cube.mirror, cube.faceUvs));
+		}
+		return result == null ? cubes : List.copyOf(result);
 	}
 
 	/** True when at least one face still samples the box-UV net, which then must fit on the skin. */

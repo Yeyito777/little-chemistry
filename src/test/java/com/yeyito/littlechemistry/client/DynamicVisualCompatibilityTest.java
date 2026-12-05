@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.yeyito.littlechemistry.content.DynamicBlockShape;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentJson;
+import com.yeyito.littlechemistry.content.DynamicBlockModelElement;
 import com.yeyito.littlechemistry.content.DynamicElementPlates;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.model.HumanoidModel;
@@ -70,6 +71,12 @@ final class DynamicVisualCompatibilityTest {
 		}
 	}
 
+	private static boolean shaped(com.yeyito.littlechemistry.content.DynamicBlockModel model,
+			List<DynamicBlockModelElement> elements) {
+		return elements.stream().anyMatch(element -> DynamicElementPlates.plate(element,
+				id -> model.findTexture(id) == null ? null : model.findTexture(id).texture()) != null);
+	}
+
 	@Test
 	void legacyBlockAndEntityGeometryBakesIdentically() throws Exception {
 		int checked = 0;
@@ -79,9 +86,9 @@ final class DynamicVisualCompatibilityTest {
 				var model = definition.blockModel() != null ? definition.blockModel()
 						: definition.entityModel() != null ? definition.entityModel().geometry() : null;
 				if (model == null) continue;
-				// Thin cut-out elements intentionally draw as extruded plates now (DynamicPlateExtrusionTest).
-				if (model.elements().stream().anyMatch(element -> DynamicElementPlates.plate(element,
-						id -> model.findTexture(id) == null ? null : model.findTexture(id).texture()) != null)) {
+				// Shaped elements intentionally draw differently now: thin cut-outs as extruded plates, floating caps
+				// hidden, coplanar sides parted (DynamicPlateExtrusionTest, DynamicBoxShapingTest).
+				if (shaped(model, model.elements())) {
 					plated++;
 					continue;
 				}
@@ -97,6 +104,10 @@ final class DynamicVisualCompatibilityTest {
 					if (definition.block() != null && definition.block().assembly() != null) {
 						for (var variant : definition.block().assembly().variants()) {
 							for (var cell : variant.cells()) {
+								if (shaped(model, cell.elements())) {
+									plated++;
+									continue;
+								}
 								Recorder cellCurrent = new Recorder();
 								Recorder cellLegacy = new Recorder();
 								DynamicBlockModelRenderer.renderElements(model, cell.elements(), texture.id(), pose, cellCurrent,

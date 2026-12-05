@@ -199,22 +199,22 @@ public final class ContentPreviewMeshes {
 	private static void vanillaArmor(PreviewMeshBuilder builder, DynamicArmorSlot slot) {
 		switch (slot) {
 			case HEAD -> {
-				box(builder, "armor", 0, 0, 0, 0, 0, -4, -8, -4, 8, 8, 8, 1.0F, false);
-				box(builder, "armor", 32, 0, 0, 0, 0, -4, -8, -4, 8, 8, 8, 1.5F, false);
+				shapedBox(builder, "armor", 0, 0, 0, 0, 0, -4, -8, -4, 8, 8, 8, 1.0F, false);
+				shapedBox(builder, "armor", 32, 0, 0, 0, 0, -4, -8, -4, 8, 8, 8, 1.5F, false);
 			}
 			case CHEST -> {
-				box(builder, "armor", 16, 16, 0, 0, 0, -4, 0, -2, 8, 12, 4, 1.0F, false);
-				box(builder, "armor", 40, 16, -5, 2, 0, -3, -2, -2, 4, 12, 4, 1.0F, false);
-				box(builder, "armor", 40, 16, 5, 2, 0, -1, -2, -2, 4, 12, 4, 1.0F, true);
+				shapedBox(builder, "armor", 16, 16, 0, 0, 0, -4, 0, -2, 8, 12, 4, 1.0F, false);
+				shapedBox(builder, "armor", 40, 16, -5, 2, 0, -3, -2, -2, 4, 12, 4, 1.0F, false);
+				shapedBox(builder, "armor", 40, 16, 5, 2, 0, -1, -2, -2, 4, 12, 4, 1.0F, true);
 			}
 			case LEGGINGS -> {
-				box(builder, "armor", 16, 16, 0, 0, 0, -4, 0, -2, 8, 12, 4, 0.5F, false);
-				box(builder, "armor", 0, 16, -1.9F, 12, 0, -2, 0, -2, 4, 12, 4, 0.4F, false);
-				box(builder, "armor", 0, 16, 1.9F, 12, 0, -2, 0, -2, 4, 12, 4, 0.4F, true);
+				shapedBox(builder, "armor", 16, 16, 0, 0, 0, -4, 0, -2, 8, 12, 4, 0.5F, false);
+				shapedBox(builder, "armor", 0, 16, -1.9F, 12, 0, -2, 0, -2, 4, 12, 4, 0.4F, false);
+				shapedBox(builder, "armor", 0, 16, 1.9F, 12, 0, -2, 0, -2, 4, 12, 4, 0.4F, true);
 			}
 			case BOOTS -> {
-				box(builder, "armor", 0, 16, -1.9F, 12, 0, -2, 0, -2, 4, 12, 4, 0.9F, false);
-				box(builder, "armor", 0, 16, 1.9F, 12, 0, -2, 0, -2, 4, 12, 4, 0.9F, true);
+				shapedBox(builder, "armor", 0, 16, -1.9F, 12, 0, -2, 0, -2, 4, 12, 4, 0.9F, false);
+				shapedBox(builder, "armor", 0, 16, 1.9F, 12, 0, -2, 0, -2, 4, 12, 4, 0.9F, true);
 			}
 		}
 	}
@@ -332,6 +332,14 @@ public final class ContentPreviewMeshes {
 				.boxUv(texture, u, v, x, y, z, width, height, depth, grow, grow, grow, mirror).pop();
 	}
 
+	/** A vanilla armor box with an LC sheet, shaped as {@code DynamicArmorModels} rebuilds Minecraft's armor model. */
+	private static void shapedBox(PreviewMeshBuilder builder, String texture, float u, float v,
+			float pivotX, float pivotY, float pivotZ, float x, float y, float z, float width, float height, float depth,
+			float grow, boolean mirror) {
+		builder.push().translate(pivotX, pivotY, pivotZ)
+				.boxUv(texture, u, v, x, y, z, width, height, depth, grow, grow, grow, mirror, true).pop();
+	}
+
 	/**
 	 * A rig baked by {@link DynamicRigMesh}, the side-independent twin of the client's ModelParts, into the builder's
 	 * current entity-model space. A null {@code skinTexture} means the 64x32 armor sheet.
@@ -388,11 +396,14 @@ public final class ContentPreviewMeshes {
 			cuboid(builder, model, element.faces(), select, element.fromX(), element.fromY(), element.fromZ(),
 					element.toX(), element.toY(), element.toZ());
 		} else {
-			// DynamicBlockModelRenderer.element: the kept broad faces, then walls in their source face's texture.
-			Map<Direction, DynamicBlockModelFace> kept = new java.util.EnumMap<>(Direction.class);
-			for (var face : plate.kept()) kept.put(face.tag(), element.faces().get(face.tag()));
-			cuboid(builder, model, kept, select, element.fromX(), element.fromY(), element.fromZ(),
-					element.toX(), element.toY(), element.toZ());
+			// DynamicBlockModelRenderer.element: the kept faces where they now lie, then walls in their source's texture.
+			for (var kept : plate.kept()) {
+				Direction direction = kept.tag();
+				DynamicBlockUv auto = DynamicElementPlates.autoUv(direction, element.fromX(), element.fromY(),
+						element.fromZ(), element.toX(), element.toY(), element.toZ());
+				face(builder, model, element.faces().get(direction), select, kept.positions(),
+						auto.u0(), auto.v0(), auto.u1(), auto.v1());
+			}
 			for (DynamicPlateExtrusion.Wall<Direction> wall : plate.walls()) {
 				String id = select.apply(element.faces().get(wall.source()).texture());
 				DynamicTextureSpec texture = model.texture(id).texture();

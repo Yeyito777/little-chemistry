@@ -17,7 +17,10 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-/** Substitutes authored geometry only for dynamic armor that explicitly opts into it; vanilla wrapping remains untouched. */
+/**
+ * Substitutes authored geometry for dynamic armor that opts into it, and Minecraft's armor model with floating caps
+ * hidden for an LC sheet that needs it; any other armor keeps the vanilla model untouched.
+ */
 @Mixin(HumanoidArmorLayer.class)
 abstract class HumanoidArmorLayerMixin {
 	@Redirect(method = "renderArmorPiece", at = @At(value = "INVOKE", target =
@@ -38,7 +41,7 @@ abstract class HumanoidArmorLayerMixin {
 				// Vanilla trim UVs describe the fixed armor shell and have no meaningful mapping onto arbitrary authored
 				// cuboid nets. Preserve every other component and native render behavior, but omit that incompatible overlay.
 				ItemStack renderedStack = stack;
-				if (stack.has(DataComponents.TRIM)) {
+				if (stack.has(DataComponents.TRIM) && DynamicArmorModels.hasAuthoredGeometry(stack)) {
 					renderedStack = stack.copy();
 					renderedStack.remove(DataComponents.TRIM);
 				}

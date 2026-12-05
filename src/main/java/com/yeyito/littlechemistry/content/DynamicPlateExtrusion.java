@@ -20,6 +20,7 @@ public final class DynamicPlateExtrusion {
 	static final int MAX_CELLS = 256 * 256;
 	static final int MAX_WALLS = 16384;
 	private static final float EPSILON = 1.0E-4F;
+	private static final float PLATE_SLACK = 2 * DynamicBoxShaping.FLUSH_LIFT * DynamicBoxShaping.MAX_LIFT_STEPS;
 
 	private DynamicPlateExtrusion() {
 	}
@@ -86,7 +87,8 @@ public final class DynamicPlateExtrusion {
 		int thin = 0;
 		for (int axis = 1; axis < 3; axis++) if (max[axis] - min[axis] < max[thin] - min[thin]) thin = axis;
 		float thickness = max[thin] - min[thin];
-		if (thickness <= EPSILON || thickness > MAX_THICKNESS + EPSILON) return null;
+		// A plate grown by a flush lift (DynamicBoxShaping.flushLifts) stays a plate.
+		if (thickness <= EPSILON || thickness > MAX_THICKNESS + PLATE_SLACK) return null;
 		for (int axis = 0; axis < 3; axis++) {
 			if (axis != thin && max[axis] - min[axis] <= thickness + EPSILON) return null;
 		}

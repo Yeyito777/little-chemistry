@@ -43,9 +43,8 @@ public final class DynamicRigMesh {
 
 	/**
 	 * Bakes a pose buffer from {@link DynamicRigPose#evaluate}. {@code anchors} supplies the transform of an external
-	 * parent such as an armor anchor (null means identity). With the rig's {@code skin}, thin cut-out cubes become
-	 * extruded plates exactly as the client's ModelParts draw them (see {@link DynamicPlateExtrusion}): the kept broad
-	 * faces in box order, then the walls.
+	 * parent such as an armor anchor (null means identity). With the rig's {@code skin}, each cube is shaped exactly as
+	 * the client's ModelParts draw it (see {@link DynamicBoxShaping}): the kept faces in box order, then any walls.
 	 */
 	public static List<Quad> bake(DynamicRigPose compiled, float[] pose, int textureWidth, int textureHeight,
 			Function<String, Matrix4f> anchors, DynamicPlateExtrusion.Texels skin) {
@@ -61,7 +60,7 @@ public final class DynamicRigMesh {
 			}
 			transforms[index] = boneTransform(parent, pose, index);
 			DynamicRigBone bone = bones.get(index);
-			for (DynamicRigCube cube : bone.cubes()) {
+			for (DynamicRigCube cube : skin == null ? bone.cubes() : DynamicRigCube.liftedFlush(bone.cubes())) {
 				cube(bone.id(), cube, transforms[index], textureWidth, textureHeight, skin, quads);
 			}
 		}
@@ -156,13 +155,19 @@ public final class DynamicRigMesh {
 				faces.add(new DynamicPlateExtrusion.Face<>(quad.positions(), texels, skin, face));
 			}
 		}
-		DynamicPlateExtrusion.Plate<DynamicRigFace> plate = skin == null ? null : DynamicPlateExtrusion.extrude(faces);
-		for (Quad quad : local) {
-			if (plate != null && plate.kept().stream().noneMatch(kept -> kept.tag() == quad.face())) continue;
-			output.add(new Quad(bone, quad.face(), transform(transform, quad.positions()), quad.uvs(),
+		DynamicPlateExtrusion.Plate<DynamicRigFace> plate = skin == null ? null : DynamicBoxShaping.shape(faces);
+		if (plate == null) {
+			for (Quad quad : local) {
+				output.add(new Quad(bone, quad.face(), transform(transform, quad.positions()), quad.uvs(),
+						normal(transform, quad.normal())));
+			}
+			return;
+		}
+		for (DynamicPlateExtrusion.Face<DynamicRigFace> kept : plate.kept()) {
+			Quad quad = local.get(indexOf(local, kept.tag()));
+			output.add(new Quad(bone, quad.face(), transform(transform, kept.positions()), quad.uvs(),
 					normal(transform, quad.normal())));
 		}
-		if (plate == null) return;
 		for (DynamicPlateExtrusion.Wall<DynamicRigFace> wall : plate.walls()) {
 			output.add(new Quad(bone, wall.source(), transform(transform, wall.positions()),
 					new float[] {wall.u(), wall.v(), wall.u(), wall.v(), wall.u(), wall.v(), wall.u(), wall.v()},
@@ -171,6 +176,11 @@ public final class DynamicRigMesh {
 	}
 
 	private static final Matrix4f IDENTITY = new Matrix4f();
+
+	private static int indexOf(List<Quad> quads, DynamicRigFace face) {
+		for (int index = 0; index < quads.size(); index++) if (quads.get(index).face() == face) return index;
+		throw new IllegalStateException(String.valueOf(face));
+	}
 
 	private static float[] transform(Matrix4f transform, float[] positions) {
 		float[] result = new float[12];

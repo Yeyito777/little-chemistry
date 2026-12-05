@@ -45,7 +45,9 @@ final class DynamicRigParts {
 		for (int index = bones.size() - 1; index >= 0; index--) {
 			DynamicRigBone bone = bones.get(index);
 			List<ModelPart.Cube> cubes = new ArrayList<>(bone.cubes().size());
-			for (DynamicRigCube cube : bone.cubes()) cubes.add(cube(cube, textureWidth, textureHeight, skin));
+			// With a skin, cubes are drawn as DynamicRigMesh bakes them: flush cubes lifted, every box shaped.
+			List<DynamicRigCube> drawn = skin == null ? bone.cubes() : DynamicRigCube.liftedFlush(bone.cubes());
+			for (DynamicRigCube cube : drawn) cubes.add(cube(cube, textureWidth, textureHeight, skin));
 			Map<String, ModelPart> ownChildren = reversed(children.get(index));
 			ModelPart part = new ModelPart(cubes, ownChildren);
 			part.setInitialPose(PartPose.offsetAndRotation(bone.pivotX(), bone.pivotY(), bone.pivotZ(),
@@ -59,7 +61,7 @@ final class DynamicRigParts {
 		topLevel.replaceAll((anchor, map) -> reversed(map));
 	}
 
-	/** {@code skin} holds the pixels the rig samples; thin cut-out cubes then become extruded plates. */
+	/** {@code skin} holds the pixels the rig samples; every cube is then shaped by {@code DynamicBoxShaping}. */
 	static DynamicRigParts build(DynamicRig rig, Set<DynamicRigSource> allowed, int textureWidth, int textureHeight,
 			DynamicPlateExtrusion.Texels skin) {
 		return new DynamicRigParts(DynamicRigPose.compile(rig, allowed), textureWidth, textureHeight, skin);
@@ -104,8 +106,7 @@ final class DynamicRigParts {
 			result.polygons[index] = new ModelPart.Polygon(vertices, uv.u0(), uv.v0(), uv.u1(), uv.v1(),
 					textureWidth, textureHeight, cube.mirror(), entry.getKey().vanilla());
 		}
-		return DynamicPlateCube.extrude(result, cube.u(), cube.v(), cube.x(), cube.y(), cube.z(),
-				cube.width(), cube.height(), cube.depth(), cube.inflate(), cube.mirror(), textureWidth, textureHeight, skin);
+		return DynamicPlateCube.shape(result, textureWidth, textureHeight, skin);
 	}
 
 	private static int polygonIndex(DynamicRigFace face) {

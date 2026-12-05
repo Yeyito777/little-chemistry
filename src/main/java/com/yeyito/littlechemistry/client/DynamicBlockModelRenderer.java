@@ -13,7 +13,6 @@ import net.minecraft.util.LightCoordsUtil;
 import com.yeyito.littlechemistry.content.DynamicElementPlates;
 import com.yeyito.littlechemistry.content.DynamicPlateExtrusion;
 
-import java.util.EnumMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -97,8 +96,9 @@ final class DynamicBlockModelRenderer {
 	}
 
 	/**
-	 * Rotated elements draw through a copied pose so normals and lighting rotate with them, as in vanilla bakes. A thin
-	 * cut-out element draws as a plate: its broad faces, then per-texel walls instead of its narrow sides.
+	 * Rotated elements draw through a copied pose so normals and lighting rotate with them, as in vanilla bakes. A
+	 * shaped element ({@link com.yeyito.littlechemistry.content.DynamicBoxShaping}) draws its kept faces where they now
+	 * lie, then any plate walls.
 	 */
 	private static void element(DynamicBlockModel model, DynamicBlockModelElement element, PoseStack.Pose pose,
 			VertexConsumer vertices, int[] faceLight, int uniformLight, int overlay, String textureFilter) {
@@ -108,16 +108,24 @@ final class DynamicBlockModelRenderer {
 			elementPose.mulPose(element.rotation().transform());
 		}
 		DynamicPlateExtrusion.Plate<Direction> plate = plate(model, element);
-		Map<Direction, DynamicBlockModelFace> faces = element.faces();
-		if (plate != null) {
-			Map<Direction, DynamicBlockModelFace> kept = new EnumMap<>(Direction.class);
-			for (var face : plate.kept()) kept.put(face.tag(), faces.get(face.tag()));
-			faces = kept;
+		if (plate == null) {
+			cuboid(elementPose, vertices, faceLight, uniformLight, overlay,
+					element.fromX(), element.fromY(), element.fromZ(),
+					element.toX(), element.toY(), element.toZ(), element.faces(), textureFilter);
+			return;
 		}
-		cuboid(elementPose, vertices, faceLight, uniformLight, overlay,
-				element.fromX(), element.fromY(), element.fromZ(),
-				element.toX(), element.toY(), element.toZ(), faces, textureFilter);
-		if (plate == null) return;
+		for (DynamicPlateExtrusion.Face<Direction> kept : plate.kept()) {
+			Direction direction = kept.tag();
+			DynamicBlockModelFace face = element.faces().get(direction);
+			if (!matches(face, textureFilter)) continue;
+			DynamicBlockUv uv = face.uv() != null ? face.uv() : DynamicElementPlates.autoUv(direction,
+					element.fromX(), element.fromY(), element.fromZ(), element.toX(), element.toY(), element.toZ());
+			float[] p = kept.positions();
+			quad(elementPose, vertices, faceLight == null ? uniformLight : faceLight[direction.ordinal()], overlay,
+					p[0] / 16, p[1] / 16, p[2] / 16, p[3] / 16, p[4] / 16, p[5] / 16,
+					p[6] / 16, p[7] / 16, p[8] / 16, p[9] / 16, p[10] / 16, p[11] / 16,
+					uv, direction.getStepX(), direction.getStepY(), direction.getStepZ());
+		}
 		for (DynamicPlateExtrusion.Wall<Direction> wall : plate.walls()) {
 			if (!matches(element.faces().get(wall.source()), textureFilter)) continue;
 			float[] p = wall.positions();

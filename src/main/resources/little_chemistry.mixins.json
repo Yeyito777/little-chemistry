@@ -48,6 +48,7 @@
     "CraftingScreenMixin",
     "EquipmentAssetManagerMixin",
     "HumanoidArmorLayerMixin",
+    "ModelPartAccessor",
     "FurnaceScreenMixin",
     "ParticleEngineMixin",
     "RecipeBookComponentAccessor",

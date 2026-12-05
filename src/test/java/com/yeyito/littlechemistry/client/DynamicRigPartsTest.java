@@ -15,6 +15,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The side-independent bake must equal what vanilla ModelParts render, vertex for vertex. */
 final class DynamicRigPartsTest {
@@ -108,8 +109,8 @@ final class DynamicRigPartsTest {
 				}
 			}
 		});
-		// The two wings and the propeller are one pixel thick.
-		assertEquals(3, plates[0]);
+		// The two wings and the propeller are one pixel thick; the random paint may shape more boxes (a floating cap).
+		assertTrue(plates[0] >= 3, "shaped cubes " + plates[0]);
 		assertEquals(expected.size(), actual.size());
 		for (int index = 0; index < expected.size(); index++) {
 			for (int component = 0; component < 8; component++) {

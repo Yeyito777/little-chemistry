@@ -4,10 +4,12 @@ import com.yeyito.littlechemistry.content.DynamicArmorAnchor;
 import com.yeyito.littlechemistry.content.DynamicArmorDisplayTextureSpec;
 import com.yeyito.littlechemistry.content.DynamicArmorGeometry;
 import com.yeyito.littlechemistry.content.DynamicArmorGeometryPart;
+import com.yeyito.littlechemistry.content.DynamicBoxShaping;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
 import com.yeyito.littlechemistry.content.DynamicPlateExtrusion;
 import com.yeyito.littlechemistry.content.DynamicRigSource;
+import com.yeyito.littlechemistry.mixin.ModelPartAccessor;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -15,6 +17,8 @@ import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 
+
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -22,6 +26,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /** Builds bounded AI-authored armor cuboids or rigs on Minecraft's normally animated humanoid anchors. */
 public final class DynamicArmorModels {
@@ -35,10 +40,35 @@ public final class DynamicArmorModels {
 	private DynamicArmorModels() {
 	}
 
+	/**
+	 * Minecraft's own armor model per selected model and sheet hash, rebuilt with {@link DynamicBoxShaping} applied to
+	 * its boxes; empty when the sheet changes nothing, so ordinary armor keeps the vanilla model untouched.
+	 */
+	private static final Map<HumanoidModel<?>, Map<String, Optional<HumanoidModel<HumanoidRenderState>>>> VANILLA_SHAPED =
+			new IdentityHashMap<>();
+
+	/** True when the item replaces Minecraft's armor model with its own authored geometry. */
+	public static boolean hasAuthoredGeometry(ItemStack stack) {
+		DynamicContentDefinition definition = DynamicContentObjects.definition(stack);
+		return definition != null && definition.armorGeometry() != null;
+	}
+
+	/**
+	 * The model to draw instead of {@code selectedModel}: the item's authored geometry, or Minecraft's armor model
+	 * shaped against the item's sheet when that hides or moves any face; null to draw {@code selectedModel} itself.
+	 */
 	public static synchronized HumanoidModel<HumanoidRenderState> find(ItemStack stack, HumanoidModel<?> selectedModel) {
 		DynamicContentDefinition definition = DynamicContentObjects.definition(stack);
-		DynamicArmorGeometry geometry = definition == null ? null : definition.armorGeometry();
-		if (geometry == null) return null;
+		if (definition == null) return null;
+		DynamicArmorGeometry geometry = definition.armorGeometry();
+		if (geometry == null) {
+			if (definition.armorDisplayTexture() == null || definition.armorDisplayTextureHash() == null) return null;
+			return VANILLA_SHAPED.computeIfAbsent(selectedModel, ignored -> new HashMap<>())
+					.computeIfAbsent(definition.armorDisplayTextureHash(), ignored -> Optional.ofNullable(
+							shapeVanilla(selectedModel, new DynamicPlateExtrusion.Texels(DynamicArmorDisplayTextureSpec.WIDTH,
+									DynamicArmorDisplayTextureSpec.HEIGHT, definition.armorDisplayTexture().argb()))))
+					.orElse(null);
+		}
 		return CACHE.computeIfAbsent(selectedModel, ignored -> new HashMap<>())
 				.computeIfAbsent(new Key(geometry, definition.armorDisplayTextureHash()),
 						ignored -> build(geometry, sheetTexels(definition, geometry), selectedModel));
@@ -61,8 +91,7 @@ public final class DynamicArmorModels {
 			ModelPart.Cube vanilla = new ModelPart.Cube(part.textureU(), part.textureV(), part.x(), part.y(), part.z(),
 					part.width(), part.height(), part.depth(), part.dilation(), part.dilation(), part.dilation(),
 					part.mirror(), 64, 32, EnumSet.allOf(Direction.class));
-			ModelPart.Cube cube = DynamicPlateCube.extrude(vanilla, part.textureU(), part.textureV(), part.x(), part.y(),
-					part.z(), part.width(), part.height(), part.depth(), part.dilation(), part.mirror(), 64, 32, sheet);
+			ModelPart.Cube cube = DynamicPlateCube.shape(vanilla, 64, 32, sheet);
 			ModelPart child = new ModelPart(List.of(cube), Map.of());
 			child.setInitialPose(PartPose.offsetAndRotation(part.pivotX(), part.pivotY(), part.pivotZ(),
 					(float) Math.toRadians(part.pitch()), (float) Math.toRadians(part.yaw()),
@@ -82,6 +111,34 @@ public final class DynamicArmorModels {
 		rootChildren.put("left_leg", anchor(parts.getOrDefault(DynamicArmorAnchor.LEFT_LEG, Map.of()),
 				PartPose.offset(1.9F, 12, 0)));
 		return new AnchoredArmorModel(new ModelPart(List.of(), rootChildren), selectedModel, null);
+	}
+
+	/** {@code selectedModel} rebuilt with every box shaped against {@code sheet}, or null when no box changes. */
+	static HumanoidModel<HumanoidRenderState> shapeVanilla(HumanoidModel<?> selectedModel, DynamicPlateExtrusion.Texels sheet) {
+		boolean[] changed = {false};
+		ModelPart root = copyShaped(selectedModel.root(), sheet, changed);
+		return changed[0] ? new AnchoredArmorModel(root, selectedModel, null) : null;
+	}
+
+	private static ModelPart copyShaped(ModelPart part, DynamicPlateExtrusion.Texels sheet, boolean[] changed) {
+		ModelPartAccessor access = (ModelPartAccessor) (Object) part;
+		List<ModelPart.Cube> cubes = new ArrayList<>(access.littleChemistry$cubes().size());
+		for (ModelPart.Cube cube : access.littleChemistry$cubes()) {
+			ModelPart.Cube shaped = DynamicPlateCube.shape(cube, DynamicArmorDisplayTextureSpec.WIDTH,
+					DynamicArmorDisplayTextureSpec.HEIGHT, sheet);
+			if (shaped != cube) changed[0] = true;
+			cubes.add(shaped);
+		}
+		Map<String, ModelPart> children = new LinkedHashMap<>();
+		for (var entry : access.littleChemistry$children().entrySet()) {
+			children.put(entry.getKey(), copyShaped(entry.getValue(), sheet, changed));
+		}
+		ModelPart copy = new ModelPart(cubes, children);
+		copy.setInitialPose(part.getInitialPose());
+		copy.loadPose(part.storePose());
+		copy.visible = part.visible;
+		copy.skipDraw = part.skipDraw;
+		return copy;
 	}
 
 	/** Format 2: rig bones become children of the anchor parts, which then copy the wearer's pose every frame. */
@@ -115,6 +172,7 @@ public final class DynamicArmorModels {
 
 	public static synchronized void clear() {
 		CACHE.clear();
+		VANILLA_SHAPED.clear();
 	}
 
 	/** True when the item's authored rig samples its own skin rather than the 64x32 equipped sheet. */
