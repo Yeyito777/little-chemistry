@@ -42,7 +42,8 @@ final class ApiDigest {
 			"DynamicRenderFx", "DynamicBlockConnections", "DynamicTransportSpec", "DynamicFxSpec", "DynamicLightSpec",
 			"DynamicScreenEffect", "DynamicFxTrigger", "DynamicFxOverlay",
 			"DynamicCreatureSpec", "DynamicBossSpec", "DynamicBossPhase", "DynamicMinions", "DynamicTamingSpec",
-			"DynamicBreedingSpec", "DynamicMountSpec", "DynamicItemMatcher");
+			"DynamicBreedingSpec", "DynamicMountSpec", "DynamicItemMatcher",
+			"DynamicWeatherSpec");
 
 	private ApiDigest() {
 	}
@@ -134,6 +135,22 @@ final class ApiDigest {
 	static String worldgen() {
 		return CACHE.computeIfAbsent("worldgen", ignored -> digest("Worldgen API signatures", List.of(
 				"com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec")));
+	}
+
+	/** Invented weather and sky objects, appended to weather.md. */
+	static String weather() {
+		return CACHE.computeIfAbsent("weather", ignored -> digest("Weather API signatures", List.of(
+				"com.yeyito.littlechemistry.weather.DynamicWeatherSpec",
+				"com.yeyito.littlechemistry.weather.DynamicWeatherEvent",
+				"com.yeyito.littlechemistry.weather.DynamicPrecipitation",
+				"com.yeyito.littlechemistry.weather.DynamicSkyTint",
+				"com.yeyito.littlechemistry.weather.DynamicSkyObject",
+				"com.yeyito.littlechemistry.weather.DynamicWeather",
+				"com.yeyito.littlechemistry.behavior.DynamicWeatherContext",
+				"com.yeyito.littlechemistry.behavior.WeatherTickBehavior",
+				"com.yeyito.littlechemistry.behavior.WeatherStartedBehavior",
+				"com.yeyito.littlechemistry.behavior.WeatherEndedBehavior",
+				"com.yeyito.littlechemistry.behavior.WeatherExposureBehavior")));
 	}
 
 	/** The abilities/meters/HUD API, appended to abilities.md. */

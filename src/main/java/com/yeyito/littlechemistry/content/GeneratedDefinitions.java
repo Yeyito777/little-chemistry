@@ -188,7 +188,8 @@ public final class GeneratedDefinitions {
 				generated.renderFx(),
 				generated.connections(),
 				generated.transport(),
-				generated.fx()
+				generated.fx(),
+				generated.weather()
 		);
 		if (definition.fluid() == null && generated.fluid() != null) {
 			throw new IllegalStateException("Generated fluid was not carried into its definition");

@@ -59,6 +59,7 @@ final class GenerationContracts {
 			`renderfx.md` (glow layers, animated textures, beams, arcs, ropes, trails) is another.
 			`screen-fx.md` (light carried content casts; camera and screen effects) is too.
 			`worldgen.md` (optional) makes a result occur in the world: ores, plants, structures, natural spawning.
+			`weather.md` (optional) invents weather events and sky objects.
 			`enchantment.md` is the kind contract for an invented enchantment (the result is its tome).
 			`live.md` is the contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
@@ -1171,6 +1172,7 @@ final class GenerationContracts {
 				TraitsContract.document(),
 				CreaturesContract.document(),
 				RENDER_FX,
+				WeatherContract.document(),
 				LIVE,
 				REJECTION);
 	}

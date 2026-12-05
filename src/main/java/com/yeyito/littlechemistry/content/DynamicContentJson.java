@@ -112,6 +112,9 @@ public final class DynamicContentJson {
 		if (!definition.fx().isEmpty()) {
 			entry.add("fx", com.yeyito.littlechemistry.screenfx.DynamicFxJson.encode(definition.fx()));
 		}
+		if (definition.weather() != null) {
+			entry.add("weather", com.yeyito.littlechemistry.weather.DynamicWeatherJson.encode(definition.weather()));
+		}
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -244,6 +247,8 @@ public final class DynamicContentJson {
 		DynamicFluidSpec fluid = format >= 29 && entry.has("fluid") ? decodeFluid(entry.getAsJsonObject("fluid")) : null;
 		com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen = format >= 30 && entry.has("worldgen")
 				? com.yeyito.littlechemistry.worldgen.DynamicWorldgenJson.decode(entry.getAsJsonObject("worldgen")) : null;
+		com.yeyito.littlechemistry.weather.DynamicWeatherSpec weather = format >= 30 && entry.has("weather")
+				? com.yeyito.littlechemistry.weather.DynamicWeatherJson.decode(entry.getAsJsonObject("weather")) : null;
 		DynamicItemComponents components = format >= 30 && entry.has("components")
 				? DynamicItemComponents.fromJson(entry.getAsJsonObject("components")) : DynamicItemComponents.NONE;
 		DynamicAlchemy alchemy = format >= 30 && entry.has("alchemy")
@@ -290,7 +295,7 @@ public final class DynamicContentJson {
 					armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 					customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
 					components, alchemy, sounds, playerForm, abilities, enchantment, worldgen,
-					renderFx, connections, transport, fx
+					renderFx, connections, transport, fx, weather
 			);
 	}
 
