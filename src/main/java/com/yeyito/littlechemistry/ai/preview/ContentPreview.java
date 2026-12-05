@@ -2,6 +2,7 @@ package com.yeyito.littlechemistry.ai.preview;
 
 import com.yeyito.littlechemistry.content.DynamicBlockModel;
 import com.yeyito.littlechemistry.content.DynamicBlockTexture;
+import com.yeyito.littlechemistry.content.DynamicFluidSpec;
 import com.yeyito.littlechemistry.content.DynamicItemTexture;
 import com.yeyito.littlechemistry.content.DynamicParticleDefinition;
 import com.yeyito.littlechemistry.content.DynamicParticleFrame;
@@ -22,6 +23,9 @@ public final class ContentPreview {
 	private static final int ICON_CELL = 288;
 	private static final int SLOT_GREY = 0xFF8B8B8B;
 	private static final int INVENTORY_GREY = 0xFFC6C6C6;
+	private static final List<PreviewRenderer.View> FLUID_VIEWS = List.of(
+			new PreviewRenderer.View("north+east above", 45, 30), new PreviewRenderer.View("south+east above", 135, 30),
+			new PreviewRenderer.View("from above", 45, 70), new PreviewRenderer.View("east, level", 90, 5));
 
 	private ContentPreview() {
 	}
@@ -87,6 +91,16 @@ public final class ContentPreview {
 						+ ContentPreviewMeshes.MOVING_POSE + " (the mannequin itself stays still)"));
 			}
 		}
+		if (content.fluid() != null) {
+			PreviewRenderer.sheet(ContentPreviewMeshes.fluidPool(content.fluid()), FLUID_VIEWS, VIEW_CELL, 2)
+					.writePng(directory.resolve("fluid.png"));
+			sheets.add(new Sheet("fluid.png", "the fluid placed: a 3x3 pool of sources in a stone rim, a stream "
+					+ "running out of the east opening and falling two blocks, then spreading by its drop-off "
+					+ "(frame 0, tint applied)"));
+			fluidFrames(content.fluid()).writePng(directory.resolve("fluid-frames.png"));
+			sheets.add(new Sheet("fluid-frames.png", "tinted still frames (surface of sources) and flowing frames "
+					+ "(streams and falls), enlarged"));
+		}
 		if (!content.customParticles().isEmpty()) {
 			particles(content.customParticles()).writePng(directory.resolve("particles.png"));
 			sheets.add(new Sheet("particles.png", "custom particle frames enlarged"));
@@ -140,9 +154,13 @@ public final class ContentPreview {
 	}
 
 	private static PreviewImage iconCell(String label, DynamicTextureSpec texture) {
+		return iconCell(label, ContentPreviewMeshes.texture(label, texture));
+	}
+
+	private static PreviewImage iconCell(String label, PreviewTexture texture) {
 		PreviewImage cell = new PreviewImage(ICON_CELL, ICON_CELL, PreviewImage.BACKGROUND);
 		int texel = Math.max(1, (ICON_CELL - 32) / Math.max(texture.width(), texture.height()));
-		cell.texture(ContentPreviewMeshes.texture(label, texture), (ICON_CELL - texture.width() * texel) / 2,
+		cell.texture(texture, (ICON_CELL - texture.width() * texel) / 2,
 				(ICON_CELL - texture.height() * texel) / 2 + 8, texel, true);
 		cell.label(label, 6, 6);
 		return cell;
@@ -181,6 +199,22 @@ public final class ContentPreview {
 			}
 		}
 		return result.stream().sorted().limit(8).toList();
+	}
+
+	private static PreviewImage fluidFrames(DynamicFluidSpec fluid) {
+		List<PreviewImage> cells = new ArrayList<>();
+		List<int[]> still = fluid.stillPixels();
+		for (int index = 0; index < Math.min(8, still.size()); index++) {
+			cells.add(iconCell("still " + index, new PreviewTexture("still", DynamicFluidSpec.STILL_SIZE,
+					DynamicFluidSpec.STILL_SIZE, still.get(index))));
+		}
+		List<int[]> flow = fluid.flowPixels();
+		int step = Math.max(1, flow.size() / 4);
+		for (int index = 0; index < flow.size() && cells.size() < 12; index += step) {
+			cells.add(iconCell((fluid.flowing().isEmpty() ? "derived flow " : "flow ") + index, new PreviewTexture(
+					"flow", DynamicFluidSpec.FLOW_SIZE, DynamicFluidSpec.FLOW_SIZE, flow.get(index))));
+		}
+		return PreviewImage.grid(cells, Math.min(4, cells.size()));
 	}
 
 	private static PreviewImage particles(List<DynamicParticleDefinition> particles) {

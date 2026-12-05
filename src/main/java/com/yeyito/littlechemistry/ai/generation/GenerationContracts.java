@@ -49,7 +49,7 @@ final class GenerationContracts {
 			rigs, and items (glass, liquids, flames). `preview` renders what the factory builds into PNGs to Read.
 
 			Focused contracts are under `reference/contracts/`: `item.md`, `block.md`, `armor.md`, `entity.md`,
-			`workstation.md`, `projectile-weapon.md`, and `storage.md`. `particles.md` is an optional cross-cutting contract.
+			`workstation.md`, `projectile-weapon.md`, `storage.md`, and `fluid.md`. `particles.md` is an optional cross-cutting contract.
 			`live.md` is the cross-cutting contract for changing the game itself: any result's behavior may also implement
 			`LiveFeature` and hook any Minecraft method live.
 			""";
@@ -244,6 +244,46 @@ final class GenerationContracts {
 				`DynamicBlockAssembly`; inspect its three record sources.
 			""");
 
+	private static final Contract FLUID = new Contract("reference/contracts/fluid.md", """
+			# Fluid contract
+
+			A real liquid: the result is its bucket (an ordinary item with maxStack 1, e.g. "Bucket of Molten Iron"), and
+			`GeneratedContentBuilder.fluid(DynamicFluidSpec)` makes using it place a source that spreads and flows like water or
+			lava, that an empty vanilla bucket picks back up, that entities swim in, and that renders with its own animated
+			artwork, fog, and light. The engine binds it to one of a fixed pool of fluid carriers: no `slot`, registry, or
+			client code is yours to write. The 16x16 bucket icon is the item texture; draw it from `read_texture`'s
+			`item/water_bucket` or `item/lava_bucket` with this liquid in it.
+
+			Build the spec from `DynamicFluidSpec.water(stillFrames)` or `.lava(stillFrames)` and refine with `with...`:
+			- Artwork: `still` is 1-32 frames of 16x16, the surface seen from above, tiled once per block; animate it (ripples,
+			  glow pulses, slow churn) with `withAnimation(ticksPerFrame)`. `withFlowing(frames)` takes 32x32 frames drawn on
+			  moving and falling liquid with the flow running down the image (like `block/water_flow`); leave it empty to
+			  scroll the first still frame. Alpha is real translucency (water ~180, lava opaque); `withTint(argb)` multiplies
+			  every frame. Read `block/water_still`, `block/lava_still`, and their `_flow` textures before drawing.
+			- `withFog(rgb, blocks)`: colour and visibility while the camera is inside (water 48+, murky 8, lava 1).
+			- `withLight(0-15)`.
+			- `withPhysics(viscosity 0-1, density kg/m3)`: viscosity is drag (water 0, honey 0.8); density decides floating:
+			  bodies (~1060) float at the surface of denser fluids and sink in lighter ones, a lighter fluid spreads over a
+			  denser one instead of sinking into it, and a denser one falling onto it replaces it (water 1000, lava 3100).
+			- `withFlow(tickDelay, dropOff, slopeFindDistance, infinite)`: water is (5, 1, 4, true) and runs 7 blocks; lava
+			  (30, 2, 2, false) runs 3; dropOff 3 runs 2 and 4 runs 1.
+			- `withEffects(temperature, damage, drowns, extinguishes)`: `HOT` sets entities on fire, lights flammable blocks
+			  nearby, and its damage is lava damage (fire resistance protects); `COLD` freezes like powder snow; `damage` is
+			  per hit every half second.
+			- `withSound(WATER|LAVA)` for bucket and ambient sounds; `withParticle("lava")` for an occasional surface particle.
+			- `withContacts(new DynamicFluidContact("water", "minecraft:obsidian", "minecraft:cobblestone"), ...)`: what this
+			  fluid's source and flowing blocks turn into when water, lava, or another generated fluid (its bucket's content
+			  name) touches them from above or beside, or when this fluid flows down into that one.
+
+			Use behavior for what data cannot say (`DynamicFluidContext` gives the level, position, fluid state, definition,
+			and `setBlock`): `FluidEntityInsideBehavior.fluidEntityInside` runs once per tick per entity inside (effects,
+			buoyancy tricks, dissolving dropped items), `FluidContactBehavior.fluidContact` decides a reaction with any other
+			fluid that no contact rule covers (return the block this fluid becomes, or null), and
+			`FluidRandomTickBehavior.fluidRandomTick` drives slow change such as cooling into a solid or evaporating. Emptying
+			and filling the bucket are engine-owned; do not implement `UseAirBehavior` or `UseOnBlockBehavior`. `preview`
+			draws a small pool with a stream falling off its edge, and the still and flowing frames.
+			""");
+
 	private static final Contract PARTICLES = new Contract("reference/contracts/particles.md", """
 			# Optional custom-particle contract
 
@@ -343,7 +383,7 @@ final class GenerationContracts {
 	}
 
 	static List<Contract> documents() {
-		return List.of(ITEM, BLOCK, ARMOR, ENTITY, WORKSTATION, PROJECTILE, STORAGE, PARTICLES, LIVE, REJECTION);
+		return List.of(ITEM, BLOCK, ARMOR, ENTITY, WORKSTATION, PROJECTILE, STORAGE, FLUID, PARTICLES, LIVE, REJECTION);
 	}
 
 	static Contract contractForResult(GenerationRequest request, String encoded) {
@@ -354,6 +394,7 @@ final class GenerationContracts {
 			case "item:ordinary" -> ITEM;
 			case "item:storage", "block:storage" -> STORAGE;
 			case "item:projectile_weapon" -> PROJECTILE;
+			case "item:fluid" -> FLUID;
 			case "block:ordinary" -> BLOCK;
 			case "workstation:workstation" -> WORKSTATION;
 			case "helmet:armor", "chestplate:armor", "leggings:armor", "boots:armor" -> ARMOR;

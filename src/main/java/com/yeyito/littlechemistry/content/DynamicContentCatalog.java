@@ -34,6 +34,7 @@ public final class DynamicContentCatalog {
 				Function.identity()
 		));
 		visible = new Snapshot(ordered, byName);
+		com.yeyito.littlechemistry.fluid.DynamicFluids.rebind(ordered);
 	}
 
 	public static DynamicContentDefinition find(String name) {
@@ -47,6 +48,7 @@ public final class DynamicContentCatalog {
 
 	public static void clear() {
 		visible = EMPTY;
+		com.yeyito.littlechemistry.fluid.DynamicFluids.rebind(java.util.List.of());
 	}
 
 	private record Snapshot(List<DynamicContentDefinition> definitions,

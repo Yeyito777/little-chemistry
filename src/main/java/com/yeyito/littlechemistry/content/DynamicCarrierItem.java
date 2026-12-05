@@ -106,6 +106,10 @@ public final class DynamicCarrierItem extends Item implements DynamicItemCarrier
 	public InteractionResult use(Level level, Player player, InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
 		DynamicContentDefinition definition = DynamicContentObjects.definition(stack);
+		if (definition != null && definition.fluid() != null) {
+			return com.yeyito.littlechemistry.fluid.DynamicFluidBucket.use(level, player, stack, definition,
+					getPlayerPOVHitResult(level, player, net.minecraft.world.level.ClipContext.Fluid.NONE));
+		}
 		if (definition != null && definition.storage() != null) {
 			if (level.isClientSide()) return InteractionResult.SUCCESS;
 			if (player instanceof ServerPlayer serverPlayer) {

@@ -36,7 +36,7 @@ final class ApiDigest {
 	private static final Set<String> KIND_SPECS = Set.of("DynamicItemProperties", "DynamicBlockProperties",
 			"DynamicBlockModel", "DynamicWorkstationSpec", "DynamicStorageSpec", "DynamicEntityProperties",
 			"DynamicEntityModel", "DynamicArmorProperties", "DynamicArmorDisplayTextureSpec", "DynamicArmorGeometry",
-			"DynamicItemVisuals", "DynamicProjectileWeaponSpec");
+			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicFluidSpec");
 
 	private ApiDigest() {
 	}
@@ -69,6 +69,7 @@ final class ApiDigest {
 		}
 		if (kind.equals("workstation")) roots.add("com.yeyito.littlechemistry.content.DynamicWorkstationSpec");
 		if (capability.equals("storage")) roots.add("com.yeyito.littlechemistry.content.DynamicStorageSpec");
+		if (capability.equals("fluid")) roots.add("com.yeyito.littlechemistry.content.DynamicFluidSpec");
 		if (capability.equals("projectile_weapon")) {
 			roots.add("com.yeyito.littlechemistry.content.DynamicItemVisuals");
 			roots.add("com.yeyito.littlechemistry.content.DynamicProjectileWeaponSpec");
@@ -126,6 +127,9 @@ final class ApiDigest {
 		if (callback.name().startsWith("PROJECTILE_") && callback != DynamicBehaviorCapability.PROJECTILE_HIT_BLOCK) {
 			return capability.equals("projectile_weapon");
 		}
+		if (callback.name().startsWith("FLUID_")) return capability.equals("fluid");
+		if (capability.equals("fluid") && (callback == DynamicBehaviorCapability.USE_AIR
+				|| callback == DynamicBehaviorCapability.USE_ON_BLOCK)) return false;
 		try {
 			WorkspaceGenerationVerifier.validateCapabilities(type, "public final class GeneratedBehaviorImpl implements "
 					+ callback.qualifiedInterfaceName() + " {}");

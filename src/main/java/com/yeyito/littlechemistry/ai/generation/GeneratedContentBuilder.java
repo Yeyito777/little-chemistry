@@ -7,6 +7,7 @@ import com.yeyito.littlechemistry.content.DynamicBlockModel;
 import com.yeyito.littlechemistry.content.DynamicBlockProperties;
 import com.yeyito.littlechemistry.content.DynamicEntityModel;
 import com.yeyito.littlechemistry.content.DynamicEntityProperties;
+import com.yeyito.littlechemistry.content.DynamicFluidSpec;
 import com.yeyito.littlechemistry.content.DynamicItemProperties;
 import com.yeyito.littlechemistry.content.DynamicItemVisuals;
 import com.yeyito.littlechemistry.content.DynamicParticleDefinition;
@@ -35,6 +36,7 @@ public final class GeneratedContentBuilder {
 	private DynamicItemVisuals itemVisuals = DynamicItemVisuals.NONE;
 	private DynamicStorageSpec storage;
 	private DynamicArmorGeometry armorGeometry;
+	private DynamicFluidSpec fluid;
 
 	private GeneratedContentBuilder() {
 	}
@@ -62,9 +64,11 @@ public final class GeneratedContentBuilder {
 	public GeneratedContentBuilder itemVisuals(DynamicItemVisuals value) { itemVisuals = value; return this; }
 	public GeneratedContentBuilder storage(DynamicStorageSpec value) { storage = value; return this; }
 	public GeneratedContentBuilder armorGeometry(DynamicArmorGeometry value) { armorGeometry = value; return this; }
+	/** Makes this item a bucket of a real placeable fluid (see the fluid contract). */
+	public GeneratedContentBuilder fluid(DynamicFluidSpec value) { fluid = value; return this; }
 
 	public GeneratedContentSpec build(String behaviorSource) {
 		return new GeneratedContentSpec(texture, block, item, armor, armorDisplayTexture, behaviorSource, blockModel,
-				rarity, description, particles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry);
+				rarity, description, particles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid);
 	}
 }

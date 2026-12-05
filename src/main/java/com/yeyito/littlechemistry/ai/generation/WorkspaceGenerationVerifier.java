@@ -427,7 +427,7 @@ final class WorkspaceGenerationVerifier {
 
 	private static void validateKindCapability(String kind, String capability) {
 		boolean valid = switch (kind) {
-			case "item" -> Set.of("ordinary", "storage", "projectile_weapon").contains(capability);
+			case "item" -> Set.of("ordinary", "storage", "projectile_weapon", "fluid").contains(capability);
 			case "block" -> Set.of("ordinary", "storage").contains(capability);
 			case "workstation" -> capability.equals("workstation");
 			case "helmet", "chestplate", "leggings", "boots" -> capability.equals("armor");
@@ -527,6 +527,34 @@ final class WorkspaceGenerationVerifier {
 		if (generated.storage() != null && generated.block() != null) {
 			requireVisualVariant(generated.blockModel(), "open", "Generated storage blocks");
 		}
+		if (generated.fluid() != null) validateFluid(generated, selection, behaviorSource);
+		else if (usesFluidCallbacks(behaviorSource)) {
+			throw new IllegalArgumentException("Fluid callbacks apply only to a bucket with a DynamicFluidSpec");
+		}
+	}
+
+	private static boolean usesFluidCallbacks(String behaviorSource) {
+		return DynamicBehaviorSource.supports(behaviorSource, DynamicBehaviorCapability.FLUID_ENTITY_INSIDE)
+				|| DynamicBehaviorSource.supports(behaviorSource, DynamicBehaviorCapability.FLUID_CONTACT)
+				|| DynamicBehaviorSource.supports(behaviorSource, DynamicBehaviorCapability.FLUID_RANDOM_TICK);
+	}
+
+	/** Contact blocks and particles must exist, the bucket must place it, and the world needs a free fluid carrier. */
+	static void validateFluid(GeneratedContentSpec generated, Selection selection, String behaviorSource) {
+		var fluid = generated.fluid();
+		for (var contact : fluid.contacts()) contact.requireRegisteredBlocks();
+		if (fluid.particle() != null) com.yeyito.littlechemistry.content.DynamicParticleType.vanilla(fluid.particle());
+		if (selection.outputCount() != 1) throw new IllegalArgumentException("A fluid bucket's outputCount must be 1");
+		if (DynamicBehaviorSource.supports(behaviorSource, DynamicBehaviorCapability.USE_AIR)
+				|| DynamicBehaviorSource.supports(behaviorSource, DynamicBehaviorCapability.USE_ON_BLOCK)) {
+			throw new IllegalArgumentException("Emptying the bucket is engine-owned; react to the placed fluid with "
+					+ "FluidEntityInsideBehavior, FluidContactBehavior, FluidRandomTickBehavior, or a live feature");
+		}
+		DynamicContentManager manager = DynamicContentManager.active();
+		if (manager != null && manager.freeFluidSlots() <= 0) {
+			throw new IllegalArgumentException("This world already holds " + com.yeyito.littlechemistry.content.DynamicFluidSpec.SLOTS
+					+ " generated fluids; no fluid carrier is free");
+		}
 	}
 
 	private static void validateSemanticCapabilities(Selection selection, GeneratedContentSpec generated,
@@ -574,8 +602,17 @@ final class WorkspaceGenerationVerifier {
 					throw new IllegalArgumentException(
 							"Ordinary capability cannot produce native storage or a bow/crossbow carrier");
 				}
+				if (generated.fluid() != null) {
+					throw new IllegalArgumentException("A bucket carrying a DynamicFluidSpec uses capability fluid");
+				}
+			}
+			case "fluid" -> {
+				if (generated.fluid() == null) {
+					throw new IllegalArgumentException("Fluid capability requires a DynamicFluidSpec (GeneratedContentBuilder.fluid)");
+				}
 			}
 			case "storage" -> {
+				if (generated.fluid() != null) throw new IllegalArgumentException("Storage capability cannot carry a fluid");
 				if (generated.storage() == null) {
 					throw new IllegalArgumentException("Storage capability requires a non-null DynamicStorageSpec");
 				}
@@ -713,6 +750,11 @@ final class WorkspaceGenerationVerifier {
 		};
 		if (type == DynamicContentType.ENTITY) return entity;
 		if (entity) return false;
+		boolean fluid = switch (capability) {
+			case FLUID_ENTITY_INSIDE, FLUID_CONTACT, FLUID_RANDOM_TICK -> true;
+			default -> false;
+		};
+		if (fluid) return type == DynamicContentType.ITEM;
 		if (type == DynamicContentType.BLOCK) return true;
 		return switch (capability) {
 			case USE_AIR, USE_ON_BLOCK, INTERACT_LIVING_ENTITY, INVENTORY_TICK, POST_HURT_ENEMY,

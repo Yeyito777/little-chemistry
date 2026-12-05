@@ -434,6 +434,27 @@ public final class DynamicBehaviorRegistry {
 		});
 	}
 
+	public static void fluidEntityInside(DynamicFluidContext fluid, Entity entity) {
+		invoke(fluid.definition(), entity instanceof ServerPlayer player ? player : null,
+				FluidEntityInsideBehavior.class, null, null, behavior -> {
+					behavior.fluidEntityInside(fluid, entity);
+					return null;
+				});
+	}
+
+	public static BlockState fluidContact(DynamicFluidContext fluid, BlockPos otherPos,
+			net.minecraft.world.level.material.FluidState other) {
+		return invoke(fluid.definition(), null, FluidContactBehavior.class, null, null,
+				behavior -> behavior.fluidContact(fluid, otherPos, other));
+	}
+
+	public static void fluidRandomTick(DynamicFluidContext fluid, RandomSource random) {
+		invoke(fluid.definition(), null, FluidRandomTickBehavior.class, null, null, behavior -> {
+			behavior.fluidRandomTick(fluid, random);
+			return null;
+		});
+	}
+
 	private static DynamicGeneratedEntityContext entityContext(DynamicContentDefinition definition,
 			ServerLevel level, DynamicCarrierEntity entity, DynamicEntityState state) {
 		return new DynamicGeneratedEntityContext(level, entity, definition, state);

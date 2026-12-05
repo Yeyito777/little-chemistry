@@ -1,0 +1,644 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/0_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/0_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/1_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/1_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/2_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/2_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/3_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/3_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/4_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/4_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/5_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/5_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/6_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/6_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/7_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/7_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/8_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/8_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/9_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/9_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/10_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/10_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/11_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/11_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/12_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/12_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/13_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/13_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/14_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/14_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/15_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/15_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/16_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/16_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/17_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/17_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/18_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/18_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/19_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/19_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/20_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/20_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/21_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/21_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/22_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/22_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/23_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/23_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/24_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/24_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/25_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/25_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/26_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/26_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/27_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/27_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/28_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/28_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/29_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/29_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/30_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/30_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/31_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/31_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/32_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/32_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/33_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/33_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/34_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/34_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/35_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/35_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/36_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/36_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/37_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/37_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/38_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/38_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/39_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/39_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/40_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/40_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/41_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/41_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/42_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/42_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/43_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/43_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/44_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/44_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/45_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/45_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/46_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/46_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/47_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/47_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/48_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/48_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/49_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/49_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/50_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/50_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/51_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/51_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/52_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/52_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/53_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/53_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/54_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/54_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/55_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/55_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/56_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/56_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/57_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/57_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/58_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/58_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/59_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/59_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/60_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/60_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/61_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/61_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/62_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/62_flow"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/still",
+      "sprite": "little_chemistry:fluid_slot/63_still"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "little_chemistry:fluid_slot/flow",
+      "sprite": "little_chemistry:fluid_slot/63_flow"
+    }
+  ]
+}
