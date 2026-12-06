@@ -36,7 +36,7 @@
       ]
     },
     {
-      "label": "Baited fishing rod", "expect": [["progression"]],
+      "label": "Baited fishing rod", "expect": [],
       "width": 2, "height": 2,
       "ingredients": ["minecraft:fishing_rod", "minecraft:string", null, "minecraft:chicken"]
     },

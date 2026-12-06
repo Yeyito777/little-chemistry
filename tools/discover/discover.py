@@ -353,7 +353,6 @@ def suite_run(args):
         print(f"suite {args.suite}: {reply.strip()[:200]}", flush=True)
         results = {c["name"]: {"status": "running", "submitted": submitted} for c in cases}
         out_path.write_text(json.dumps(results, indent=1))
-    world_marker = str(gen)
     deadline = time.time() + args.timeout * 60
     while any(r["status"] == "running" for r in results.values()) and time.time() < deadline:
         time.sleep(20)
@@ -370,13 +369,11 @@ def suite_run(args):
             for case in cases:
                 entry = results[case["name"]]
                 if entry.get("conversation") is None and grid is not None and [list(c) for c in grid] == [list(c) for c in case["grid"]]:
-                    with db() as conn:
-                        own = any(world_marker in r[0] for r in conn.execute(
-                            "select content_json from messages where conversation_id = ? and role = 'assistant' limit 4", (cid,)))
-                    if own:
-                        entry["conversation"] = cid
-                        claimed.add(cid)
-                        break
+                    # Another server running the same suite would race here; finish_case only scores a result
+                    # this world's workspace holds.
+                    entry["conversation"] = cid
+                    claimed.add(cid)
+                    break
         for case in cases:
             entry = results[case["name"]]
             cid = entry.get("conversation")
