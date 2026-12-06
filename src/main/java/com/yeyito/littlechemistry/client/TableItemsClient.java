@@ -156,8 +156,9 @@ public final class TableItemsClient {
 			boolean refresh = entry.fresh || catalogChanged || time - entry.refreshedAt >= REFRESH_TICKS
 					|| time < entry.refreshedAt;
 			if (refresh) {
+				// Spread over the interval, so grids that arrived together do not all refresh in one frame.
+				entry.refreshedAt = entry.fresh ? time - Math.floorMod(entry.pos.hashCode(), REFRESH_TICKS) : time;
 				entry.fresh = false;
-				entry.refreshedAt = time;
 			}
 			for (int index = 0; index < entry.stacks.length; index++) {
 				int placementIndex = entry.placementOf[index];
@@ -185,12 +186,13 @@ public final class TableItemsClient {
 			double y, double z, Placement placement, int light) {
 		poseStack.pushPose();
 		poseStack.translate(x, y, z);
-		poseStack.rotateDegrees(Axis.YP, placement.yaw());
-		// Lying flat, face up, with the item's top toward north before the turn above.
-		poseStack.rotateDegrees(Axis.XP, -90.0F);
+		poseStack.rotateDegrees(Axis.YP, placement.yaw() + 180.0F);
+		// Lying flat with its front (the display transform's -Z side) up and its top toward south; the extra half turn
+		// above points the top north before the placement's own turn.
+		poseStack.rotateDegrees(Axis.XP, 90.0F);
 		poseStack.scale(placement.size(), placement.size(), placement.size());
 		AABB bounds = state.getModelBoundingBox();
-		poseStack.translate(0.0, 0.0, -bounds.minZ);
+		poseStack.translate(0.0, 0.0, -bounds.maxZ);
 		state.submit(poseStack, nodes, light, OverlayTexture.NO_OVERLAY, 0);
 		poseStack.popPose();
 	}

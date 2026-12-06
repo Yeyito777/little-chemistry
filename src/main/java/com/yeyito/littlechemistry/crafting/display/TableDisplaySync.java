@@ -67,16 +67,18 @@ public final class TableDisplaySync {
 		dirtyTables.add(new Key(key.dimension(), key.packedPos()));
 	}
 
-	/** Something on a generated block changed; only its grid items matter here. */
+	/** Something on a generated block changed; only its grid items matter here. Server thread only (not worldgen). */
 	public static void workstationChanged(DynamicBlockEntity entity) {
-		if (entity.getLevel() instanceof ServerLevel && entity.assemblyOffset().equals(BlockPos.ZERO)) {
+		if (entity.getLevel() instanceof ServerLevel level && level.getServer().isSameThread()
+				&& entity.assemblyOffset().equals(BlockPos.ZERO)) {
 			dirtyWorkstations.add(entity);
 		}
 	}
 
 	/** A generated block entity was removed (broken, replaced, or its chunk unloaded). */
 	public static void workstationRemoved(DynamicBlockEntity entity) {
-		if (entity.getLevel() instanceof ServerLevel level && entity.assemblyOffset().equals(BlockPos.ZERO)) {
+		if (entity.getLevel() instanceof ServerLevel level && level.getServer().isSameThread()
+				&& entity.assemblyOffset().equals(BlockPos.ZERO)) {
 			Key key = Key.of(level, entity.getBlockPos());
 			dirtyWorkstations.remove(entity);
 			if (sent.containsKey(key)) removedWorkstations.put(key, level);
