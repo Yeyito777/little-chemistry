@@ -122,6 +122,21 @@ final class GenerationJobTest {
 	}
 
 	@Test
+	void jobLinksAreRemovedBeforeTheWorldIsOpened() throws Exception {
+		Path workspace = directory.resolve("generation-workspace");
+		Path job = workspace.resolve(".jobs/crashed");
+		Files.createDirectories(job.resolve("items"));
+		Files.createDirectories(directory.resolve("snapshot"));
+		Files.createSymbolicLink(job.resolve("existing"), directory.resolve("snapshot"));
+		Files.createSymbolicLink(job.resolve(".existing-sourcepath"), directory.resolve("gone"));
+		GenerationWorkspace.unlinkJobsBeforeWorldOpens(workspace);
+		assertFalse(Files.exists(job.resolve("existing"), java.nio.file.LinkOption.NOFOLLOW_LINKS));
+		assertFalse(Files.exists(job.resolve(".existing-sourcepath"), java.nio.file.LinkOption.NOFOLLOW_LINKS));
+		assertTrue(Files.isDirectory(job.resolve("items")));
+		assertTrue(Files.isDirectory(directory.resolve("snapshot")), "the link's target is untouched");
+	}
+
+	@Test
 	void aWorldStartKeepsTheWorkspacesOfJournaledJobsAndDeletesTheRest() throws Exception {
 		Path world = directory.resolve("little-chemistry/generation-workspace");
 		Path journal = GenerationJob.directoryForWorkspaceRoot(world);
@@ -153,9 +168,8 @@ final class GenerationJobTest {
 			workspace.keep();
 		}
 		assertTrue(Files.isRegularFile(root.resolve("items/Draft.java")), "a kept workspace is not deleted");
-		// A world start resets the snapshots: the job's link now dangles.
+		assertFalse(Files.isSymbolicLink(root.resolve("existing")), "Minecraft refuses worlds with symbolic links");
 		ExistingSnapshot.reset(world);
-		assertFalse(Files.exists(root.resolve("existing")));
 
 		try (GenerationWorkspace reopened = GenerationWorkspace.reopen(world, root)) {
 			assertEquals(root, reopened.root());

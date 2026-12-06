@@ -511,6 +511,7 @@ public final class GenerationWorkspace implements AutoCloseable {
 	public void close() {
 		try {
 			if (!kept) deleteTree(jobRoot);
+			else unlinkExisting(jobRoot);
 		} catch (IOException ignored) {
 		} finally {
 			if (existing != null) existing.close();
@@ -973,6 +974,33 @@ public final class GenerationWorkspace implements AutoCloseable {
 		Path temporary = path.resolveSibling(path.getFileName() + ".tmp-" + UUID.randomUUID());
 		Files.writeString(temporary, text, StandardCharsets.UTF_8);
 		Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
+	}
+
+	/**
+	 * Removes a kept job's links to the world's snapshot. Minecraft refuses to open a world that contains symbolic
+	 * links, and {@link #reopen} links the job again after the world is open.
+	 */
+	static void unlinkExisting(Path jobRoot) throws IOException {
+		for (String name : List.of("existing", ".existing-sourcepath")) {
+			Path link = jobRoot.resolve(name);
+			if (Files.isSymbolicLink(link)) Files.delete(link);
+		}
+	}
+
+	/**
+	 * Removes every job's snapshot links in a world's generation workspace before Minecraft validates the world (a
+	 * server stopped or crashed with jobs in flight leaves them; Minecraft then refuses to start).
+	 */
+	public static void unlinkJobsBeforeWorldOpens(Path generationWorkspaceRoot) {
+		Path jobs = generationWorkspaceRoot.resolve(".jobs");
+		if (!Files.isDirectory(jobs, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
+		try (var children = Files.list(jobs)) {
+			for (Path job : children.toList()) {
+				if (Files.isDirectory(job, java.nio.file.LinkOption.NOFOLLOW_LINKS)) unlinkExisting(job);
+			}
+		} catch (IOException ignored) {
+			// The world's own validation reports what is left.
+		}
 	}
 
 	/** Deletes the job directories of earlier processes except the ones journaled jobs will carry on in. */

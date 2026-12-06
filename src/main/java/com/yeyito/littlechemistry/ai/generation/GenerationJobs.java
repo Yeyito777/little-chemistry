@@ -37,10 +37,32 @@ public final class GenerationJobs {
 	 * against loaded content, and before their stop hooks, so jobs are suspended before anything cancels them.
 	 */
 	public static void register() {
+		unlinkDedicatedServerJobs();
 		ServerLifecycleEvents.SERVER_STARTED.register(GenerationJobs::resume);
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> GenerationJob.suspendAll());
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> WAITING.clear());
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> deliver(handler.getPlayer()));
+	}
+
+	/**
+	 * A dedicated server opens its world after mods initialize: drop job-workspace links there first, or Minecraft
+	 * refuses to start a world a stop or crash left with jobs in flight ("Found forbidden symlinks").
+	 */
+	private static void unlinkDedicatedServerJobs() {
+		net.fabricmc.loader.api.FabricLoader loader = net.fabricmc.loader.api.FabricLoader.getInstance();
+		if (loader.getEnvironmentType() != net.fabricmc.api.EnvType.SERVER) return;
+		java.nio.file.Path directory = loader.getGameDir();
+		String level = "world";
+		java.nio.file.Path properties = directory.resolve("server.properties");
+		try (java.io.Reader reader = java.nio.file.Files.newBufferedReader(properties)) {
+			java.util.Properties values = new java.util.Properties();
+			values.load(reader);
+			level = values.getProperty("level-name", level);
+		} catch (java.io.IOException | RuntimeException missing) {
+			// Minecraft's default world name.
+		}
+		GenerationWorkspace.unlinkJobsBeforeWorldOpens(
+				directory.resolve(level).resolve("little-chemistry").resolve("generation-workspace"));
 	}
 
 	/** Suspends every running job; the stop hooks of their managers then leave them be. */
