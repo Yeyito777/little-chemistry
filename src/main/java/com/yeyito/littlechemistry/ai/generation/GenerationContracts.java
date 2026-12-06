@@ -1099,7 +1099,9 @@ final class GenerationContracts {
 			dial face; up to 128x128), `withIcon`, `withLabel`, `withSegments(n)`, `withVertical(true)`, `withRange(min,
 			max)` (for values and held states, else 0..1), `withRange(blocks)`, `withWhen(scope)` (who sees it; default the
 			content's natural scope, and always while one of its abilities is granted), `withHideAtRest(true)` (hide a full
-			mana bar, a cold heat gauge, a ready cooldown). Draw icon PNGs like any texture and Read `preview/hud.png`: the
+			mana bar, a cold heat gauge, a ready cooldown). Players can move, scale, and hide each piece in their HUD Layout
+			editor, remembered by its position in this list: when editing an invention, keep existing pieces in order and
+			append new ones. Draw icon PNGs like any texture and Read `preview/hud.png`: the
 			pieces and ability bar on a game screen with sample values. `verify` checks ids, keys, costs, bindings,
 			references to other content, scopes, and textures.
 			""");
