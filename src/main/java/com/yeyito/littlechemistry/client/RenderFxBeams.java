@@ -51,10 +51,19 @@ public final class RenderFxBeams {
 	private static final Map<String, Trail> TRAILS = new HashMap<>();
 	private static final Map<DynamicTextureSpec, Identifier> TEXTURES = new HashMap<>();
 	private static final int MAX_TRAILS = 256;
+	/**
+	 * How long a beam may wait for its content's style. The server sends a beam once per viewer, and on joining that
+	 * can be before the catalog has synced; a persistent beam (a rope between two blocks) must survive that wait.
+	 */
+	static final int STYLE_WAIT_TICKS = 6000;
+	/** Ticks a beam's entity endpoint may be missing before it ends. */
+	static final int LOST_TICKS = 40;
 	private static final double MAX_LENGTH = 256;
 	private static @Nullable Identifier softTexture;
 	private static boolean anyTriggeredTrails;
 	private static List<DynamicContentDefinition> seenCatalog = List.of();
+	/** The level the beams belong to: a new one (dimension change) drops them, as the server sends that level's anew. */
+	private static @Nullable ClientLevel beamLevel;
 	/** Nanoseconds the last frame spent building beam and trail geometry, for the frame-cost check. */
 	static long lastFrameNanos;
 	static int lastFrameQuads;
@@ -65,6 +74,7 @@ public final class RenderFxBeams {
 	public static void accept(RenderFxPayload payload) {
 		Minecraft client = Minecraft.getInstance();
 		if (client.level == null) return;
+		followLevel(client.level);
 		if (!payload.start()) {
 			Beam removed = BEAMS.remove(payload.handle());
 			if (removed != null && removed.trailKey != null) {
@@ -76,14 +86,35 @@ public final class RenderFxBeams {
 		long now = client.level.getGameTime();
 		Beam beam = new Beam(payload, now - payload.ageTicks());
 		BEAMS.put(payload.handle(), beam);
-		DynamicContentDefinition definition = DynamicContentCatalog.find(payload.content());
-		DynamicBeamStyle style = definition == null ? null : definition.renderFx().beam(payload.style());
-		if (style != null && style.kind() == DynamicBeamKind.TRAIL) {
-			beam.trailKey = "h" + payload.handle();
-			Trail trail = new Trail(payload.content(), payload.style(), payload.from(), null);
-			trail.until = payload.durationTicks() <= 0 ? Long.MAX_VALUE : beam.started + payload.durationTicks();
-			if (TRAILS.size() < MAX_TRAILS) TRAILS.put(beam.trailKey, trail);
-		}
+		DynamicBeamStyle style = beam.style();
+		if (style != null) classify(beam, style);
+	}
+
+	/** Once its style is known: a trail-kind beam becomes a trail behind its endpoint. */
+	private static void classify(Beam beam, DynamicBeamStyle style) {
+		beam.classified = true;
+		if (style.kind() != DynamicBeamKind.TRAIL) return;
+		RenderFxPayload payload = beam.payload;
+		beam.trailKey = "h" + payload.handle();
+		Trail trail = new Trail(payload.content(), payload.style(), payload.from(), null);
+		trail.until = payload.durationTicks() <= 0 ? Long.MAX_VALUE : beam.started + payload.durationTicks();
+		if (TRAILS.size() < MAX_TRAILS) TRAILS.put(beam.trailKey, trail);
+	}
+
+	private static void followLevel(ClientLevel level) {
+		if (level == beamLevel) return;
+		beamLevel = level;
+		BEAMS.clear();
+		TRAILS.clear();
+	}
+
+	/**
+	 * Whether a beam has ended: its own duration ran out, its style never arrived, or an entity endpoint stayed
+	 * missing. A beam whose style is not known yet waits for it rather than ending.
+	 */
+	static boolean ended(long ageTicks, int durationTicks, int stylelessTicks, int lostTicks) {
+		if (durationTicks > 0 && ageTicks >= durationTicks + 1) return true;
+		return stylelessTicks > STYLE_WAIT_TICKS || lostTicks > LOST_TICKS;
 	}
 
 	public static void clear() {
@@ -93,6 +124,7 @@ public final class RenderFxBeams {
 		for (Identifier id : TEXTURES.values()) client.getTextureManager().release(id);
 		TEXTURES.clear();
 		seenCatalog = List.of();
+		beamLevel = null;
 	}
 
 	/** Client tick: drop finished beams and find which entities trail by themselves this tick. */
@@ -103,8 +135,10 @@ public final class RenderFxBeams {
 				BEAMS.clear();
 				TRAILS.clear();
 			}
+			beamLevel = null;
 			return;
 		}
+		followLevel(level);
 		List<DynamicContentDefinition> catalog = DynamicContentCatalog.definitions();
 		if (catalog != seenCatalog) {
 			seenCatalog = catalog;
@@ -120,14 +154,20 @@ public final class RenderFxBeams {
 		while (beams.hasNext()) {
 			Beam beam = beams.next();
 			DynamicBeamStyle style = beam.style();
-			boolean expired = style == null || beam.payload.durationTicks() > 0
-					&& now - beam.started >= beam.payload.durationTicks() + 1;
-			if (!expired && beam.trailKey == null) {
-				boolean lost = beam.payload.from().resolve(level, 1.0F) == null || beam.payload.to().resolve(level, 1.0F) == null;
-				beam.lostTicks = lost ? beam.lostTicks + 1 : 0;
-				expired = beam.lostTicks > 40;
+			if (style == null) {
+				beam.stylelessTicks++;
+			} else {
+				beam.stylelessTicks = 0;
+				if (!beam.classified) classify(beam, style);
+				if (beam.trailKey == null) {
+					boolean lost = beam.payload.from().resolve(level, 1.0F) == null
+							|| beam.payload.to().resolve(level, 1.0F) == null;
+					beam.lostTicks = lost ? beam.lostTicks + 1 : 0;
+				}
 			}
-			if (expired) beams.remove();
+			if (ended(now - beam.started, beam.payload.durationTicks(), beam.stylelessTicks, beam.lostTicks)) {
+				beams.remove();
+			}
 		}
 		for (Trail trail : TRAILS.values()) trail.activeThisTick = false;
 		if (anyTriggeredTrails) findTriggeredTrails(level);
@@ -440,7 +480,10 @@ public final class RenderFxBeams {
 		final RenderFxPayload payload;
 		final long started;
 		@Nullable String trailKey;
+		/** Whether its style has been seen (and a trail made for a trail-kind style). */
+		boolean classified;
 		int lostTicks;
+		int stylelessTicks;
 
 		Beam(RenderFxPayload payload, long started) {
 			this.payload = payload;
