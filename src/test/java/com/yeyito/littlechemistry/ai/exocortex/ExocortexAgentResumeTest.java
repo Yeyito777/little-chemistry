@@ -155,6 +155,32 @@ final class ExocortexAgentResumeTest {
 	}
 
 	@Test
+	void aJobStartingOverStopsTheTurnItLeavesBehind() throws Exception {
+		try (FakeExocortexDaemon daemon = new FakeExocortexDaemon(directory.resolve("d.sock"))) {
+			List<ExocortexAgent.Checkpoint> checkpoints = new CopyOnWriteArrayList<>();
+			ExocortexAgent first = agent(checkpoints, new CopyOnWriteArrayList<>());
+			CompletableFuture<Throwable> outcome = CompletableFuture.supplyAsync(() -> {
+				try {
+					first.run("Invent something.", () -> false, "Continue.", 3);
+					return null;
+				} catch (Throwable failure) {
+					return failure;
+				}
+			});
+			FakeExocortexDaemon.await(() -> daemon.count("send_message") == 1, "the first prompt");
+			first.suspend();
+			outcome.get(10, TimeUnit.SECONDS);
+			ExocortexAgent.Checkpoint left = checkpoints.get(checkpoints.size() - 1);
+			ExocortexAgent.abandon(left);
+			FakeExocortexDaemon.await(() -> daemon.count("abort") == 1, "the abort");
+			JsonObject abort = daemon.of("abort").get(0);
+			assertEquals(left.conversationId(), abort.get("convId").getAsString());
+			assertEquals("session-1", daemon.of("client_capabilities").get(1).getAsJsonObject("app")
+					.get("session").getAsString());
+		}
+	}
+
+	@Test
 	void aTurnWhoseResultTheDaemonLostCountsAsEndedAndTheJobFollowsUp() throws Exception {
 		try (FakeExocortexDaemon daemon = new FakeExocortexDaemon(directory.resolve("d.sock"))) {
 			List<ExocortexAgent.Checkpoint> checkpoints = new CopyOnWriteArrayList<>();

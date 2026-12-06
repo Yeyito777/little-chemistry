@@ -268,7 +268,10 @@ public final class LiveRepairService {
 		ExocortexAgent.Checkpoint saved = journal == null ? null : journal.checkpoint();
 		GenerationWorkspace reopened = saved != null && journal.workspace() != null
 				? GenerationWorkspace.reopen(worldRoot, journal.workspace()) : null;
-		if (journal != null && saved != null && reopened == null) journal.startOver();
+		if (journal != null && saved != null && reopened == null) {
+			ExocortexAgent.abandon(saved);
+			journal.startOver();
+		}
 		Path jobRoot = reopened != null ? reopened.root() : entry != null && entry.jobRoot().normalize().startsWith(jobs)
 				? entry.jobRoot() : jobs.resolve("repair-" + UUID.randomUUID());
 		String category = GenerationWorkspace.category(definition.type());

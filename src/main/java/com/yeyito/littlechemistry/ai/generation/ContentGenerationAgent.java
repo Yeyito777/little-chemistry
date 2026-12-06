@@ -110,6 +110,7 @@ public final class ContentGenerationAgent {
 					throw new IOException("its AI conversation was lost " + job.attempts() + " times");
 				}
 				LOGGER.info("{}: {}; starting it over on the same request", job, over.getMessage());
+				ExocortexAgent.abandon(job.checkpoint());
 				job.startOver();
 				notice.accept("The AI's conversation for this job did not survive the restart; starting it over.");
 			}

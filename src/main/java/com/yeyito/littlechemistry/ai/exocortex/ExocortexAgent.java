@@ -475,6 +475,24 @@ public final class ExocortexAgent {
 		}
 	}
 
+	/**
+	 * Best effort: stops the running turn of a conversation a journaled job is leaving behind (it starts over in a new
+	 * one, e.g. because its workspace was lost), so the old turn does not keep working for nobody.
+	 */
+	public static void abandon(Checkpoint saved) {
+		if (saved == null || saved.session() == null || saved.conversationId() == null) return;
+		try (ExocortexConnection connection = ExocortexConnection.open(saved.session(), event -> {
+		}, error -> {
+		})) {
+			JsonObject abort = new JsonObject();
+			abort.addProperty("type", "abort");
+			abort.addProperty("convId", saved.conversationId());
+			connection.send(abort);
+		} catch (IOException | RuntimeException ignored) {
+			// Exocortex is unreachable or the conversation is gone: nothing is left running.
+		}
+	}
+
 	private void abort() {
 		try {
 			JsonObject abort = new JsonObject();

@@ -167,7 +167,7 @@ public final class ContentGenerationService {
 			server.execute(() -> {
 				try {
 					completeOnServer(server, playerId, type, requestedArmorSlot, displayName,
-							generationModel, generated, failure);
+							generationModel, generated, failure, job.journal != null && job.journal.resumed());
 				} finally {
 					if (job.journal != null) job.journal.finish();
 					ACTIVE.remove(generationKey, job);
@@ -197,19 +197,24 @@ public final class ContentGenerationService {
 
 	private static void completeOnServer(MinecraftServer server, UUID playerId, DynamicContentType type,
 			DynamicArmorSlot requestedArmorSlot,
-			String displayName, GenerationModel generationModel, GeneratedContentSpec generated, Throwable failure) {
-		ServerPlayer recipient = server.getPlayerList().getPlayer(playerId);
+			String displayName, GenerationModel generationModel, GeneratedContentSpec generated, Throwable failure,
+			boolean resumed) {
+		ServerPlayer online = server.getPlayerList().getPlayer(playerId);
+		// A job carried over a restart usually ends before its requester rejoins: they hear its outcome when they do.
+		Recipient recipient = online != null ? online::sendSystemMessage
+				: resumed ? message -> GenerationJobs.tell(server, java.util.List.of(playerId), message, () -> true)
+				: null;
 		if (failure != null) {
 			String message = safeMessage(failure);
 			if (recipient != null) {
-				recipient.sendSystemMessage(error(generationModel.displayName() + " could not create the content: " + message));
+				recipient.send(error(generationModel.displayName() + " could not create the content: " + message));
 			}
 			LittleChemistry.LOGGER.warn("Content generation for {} failed: {}", playerId, message);
 			return;
 		}
 		DynamicContentManager activeManager = DynamicContentManager.active();
 		if (activeManager == null || !activeManager.belongsTo(server)) {
-			if (recipient != null) recipient.sendSystemMessage(error("The server stopped before the content could be added."));
+			if (recipient != null) recipient.send(error("The server stopped before the content could be added."));
 			return;
 		}
 		try {
@@ -220,18 +225,22 @@ public final class ContentGenerationService {
 			if (recipient != null) {
 				String createdKind = type == DynamicContentType.ARMOR
 						? definition.armor().slot().serializedName() + " armor" : type.serializedName();
-				recipient.sendSystemMessage(Component.literal("Created " + createdKind + " ")
+				recipient.send(Component.literal("Created " + createdKind + " ")
 						.withStyle(ChatFormatting.GREEN)
 						.append(DynamicContentObjects.displayName(definition))
 						.append(Component.literal(" as little_chemistry:" + definition.name() + ".")
 								.withStyle(ChatFormatting.GREEN)));
 			}
 		} catch (Exception error) {
-			if (recipient != null) recipient.sendSystemMessage(ContentGenerationService.error(safeMessage(error)));
+			if (recipient != null) recipient.send(ContentGenerationService.error(safeMessage(error)));
 			LittleChemistry.LOGGER.error("Could not commit generated Little Chemistry content", error);
 		} finally {
 			if (generated != null) GenerationWorkspace.discardPending(generated);
 		}
+	}
+
+	private interface Recipient {
+		void send(Component message);
 	}
 
 	private static Component error(String message) {
