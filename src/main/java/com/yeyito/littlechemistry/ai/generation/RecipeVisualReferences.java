@@ -34,6 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class RecipeVisualReferences {
 	private static final Gson PRETTY_GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final String DIGEST_FIELD = "visualReferenceDigest";
+	public static final String FAMILY_RECIPES_FIELD = "familyRecipes";
 	private static final ConcurrentHashMap<StaticIngredient, JsonObject> STATIC_INGREDIENTS = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<Identifier, JsonArray> NATIVE_ENTITY_PROFILES = new ConcurrentHashMap<>();
 
@@ -42,7 +43,7 @@ public final class RecipeVisualReferences {
 
 	static Bundle forRequest(JsonObject recipeContext) {
 		Set<IngredientReference> ingredients = new LinkedHashSet<>();
-		collectIngredientReferences(recipeContext, ingredients);
+		collectIngredientReferences(ingredientContext(recipeContext), ingredients);
 		Bundle bundle = build(ingredients);
 		if (recipeContext != null && recipeContext.has(DIGEST_FIELD)) {
 			String advertised = recipeContext.get(DIGEST_FIELD).getAsString();
@@ -51,6 +52,17 @@ public final class RecipeVisualReferences {
 			}
 		}
 		return bundle;
+	}
+
+	/**
+	 * The part of a recipe request that names this recipe's own ingredients. Context added for the model alone, such as
+	 * a workstation family's existing recipes, mentions other items and must not count as this recipe's artwork.
+	 */
+	static JsonObject ingredientContext(JsonObject recipeContext) {
+		if (recipeContext == null || !recipeContext.has(FAMILY_RECIPES_FIELD)) return recipeContext;
+		JsonObject own = recipeContext.deepCopy();
+		own.remove(FAMILY_RECIPES_FIELD);
+		return own;
 	}
 
 	/** Returns the cache identity of the references that the listed ingredient stacks will supply. */

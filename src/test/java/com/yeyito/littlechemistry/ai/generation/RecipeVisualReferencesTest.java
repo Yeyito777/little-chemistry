@@ -77,6 +77,23 @@ final class RecipeVisualReferencesTest {
 	}
 
 	@Test
+	void aWorkstationFamilysRecipesDoNotCountAsThisRecipesArtwork() {
+		var own = JsonParser.parseString("""
+				{"slots":{"material":{"itemId":"minecraft:cobblestone"}}}
+				""").getAsJsonObject();
+		String digest = RecipeVisualReferences.forRequest(own).digest();
+		var withFamily = JsonParser.parseString("""
+				{"slots":{"material":{"itemId":"minecraft:cobblestone"}},
+				 "familyRecipes":[{"inputs":{"material":{"itemId":"minecraft:bone"}},
+				                   "result":{"itemId":"minecraft:bone_meal"}}]}
+				""").getAsJsonObject();
+		withFamily.addProperty("visualReferenceDigest", digest);
+
+		assertEquals(digest, assertDoesNotThrow(() -> RecipeVisualReferences.forRequest(withFamily)).digest());
+		assertTrue(withFamily.has("familyRecipes"));
+	}
+
+	@Test
 	void anExplicitEquippableAssetSuppliesEveryAssociatedTextualLayer() {
 		var recipe = JsonParser.parseString("""
 				{"grid":[{"itemId":"minecraft:golden_nautilus_armor",

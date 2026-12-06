@@ -808,7 +808,7 @@ public final class AiCraftingManager {
 		try {
 			JsonObject context = signature.toAiContext(definition, request.aiContext());
 			JsonArray family = familyContext(definition, signature);
-			if (!family.isEmpty()) context.add("familyRecipes", family);
+			if (!family.isEmpty()) context.add(com.yeyito.littlechemistry.ai.generation.RecipeVisualReferences.FAMILY_RECIPES_FIELD, family);
 			String policy = definition.workstation().recipePolicy();
 			JsonObject schema = definition.workstation().recipeDataSchema().schema();
 			job.journal = journal("workstation", context, policy, schema, workstationLock(job), job.requesters);
