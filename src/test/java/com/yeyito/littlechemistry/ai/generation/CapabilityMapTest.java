@@ -2,7 +2,15 @@ package com.yeyito.littlechemistry.ai.generation;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.yeyito.littlechemistry.content.DynamicBreakingPower;
 import com.yeyito.littlechemistry.content.DynamicContentType;
+import com.yeyito.littlechemistry.content.DynamicHeldType;
+import com.yeyito.littlechemistry.content.DynamicItemProperties;
+import com.yeyito.littlechemistry.content.DynamicItemType;
+import com.yeyito.littlechemistry.content.DynamicRarity;
+import com.yeyito.littlechemistry.content.DynamicTool;
+import com.yeyito.littlechemistry.content.GeneratedContentSpec;
+import net.minecraft.world.item.Rarity;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
@@ -116,6 +124,67 @@ final class CapabilityMapTest {
 			assertTrue(contract.get("ok").getAsBoolean(), contract.toString());
 			assertTrue(contract.get("optionalContracts").getAsString().contains("abilities.md"), contract.toString());
 		}
+	}
+
+	@Test
+	void recipeRoutingReadsIngredientNamesNotAnInventedIngredientsProse() {
+		JsonObject recipe = JsonParser.parseString("{\"recipeType\":\"crafting\",\"grid\":[{\"slot\":0,"
+				+ "\"itemId\":\"little_chemistry:dynamic_tool\",\"displayName\":\"Induction Blade\"}],"
+				+ "\"dynamicIngredients\":[{\"displayName\":\"Induction Blade\",\"description\":\"Draws power from "
+				+ "copper cable in the rain.\",\"gameplayProperties\":{\"note\":\"portal\"}}]}").getAsJsonObject();
+		GenerationRequest request = GenerationRequest.recipe(recipe, null, null);
+		List<String> routed = CapabilityMap.matches(CapabilityMap.requestText(request, "Induction Coilgun")).keySet()
+				.stream().map(CapabilityMap.Capability::contract).toList();
+		assertTrue(routed.contains("sounds.md"), routed.toString());
+		assertFalse(routed.contains("transport.md"), routed.toString());
+		assertFalse(routed.contains("weather.md"), routed.toString());
+		assertFalse(routed.contains("dimension.md"), routed.toString());
+	}
+
+	@Test
+	void previewHintsFromTheResultsOwnWordsNotItsIngredients() {
+		JsonObject recipe = JsonParser.parseString("{\"recipeType\":\"crafting\",\"grid\":[{\"slot\":0,"
+				+ "\"displayName\":\"Oak Sapling\"},{\"slot\":1,\"displayName\":\"Iron Axe\"}]}").getAsJsonObject();
+		GenerationRequest request = GenerationRequest.recipe(recipe, null, null);
+		assertNull(CapabilityMap.unusedHint(CapabilityMap.resultText(request, "Timberfell Axe", null),
+				"builder.item(props);"));
+		String hint = CapabilityMap.unusedHint(CapabilityMap.resultText(request, "Apple Sapling", null),
+				"builder.block(props);");
+		assertNotNull(hint);
+		assertTrue(hint.contains("worldgen.md"), hint);
+		// A description's passing words (a storm, gears) are not what the result is.
+		assertNull(CapabilityMap.unusedHint(CapabilityMap.resultText(request, "Steel Ingot", null),
+				"builder.item(props);"));
+	}
+
+	@Test
+	void contentHintNamesASignatureSoundAndAMissingCarriedLight() {
+		GeneratedContentSpec crossbow = item(new DynamicItemProperties(DynamicItemType.ITEM, DynamicHeldType.CROSSBOW, 1,
+				Rarity.COMMON, false, 1, 0.0, DynamicTool.NONE, DynamicBreakingPower.NONE, 1.0F, 0.0, 4.0, 0, 0, 0,
+				null, null), "A crossbow.");
+		String hint = CapabilityMap.contentHint(crossbow, "Coilgun A crossbow.", "");
+		assertNotNull(hint);
+		assertTrue(hint.contains("sounds.md") && hint.contains("firing it"), hint);
+		assertNull(CapabilityMap.contentHint(crossbow, "Coilgun",
+				"builder.sounds(DynamicSound.fromJson(\"sounds/coilgun/fire.json\"));"));
+
+		GeneratedContentSpec pick = item(DynamicItemProperties.ordinary(1, Rarity.COMMON, false, 0, 0),
+				"A red-hot pick.");
+		hint = CapabilityMap.contentHint(pick, "Magma Pickaxe A red-hot pick.", "");
+		assertNotNull(hint);
+		assertTrue(hint.contains("screen-fx.md") && hint.contains("\"magma\""), hint);
+		assertNull(CapabilityMap.contentHint(pick, "Magma Pickaxe",
+				"builder.fx(DynamicFxSpec.light(DynamicLightSpec.of(12)));"));
+
+		GeneratedContentSpec ingot = item(DynamicItemProperties.ordinary(64, Rarity.COMMON, false, 0, 0), "An ingot.");
+		assertNull(CapabilityMap.contentHint(ingot, "Steel Ingot An ingot.", ""));
+	}
+
+	private static GeneratedContentSpec item(DynamicItemProperties properties, String description) {
+		return GeneratedContentBuilder.create().texture(com.yeyito.littlechemistry.content.DynamicAlchemyTest.icon(16))
+				.item(properties).rarity(DynamicRarity.COMMON).description(description)
+				.build("public final class GeneratedBehaviorImpl implements "
+						+ "com.yeyito.littlechemistry.behavior.DynamicBehavior { public GeneratedBehaviorImpl() {} }");
 	}
 
 	private static void assertMatches(String request, String... expected) {

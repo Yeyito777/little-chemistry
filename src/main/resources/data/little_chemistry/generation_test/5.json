@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "name": "Player recipes: plain controls and natural finds",
+  "about": "Controls (`expect` empty) should stay plain: discover.py suite reports any optional capability they used. The others call for one.",
+  "recipes": [
+    {
+      "label": "Glowing mushroom", "expect": [["worldgen"]],
+      "width": 3, "height": 1,
+      "ingredients": ["minecraft:glowstone_dust", "minecraft:red_mushroom", "minecraft:glowstone_dust"]
+    },
+    {
+      "label": "Copper drill", "expect": [["heldmodel", "sounds"]],
+      "width": 3, "height": 3,
+      "ingredients": [
+        "minecraft:copper_ingot", "minecraft:iron_pickaxe", "minecraft:copper_ingot",
+        "minecraft:copper_ingot", "minecraft:redstone", "minecraft:copper_ingot",
+        null, "minecraft:stick", null
+      ]
+    },
+    {
+      "label": "Healing crown", "expect": [],
+      "width": 3, "height": 2,
+      "ingredients": [
+        "minecraft:gold_ingot", "minecraft:golden_apple", "minecraft:gold_ingot",
+        "minecraft:gold_ingot", "minecraft:glistering_melon_slice", "minecraft:gold_ingot"
+      ]
+    },
+    {
+      "label": "Steel ingot", "expect": [],
+      "width": 3, "height": 3,
+      "ingredients": [
+        null, "minecraft:coal", null,
+        "minecraft:coal", "minecraft:iron_ingot", "minecraft:coal",
+        null, "minecraft:coal", null
+      ]
+    },
+    {
+      "label": "Stone hammer", "expect": [],
+      "width": 3, "height": 3,
+      "ingredients": [
+        "minecraft:stone_pickaxe", "minecraft:stone_pickaxe", "minecraft:stone_pickaxe",
+        null, "minecraft:stick", null,
+        null, "minecraft:stick", null
+      ]
+    },
+    {
+      "label": "Oak storage crate", "expect": [],
+      "width": 3, "height": 3,
+      "ingredients": [
+        "minecraft:oak_planks", null, "minecraft:oak_planks",
+        "minecraft:oak_planks", "minecraft:chest", "minecraft:oak_planks",
+        null, "minecraft:oak_planks", null
+      ]
+    }
+  ]
+}
