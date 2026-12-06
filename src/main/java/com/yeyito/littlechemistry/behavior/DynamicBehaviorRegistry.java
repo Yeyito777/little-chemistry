@@ -146,8 +146,22 @@ public final class DynamicBehaviorRegistry {
 
 	public static InteractionResult useAir(DynamicContentDefinition definition, ServerLevel level,
 			ServerPlayer player, InteractionHand hand, ItemStack stack) {
-		return interaction(definition, player, UseAirBehavior.class, behavior -> behavior.useAir(
+		InteractionResult result = interaction(definition, player, UseAirBehavior.class, behavior -> behavior.useAir(
 				new DynamicItemUseContext(level, player, hand, stack, definition)));
+		return keepHeldItem(result, player.getItemInHand(hand));
+	}
+
+	/**
+	 * Behaviors replace the used item the natural way, with {@code player.setItemInHand}. Vanilla reads a plain
+	 * SUCCESS from {@code Item.use} as "the hand still holds the used stack" (ItemStack.use) and empties the hand when
+	 * that stack was used up, so a single bucket filled through {@code ItemUtils.createFilledResult} vanished. The
+	 * result names whatever the behavior left in the hand instead.
+	 */
+	static InteractionResult keepHeldItem(InteractionResult result, ItemStack inHand) {
+		if (result instanceof InteractionResult.Success success && success.heldItemTransformedTo() == null) {
+			return success.heldItemTransformedTo(inHand);
+		}
+		return result;
 	}
 
 	public static InteractionResult useOnBlock(DynamicContentDefinition definition, UseOnContext context,
