@@ -209,17 +209,16 @@ public final class VillagerTalk {
 			VillagerPersona.Facts current = facts();
 			double cap = VillagerPersona.rewardCap(current);
 			if (!config.quests() || cap <= 0) return "";
-			return "- give the player a task when it fits the talk (it goes into their quest log; the game tracks it, and "
-					+ "pays your reward when they come back to you and talk): {\"do\":\"task\",\"title\":\"<2-5 words>\","
+			return "- give the player a task when it fits the talk (it goes into their quest log, and you pay when they "
+					+ "come back and talk to you): {\"do\":\"task\",\"title\":\"<2-5 words>\","
 					+ "\"about\":\"<one sentence: why you need it>\",\"goal\":\"<collect|craft|kill|use|place|visit|trade>\","
 					+ "\"target\":\"<id>\",\"count\":n,\"reward\":\"<item id>\",\"rewardCount\":n}\n"
 					+ "  collect = bring you n of an item (you keep them); kill = defeat n of a creature; visit target is "
 					+ "biome:<id>, structure:<id> or dimension:<id>; trade = make n villager trades (target an item or "
 					+ "\"any\"). Use real Minecraft ids (minecraft:wheat, minecraft:zombie, biome:minecraft:desert) or the "
-					+ "content: ids of inventions you have heard of. Pay emeralds or things that fit your trade, fair for "
-					+ "the work: 2-3 emeralds for an easy errand (20 crops, 16 coal), 5-10 for a hunt or a trip, at most "
-					+ VillagerQuestRules.fmt(cap) + " (the game lowers rewards that are too big). One open task per "
-					+ "player; the game tells you when you cannot give one.";
+					+ "content: ids of inventions you have heard of. Pay emeralds or things that fit your trade, never more "
+					+ "than the pay you can offer (given in the facts each turn). One open task per player; you are told "
+					+ "when you cannot give one.";
 		}
 
 		@Override
@@ -245,7 +244,7 @@ public final class VillagerTalk {
 				if (!PersonalQuests.turnIn(player, view.key(), talk.today())) continue;
 				String rewards = describe(view.personal().quest().rewards());
 				talk.note("Turned in " + title + (rewards.isEmpty() ? "." : ": received " + rewards + "."));
-				talk.outcome(player.getScoreboardName() + " just turned in your task '" + title + "' and the game paid "
+				talk.outcome(player.getScoreboardName() + " just turned in your task '" + title + "' and you paid "
 						+ "them " + (rewards.isEmpty() ? "nothing" : rewards) + "; thank them");
 				if (villager instanceof Villager vanilla) {
 					vanilla.getGossips().add(player.getUUID(), GossipType.MINOR_POSITIVE, 15);
@@ -273,6 +272,9 @@ public final class VillagerTalk {
 			if (blocked != null && VillagerPersona.rewardCap(facts()) > 0 && config.quests()) {
 				lines.add("you cannot give " + player.getScoreboardName() + " a new task now: " + blocked
 						+ "; do not offer one");
+			} else if (!mine && config.quests() && VillagerPersona.rewardCap(facts()) > 0) {
+				lines.add("pay you can offer " + player.getScoreboardName() + " for a task, in emeralds or goods worth "
+						+ "that: " + VillagerQuestRules.payLine(VillagerPersona.rewardCap(facts())));
 			}
 			if (villager instanceof Villager vanilla) {
 				int reputation = vanilla.getPlayerReputation(player);
@@ -329,7 +331,7 @@ public final class VillagerTalk {
 			String blocked = taskBlocked(player, today);
 			if (blocked != null) {
 				talk.note("No quest given.");
-				return "your task was refused: " + blocked;
+				return "you could not give that task: " + blocked;
 			}
 			String giverId = villager.getUUID().toString();
 			String questId = "task_" + Long.toString(villager.level().getGameTime(), 36);
@@ -340,30 +342,58 @@ public final class VillagerTalk {
 				LOGGER.info("Villager {} task for {} refused: {} ({})", giver, player.getScoreboardName(), result.error(),
 						action.data());
 				talk.note("No quest given.");
-				return "your task was refused: " + result.error() + "; you may offer a different one";
+				return "you could not give that task: " + result.error() + "; you may offer a different one";
 			}
 			String key = QUEST_PREFIX + villager.getUUID() + "/" + questId;
 			PersonalQuest personal = new PersonalQuest(result.quest(), giver, giverId, today,
 					today + settings.questDays(), -1);
-			if (!PersonalQuests.give(player, key, personal)) return "your task was refused: try again in a moment";
+			if (!PersonalQuests.give(player, key, personal)) return "you could not give that task: try again in a moment";
 			String rewards = describe(result.quest().rewards());
+			String correction = VillagerQuestRules.correction(result.changes(), spokenObjectives(result),
+					spoken(result.quest().rewards()));
+			talk.say(correction);
 			talk.note("New quest: " + result.quest().title() + " (reward: " + rewards + ").");
 			LOGGER.info("Villager {} gave {} quest {}: {} (effort {}, reward worth {}, changes {})", giver,
 					player.getScoreboardName(), key, objectives(result), VillagerQuestRules.fmt(result.effort()),
 					VillagerQuestRules.fmt(result.rewardValue()), result.changes());
 			return "you gave " + player.getScoreboardName() + " the task '" + result.quest().title() + "': "
 					+ objectives(result) + "; reward " + rewards
-					+ (result.changes().isEmpty() ? "" : " (the game changed it: " + String.join("; ", result.changes()) + ")");
+					+ (correction.isEmpty() ? "" : ". Your first offer did not fit the work, so you then said aloud: \""
+					+ correction + "\" Keep to these terms");
 		}
 
 		private static String objectives(VillagerQuestRules.Result result) {
+			return String.join(", ", objectiveList(result));
+		}
+
+		private static List<String> spokenObjectives(VillagerQuestRules.Result result) {
+			List<String> parts = new ArrayList<>();
+			for (DynamicObjective objective : result.quest().objectives()) {
+				var kind = objective.kind();
+				if (kind == com.yeyito.littlechemistry.progression.DynamicObjectiveKind.CUSTOM) continue;
+				String name;
+				if (kind == com.yeyito.littlechemistry.progression.DynamicObjectiveKind.VISIT) {
+					name = ProgressionDescriptions.objective(objective, "").replaceFirst("^Visit ", "")
+							.replaceFirst(" \\((biome|dimension)\\)$", "");
+				} else if (kind == com.yeyito.littlechemistry.progression.DynamicObjectiveKind.TRADE
+						&& objective.target().equals("any")) {
+					name = "any";
+				} else {
+					name = ProgressionRefs.displayName(objective.target(), "");
+				}
+				parts.add(VillagerQuestRules.spokenObjective(kind, objective.count(), name));
+			}
+			return parts;
+		}
+
+		private static List<String> objectiveList(VillagerQuestRules.Result result) {
 			List<String> parts = new ArrayList<>();
 			for (DynamicObjective objective : result.quest().objectives()) {
 				if (objective.kind() != com.yeyito.littlechemistry.progression.DynamicObjectiveKind.CUSTOM) {
 					parts.add(ProgressionDescriptions.objective(objective, ""));
 				}
 			}
-			return String.join(", ", parts);
+			return parts;
 		}
 
 		@Override
@@ -412,6 +442,14 @@ public final class VillagerTalk {
 					: yes ? SoundEvents.WANDERING_TRADER_YES : SoundEvents.WANDERING_TRADER_NO;
 			level.playSound(null, villager.getX(), villager.getY(), villager.getZ(), sound, SoundSource.NEUTRAL, 0.8F, 1F);
 		}
+	}
+
+	static String spoken(List<DynamicReward> rewards) {
+		List<String> parts = new ArrayList<>();
+		for (DynamicReward reward : rewards) {
+			parts.add(VillagerQuestRules.spoken(reward.count(), ProgressionRefs.displayName(reward.item(), "")));
+		}
+		return String.join(" and ", parts);
 	}
 
 	static String describe(List<DynamicReward> rewards) {

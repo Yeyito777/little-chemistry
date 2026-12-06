@@ -216,7 +216,9 @@ public final class NpcBrain {
 				// Falls through: treat it as speech.
 			}
 		}
-		return new Reply(cleanSpeech(raw.replaceAll("[{}\"]", ""), maxReplyChars), NpcEmote.NONE, List.of());
+		// Not JSON: its words are the speech, without stray markup (a model slipping into tool-call tags, say).
+		String words = raw.replaceAll("</?[A-Za-z_][^<>]{0,200}>", " ").replaceAll("[{}\"]", "");
+		return new Reply(cleanSpeech(words, maxReplyChars), NpcEmote.NONE, List.of());
 	}
 
 	private static Action action(JsonElement element) {
