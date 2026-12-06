@@ -8,9 +8,10 @@ final class WorldgenContract {
 			# Optional natural-occurrence contract (worldgen)
 
 			A block or entity may also occur in the world on its own: ore veins, scattered patches (flowers, mushrooms,
-			crystals, rocks), plants that grow through stages, small structures, and natural mob spawning. Add it only when
-			the concept is something that would be found in nature or ruins (a mineral, a wild herb, a cave creature, a
-			shrine); a crafted machine or tool should not litter the world. Everything is data:
+			crystals, rocks), plants that grow through stages, small structures, and natural mob spawning. Add it when the
+			concept is something that would be found in nature or ruins (a mineral, a wild herb, a cave creature, a
+			shrine), or is a plant that grows: a crafted seed, sapling, or mushroom may use growth alone, with no wild
+			patches. A crafted machine or tool should not litter the world. Everything is data:
 			`builder.worldgen(DynamicWorldgenSpec.natural().withOre(...).withPatch(...)...)`. It applies to chunks generated
 			after the result is committed (no reload); existing terrain is never changed, and deleting the result stops it.
 

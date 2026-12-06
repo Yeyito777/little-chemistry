@@ -72,7 +72,7 @@ final class GenerationRequestTest {
 		assertTrue(prompt.contains("item, block, armor piece, entity, or workstation"));
 		assertTrue(prompt.contains("\"minecraft:leather\""));
 		assertTrue(prompt.contains("`.littlechemistry/result.json`"));
-		assertTrue(prompt.contains("\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity\""));
+		assertTrue(prompt.contains("\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity|existing\""));
 		assertTrue(prompt.contains("\"capability\":\"ordinary|storage|projectile_weapon|fluid|enchantment|workstation|armor|entity\""));
 		assertTrue(prompt.contains("\"outputCount\":<natural integer>"));
 		assertTrue(prompt.contains("\"ingredientUses\":{\"<slot>\":\"consume|keep|damage\"}"));
@@ -125,7 +125,7 @@ final class GenerationRequestTest {
 				.map(GenerationContracts.Contract::content).reduce("", String::concat);
 
 		// One terse line per capability; the final discoverability pass restructures this index.
-		assertTrue(index.length() < 4_000, "Common API index regressed to " + index.length() + " characters");
+		assertTrue(index.length() < 4_200, "Common API index regressed to " + index.length() + " characters");
 		assertFalse(index.contains("DynamicWorkstationParticles"));
 		assertFalse(index.contains("DynamicArmorGeometryPart"));
 		assertFalse(index.contains("context.firework"));

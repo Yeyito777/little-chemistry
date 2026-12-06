@@ -95,6 +95,7 @@ public final class LittleChemistry implements ModInitializer {
 		com.yeyito.littlechemistry.trait.TraitRuntime.register();
 		com.yeyito.littlechemistry.redstone.RedstoneNetwork.register();
 		com.yeyito.littlechemistry.trait.TraitCommands.register();
+		com.yeyito.littlechemistry.crafting.WorkstationFamilyCommands.register();
 		com.yeyito.littlechemistry.fluid.DynamicFluids.register();
 		com.yeyito.littlechemistry.enchantment.DynamicEnchantmentHooks.register();
 		com.yeyito.littlechemistry.art.DynamicArt.register();

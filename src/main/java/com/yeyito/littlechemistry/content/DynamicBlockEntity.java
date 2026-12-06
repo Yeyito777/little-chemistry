@@ -90,6 +90,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 	private @Nullable AiWorkstationRecipe currentRecipe;
 	private WorkstationRecipeStatus recipeStatus = WorkstationRecipeStatus.NONE;
 	private boolean recipeDirty = true;
+	private int recipeStamp = Integer.MIN_VALUE;
 	private boolean capturingRecipe;
 	private boolean evaluatingSlotRule;
 	private int storageOpeners;
@@ -252,11 +253,23 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		DynamicContentDefinition definition = entity.workstationDefinition();
 		if (definition == null) return;
 		entity.ensureWorkstationState(definition.workstation());
+		entity.noteRecipeStamp();
 		entity.refreshRecipe();
 		entity.updateAutomaticWorkstationVisual();
 		entity.emitInventionLifecycleParticles(definition);
 		if (!entity.isWorkstationLocked()) {
 			DynamicBehaviorRegistry.workstationTick(definition, entity.workstationContext());
+		}
+	}
+
+	/** Re-checks the recipe when any workstation recipe or family changed (a parent invented one, a relink). */
+	private void noteRecipeStamp() {
+		AiCraftingManager manager = AiCraftingManager.active();
+		if (manager == null) return;
+		int stamp = manager.workstationRecipeStamp();
+		if (stamp != recipeStamp) {
+			recipeStamp = stamp;
+			recipeDirty = true;
 		}
 	}
 

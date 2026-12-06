@@ -35,7 +35,7 @@ public final class AiRecipeViewerExport {
 						: new ViewerSnapshot.Slot("", List.of(ingredient.copyWithCount(1)), 1, use(uses.get(slot))));
 			}
 			builder.recipe(new ViewerSnapshot.Recipe(
-					LittleChemistry.MOD_ID + ":ai_crafting/" + recipe.outputName() + "/" + index,
+					LittleChemistry.MOD_ID + ":ai_crafting/" + RecipeOutputs.pathSegment(recipe.outputName()) + "/" + index,
 					ViewerSnapshotBuilder.AI_CRAFTING, signature.width(), signature.height(), inputs,
 					List.of(new ViewerSnapshot.Slot("", List.of(output), output.getCount(), ViewerSnapshot.Use.DEFAULT)),
 					0, 0.0F, ""));
@@ -47,7 +47,7 @@ public final class AiRecipeViewerExport {
 			if (!recipe.outputAvailable()) continue;
 			ItemStack output = recipe.assemble(null);
 			builder.recipe(new ViewerSnapshot.Recipe(
-					LittleChemistry.MOD_ID + ":ai_smelting/" + recipe.outputName() + "/" + index,
+					LittleChemistry.MOD_ID + ":ai_smelting/" + RecipeOutputs.pathSegment(recipe.outputName()) + "/" + index,
 					ViewerSnapshotBuilder.AI_SMELTING, 0, 0,
 					List.of(ViewerSnapshot.Slot.of(List.of(recipe.signature().ingredient().copyWithCount(1)))),
 					List.of(new ViewerSnapshot.Slot("", List.of(output), output.getCount(), ViewerSnapshot.Use.DEFAULT)),
@@ -61,6 +61,9 @@ public final class AiRecipeViewerExport {
 			builder.workstationCategory(definition.name(), definition.displayName(),
 					DynamicContentObjects.createStack(definition));
 		}
+		// Inherited recipes first: a family member lists every recipe it shares, and a recipe an ancestor has for the
+		// same inputs hides the member's own (the ancestor's is the one that runs).
+		Map<String, java.util.Set<WorkstationFamilies.Key>> inherited = exportInherited(manager, builder);
 		index = 0;
 		for (Map.Entry<WorkstationRecipeSignature, AiWorkstationRecipe> entry : manager.viewerWorkstationRecipes().entrySet()) {
 			index++;
@@ -69,6 +72,8 @@ public final class AiRecipeViewerExport {
 			WorkstationRecipeSignature signature = entry.getKey();
 			DynamicContentDefinition workstation = DynamicContentCatalog.find(signature.workstationName());
 			if (workstation == null || workstation.workstation() == null) continue;
+			java.util.Set<WorkstationFamilies.Key> shadowed = inherited.get(workstation.name());
+			if (shadowed != null && shadowed.contains(WorkstationFamilies.key(signature.ingredients(), null))) continue;
 			ItemStack output = recipe.outputStack();
 			if (output.isEmpty()) continue;
 			List<ViewerSnapshot.Slot> inputs = new ArrayList<>();
@@ -83,6 +88,51 @@ public final class AiRecipeViewerExport {
 					List.of(new ViewerSnapshot.Slot(outputSlot, List.of(output), output.getCount(), ViewerSnapshot.Use.DEFAULT)),
 					0, 0.0F, signature.processId()));
 		}
+	}
+
+	private static Map<String, java.util.Set<WorkstationFamilies.Key>> exportInherited(AiCraftingManager manager,
+			ViewerSnapshotBuilder builder) {
+		Map<String, java.util.Set<WorkstationFamilies.Key>> inheritedKeys = new java.util.HashMap<>();
+		for (DynamicContentDefinition child : DynamicContentCatalog.definitions()) {
+			if (child.workstation() == null || child.workstation().recipesFrom().isEmpty()) continue;
+			java.util.Set<WorkstationFamilies.Key> keys = new java.util.HashSet<>();
+			inheritedKeys.put(child.name(), keys);
+			int capacity = child.workstation().primaryOutputSlot().maxStack();
+			String outputSlot = child.workstation().primaryOutputSlot().id();
+			int index = 0;
+			for (WorkstationFamilies.Link link : WorkstationFamilies.ancestors(child, DynamicContentCatalog::find)) {
+				Map<String, String> toChild = WorkstationFamilies.invert(link.childToAncestor());
+				for (AiWorkstationRecipe recipe : manager.familyRecipes(link.ancestor().name()).values()) {
+					if (recipe.isRejected() || recipe.outputCount() > capacity) continue;
+					ItemStack output = recipe.outputStack();
+					if (output.isEmpty()) continue;
+					List<WorkstationRecipeSignature.Ingredient> translated = new ArrayList<>();
+					for (WorkstationRecipeSignature.Ingredient ingredient : recipe.signature().ingredients()) {
+						String slot = toChild.get(ingredient.slotId());
+						if (slot == null) {
+							translated = null;
+							break;
+						}
+						translated.add(new WorkstationRecipeSignature.Ingredient(slot, ingredient.stack(),
+								ingredient.count(), ingredient.use()));
+					}
+					if (translated == null || !keys.add(WorkstationFamilies.key(translated, null))) continue;
+					List<ViewerSnapshot.Slot> inputs = new ArrayList<>();
+					for (WorkstationRecipeSignature.Ingredient ingredient : translated) {
+						inputs.add(new ViewerSnapshot.Slot(ingredient.slotId(), List.of(ingredient.stack().copyWithCount(1)),
+								ingredient.count(), use(ingredient.use())));
+					}
+					index++;
+					builder.recipe(new ViewerSnapshot.Recipe(
+							LittleChemistry.MOD_ID + ":workstation/" + child.name() + "/shared/" + index,
+							ViewerSnapshotBuilder.WORKSTATION_PREFIX + child.name(), 0, 0, inputs,
+							List.of(new ViewerSnapshot.Slot(outputSlot, List.of(output), output.getCount(),
+									ViewerSnapshot.Use.DEFAULT)),
+							0, 0.0F, recipe.signature().processId()));
+				}
+			}
+		}
+		return inheritedKeys;
 	}
 
 	private static void exportStations(AiCraftingManager manager, ViewerSnapshotBuilder builder) {
@@ -101,7 +151,7 @@ public final class AiRecipeViewerExport {
 						station.slots().get(slot), List.of(stack), 1, ViewerSnapshot.Use.DEFAULT));
 			}
 			boolean cooking = layout(station) == ViewerSnapshot.Layout.COOKING;
-			builder.recipe(new ViewerSnapshot.Recipe(category + "/" + recipe.outputName() + "/" + recipe.id(), category,
+			builder.recipe(new ViewerSnapshot.Recipe(category + "/" + RecipeOutputs.pathSegment(recipe.outputName()) + "/" + recipe.id(), category,
 					0, 0, inputs,
 					List.of(new ViewerSnapshot.Slot("", List.of(output), output.getCount(), ViewerSnapshot.Use.DEFAULT)),
 					cooking ? recipe.cookingTime() : 0, cooking ? recipe.experience() : 0.0F, ""));

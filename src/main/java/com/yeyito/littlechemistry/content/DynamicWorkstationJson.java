@@ -21,8 +21,24 @@ public final class DynamicWorkstationJson {
 
 	public static JsonObject encode(DynamicWorkstationSpec workstation) {
 		if (workstation == null) throw new IllegalArgumentException("Workstation specification is required");
-		return encode(workstation.slots(), workstation.ui(), workstation.processDescription(),
+		JsonObject encoded = encode(workstation.slots(), workstation.ui(), workstation.processDescription(),
 				workstation.recipePolicy(), workstation.recipeDataSchema(), workstation.particles());
+		// Written only when present, so the canonical JSON (and digest) of every older workstation is unchanged.
+		if (!workstation.recipesFrom().isEmpty()) {
+			JsonArray parents = new JsonArray();
+			for (DynamicWorkstationParent parent : workstation.recipesFrom()) {
+				JsonObject value = new JsonObject();
+				value.addProperty("workstation", parent.workstation());
+				if (!parent.slots().isEmpty()) {
+					JsonObject slots = new JsonObject();
+					parent.slots().forEach(slots::addProperty);
+					value.add("slots", slots);
+				}
+				parents.add(value);
+			}
+			encoded.add("recipesFrom", parents);
+		}
+		return encoded;
 	}
 
 	static void validateSerializedSize(List<DynamicWorkstationSlot> slots, DynamicWorkstationUi ui,
@@ -58,7 +74,7 @@ public final class DynamicWorkstationJson {
 
 	public static DynamicWorkstationSpec decode(JsonObject encoded) {
 		requireOnly(encoded, "processDescription", "recipePolicy", "recipeSystemPrompt", "recipeDataSchema",
-				"lifecycleParticles", "slots", "ui");
+				"lifecycleParticles", "slots", "ui", "recipesFrom");
 		if (encoded.has("recipePolicy") && encoded.has("recipeSystemPrompt")) {
 			throw new IllegalArgumentException("Workstation JSON cannot contain both recipePolicy and recipeSystemPrompt");
 		}
@@ -77,8 +93,30 @@ public final class DynamicWorkstationJson {
 				requiredString(encoded, "processDescription"),
 				requiredString(encoded, encoded.has("recipePolicy") ? "recipePolicy" : "recipeSystemPrompt"),
 				new DynamicWorkstationRecipeDataSchema(requiredObject(encoded, "recipeDataSchema")),
-				particles
+				particles,
+				decodeRecipesFrom(encoded)
 		);
+	}
+
+	private static List<DynamicWorkstationParent> decodeRecipesFrom(JsonObject encoded) {
+		if (!encoded.has("recipesFrom")) return List.of();
+		JsonArray parents = requiredArray(encoded, "recipesFrom");
+		if (parents.size() > DynamicWorkstationParent.MAX_PARENTS) {
+			throw new IllegalArgumentException("Workstation JSON shares recipes with too many workstations");
+		}
+		List<DynamicWorkstationParent> decoded = new ArrayList<>();
+		for (JsonElement element : parents) {
+			JsonObject parent = requiredObject(element, "recipesFrom entry");
+			requireOnly(parent, "workstation", "slots");
+			java.util.Map<String, String> slots = new java.util.LinkedHashMap<>();
+			if (parent.has("slots")) {
+				for (var entry : requiredObject(parent, "slots").entrySet()) {
+					slots.put(entry.getKey(), entry.getValue().getAsString());
+				}
+			}
+			decoded.add(new DynamicWorkstationParent(requiredString(parent, "workstation"), slots));
+		}
+		return decoded;
 	}
 
 	private static JsonObject encodeParticleEffect(DynamicWorkstationParticleEffect effect) {

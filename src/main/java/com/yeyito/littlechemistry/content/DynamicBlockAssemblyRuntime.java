@@ -29,6 +29,18 @@ public final class DynamicBlockAssemblyRuntime {
 		return root.offset(rotateOffset(local, facing));
 	}
 
+	/**
+	 * Whether every cell of {@code variant} is free for a root at {@code root} turned to {@code facing}. Placement checks
+	 * and places with this one footprint, always with the facing the block will really have.
+	 */
+	public static boolean fits(DynamicBlockAssemblyVariant variant, BlockPos root, Direction facing,
+			java.util.function.BiPredicate<DynamicBlockAssemblyCell, BlockPos> free) {
+		for (DynamicBlockAssemblyCell cell : variant.cells()) {
+			if (!free.test(cell, worldPosition(root, cell.offset(), facing))) return false;
+		}
+		return true;
+	}
+
 	public static BlockPos rootPosition(BlockPos member, BlockPos local, Direction facing) {
 		BlockPos rotated = rotateOffset(local, facing);
 		return member.offset(-rotated.getX(), -rotated.getY(), -rotated.getZ());

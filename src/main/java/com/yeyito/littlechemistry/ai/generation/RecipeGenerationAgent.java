@@ -5,6 +5,7 @@ import com.yeyito.littlechemistry.content.DynamicArmorSlot;
 import com.yeyito.littlechemistry.content.DynamicContentType;
 import com.yeyito.littlechemistry.content.GeneratedContentSpec;
 import com.yeyito.littlechemistry.crafting.CraftingIngredientUse;
+import com.yeyito.littlechemistry.crafting.RecipeAlternates;
 import com.yeyito.littlechemistry.crafting.WorkstationRecipeRejection;
 
 import java.io.IOException;
@@ -49,15 +50,35 @@ public final class RecipeGenerationAgent {
 			WorkspaceGenerationVerifier.VerifiedGeneration generated = new ContentGenerationAgent(notice)
 					.generateRecipe(recipeContext, workstationPolicy, recipeDataSchema, job);
 			return new GeneratedRecipe(generated.type(), generated.armorSlot(), generated.displayName(),
-					generated.outputCount(), generated.ingredientUses(), generated.recipeData(), generated.content());
+					generated.outputCount(), generated.ingredientUses(), generated.recipeData(), generated.content(), null,
+					null, generated.alternates());
 		} catch (RecipeRejectedException rejected) {
 			return GeneratedRecipe.rejected(rejected.rejection());
+		} catch (ExistingResultChosenException existing) {
+			return GeneratedRecipe.existing(existing.result());
 		}
 	}
 
+	/**
+	 * One finished recipe job: new content ({@code content}), a workstation rejection, or an existing item to give
+	 * ({@code existingOutput}, a stored recipe output; no content is created).
+	 */
 	public record GeneratedRecipe(DynamicContentType type, DynamicArmorSlot armorSlot, String displayName,
 			int outputCount, List<CraftingIngredientUse> ingredientUses, JsonObject recipeData, GeneratedContentSpec content,
-			WorkstationRecipeRejection rejection) {
+			WorkstationRecipeRejection rejection, String existingOutput, RecipeAlternates alternates) {
+		public GeneratedRecipe(DynamicContentType type, DynamicArmorSlot armorSlot, String displayName,
+				int outputCount, List<CraftingIngredientUse> ingredientUses, JsonObject recipeData,
+				GeneratedContentSpec content, WorkstationRecipeRejection rejection, String existingOutput) {
+			this(type, armorSlot, displayName, outputCount, ingredientUses, recipeData, content, rejection,
+					existingOutput, RecipeAlternates.NONE);
+		}
+
+		public GeneratedRecipe(DynamicContentType type, DynamicArmorSlot armorSlot, String displayName,
+				int outputCount, List<CraftingIngredientUse> ingredientUses, JsonObject recipeData,
+				GeneratedContentSpec content, WorkstationRecipeRejection rejection) {
+			this(type, armorSlot, displayName, outputCount, ingredientUses, recipeData, content, rejection, null);
+		}
+
 		public GeneratedRecipe(DynamicContentType type, DynamicArmorSlot armorSlot, String displayName,
 				int outputCount, JsonObject recipeData, GeneratedContentSpec content) {
 			this(type, armorSlot, displayName, outputCount, List.of(), recipeData, content, null);
@@ -70,9 +91,15 @@ public final class RecipeGenerationAgent {
 		}
 
 		public GeneratedRecipe {
+			alternates = alternates == null ? RecipeAlternates.NONE : alternates;
 			ingredientUses = ingredientUses == null ? List.of() : List.copyOf(ingredientUses);
 			recipeData = recipeData == null ? new JsonObject() : recipeData.deepCopy();
-			if (rejection == null) {
+			if (existingOutput != null) {
+				if (type != null || armorSlot != null || displayName != null || content != null || rejection != null
+						|| outputCount < 1 || outputCount > 64) {
+					throw new IllegalArgumentException("An existing-item recipe cannot also contain generated content");
+				}
+			} else if (rejection == null) {
 				if (type == null || displayName == null || content == null || outputCount < 1) {
 					throw new IllegalArgumentException("Successful generated recipe is incomplete");
 				}
@@ -86,8 +113,18 @@ public final class RecipeGenerationAgent {
 			return new GeneratedRecipe(null, null, null, 0, List.of(), new JsonObject(), null, rejection);
 		}
 
+		static GeneratedRecipe existing(ExistingResult result) {
+			return new GeneratedRecipe(null, null, null, result.outputCount(), result.ingredientUses(),
+					result.recipeData(), null, null, result.output(), result.alternates());
+		}
+
 		public boolean isRejected() {
 			return rejection != null;
+		}
+
+		/** Whether this recipe gives an existing item ({@link #existingOutput}) instead of new content. */
+		public boolean isExisting() {
+			return existingOutput != null;
 		}
 
 		@Override

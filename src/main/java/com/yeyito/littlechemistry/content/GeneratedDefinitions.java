@@ -91,6 +91,7 @@ public final class GeneratedDefinitions {
 					Collectors.toUnmodifiableMap(DynamicContentDefinition::name, definition -> definition,
 							(first, second) -> first));
 			generated.block().drops().validateNewTargets(name, byName::get);
+			com.yeyito.littlechemistry.crafting.WorkstationFamilies.validate(name, generated.workstation(), byName::get);
 		}
 	}
 

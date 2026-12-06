@@ -1,8 +1,5 @@
 package com.yeyito.littlechemistry.crafting;
 
-import com.yeyito.littlechemistry.content.DynamicContentCatalog;
-import com.yeyito.littlechemistry.content.DynamicContentDefinition;
-import com.yeyito.littlechemistry.content.DynamicContentObjects;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
@@ -106,11 +103,6 @@ final class AiSmeltingRecipe extends SmeltingRecipe {
 	}
 
 	private ItemStack outputStack() {
-		DynamicContentDefinition definition = DynamicContentCatalog.find(outputName);
-		if (definition == null) return ItemStack.EMPTY;
-		ItemStack stack = DynamicContentObjects.createStack(definition);
-		if (outputCount > stack.getMaxStackSize()) return ItemStack.EMPTY;
-		stack.setCount(outputCount);
-		return stack;
+		return RecipeOutputs.stack(outputName, outputCount);
 	}
 }
