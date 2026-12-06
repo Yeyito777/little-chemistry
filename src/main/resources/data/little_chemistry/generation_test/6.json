@@ -1,16 +1,25 @@
 {
   "format": 1,
-  "name": "Material variants",
+  "name": "Reuse or invent",
   "recipes": [
-    {"label": "Cobblestone hammer", "width": 3, "height": 3,
-     "ingredients": ["minecraft:cobblestone", "minecraft:cobblestone", "minecraft:cobblestone",
-                     "minecraft:cobblestone", "minecraft:stick", "minecraft:cobblestone",
-                     null, "minecraft:stick", null]},
-    {"label": "Plank mallet", "width": 2, "height": 3,
-     "ingredients": ["minecraft:oak_planks", "minecraft:oak_planks",
-                     "minecraft:oak_planks", "minecraft:oak_planks",
-                     null, "minecraft:stick"]},
-    {"label": "Iron nugget fishing hook", "width": 2, "height": 2,
-     "ingredients": ["minecraft:iron_nugget", null, "minecraft:iron_nugget", "minecraft:string"]}
+    {"label": "Cobweb alone", "width": 1, "height": 1, "ingredients": ["minecraft:cobweb"]},
+    {"label": "Wool with shears", "width": 2, "height": 1, "ingredients": ["minecraft:shears", "minecraft:white_wool"]},
+    {"label": "Gravel alone", "width": 1, "height": 1, "ingredients": ["minecraft:gravel"]},
+    {"label": "Clay block alone", "width": 1, "height": 1, "ingredients": ["minecraft:clay"]},
+    {"label": "Wheat column", "width": 1, "height": 3,
+     "ingredients": ["minecraft:wheat", "minecraft:wheat", "minecraft:wheat"]},
+    {"label": "Snow block alone", "width": 1, "height": 1, "ingredients": ["minecraft:snow_block"]},
+    {"label": "Copper redstone rod", "width": 1, "height": 3,
+     "ingredients": ["minecraft:copper_ingot", "minecraft:redstone", "minecraft:stick"]},
+    {"label": "Amethyst pickaxe", "width": 3, "height": 3,
+     "ingredients": ["minecraft:amethyst_shard", "minecraft:amethyst_shard", "minecraft:amethyst_shard",
+                     null, "minecraft:stick", null, null, "minecraft:stick", null]},
+    {"label": "Glowing copper lamp", "width": 3, "height": 3,
+     "ingredients": ["minecraft:copper_ingot", "minecraft:glass", "minecraft:copper_ingot",
+                     "minecraft:glass", "minecraft:glowstone_dust", "minecraft:glass",
+                     "minecraft:copper_ingot", "minecraft:redstone", "minecraft:copper_ingot"]},
+    {"label": "Slingshot", "width": 3, "height": 3,
+     "ingredients": ["minecraft:stick", "minecraft:string", "minecraft:stick",
+                     null, "minecraft:leather", null, null, "minecraft:stick", null]}
   ]
 }

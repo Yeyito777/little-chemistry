@@ -97,7 +97,9 @@ final class GenerationContracts {
 			Icon states: up to 8 `itemVisuals` textures named after held states; the icon shows the first whose
 			`DynamicHeldState` value is non-zero (lit, full, charged); behavior sets it on the server.
 
-			Light it casts while carried, and effects on the player's view: `reference/contracts/screen-fx.md`.
+			Light it casts while carried (a magma pick, a lantern sword), and effects on the player's view:
+			`reference/contracts/screen-fx.md`. Its own synthesized sounds where a vanilla one would sound borrowed (a
+			coilgun's charge and crack, an electric blade's zap, an instrument): `reference/contracts/sounds.md`.
 			Villager trades, chest/fishing/mob loot, advancements, and quests for it: `reference/contracts/progression.md`.
 			""");
 
@@ -107,8 +109,8 @@ final class GenerationContracts {
 			Any result may cast real light around it while it is carried and may change how a player sees: camera shake,
 			FOV zoom or pulse, roll, a colour tint or flash, a coloured vignette, a full-screen overlay picture (a helmet
 			visor, frost creeping in, goggle lenses), blur, heat-haze distortion, a colour grade, chromatic aberration, and
-			fog. Use them when the concept is about light or sight (a lantern sword lighting caves, a flashbang, night-vision
-			goggles); do not decorate content whose concept never touches either. The types are in package
+			fog. Use them when the concept is about light or sight (a lantern sword or a red-hot magma pick lighting caves,
+			a flashbang, night-vision goggles); do not decorate content whose concept never touches either. The types are in package
 			`com.yeyito.littlechemistry.screenfx` (`DynamicFxSpec`, `DynamicLightSpec`, `DynamicScreenEffect`,
 			`DynamicFxOverlay`, `DynamicFxTrigger`, `DynamicScreenFx`).
 
@@ -237,7 +239,8 @@ final class GenerationContracts {
 			Like vanilla, elements may reach one block past their cell (coordinates -16..32): a statue or a wide canopy on one
 			cell. Collision and the outline follow them; the default UV crop of a face past the cell is shifted back into the
 			texture and faces over 16 px stretch it, so give such faces explicit UVs. `preview` adds `block-overhang.png`.
-			Parts that move (spin, open, sway, bob, slide): `reference/contracts/block-rig.md`.
+			Parts that move (spin, open, sway, bob, slide): `reference/contracts/block-rig.md`. A machine's running hum, a
+			bell, chime, or instrument, its own rather than a vanilla stand-in: `reference/contracts/sounds.md`.
 
 			World rules are data on `DynamicBlockProperties`; do not hook `FireBlock`, `BlockItem`, or `getPlacementState` for
 			them. `withFlammability(ignite, burn)` uses vanilla's fire odds (planks 5/20, wool 30/60, hay 60/20) and lava sets
@@ -581,7 +584,9 @@ final class GenerationContracts {
 			fullness; `context.state()` drives redstone like any block, and fire, placement, and mining-tier rules are the
 			block ones (`reference/contracts/block.md`; fireproof unless it opts in, then burning drops its contents). A workstation whose
 			footprint or collision truly changes may also use the general `DynamicBlockAssembly`; inspect its three record sources.
-			Moving parts: `reference/contracts/block-rig.md`. Sliders, toggles, readouts, lists, and pictures on its screen:
+			Moving parts: `reference/contracts/block-rig.md`. Its own working sound (a grinder's motor, a press's thud, a
+			bubbling still) when vanilla's would sound borrowed: `reference/contracts/sounds.md`. Sliders, toggles, readouts,
+			lists, and pictures on its screen:
 			`DynamicWorkstationUi.withWidgets` (`reference/contracts/screens.md`).
 			A workstation that runs on charge, takes or outputs fluids, or is fed by pipes and belts reads
 			`reference/contracts/transport.md`.
@@ -605,6 +610,8 @@ final class GenerationContracts {
 			ordinary Minecraft APIs remain available. Defaults are conveniences, not restrictions—implement the interaction naturally
 			promised by the recipe. A 3D model in hand may read `pull`, `charged`, and `using`:
 			`reference/contracts/held-model.md`. Scope zoom, recoil shake, impact flashes: `reference/contracts/screen-fx.md`.
+			A weapon that is not a plain bow (a coilgun, a blowgun, a harpoon) may sound like itself when it charges and
+			fires: `reference/contracts/sounds.md`.
 			""");
 
 	private static final Contract STORAGE = new Contract("reference/contracts/storage.md", """
@@ -822,8 +829,9 @@ final class GenerationContracts {
 			# Optional custom-sound contract
 
 			Give a result its own sounds when they express it: a machine's running loop, a creature's calls, an
-			instrument's or music box's melody, a disc's song, an engine. Vanilla sounds (`minecraft:...`) stay fine for
-			anything ordinary. Each sound is a synthesis recipe in `sounds/<id>/<name>.json`; every client renders it to audio
+			instrument's or music box's melody, a disc's song, an engine, a weapon's or tool's signature action (a
+			coilgun's charge whine and crack, an electric blade's zap). Vanilla sounds (`minecraft:...`) stay right for
+			anything ordinary (a pickaxe, a crate, an ingot) and wherever one already is the thing's sound. Each sound is a synthesis recipe in `sounds/<id>/<name>.json`; every client renders it to audio
 			in the background (no resource files) and plays it through Minecraft's sound engine: positional, attenuated by
 			distance, under its volume slider, with a subtitle. Attach the library with
 			`builder.sounds(DynamicSound.fromJson("sounds/<id>/hum.json"), ...)`: up to 12 sounds, 360 s in total.
