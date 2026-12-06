@@ -85,7 +85,7 @@ public final class ScreenFxClient {
 		DynamicScreenFx.setLocalSink((content, effect, intensity, stop) ->
 				Minecraft.getInstance().execute(() -> accept(content, effect, intensity, stop)));
 		ClientTickEvents.END_CLIENT_TICK.register(ScreenFxClient::tick);
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(ScreenFxClient::clear));
+		com.yeyito.littlechemistry.client.ClientDisconnect.register(ScreenFxClient::clear);
 		HudElementRegistry.addFirst(LittleChemistry.id("screen_fx"), ScreenFxHud::draw);
 	}
 

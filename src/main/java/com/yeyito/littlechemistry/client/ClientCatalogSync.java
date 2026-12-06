@@ -91,8 +91,9 @@ public final class ClientCatalogSync {
 			WORKER.execute(() -> receiveDelta(client, epoch, payload));
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(ClientCatalogSync::tick);
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-			connection++;
+		// The epoch moves at once (any thread) so in-flight work for this connection is dropped.
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> connection++);
+		ClientDisconnect.register((net.minecraft.client.Minecraft client) -> {
 			activeServer = null;
 			activeRevision = -1;
 			steps.clear();

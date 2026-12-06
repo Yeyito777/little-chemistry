@@ -13,7 +13,7 @@ public final class FoodHudClient {
 	public static void initialize() {
 		ClientPlayNetworking.registerGlobalReceiver(FoodStatsPayload.TYPE,
 				(payload, context) -> FoodHud.accept(context.client(), payload));
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> FoodHud.reset());
+		com.yeyito.littlechemistry.client.ClientDisconnect.register((net.minecraft.client.Minecraft client) -> FoodHud.reset());
 		ClientTooltipComponentCallback.EVENT.register(component ->
 				component instanceof FoodTooltip food ? new ClientFoodTooltip(food) : null);
 	}

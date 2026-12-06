@@ -43,7 +43,7 @@ public final class AbilityClient {
 	public static void initialize() {
 		ClientPlayNetworking.registerGlobalReceiver(AbilityStatePayload.TYPE,
 				(payload, context) -> AbilityClientState.accept(payload));
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+		com.yeyito.littlechemistry.client.ClientDisconnect.register((net.minecraft.client.Minecraft client) -> {
 			AbilityClientState.reset();
 			java.util.Arrays.fill(SENT, false);
 			AbilityBinds.forgetPressed();

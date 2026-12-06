@@ -23,7 +23,7 @@ public final class ProgressionClient {
 				(payload, context) -> QuestClientState.accept(payload));
 		ClientPlayNetworking.registerGlobalReceiver(com.yeyito.littlechemistry.network.PersonalQuestsPayload.TYPE,
 				(payload, context) -> QuestClientState.acceptPersonal(payload));
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+		com.yeyito.littlechemistry.client.ClientDisconnect.register((net.minecraft.client.Minecraft client) -> {
 			QuestClientState.reset();
 			InventedProfessionTextures.clear(client);
 		});

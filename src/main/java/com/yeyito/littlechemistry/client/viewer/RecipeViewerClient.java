@@ -75,7 +75,7 @@ public final class RecipeViewerClient {
 				}
 			});
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+		com.yeyito.littlechemistry.client.ClientDisconnect.register((net.minecraft.client.Minecraft client) -> {
 			connection++;
 			receivedRevision = Long.MIN_VALUE;
 			ClientRecipeIndex.clear();

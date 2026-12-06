@@ -26,7 +26,7 @@ public final class SpaceClient {
 		ClientPlayNetworking.registerGlobalReceiver(SpaceEndingPayload.TYPE,
 				(payload, context) -> SpaceEnding.start(context.client(), payload));
 		ClientTickEvents.END_CLIENT_TICK.register(SpaceEnding::tick);
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+		com.yeyito.littlechemistry.client.ClientDisconnect.register((net.minecraft.client.Minecraft client) -> {
 			SpaceEnding.stop(client);
 			PlanetTexture.clearWorld();
 		});

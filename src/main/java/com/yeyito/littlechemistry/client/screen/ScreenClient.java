@@ -21,7 +21,7 @@ public final class ScreenClient {
 				menu.widgetSync().accept(payload);
 			}
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+		com.yeyito.littlechemistry.client.ClientDisconnect.register((net.minecraft.client.Minecraft client) -> {
 			ScreenTextures.clear(client);
 			DisplayRendering.clear();
 		});

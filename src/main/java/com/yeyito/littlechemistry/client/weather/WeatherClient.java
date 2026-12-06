@@ -87,7 +87,7 @@ public final class WeatherClient {
 		ClientPlayNetworking.registerGlobalReceiver(WeatherStatePayload.TYPE,
 				(payload, context) -> active = payload.active());
 		ClientTickEvents.END_CLIENT_TICK.register(WeatherClient::tick);
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+		com.yeyito.littlechemistry.client.ClientDisconnect.register((net.minecraft.client.Minecraft client) -> {
 			active = List.of();
 			frame = Frame.EMPTY;
 			EXPOSURE.clear();

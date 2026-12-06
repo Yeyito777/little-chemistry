@@ -29,6 +29,6 @@ public final class DynamicEnchantmentClient {
 				Minecraft.getInstance().execute(task);
 			}
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> DynamicEnchantments.clientDisconnected());
+		ClientDisconnect.register((net.minecraft.client.Minecraft client) -> DynamicEnchantments.clientDisconnected());
 	}
 }

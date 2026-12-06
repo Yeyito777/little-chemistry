@@ -78,7 +78,7 @@ public final class DynamicSoundClient {
 		ClientBlockEntityEvents.BLOCK_ENTITY_UNLOAD.register((entity, level) -> {
 			if (entity instanceof DynamicBlockEntity dynamic) DynamicSoundLoopsClient.blockUnloaded(dynamic);
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(DynamicSoundLoopsClient::clear));
+		com.yeyito.littlechemistry.client.ClientDisconnect.register(DynamicSoundLoopsClient::clear);
 		DynamicSounds.installClientBridge(new DynamicSounds.ClientBridge() {
 			@Override
 			public void loop(@Nullable Entity entity, @Nullable BlockPos pos, DynamicSoundEvents.Resolved sound,

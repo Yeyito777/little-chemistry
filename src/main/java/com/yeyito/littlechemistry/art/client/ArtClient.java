@@ -57,7 +57,7 @@ public final class ArtClient {
 				Minecraft.getInstance().execute(task);
 			}
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+		com.yeyito.littlechemistry.client.ClientDisconnect.register((net.minecraft.client.Minecraft client) -> {
 			DynamicArt.clientDisconnected();
 			client.execute(() -> releasePaintings(client));
 		});
