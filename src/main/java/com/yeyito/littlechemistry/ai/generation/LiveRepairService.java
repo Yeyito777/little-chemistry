@@ -71,6 +71,8 @@ public final class LiveRepairService {
 	private final Set<String> running = ConcurrentHashMap.newKeySet();
 	private final Map<String, History> histories = new ConcurrentHashMap<>();
 	private final Map<String, Future<?>> tasks = new ConcurrentHashMap<>();
+	/** Journals of running repairs: a stopping server suspends them and the next start carries them on. */
+	private final Map<String, GenerationJob> journals = new ConcurrentHashMap<>();
 	/** Failure signature -> time a repair agent (or triage) judged it not to be a source bug; not repaired again. */
 	private final Map<String, Long> environmentFaults = new ConcurrentHashMap<>();
 
@@ -89,7 +91,35 @@ public final class LiveRepairService {
 		if (service == null || service.server != server) return;
 		active = null;
 		LiveRuntime.setRepairSink(null);
-		service.tasks.values().forEach(task -> task.cancel(true));
+		service.tasks.forEach((name, task) -> {
+			GenerationJob journal = service.journals.get(name);
+			if (journal != null) journal.suspend();
+			if (journal == null || !journal.suspended()) task.cancel(true);
+		});
+	}
+
+	/** Carries on a repair an earlier server process journaled (its conversation, or a new one when it is gone). */
+	static void resume(MinecraftServer server, GenerationJob journal) {
+		LiveRepairService service = active;
+		JsonObject request = journal.request();
+		String name = request.get("name").getAsString();
+		DynamicContentManager manager = DynamicContentManager.active();
+		if (service == null || service.server != server || manager == null
+				|| manager.findDefinition(LittleChemistry.id(name)) == null || !service.running.add(name)) {
+			LOGGER.info("Not resuming {} for {}: the content is gone or already being repaired", journal, name);
+			journal.finish();
+			return;
+		}
+		Attempt attempt = new Attempt(request.get("number").getAsInt(), request.get("streak").getAsInt(),
+				request.get("afterRecentFix").getAsBoolean());
+		History history = service.histories.computeIfAbsent(name, ignored -> new History());
+		synchronized (history) {
+			history.times.addLast(System.currentTimeMillis());
+			history.lastSignature = signature(request.get("report").getAsString());
+			history.streak = attempt.sameFailureStreak();
+		}
+		LOGGER.info("Resumed {} for {}", journal, name);
+		service.submit(name, request.get("report").getAsString(), attempt, history, journal.adopt());
 	}
 
 	/** True while a repair for this content is running (used by tests and status). */
@@ -162,20 +192,44 @@ public final class LiveRepairService {
 			history.streak = streak;
 			attempt = new Attempt(history.times.size(), streak, history.lastPublished > 0 && !held);
 		}
+		submit(name, report, attempt, history, journal(name, report, attempt));
+	}
+
+	private GenerationJob journal(String name, String report, Attempt attempt) {
+		JsonObject request = new JsonObject();
+		request.addProperty("name", name);
+		request.addProperty("report", report);
+		request.addProperty("number", attempt.number());
+		request.addProperty("streak", attempt.sameFailureStreak());
+		request.addProperty("afterRecentFix", attempt.afterRecentFix());
+		try {
+			return GenerationJob.create(GenerationJob.directory(server), "repair", request, null, java.util.List.of());
+		} catch (IOException | RuntimeException error) {
+			LOGGER.warn("Could not journal the repair of {}; it will not survive a restart", name, error);
+			return null;
+		}
+	}
+
+	private void submit(String name, String report, Attempt attempt, History history, GenerationJob journal) {
+		if (journal != null) journals.put(name, journal);
 		tasks.put(name, EXECUTOR.submit(() -> {
 			try {
-				if (repair(name, report, attempt)) {
+				if (repair(name, report, attempt, journal)) {
 					synchronized (history) {
 						history.lastPublished = System.currentTimeMillis();
 					}
 				}
 			} catch (InterruptedException interrupted) {
 				Thread.currentThread().interrupt();
+			} catch (ExocortexAgent.SuspendedException suspended) {
+				LOGGER.info("Repair of {} suspended; it continues after the restart", name);
 			} catch (Throwable failure) {
 				LOGGER.error("Repair of {} failed", name, failure);
 				notifyPlayers(Component.literal("[Little Chemistry] Could not repair " + name + ": "
 						+ firstLine(failure.getMessage())).withStyle(ChatFormatting.RED));
 			} finally {
+				if (journal != null) journal.finish();
+				journals.remove(name, journal);
 				running.remove(name);
 				tasks.remove(name);
 			}
@@ -200,7 +254,7 @@ public final class LiveRepairService {
 	}
 
 	/** Runs one repair; true when a fix was published. */
-	private boolean repair(String name, String report, Attempt attempt) throws Exception {
+	private boolean repair(String name, String report, Attempt attempt, GenerationJob journal) throws Exception {
 		DynamicContentManager manager = DynamicContentManager.active();
 		if (manager == null) return false;
 		DynamicContentDefinition definition = manager.findDefinition(LittleChemistry.id(name));
@@ -211,14 +265,20 @@ public final class LiveRepairService {
 		Path worldRoot = manager.generationWorkspaceRoot().toAbsolutePath().normalize();
 		Path jobs = worldRoot.resolve(".jobs");
 		ConversationLedger.Entry entry = ConversationLedger.find(worldRoot, name);
-		Path jobRoot = entry != null && entry.jobRoot().normalize().startsWith(jobs)
+		ExocortexAgent.Checkpoint saved = journal == null ? null : journal.checkpoint();
+		GenerationWorkspace reopened = saved != null && journal.workspace() != null
+				? GenerationWorkspace.reopen(worldRoot, journal.workspace()) : null;
+		if (journal != null && saved != null && reopened == null) journal.startOver();
+		Path jobRoot = reopened != null ? reopened.root() : entry != null && entry.jobRoot().normalize().startsWith(jobs)
 				? entry.jobRoot() : jobs.resolve("repair-" + UUID.randomUUID());
 		String category = GenerationWorkspace.category(definition.type());
 		String behaviorPath = category + "/" + name + "/GeneratedBehaviorImpl.java";
 		AtomicReference<DynamicBehaviorCompiler.Compiled> staged = new AtomicReference<>();
 		AtomicReference<String> notSourceBug = new AtomicReference<>();
 		long opening = System.nanoTime();
-		try (GenerationWorkspace workspace = GenerationWorkspace.openRepair(worldRoot, jobRoot, definition)) {
+		try (GenerationWorkspace workspace = reopened != null ? reopened
+				: GenerationWorkspace.openRepair(worldRoot, jobRoot, definition)) {
+			if (journal != null && reopened == null) journal.workspace(workspace.root());
 			LOGGER.info("Repair workspace for {} ready in {} ms", name, (System.nanoTime() - opening) / 1_000_000);
 			ExocortexAgent.ToolExecutor tools = (tool, input) -> switch (tool) {
 				case "verify" -> verify(workspace, definition, behaviorPath, staged);
@@ -229,18 +289,42 @@ public final class LiveRepairService {
 			};
 			String prompt = prompt(definition, behaviorPath, report, attempt);
 			ExocortexAgent.Result result = null;
-			if (entry != null && jobRoot.equals(entry.jobRoot())) {
-				try {
-					result = agent(definition, workspace, tools).resume(entry.conversationId(), prompt,
-							() -> staged.get() != null || notSourceBug.get() != null, FOLLOW_UP, MAX_FOLLOW_UPS);
-				} catch (ExocortexAgent.ConversationGoneException gone) {
-					LOGGER.info("Original conversation for {} is gone; repairing in a new one", name);
+			java.util.function.BooleanSupplier done = () -> staged.get() != null || notSourceBug.get() != null;
+			try {
+				if (reopened != null) {
+					try {
+						// After a restart: carry on the journaled conversation; once its turn is over, check the
+						// restored workspace ourselves before asking the model to verify again.
+						result = agent(definition, workspace, tools, journal).continueRun(saved, done, FOLLOW_UP,
+								MAX_FOLLOW_UPS, () -> {
+									if (!done.getAsBoolean()) {
+										try {
+											tools.execute("verify", new JsonObject());
+										} catch (Exception ignored) {
+											// The follow-up asks the model to repair and verify.
+										}
+									}
+								});
+					} catch (ExocortexAgent.ConversationGoneException gone) {
+						LOGGER.info("Journaled repair conversation for {} is gone; repairing in a new one", name);
+						journal.startOver();
+					}
 				}
-			}
-			if (result == null) {
-				result = agent(definition, workspace, tools).run(prompt,
-						() -> staged.get() != null || notSourceBug.get() != null, FOLLOW_UP, MAX_FOLLOW_UPS);
-				ConversationLedger.record(worldRoot, name, result.conversationId(), jobRoot);
+				if (result == null && entry != null && jobRoot.equals(entry.jobRoot())) {
+					try {
+						result = agent(definition, workspace, tools, journal).resume(entry.conversationId(), prompt,
+								done, FOLLOW_UP, MAX_FOLLOW_UPS);
+					} catch (ExocortexAgent.ConversationGoneException gone) {
+						LOGGER.info("Original conversation for {} is gone; repairing in a new one", name);
+					}
+				}
+				if (result == null) {
+					result = agent(definition, workspace, tools, journal).run(prompt, done, FOLLOW_UP, MAX_FOLLOW_UPS);
+					ConversationLedger.record(worldRoot, name, result.conversationId(), jobRoot);
+				}
+			} catch (ExocortexAgent.SuspendedException suspended) {
+				workspace.keep();
+				throw suspended;
 			}
 			if (notSourceBug.get() != null && staged.get() == null) {
 				environmentFaults.put(name + "|" + signature(report), System.currentTimeMillis());
@@ -269,10 +353,17 @@ public final class LiveRepairService {
 	}
 
 	private static ExocortexAgent agent(DynamicContentDefinition definition, GenerationWorkspace workspace,
-			ExocortexAgent.ToolExecutor tools) {
-		return new ExocortexAgent(new ExocortexAgent.Options("Repair " + definition.displayName(), SYSTEM_PROMPT,
-				workspace.root(), ContentGenerationAgent.BUILTIN_TOOLS, toolDefinitions(), ExocortexAgent.MODEL,
-				ExocortexAgent.EFFORT, "saved"), tools).timeLimit(ExocortexAgent.jobTimeLimit());
+			ExocortexAgent.ToolExecutor tools, GenerationJob journal) {
+		ExocortexAgent agent = new ExocortexAgent(new ExocortexAgent.Options("Repair " + definition.displayName(),
+				SYSTEM_PROMPT, workspace.root(), ContentGenerationAgent.BUILTIN_TOOLS, toolDefinitions(),
+				ExocortexAgent.MODEL, ExocortexAgent.EFFORT, "saved"), tools)
+				.timeLimit(journal == null ? ExocortexAgent.jobTimeLimit()
+						: journal.remaining(ExocortexAgent.jobTimeLimit()));
+		if (journal != null) {
+			agent.checkpoints(journal::checkpoint);
+			journal.attach(agent);
+		}
+		return agent;
 	}
 
 	static JsonArray toolDefinitions() {

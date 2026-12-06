@@ -35,13 +35,19 @@ public final class RecipeGenerationAgent {
 	/** As above; {@code notice} hears plain-language progress meant for the requesting players. */
 	public GeneratedRecipe generate(JsonObject recipeContext, String workstationPolicy, JsonObject recipeDataSchema,
 			java.util.function.Consumer<String> notice) throws IOException, InterruptedException {
+		return generate(recipeContext, workstationPolicy, recipeDataSchema, notice, null);
+	}
+
+	/** As above, journaled as {@code job} so a server restart carries it on (null: not journaled). */
+	public GeneratedRecipe generate(JsonObject recipeContext, String workstationPolicy, JsonObject recipeDataSchema,
+			java.util.function.Consumer<String> notice, GenerationJob job) throws IOException, InterruptedException {
 		if (recipeContext == null) throw new IllegalArgumentException("Recipe context is required");
 		if ((workstationPolicy == null) != (recipeDataSchema == null)) {
 			throw new IllegalArgumentException("Workstation policy and recipe-data schema must be supplied together");
 		}
 		try {
 			WorkspaceGenerationVerifier.VerifiedGeneration generated = new ContentGenerationAgent(notice)
-					.generateRecipe(recipeContext, workstationPolicy, recipeDataSchema);
+					.generateRecipe(recipeContext, workstationPolicy, recipeDataSchema, job);
 			return new GeneratedRecipe(generated.type(), generated.armorSlot(), generated.displayName(),
 					generated.outputCount(), generated.ingredientUses(), generated.recipeData(), generated.content());
 		} catch (RecipeRejectedException rejected) {

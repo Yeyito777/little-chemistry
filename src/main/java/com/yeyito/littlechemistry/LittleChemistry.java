@@ -185,6 +185,9 @@ public final class LittleChemistry implements ModInitializer {
 		});
 		ServerLifecycleEvents.SERVER_STARTED.register(DynamicContentManager::start);
 		ServerLifecycleEvents.SERVER_STARTED.register(AiCraftingManager::start);
+		// After the managers start (jobs resume against loaded content) and before they stop (jobs are suspended,
+		// not cancelled): AI jobs survive server restarts.
+		com.yeyito.littlechemistry.ai.generation.GenerationJobs.register();
 		ServerLifecycleEvents.SERVER_STARTING.register(
 				com.yeyito.littlechemistry.ai.generation.LiveRepairService::start);
 		ServerLifecycleEvents.SERVER_STOPPING.register(

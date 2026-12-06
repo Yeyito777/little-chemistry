@@ -69,7 +69,68 @@ public final class ContentGenerationService {
 		player.sendSystemMessage(Component.literal("[Little Chemistry] ").withStyle(ChatFormatting.AQUA)
 				.append(Component.literal(generationModel.displayName() + " is creating " + requestedKind + " '" + displayName + "'…")
 						.withStyle(ChatFormatting.GRAY)));
+		job.journal = journal(server, playerId, type, requestedArmorSlot, displayName, generationModel);
+		if (!start(server, generationKey, job, playerId, type, requestedArmorSlot, displayName, generationModel)) {
+			player.sendSystemMessage(error("Could not start the generation job."));
+			return false;
+		}
+		return true;
+	}
 
+	/** Journals a wand or command creation so a restart carries it on; null when the journal cannot be written. */
+	private static GenerationJob journal(MinecraftServer server, UUID playerId, DynamicContentType type,
+			DynamicArmorSlot armorSlot, String displayName, GenerationModel model) {
+		com.google.gson.JsonObject request = new com.google.gson.JsonObject();
+		request.addProperty("type", type.serializedName());
+		if (armorSlot != null) request.addProperty("armorSlot", armorSlot.serializedName());
+		request.addProperty("displayName", displayName);
+		request.addProperty("model", model.name());
+		try {
+			return GenerationJob.create(GenerationJob.directory(server), "content", request, null,
+					java.util.List.of(playerId));
+		} catch (java.io.IOException | RuntimeException error) {
+			LittleChemistry.LOGGER.warn("Could not journal a content generation job; it will not survive a restart", error);
+			return null;
+		}
+	}
+
+	/** Carries on a wand or command creation an earlier server process journaled. */
+	static void resume(MinecraftServer server, GenerationJob journal) {
+		com.google.gson.JsonObject request = journal.request();
+		DynamicContentType type = DynamicContentType.fromSerializedName(request.get("type").getAsString());
+		DynamicArmorSlot armorSlot = request.has("armorSlot")
+				? DynamicArmorSlot.parse(request.get("armorSlot").getAsString()) : null;
+		String displayName = request.get("displayName").getAsString();
+		GenerationModel model = GenerationModel.valueOf(request.get("model").getAsString());
+		String contentName = DynamicContentManager.normalizeIdentifier(displayName);
+		DynamicContentManager manager = DynamicContentManager.active();
+		UUID playerId = journal.requesters().stream().findFirst().orElse(new UUID(0, 0));
+		if (manager != null && manager.containsName(displayName)) {
+			LittleChemistry.LOGGER.info("{} already created {}; nothing to resume", journal, contentName);
+			journal.finish();
+			return;
+		}
+		GenerationKey generationKey = new GenerationKey(server, contentName);
+		ActiveJob job = new ActiveJob(server);
+		if (ACTIVE.putIfAbsent(generationKey, job) != null) {
+			journal.finish();
+			return;
+		}
+		job.journal = journal.adopt();
+		if (!start(server, generationKey, job, playerId, type, armorSlot, displayName, model)) {
+			GenerationJobs.giveUp(server, journal, error("Could not carry on creating '" + displayName
+					+ "' after the server restarted."));
+			return;
+		}
+		LittleChemistry.LOGGER.info("Resumed {} ({})", journal, displayName);
+		GenerationJobs.tell(server, journal.requesters(), Component.literal("[Little Chemistry] The server restarted; "
+				+ model.displayName() + " is still creating '" + displayName + "'.").withStyle(ChatFormatting.GRAY),
+				() -> ACTIVE.get(generationKey) == job);
+	}
+
+	private static boolean start(MinecraftServer server, GenerationKey generationKey, ActiveJob job, UUID playerId,
+			DynamicContentType type, DynamicArmorSlot requestedArmorSlot, String displayName,
+			GenerationModel generationModel) {
 		try {
 			job.task = GENERATION_EXECUTOR.submit(() -> {
 				try {
@@ -81,7 +142,7 @@ public final class ContentGenerationService {
 										.withStyle(ChatFormatting.GRAY));
 							}
 						}));
-						job.promise.complete(agent.generate(type, requestedArmorSlot, displayName));
+						job.promise.complete(agent.generate(type, requestedArmorSlot, displayName, job.journal));
 					}
 				} catch (InterruptedException interrupted) {
 					Thread.currentThread().interrupt();
@@ -92,7 +153,7 @@ public final class ContentGenerationService {
 			});
 		} catch (Throwable submissionFailure) {
 			ACTIVE.remove(generationKey, job);
-			player.sendSystemMessage(error("Could not start the generation job."));
+			if (job.journal != null) job.journal.finish();
 			LittleChemistry.LOGGER.error("Could not submit a Little Chemistry generation job", submissionFailure);
 			return false;
 		}
@@ -108,6 +169,7 @@ public final class ContentGenerationService {
 					completeOnServer(server, playerId, type, requestedArmorSlot, displayName,
 							generationModel, generated, failure);
 				} finally {
+					if (job.journal != null) job.journal.finish();
 					ACTIVE.remove(generationKey, job);
 				}
 			});
@@ -123,6 +185,9 @@ public final class ContentGenerationService {
 		for (Map.Entry<GenerationKey, ActiveJob> entry : ACTIVE.entrySet()) {
 			ActiveJob job = entry.getValue();
 			if (job.server == server && ACTIVE.remove(entry.getKey(), job)) {
+				// A journaled job is suspended (its conversation keeps running) and resumes at the next start.
+				if (job.journal != null) job.journal.suspend();
+				if (job.journal != null && job.journal.suspended()) continue;
 				job.promise.completeExceptionally(new IllegalStateException("Server stopped during content generation"));
 				Future<?> task = job.task;
 				if (task != null) task.cancel(true);
@@ -189,6 +254,7 @@ public final class ContentGenerationService {
 		private final MinecraftServer server;
 		private final CompletableFuture<GeneratedContentSpec> promise = new CompletableFuture<>();
 		private volatile Future<?> task;
+		private volatile GenerationJob journal;
 
 		private ActiveJob(MinecraftServer server) {
 			this.server = server;

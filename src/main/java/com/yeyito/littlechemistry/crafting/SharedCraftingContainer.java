@@ -72,6 +72,10 @@ public final class SharedCraftingContainer implements CraftingContainer {
 		return lockSignature != null;
 	}
 
+	RecipeSignature lockSignature() {
+		return lockSignature;
+	}
+
 	boolean isRecipeReady() {
 		return recipeReady;
 	}
