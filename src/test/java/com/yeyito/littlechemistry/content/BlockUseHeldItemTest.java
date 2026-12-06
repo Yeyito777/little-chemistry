@@ -16,7 +16,7 @@ class BlockUseHeldItemTest {
 	static void bootstrap() {
 		SharedConstants.tryDetectVersion();
 		Bootstrap.bootStrap();
-		for (var item : java.util.List.of(Items.BUCKET, Items.LAVA_BUCKET)) {
+		for (var item : java.util.List.of(Items.LAVA_BUCKET)) { // its vanilla stack size; never rebind shared items
 			if (!item.builtInRegistryHolder().areComponentsBound()) {
 				item.builtInRegistryHolder().bindComponents(net.minecraft.core.component.DataComponentMap.builder()
 						.set(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE, 1).build());
@@ -34,7 +34,7 @@ class BlockUseHeldItemTest {
 
 	@Test
 	void aStackThatStaysInTheHandAndOtherResultsChangeNothing() {
-		ItemStack buckets = new ItemStack(Items.BUCKET, 3);
+		ItemStack buckets = new ItemStack(Items.LAVA_BUCKET);
 		assertNull(DynamicCarrierBlock.handReplacement(InteractionResult.SUCCESS.heldItemTransformedTo(buckets), buckets));
 		assertNull(DynamicCarrierBlock.handReplacement(InteractionResult.SUCCESS, buckets));
 		assertNull(DynamicCarrierBlock.handReplacement(InteractionResult.PASS, buckets));
