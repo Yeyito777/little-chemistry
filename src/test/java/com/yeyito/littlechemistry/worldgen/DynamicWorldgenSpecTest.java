@@ -104,7 +104,7 @@ class DynamicWorldgenSpecTest {
 		DynamicContentDefinition plant = block("sunroot", DynamicBlockShape.CROSS, SPROUT, plantSpec);
 		byte[] encoded = DynamicContentJson.encode(UUID.randomUUID(), 1, List.of(ore, plant));
 		DynamicContentJson.Decoded decoded = DynamicContentJson.decode(encoded);
-		assertEquals(30, DynamicContentJson.CURRENT_FORMAT);
+		assertEquals(31, DynamicContentJson.CURRENT_FORMAT);
 		assertEquals(ore.worldgen(), decoded.definitions().get(0).worldgen());
 		assertEquals(plantSpec, decoded.definitions().get(1).worldgen());
 	}

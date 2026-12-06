@@ -27,6 +27,7 @@ import com.yeyito.littlechemistry.content.DynamicWorkstationRecipeDataSchema;
 import com.yeyito.littlechemistry.content.DynamicWorkstationSlotIcon;
 import com.yeyito.littlechemistry.content.GeneratedContentSpec;
 import com.yeyito.littlechemistry.crafting.CraftingIngredientUse;
+import com.yeyito.littlechemistry.crafting.RecipeAlternates;
 import com.yeyito.littlechemistry.crafting.WorkstationRecipeRejection;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -77,6 +78,9 @@ final class WorkspaceGenerationVerifier {
 			throws Exception {
 		if (readRejection(workspace, request) != null) {
 			throw new IllegalArgumentException("A workstation recipe rejection is terminal and does not compile source");
+		}
+		if (request.flexible() && ExistingResult.isExisting(readResult(workspace))) {
+			throw new IllegalArgumentException("An existing result is terminal and does not compile source; call verify");
 		}
 		Selection selection;
 		if (request.flexible()) selection = readSelection(workspace, request);
@@ -185,7 +189,7 @@ final class WorkspaceGenerationVerifier {
 			}
 			return new VerifiedGeneration(selection.type(), selection.armorSlot(), selection.displayName(),
 					selection.outputCount(), selection.recipeData(), selection.ingredientUses(), generated, compiledBehavior,
-					snapshot, digestAfterCompilation);
+					snapshot, digestAfterCompilation, selection.alternates());
 		} catch (Exception | Error failure) {
 			workspace.deleteSnapshot(snapshot);
 			throw failure;
@@ -250,6 +254,70 @@ final class WorkspaceGenerationVerifier {
 		return WorkstationRecipeRejection.fromJson(encoded);
 	}
 
+	/** The existing item a recipe result.json reuses, or null when it chose something else. */
+	static ExistingResult readExisting(GenerationWorkspace workspace, GenerationRequest request) throws IOException {
+		if (!request.flexible()) return null;
+		JsonObject result = readResult(workspace);
+		return ExistingResult.isExisting(result) ? parseExisting(result, request) : null;
+	}
+
+	static ExistingResult parseExisting(JsonObject result, GenerationRequest request) {
+		if (!request.flexible()) {
+			throw new IllegalArgumentException("Only recipe results may reuse an existing item");
+		}
+		boolean ordinaryCrafting = isOrdinaryCraftingRequest(request);
+		Set<String> allowed = request.recipeDataSchema() != null
+				? Set.of("kind", "id", "outputCount", "recipeData", "alternates")
+				: ordinaryCrafting ? Set.of("kind", "id", "outputCount", "ingredientUses", "alternates")
+				: Set.of("kind", "id", "outputCount");
+		for (String key : result.keySet()) {
+			if (!allowed.contains(key)) {
+				throw new IllegalArgumentException("Unknown field for an existing result: " + key + " (allowed: "
+						+ String.join(", ", new java.util.TreeSet<>(allowed)) + "; see " + ExistingResultContract.PATH + ")");
+			}
+		}
+		String id;
+		double rawCount;
+		try {
+			id = result.get("id").getAsString();
+			rawCount = result.get("outputCount").getAsDouble();
+		} catch (RuntimeException invalid) {
+			throw new IllegalArgumentException("An existing result requires string id and integer outputCount (see "
+					+ ExistingResultContract.PATH + ")", invalid);
+		}
+		if (!Double.isFinite(rawCount) || rawCount != Math.rint(rawCount) || rawCount < 1 || rawCount > 64) {
+			throw new IllegalArgumentException("Recipe outputCount must be an integer from 1 to 64");
+		}
+		int count = (int) rawCount;
+		int capacity = primaryOutputCapacity(request.recipeContext());
+		if (count > capacity) {
+			throw new IllegalArgumentException("Recipe outputCount " + count + " exceeds output capacity " + capacity);
+		}
+		JsonObject recipeData = new JsonObject();
+		if (request.recipeDataSchema() != null) {
+			try {
+				recipeData = result.getAsJsonObject("recipeData").deepCopy();
+			} catch (RuntimeException missing) {
+				throw new IllegalArgumentException("Workstation result requires object recipeData", missing);
+			}
+			new DynamicWorkstationRecipeDataSchema(request.recipeDataSchema()).validateValue(recipeData);
+		}
+		List<CraftingIngredientUse> ingredientUses = ordinaryCrafting
+				? parseCraftingIngredientUses(result, request.recipeContext()) : List.of();
+		String output = ExistingResult.checkedOutput(id, count, request.recipeContext(), ingredientUses,
+				DynamicContentCatalog::find);
+		RecipeAlternates alternates = parseAlternates(result, request, count, capacity, ingredientUses, output);
+		return new ExistingResult(output, count, ingredientUses, recipeData, alternates);
+	}
+
+	/** The optional {@code alternates} of a recipe result (other inputs for the same result). */
+	static RecipeAlternates parseAlternates(JsonObject result, GenerationRequest request, int count, int capacity,
+			List<CraftingIngredientUse> ingredientUses, String existingOutput) {
+		if (!result.has("alternates")) return RecipeAlternates.NONE;
+		return RecipeAlternates.parse(result.get("alternates"), request.recipeContext(), count, capacity, ingredientUses,
+				existingOutput, DynamicContentCatalog::find, RecipeAlternates::registryTag);
+	}
+
 	private static Selection readFixedBlockSelection(GenerationWorkspace workspace, GenerationRequest request)
 			throws IOException {
 		return parseFixedBlockSelection(readResult(workspace), request);
@@ -297,9 +365,9 @@ final class WorkspaceGenerationVerifier {
 	private static Selection parseSelection(JsonObject result, GenerationRequest request) {
 		boolean ordinaryCrafting = isOrdinaryCraftingRequest(request);
 		Set<String> allowed = request.recipeDataSchema() != null
-				? Set.of("kind", "capability", "displayName", "outputCount", "recipeData")
+				? Set.of("kind", "capability", "displayName", "outputCount", "recipeData", "alternates")
 				: ordinaryCrafting
-				? Set.of("kind", "capability", "displayName", "outputCount", "ingredientUses")
+				? Set.of("kind", "capability", "displayName", "outputCount", "ingredientUses", "alternates")
 				: Set.of("kind", "capability", "displayName", "outputCount");
 		for (String key : result.keySet()) {
 			if (!allowed.contains(key)) throw new IllegalArgumentException("Unknown result field: " + key);
@@ -351,7 +419,8 @@ final class WorkspaceGenerationVerifier {
 		}
 		List<CraftingIngredientUse> ingredientUses = ordinaryCrafting
 				? parseCraftingIngredientUses(result, request.recipeContext()) : List.of();
-		return new Selection(type, slot, displayName, count, kind, capability, recipeData, ingredientUses);
+		RecipeAlternates alternates = parseAlternates(result, request, count, capacity, ingredientUses, null);
+		return new Selection(type, slot, displayName, count, kind, capability, recipeData, ingredientUses, alternates);
 	}
 
 	private static boolean isOrdinaryCraftingRequest(GenerationRequest request) {
@@ -438,6 +507,10 @@ final class WorkspaceGenerationVerifier {
 				&& result.get("kind").getAsString().equals("rejection")) {
 			parseRejection(result, request);
 			return new ContractChoice("rejection", null, null, null);
+		}
+		if (ExistingResult.isExisting(result)) {
+			parseExisting(result, request);
+			return new ContractChoice(ExistingResult.KIND, null, null, null);
 		}
 		Selection selection;
 		if (request.flexible()) selection = parseSelection(result, request);
@@ -1099,8 +1172,15 @@ final class WorkspaceGenerationVerifier {
 
 	private record Selection(DynamicContentType type, DynamicArmorSlot armorSlot, String displayName,
 			int outputCount, String resultKind, String capability, JsonObject recipeData,
-			List<CraftingIngredientUse> ingredientUses) {
+			List<CraftingIngredientUse> ingredientUses, RecipeAlternates alternates) {
+		private Selection(DynamicContentType type, DynamicArmorSlot armorSlot, String displayName, int outputCount,
+				String resultKind, String capability, JsonObject recipeData, List<CraftingIngredientUse> ingredientUses) {
+			this(type, armorSlot, displayName, outputCount, resultKind, capability, recipeData, ingredientUses,
+					RecipeAlternates.NONE);
+		}
+
 		private Selection {
+			alternates = alternates == null ? RecipeAlternates.NONE : alternates;
 			recipeData = recipeData == null ? new JsonObject() : recipeData.deepCopy();
 			ingredientUses = ingredientUses == null ? List.of() : List.copyOf(ingredientUses);
 		}
@@ -1110,8 +1190,17 @@ final class WorkspaceGenerationVerifier {
 
 	record VerifiedGeneration(DynamicContentType type, DynamicArmorSlot armorSlot, String displayName,
 			int outputCount, JsonObject recipeData, List<CraftingIngredientUse> ingredientUses, GeneratedContentSpec content,
-			DynamicBehaviorCompiler.Compiled compiledBehavior, Path sourceSnapshot, String sourceDigest) {
+			DynamicBehaviorCompiler.Compiled compiledBehavior, Path sourceSnapshot, String sourceDigest,
+			RecipeAlternates alternates) {
+		VerifiedGeneration(DynamicContentType type, DynamicArmorSlot armorSlot, String displayName, int outputCount,
+				JsonObject recipeData, List<CraftingIngredientUse> ingredientUses, GeneratedContentSpec content,
+				DynamicBehaviorCompiler.Compiled compiledBehavior, Path sourceSnapshot, String sourceDigest) {
+			this(type, armorSlot, displayName, outputCount, recipeData, ingredientUses, content, compiledBehavior,
+					sourceSnapshot, sourceDigest, RecipeAlternates.NONE);
+		}
+
 		VerifiedGeneration {
+			alternates = alternates == null ? RecipeAlternates.NONE : alternates;
 			recipeData = recipeData == null ? new JsonObject() : recipeData.deepCopy();
 			ingredientUses = ingredientUses == null ? List.of() : List.copyOf(ingredientUses);
 			if (compiledBehavior == null || !compiledBehavior.source().equals(content.behaviorSource())) {

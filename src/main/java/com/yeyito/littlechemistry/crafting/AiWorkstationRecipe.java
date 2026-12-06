@@ -1,9 +1,6 @@
 package com.yeyito.littlechemistry.crafting;
 
 import com.google.gson.JsonObject;
-import com.yeyito.littlechemistry.content.DynamicContentCatalog;
-import com.yeyito.littlechemistry.content.DynamicContentDefinition;
-import com.yeyito.littlechemistry.content.DynamicContentObjects;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.Set;
@@ -15,11 +12,21 @@ public final class AiWorkstationRecipe {
 	private final int outputCount;
 	private final JsonObject recipeData;
 	private final WorkstationRecipeRejection rejection;
+	private final boolean alternate;
 
 	public AiWorkstationRecipe(WorkstationRecipeSignature signature, String outputName, int outputCount,
 			JsonObject recipeData) {
+		this(signature, outputName, outputCount, recipeData, false);
+	}
+
+	/**
+	 * @param alternate an alternate input set the AI declared for another recipe's result: it matches placed inputs by
+	 *                  slot, item and count alone, since the station's own discriminator describes the original inputs
+	 */
+	public AiWorkstationRecipe(WorkstationRecipeSignature signature, String outputName, int outputCount,
+			JsonObject recipeData, boolean alternate) {
 		if (signature == null) throw new IllegalArgumentException("Workstation recipe signature is required");
-		if (outputName == null || !outputName.matches("[a-z0-9_]{1,64}")) {
+		if (!RecipeOutputs.isValidStoredOutput(outputName)) {
 			throw new IllegalArgumentException("Invalid workstation output name");
 		}
 		if (outputCount < 1 || outputCount > 64) {
@@ -30,6 +37,7 @@ public final class AiWorkstationRecipe {
 		this.outputCount = outputCount;
 		this.recipeData = recipeData == null ? new JsonObject() : recipeData.deepCopy();
 		this.rejection = null;
+		this.alternate = alternate;
 	}
 
 	private AiWorkstationRecipe(WorkstationRecipeSignature signature, WorkstationRecipeRejection rejection) {
@@ -40,6 +48,7 @@ public final class AiWorkstationRecipe {
 		this.outputCount = 1;
 		this.recipeData = new JsonObject();
 		this.rejection = rejection;
+		this.alternate = false;
 	}
 
 	public static AiWorkstationRecipe rejected(WorkstationRecipeSignature signature,
@@ -63,6 +72,10 @@ public final class AiWorkstationRecipe {
 		return recipeData.deepCopy();
 	}
 
+	public boolean isAlternate() {
+		return alternate;
+	}
+
 	public boolean isRejected() {
 		return rejection != null;
 	}
@@ -76,16 +89,11 @@ public final class AiWorkstationRecipe {
 	}
 
 	public boolean outputAvailable() {
-		return isRejected() || DynamicContentCatalog.find(outputName) != null;
+		return isRejected() || RecipeOutputs.available(outputName);
 	}
 
 	public ItemStack outputStack() {
 		if (rejection != null) return rejection.displayStack();
-		DynamicContentDefinition definition = DynamicContentCatalog.find(outputName);
-		if (definition == null) return ItemStack.EMPTY;
-		ItemStack stack = DynamicContentObjects.createStack(definition);
-		if (outputCount > stack.getMaxStackSize()) return ItemStack.EMPTY;
-		stack.setCount(outputCount);
-		return stack;
+		return RecipeOutputs.stack(outputName, outputCount);
 	}
 }
