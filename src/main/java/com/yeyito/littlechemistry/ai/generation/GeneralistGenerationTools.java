@@ -140,9 +140,11 @@ final class GeneralistGenerationTools {
 		return new ToolResult(output, null);
 	}
 
-	static final String ALTERNATES_HINT = "Optional: if players would reasonably expect other materials or equivalent "
-			+ "ingredients to make this same result (other woods, stones or metals), list them as `alternates` per `"
-			+ AlternatesContract.PATH + "`; otherwise leave the field out.";
+	static final String ALTERNATES_HINT = "Optional: where players would expect other materials to make this same "
+			+ "result, the way vanilla tools take any planks or cobblestone, blackstone and cobbled deepslate (other "
+			+ "woods, stones or metals, or an equivalent ingredient that does not change what it is), add them to "
+			+ "result.json as `alternates` per `" + AlternatesContract.PATH + "`. Leave the field out when the "
+			+ "material is part of the result's identity.";
 
 	private boolean alternatesAllowed() {
 		JsonObject context = request.recipeContext();
