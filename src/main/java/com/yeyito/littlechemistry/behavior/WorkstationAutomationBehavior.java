@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Without it, automation follows the vanilla furnace ({@code WorkstationAutomationDefaults}): hoppers and pipes take
  * only OUTPUT/BYPRODUCT/STORAGE slots (never inputs or fuel), the top face fills non-fuel slots, and the sides and
- * bottom fill FUEL slots when the station has any. Implement this only for a different rule, and keep extraction to
+ * bottom fill FUEL slots when the station has any (with what burns, or more of what the slot holds). Implement this only for a different rule, and keep extraction to
  * finished results and emptied containers so a hopper below never drains what the station is working on.</p>
  */
 public interface WorkstationAutomationBehavior extends DynamicBehavior {

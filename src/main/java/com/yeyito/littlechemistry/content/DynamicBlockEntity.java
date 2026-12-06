@@ -811,7 +811,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 			}
 			return DynamicBehaviorRegistry.canAutomateWorkstationSlot(definition, workstationContext(),
 					specification.id(), stack, action, automationSide, fallback && WorkstationAutomationDefaults.allows(
-							definition.workstation().slots(), slot, stack, action, automationSide));
+							definition.workstation().slots(), slot, stack, getItem(slot), action, automationSide));
 		} finally {
 			evaluatingSlotRule = false;
 		}

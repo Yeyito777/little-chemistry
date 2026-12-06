@@ -575,7 +575,8 @@ final class GenerationContracts {
 			outputs reject insertion, and the engine's temporary invention lock still freezes the relevant recipe slots. Choose the
 			full boolean constructor only for an intentional permanent slot rule, never to imitate processing lock behavior.
 			Hoppers and pipes follow the vanilla furnace by default: the top fills non-fuel slots, sides and bottom fill FUEL
-			slots (all inputs when there are none), and extraction takes only OUTPUT/BYPRODUCT/STORAGE slots. Implement
+			slots with what burns or more of what they hold (all inputs when there are none), and extraction takes only
+			OUTPUT/BYPRODUCT/STORAGE slots. Implement
 			`WorkstationAutomationBehavior` only for a different rule (`side` is the face touched: UP for a hopper above),
 			and never let a hopper below drain inputs or fuel.
 			A station that suggests a trade (a gem-cutting table and its Gemcutter) can also be a villager job site with its own
