@@ -122,8 +122,12 @@ public final class GenerationJobs {
 	private static void deliver(ServerPlayer player) {
 		List<Notice> notices = WAITING.remove(player.getUUID());
 		if (notices == null) return;
+		// Several resumed jobs leave the same news: say it once.
+		java.util.Set<String> said = new java.util.HashSet<>();
 		for (Notice notice : notices) {
-			if (notice.stillTrue().getAsBoolean()) player.sendSystemMessage(notice.message());
+			if (notice.stillTrue().getAsBoolean() && said.add(notice.message().getString())) {
+				player.sendSystemMessage(notice.message());
+			}
 		}
 	}
 }

@@ -2069,7 +2069,7 @@ public final class AiCraftingManager {
 	void announceResumed(GenerationJob journal, Set<UUID> requesters, java.util.function.BooleanSupplier stillRunning) {
 		LittleChemistry.LOGGER.info("Resumed {} for {} requester(s)", journal, requesters.size());
 		com.yeyito.littlechemistry.ai.generation.GenerationJobs.tell(server, requesters,
-				Component.literal("[Little Chemistry] The server restarted; the AI is still inventing your recipe.")
+				Component.literal("[Little Chemistry] The server restarted; the AI is still inventing your recipes.")
 						.withStyle(ChatFormatting.GRAY), stillRunning);
 	}
 
