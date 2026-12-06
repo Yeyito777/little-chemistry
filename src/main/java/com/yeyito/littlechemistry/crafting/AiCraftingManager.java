@@ -832,8 +832,24 @@ public final class AiCraftingManager {
 	}
 
 	public void tableContentsChanged(SharedCraftingContainer table) {
-		if (!table.isPortable()) tablesDirty = true;
+		if (!table.isPortable()) {
+			tablesDirty = true;
+			com.yeyito.littlechemistry.crafting.display.TableDisplaySync.tableChanged(table.key());
+		}
 		tableViewStateChanged(table);
+	}
+
+	/** The items in a physical table's grid (shared stacks: copy before keeping them), or none. */
+	public List<ItemStack> tableItems(TableKey key) {
+		SharedCraftingContainer table = tables.get(key);
+		return table == null ? List.of() : table.getItems();
+	}
+
+	/** Every physical table holding items. */
+	public void forEachTableWithItems(java.util.function.Consumer<TableKey> action) {
+		tables.forEach((key, table) -> {
+			if (!table.isEmpty()) action.accept(key);
+		});
 	}
 
 	void tableGenerationStateChanged(SharedCraftingContainer table) {
@@ -876,6 +892,7 @@ public final class AiCraftingManager {
 		for (ActiveJob job : jobs.values()) job.tables.remove(table);
 		NonNullList<ItemStack> contents = table.drain();
 		tablesDirty = true;
+		com.yeyito.littlechemistry.crafting.display.TableDisplaySync.tableChanged(key);
 		Containers.dropContents(level, pos, contents);
 	}
 

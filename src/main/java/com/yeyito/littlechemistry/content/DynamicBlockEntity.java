@@ -869,6 +869,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		if (changed) {
 			recipeDirty = true;
 			super.setChanged();
+			com.yeyito.littlechemistry.crafting.display.TableDisplaySync.workstationChanged(this);
 		}
 	}
 
@@ -883,6 +884,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		if (changed) {
 			recipeDirty = true;
 			super.setChanged();
+			com.yeyito.littlechemistry.crafting.display.TableDisplaySync.workstationChanged(this);
 		}
 	}
 
@@ -1262,6 +1264,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 	@Override
 	public void setRemoved() {
 		super.setRemoved();
+		com.yeyito.littlechemistry.crafting.display.TableDisplaySync.workstationRemoved(this);
 		if (level != null) com.yeyito.littlechemistry.transport.TransportRuntime.blockChanged(level, worldPosition);
 		synchronized (LIVE) {
 			LIVE.remove(this);
@@ -1424,6 +1427,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		assertRuntimeMutable();
 		recipeDirty = true;
 		super.setChanged();
+		com.yeyito.littlechemistry.crafting.display.TableDisplaySync.workstationChanged(this);
 	}
 
 	private void assertRuntimeMutable() {
