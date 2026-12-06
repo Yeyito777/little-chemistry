@@ -222,6 +222,35 @@ final class BakedBlocksTest {
 	}
 
 	@Test
+	void visualStateFamiliesOfGlowingTexturesStayWithTheRenderer() {
+		// Like hearthstone_thermopile: "side" has no glow but its "active" and "hot" states do; "front" glows in
+		// every state; "back" and "bottom" never glow; "sidebar" only shares the start of its name.
+		List<DynamicBlockTexture> textures = new ArrayList<>();
+		String[] ids = {"front", "front_active", "side", "side_active", "side_hot", "back", "bottom", "sidebar"};
+		Map<String, String> hash = new HashMap<>();
+		for (int index = 0; index < ids.length; index++) {
+			hash.put(ids[index], Integer.toHexString(index + 1).repeat(64));
+			textures.add(new DynamicBlockTexture(ids[index], hash.get(ids[index]), spec(16, 16, "808080FF")));
+		}
+		EnumMap<Direction, DynamicBlockModelFace> faces = new EnumMap<>(Direction.class);
+		for (Direction direction : Direction.values()) faces.put(direction, new DynamicBlockModelFace("side", null));
+		DynamicBlockModel model = new DynamicBlockModel(textures, "side", faces, List.of());
+		Set<String> drawn = BakedBlocks.rendererTextures(model,
+				Set.of(hash.get("front"), hash.get("front_active"), hash.get("side_active"), hash.get("side_hot")));
+		for (String id : List.of("front", "front_active", "side", "side_active", "side_hot")) {
+			assertTrue(drawn.contains(hash.get(id)), id);
+		}
+		for (String id : List.of("back", "bottom", "sidebar")) assertFalse(drawn.contains(hash.get(id)), id);
+		// The face's texture in every state is drawn by one side only, so a state change never moves it.
+		BakedBlocks.Plan plan = new BakedBlocks.Plan(true, true, drawn);
+		for (String state : new String[] {null, "active", "hot"}) {
+			assertFalse(plan.bakesTexture(DynamicBlockEntityRenderer.textureForState(model, "side", state).hash()));
+			assertTrue(plan.bakesTexture(DynamicBlockEntityRenderer.textureForState(model, "back", state).hash()));
+		}
+		assertEquals(Set.of(), BakedBlocks.rendererTextures(model, Set.of()));
+	}
+
+	@Test
 	void cullsQuadsHiddenBySolidAndPartialNeighbours() {
 		DynamicBlockModel model = model(List.of(
 				element(0, 0, 0, 16, 16, 16, "base", "base"),

@@ -73,8 +73,9 @@ public final class BakedBlocks {
 
 	/**
 	 * How a definition renders. {@code baked}: its static geometry is in chunk meshes. {@code needsRenderer}: its
-	 * block entities still need the block-entity renderer. {@code glowTargets}: texture hashes with glow layers; those
-	 * textures stay on the block-entity renderer so the glow is drawn over the very same vertices.
+	 * block entities still need the block-entity renderer. {@code glowTargets}: texture hashes the block-entity
+	 * renderer draws so a glow lies over the very same vertices: every texture with a glow layer, and the rest of its
+	 * visual-state family ({@link #rendererTextures}).
 	 */
 	public record Plan(boolean baked, boolean needsRenderer, Set<String> glowTargets) {
 		boolean bakesTexture(String hash) {
@@ -156,7 +157,33 @@ public final class BakedBlocks {
 		boolean tank = definition.transport() != null && definition.transport().tank() != null
 				&& definition.transport().tank().showContents();
 		boolean dynamic = model.rig() != null || !glows.isEmpty() || tank;
-		return new Plan(true, dynamic, Set.copyOf(glows));
+		return new Plan(true, dynamic, rendererTextures(model, glows));
+	}
+
+	/**
+	 * The texture hashes the block-entity renderer draws: each glowing texture together with its visual-state family
+	 * (a face's texture {@code id} and its {@code id_<state>} variants). A face whose idle texture is chunk-meshed but
+	 * whose "active" one glows would otherwise move between the chunk mesh and the renderer on every state change:
+	 * the renderer switches at once, the mesh only once its section is rebuilt, so the face showed twice (z-fighting)
+	 * or not at all (a hole) until then, over and over while the state flapped.
+	 */
+	static Set<String> rendererTextures(DynamicBlockModel model, Set<String> glows) {
+		if (glows.isEmpty()) return Set.of();
+		Set<String> drawn = new HashSet<>(glows);
+		for (DynamicBlockTexture base : model.textures()) {
+			String prefix = base.id() + "_";
+			boolean glowing = glows.contains(base.hash());
+			for (DynamicBlockTexture other : model.textures()) {
+				if (glowing) break;
+				glowing = other.id().startsWith(prefix) && glows.contains(other.hash());
+			}
+			if (!glowing) continue;
+			drawn.add(base.hash());
+			for (DynamicBlockTexture other : model.textures()) {
+				if (other.id().startsWith(prefix)) drawn.add(other.hash());
+			}
+		}
+		return Set.copyOf(drawn);
 	}
 
 	/** False when the section mesher may leave this block entity out of the renderer's list. */
