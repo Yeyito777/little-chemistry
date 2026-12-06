@@ -58,20 +58,30 @@ public final class PlayerProgress {
 
 	public static final Codec<PlayerProgress> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			Codec.unboundedMap(Codec.STRING, Quest.CODEC).optionalFieldOf("quests", Map.of()).forGetter(progress -> progress.quests),
-			Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("counters", Map.of()).forGetter(progress -> progress.counters))
+			Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("counters", Map.of()).forGetter(progress -> progress.counters),
+			Codec.unboundedMap(Codec.STRING, Codec.STRING).optionalFieldOf("personal", Map.of()).forGetter(progress -> progress.personal))
 			.apply(instance, PlayerProgress::new));
 
 	final Map<String, Quest> quests;
 	final Map<String, Integer> counters;
+	/** Quests given to this player alone (not from the catalog), as {@link PersonalQuest} JSON by quest key. */
+	final Map<String, String> personal;
 	transient boolean dirty = true;
+	/** Decoded {@link #personal}, rebuilt when it changes; see {@link PersonalQuests}. */
+	transient Map<String, PersonalQuest> personalCache;
+	/** Engine listeners of the personal quests' objectives by kind, rebuilt with {@link #personalCache}. */
+	transient java.util.EnumMap<DynamicObjectiveKind, List<ProgressionIndex.Listener>> personalListeners;
+	/** Personal quests the player was told are ready to turn in (not saved: told again after a restart). */
+	final transient java.util.Set<String> readyNotified = new java.util.HashSet<>();
 
 	public PlayerProgress() {
-		this(Map.of(), Map.of());
+		this(Map.of(), Map.of(), Map.of());
 	}
 
-	private PlayerProgress(Map<String, Quest> quests, Map<String, Integer> counters) {
+	private PlayerProgress(Map<String, Quest> quests, Map<String, Integer> counters, Map<String, String> personal) {
 		this.quests = new LinkedHashMap<>(quests);
 		this.counters = new LinkedHashMap<>(counters);
+		this.personal = new LinkedHashMap<>(personal);
 	}
 
 	public Map<String, Quest> quests() {
