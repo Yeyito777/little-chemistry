@@ -27,11 +27,17 @@ public final class WorkstationAutomationDefaults {
 
 	public static boolean allows(List<DynamicWorkstationSlot> slots, int index, ItemStack stack,
 			WorkstationSlotAction action, @Nullable Direction side) {
+		return allows(slots, index, stack.is(Items.BUCKET), action, side);
+	}
+
+	/** {@code emptyBucket}: the stack is an empty bucket (what lava fuel leaves behind). */
+	static boolean allows(List<DynamicWorkstationSlot> slots, int index, boolean emptyBucket,
+			WorkstationSlotAction action, @Nullable Direction side) {
 		if (index < 0 || index >= slots.size()) return false;
 		DynamicWorkstationSlotRole role = slots.get(index).role();
 		if (action == WorkstationSlotAction.EXTRACT) {
 			if (role.isOutput() || role == DynamicWorkstationSlotRole.STORAGE) return true;
-			return role == DynamicWorkstationSlotRole.FUEL && side == Direction.DOWN && stack.is(Items.BUCKET);
+			return role == DynamicWorkstationSlotRole.FUEL && side == Direction.DOWN && emptyBucket;
 		}
 		if (role.isOutput()) return false;
 		if (side == null) return true;
