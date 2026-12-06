@@ -73,6 +73,13 @@
   "key.little_chemistry.ability_3": "Ability Slot 3",
   "key.little_chemistry.ability_4": "Ability Slot 4",
   "screen.little_chemistry.recipes": "Recipes",
+  "screen.little_chemistry.hud_layout": "HUD Layout",
+  "screen.little_chemistry.hud_layout.grid": "Grid",
+  "screen.little_chemistry.hud_layout.hide": "Hide",
+  "screen.little_chemistry.hud_layout.show": "Show",
+  "screen.little_chemistry.hud_layout.reset": "Reset",
+  "screen.little_chemistry.hud_layout.reset_all": "Reset All",
+  "screen.little_chemistry.hud_layout.vehicle": "Vehicle",
   "screen.little_chemistry.chemistry_tree": "Chemistry Tree",
   "screen.little_chemistry.chemistry_tree.empty": "Nothing invented yet",
   "button.little_chemistry.sort": "Sort"

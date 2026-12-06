@@ -1,7 +1,10 @@
 package com.yeyito.littlechemistry.ability;
 
+import com.yeyito.littlechemistry.ability.layout.HudRect;
+import com.yeyito.littlechemistry.ability.layout.HudSnap;
 import com.yeyito.littlechemistry.content.DynamicTextureSpec;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,6 +44,35 @@ public final class HudPainter {
 
 		/** The 16x16 inventory icon of generated content {@code owner}. */
 		void contentIcon(String owner, int x, int y);
+
+		/** Draws what follows moved to (x, y) and scaled, until {@link #popTransform}. Only used with an {@link Arranger}. */
+		default void pushTransform(int x, int y, float scale) {
+			throw new UnsupportedOperationException("This canvas cannot move HUD pieces");
+		}
+
+		default void popTransform() {
+		}
+	}
+
+	/**
+	 * The player's own arrangement (the client's HUD layout editor): moves, scales and hides pieces and the ability
+	 * bar. {@code piece} is null for the ability bar. Pieces the player placed leave their anchor's stack; the others
+	 * stack as usual but step past placed boxes.
+	 */
+	public interface Arranger {
+		/** The box for a piece of natural size {@code w x h} (scaled), or null to stack it at its anchor. */
+		HudRect placed(Piece piece, int w, int h, int width, int height);
+
+		boolean hidden(Piece piece);
+
+		/** Whether hidden and resting pieces are drawn too (while editing). */
+		default boolean editing() {
+			return false;
+		}
+
+		/** Where a piece was drawn this frame (only called while editing). */
+		default void drawn(Piece piece, HudRect box, int naturalWidth, int naturalHeight, boolean hidden) {
+		}
 	}
 
 	/** Live values for bindings. Unknown values are NaN. */
@@ -77,22 +109,99 @@ public final class HudPainter {
 
 	public static void paint(Canvas canvas, Source source, int width, int height, List<Piece> pieces,
 			List<AbilitySlot> slots) {
+		paint(canvas, source, width, height, pieces, slots, null);
+	}
+
+	/** Paints with the player's arrangement applied ({@code arranger} null: the AI's layout as declared). */
+	public static void paint(Canvas canvas, Source source, int width, int height, List<Piece> pieces,
+			List<AbilitySlot> slots, Arranger arranger) {
 		Map<DynamicHudAnchor, Integer> cursors = new EnumMap<>(DynamicHudAnchor.class);
+		if (arranger == null) {
+			if (!slots.isEmpty()) paintBar(canvas, slots, place(DynamicHudAnchor.HOTBAR_RIGHT, barWidth(slots), SLOT, 0, 0,
+					width, height, source, cursors, List.of()));
+			for (Piece piece : pieces) {
+				DynamicHudElement element = piece.element();
+				String label = expand(element.label(), piece.owner(), source);
+				int[] size = footprint(canvas, element, label, piece.owner(), source);
+				HudRect box = place(element.anchor(), size[0], size[1], element.x(), element.y(), width, height, source,
+						cursors, List.of());
+				draw(canvas, source, piece.owner(), element, label, box.x(), box.y());
+			}
+			return;
+		}
+		boolean editing = arranger.editing();
+		int count = pieces.size();
+		String[] labels = new String[count];
+		int[][] sizes = new int[count][];
+		HudRect[] placed = new HudRect[count];
+		boolean[] hidden = new boolean[count];
+		List<HudRect> taken = new ArrayList<>();
+		HudRect barPlaced = null;
+		boolean barHidden = false;
 		if (!slots.isEmpty()) {
-			int barWidth = slots.size() * (SLOT + GAP) - GAP;
-			int[] origin = place(DynamicHudAnchor.HOTBAR_RIGHT, barWidth, SLOT, width, height, source, cursors);
-			int x = origin[0];
-			for (AbilitySlot slot : slots) {
-				drawAbility(canvas, slot, x, origin[1]);
-				x += SLOT + GAP;
+			barHidden = arranger.hidden(null);
+			barPlaced = arranger.placed(null, barWidth(slots), SLOT, width, height);
+			if (barPlaced != null && !barHidden) taken.add(barPlaced);
+		}
+		for (int i = 0; i < count; i++) {
+			Piece piece = pieces.get(i);
+			hidden[i] = arranger.hidden(piece);
+			if (hidden[i] && !editing) continue;
+			labels[i] = expand(piece.element().label(), piece.owner(), source);
+			sizes[i] = footprint(canvas, piece.element(), labels[i], piece.owner(), source);
+			placed[i] = arranger.placed(piece, sizes[i][0], sizes[i][1], width, height);
+			if (placed[i] != null && !hidden[i]) taken.add(placed[i]);
+		}
+		// Shown pieces first, so pieces visible only while editing never push the real layout around.
+		for (int pass = 0; pass < 2; pass++) {
+			boolean hiddenPass = pass == 1;
+			if (!slots.isEmpty() && barHidden == hiddenPass && (!barHidden || editing)) {
+				HudRect box = barPlaced;
+				if (box == null) {
+					box = place(DynamicHudAnchor.HOTBAR_RIGHT, barWidth(slots), SLOT, 0, 0, width, height, source, cursors,
+							taken);
+					paintBar(canvas, slots, box);
+				} else {
+					canvas.pushTransform(box.x(), box.y(), box.w() / (float) barWidth(slots));
+					try {
+						paintBar(canvas, slots, new HudRect(0, 0, barWidth(slots), SLOT));
+					} finally {
+						canvas.popTransform();
+					}
+				}
+				if (editing) arranger.drawn(null, box, barWidth(slots), SLOT, barHidden);
+			}
+			for (int i = 0; i < count; i++) {
+				if (sizes[i] == null || hidden[i] != hiddenPass) continue;
+				Piece piece = pieces.get(i);
+				DynamicHudElement element = piece.element();
+				HudRect box = placed[i];
+				if (box == null) {
+					box = place(element.anchor(), sizes[i][0], sizes[i][1], element.x(), element.y(), width, height, source,
+							cursors, taken);
+					draw(canvas, source, piece.owner(), element, labels[i], box.x(), box.y());
+				} else {
+					canvas.pushTransform(box.x(), box.y(), box.w() / (float) sizes[i][0]);
+					try {
+						draw(canvas, source, piece.owner(), element, labels[i], 0, 0);
+					} finally {
+						canvas.popTransform();
+					}
+				}
+				if (editing) arranger.drawn(piece, box, sizes[i][0], sizes[i][1], hidden[i]);
 			}
 		}
-		for (Piece piece : pieces) {
-			DynamicHudElement element = piece.element();
-			String label = expand(element.label(), piece.owner(), source);
-			int[] size = footprint(canvas, element, label, piece.owner(), source);
-			int[] origin = place(element.anchor(), size[0], size[1], width, height, source, cursors);
-			draw(canvas, source, piece.owner(), element, label, origin[0] + element.x(), origin[1] + element.y());
+	}
+
+	private static int barWidth(List<AbilitySlot> slots) {
+		return slots.size() * (SLOT + GAP) - GAP;
+	}
+
+	private static void paintBar(Canvas canvas, List<AbilitySlot> slots, HudRect box) {
+		int x = box.x();
+		for (AbilitySlot slot : slots) {
+			drawAbility(canvas, slot, x, box.y());
+			x += SLOT + GAP;
 		}
 	}
 
@@ -107,8 +216,9 @@ public final class HudPainter {
 		return true;
 	}
 
-	private static int[] place(DynamicHudAnchor anchor, int w, int h, int width, int height, Source source,
-			Map<DynamicHudAnchor, Integer> cursors) {
+	/** The box a stacked piece takes at its anchor (offset by the piece's own x/y), stepping past placed boxes. */
+	private static HudRect place(DynamicHudAnchor anchor, int w, int h, int offsetX, int offsetY, int width, int height,
+			Source source, Map<DynamicHudAnchor, Integer> cursors, List<HudRect> taken) {
 		int cx = width / 2;
 		int baseX;
 		int baseY;
@@ -128,13 +238,18 @@ public final class HudPainter {
 		}
 		int used = cursors.getOrDefault(anchor, 0);
 		int top = anchor.growsUp() ? baseY - used - h : baseY + used;
-		cursors.put(anchor, used + h + GAP);
 		int left = switch (anchor.alignment()) {
 			case -1 -> baseX;
 			case 1 -> baseX - w;
 			default -> baseX - w / 2;
 		};
-		return new int[] {left, top};
+		HudRect box = new HudRect(left + offsetX, top + offsetY, w, h);
+		if (!taken.isEmpty()) {
+			box = HudSnap.clear(box, anchor.growsUp(), taken, height);
+			top = box.y() - offsetY;
+		}
+		cursors.put(anchor, (anchor.growsUp() ? baseY - top : top + h - baseY) + GAP);
+		return box;
 	}
 
 	static int[] footprint(Canvas canvas, DynamicHudElement element, String label, String owner, Source source) {

@@ -98,6 +98,13 @@ public final class VehicleClient {
 		String line = String.join("   ", parts);
 		int x = (graphics.guiWidth() - client.font.width(line)) / 2;
 		int y = graphics.guiHeight() - 82;
+		// Where the player put it in the HUD layout editor.
+		if (!com.yeyito.littlechemistry.client.hud.HudLayouts.begin(graphics,
+				com.yeyito.littlechemistry.ability.layout.HudLayoutStore.VEHICLE,
+				new com.yeyito.littlechemistry.ability.layout.HudRect(x, y, client.font.width(line), 9))) {
+			return;
+		}
 		graphics.text(client.font, line, x, y, 0xFFFFFFFF, true);
+		com.yeyito.littlechemistry.client.hud.HudLayouts.end(graphics);
 	}
 }

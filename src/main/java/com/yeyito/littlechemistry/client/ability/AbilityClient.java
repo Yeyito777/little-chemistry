@@ -53,6 +53,7 @@ public final class AbilityClient {
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(AbilityClient::tick);
 		AbilityKeysEntry.initialize();
+		com.yeyito.littlechemistry.client.hud.HudEditorEntry.initialize();
 		HudElementRegistry.addLast(LittleChemistry.id("abilities"), AbilityClient::draw);
 	}
 

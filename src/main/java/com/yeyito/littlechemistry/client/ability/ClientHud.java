@@ -11,6 +11,7 @@ import com.yeyito.littlechemistry.ability.DynamicHudElement;
 import com.yeyito.littlechemistry.ability.DynamicMeter;
 import com.yeyito.littlechemistry.ability.HudBinding;
 import com.yeyito.littlechemistry.ability.HudPainter;
+import com.yeyito.littlechemistry.client.hud.HudLayouts;
 import com.yeyito.littlechemistry.content.DynamicCarrierEntity;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
@@ -80,15 +81,20 @@ final class ClientHud {
 			List<HudPainter.AbilitySlot> slots) {
 		float partial = delta.getGameTimeDeltaPartialTick(true);
 		Source source = new Source(client, client.player, partial);
+		// The player's layout (HudLayouts); null when they never changed it on this server.
+		HudPainter.Arranger arranger = HudLayouts.arranger();
+		boolean editing = arranger != null && arranger.editing();
 		List<HudPainter.Piece> shown = new ArrayList<>(pieces.size());
 		for (HudPainter.Piece piece : pieces) {
 			try {
-				if (!HudPainter.resting(piece, source)) shown.add(piece);
+				// While editing, resting pieces show too so they can be placed.
+				if (!HudPainter.resting(piece, source) || editing) shown.add(piece);
 			} catch (RuntimeException invalid) {
 				// A piece whose binding names deleted content simply stays hidden.
 			}
 		}
-		HudPainter.paint(new Canvas(client, graphics), source, graphics.guiWidth(), graphics.guiHeight(), shown, slots);
+		HudPainter.paint(new Canvas(client, graphics), source, graphics.guiWidth(), graphics.guiHeight(), shown, slots,
+				arranger);
 	}
 
 	/** An ability's 16x16 icon (its own, or its content's) for screens. */
@@ -125,6 +131,18 @@ final class ClientHud {
 				if (id == null) return;
 			}
 			graphics.blit(id, x, y, x + width, y + height, u0, u1, v0, v1);
+		}
+
+		@Override
+		public void pushTransform(int x, int y, float scale) {
+			graphics.pose().pushMatrix();
+			graphics.pose().translate(x, y);
+			graphics.pose().scale(scale, scale);
+		}
+
+		@Override
+		public void popTransform() {
+			graphics.pose().popMatrix();
 		}
 
 		@Override
