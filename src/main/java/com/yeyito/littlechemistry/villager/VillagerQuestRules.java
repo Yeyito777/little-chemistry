@@ -27,6 +27,12 @@ public final class VillagerQuestRules {
 	public static final int MAX_REWARDS = 2;
 	public static final int MAX_TITLE = 40;
 	public static final int MAX_ABOUT = 200;
+	/** Any valid task may pay this many emeralds (up to the giver's own limit), however small. */
+	public static final int ANY_TASK_PAY = 3;
+	private static final double HOSTILE_EACH = 0.6;
+	private static final double PASSIVE_EACH = 0.25;
+	private static final double VISIT_BIOME = 2;
+	private static final double VISIT_NETHER = 6;
 
 	private static final Set<String> PROTECTED = Set.of("minecraft:player", "minecraft:villager",
 			"minecraft:wandering_trader", "minecraft:iron_golem", "minecraft:snow_golem", "minecraft:allay",
@@ -104,7 +110,20 @@ public final class VillagerQuestRules {
 
 	/** The most a quest of this effort may pay, in emeralds, for a giver who may give at most {@code levelCap}. */
 	public static double rewardCap(double effort, double levelCap) {
-		return Math.min(levelCap, Math.max(1, Math.floor(2 + 1.5 * effort)));
+		return Math.min(levelCap, Math.max(ANY_TASK_PAY, Math.floor(2 + 1.5 * effort)));
+	}
+
+	/**
+	 * The pay a giver who may give at most {@code levelCap} can offer, as the model hears it each turn: the exact amount
+	 * any task may pay, worked examples of bigger ones from the same rule, and the giver's own limit.
+	 */
+	public static String payLine(double levelCap) {
+		double any = rewardCap(0, levelCap);
+		if (any >= levelCap) return "up to " + fmt(levelCap) + " emeralds for any task";
+		return "up to " + fmt(any) + " emeralds for any task; more only for harder work (defeating 8 zombies: "
+				+ fmt(rewardCap(8 * HOSTILE_EACH, levelCap)) + ", a trip to another biome: "
+				+ fmt(rewardCap(VISIT_BIOME, levelCap)) + ", to the Nether: " + fmt(rewardCap(VISIT_NETHER, levelCap))
+				+ ", goods: about 2 + 1.5x their worth); never more than " + fmt(levelCap);
 	}
 
 	public static Result build(JsonObject task, Giver giver, World world) {
@@ -181,6 +200,58 @@ public final class VillagerQuestRules {
 		return new Result(quest, value, effort, List.copyOf(changes), null);
 	}
 
+	/**
+	 * What the giver says aloud, in its own voice, when the terms it offered had to change (a count or a reward lowered,
+	 * or no reward named), so the player hears the real terms from it; "" when nothing changed.
+	 *
+	 * @param parts   the final objectives, spoken ({@link #spokenObjective})
+	 * @param rewards the final rewards, spoken ("2 Emeralds")
+	 */
+	public static String correction(List<String> changes, List<String> parts, String rewards) {
+		if (changes.isEmpty() || parts.isEmpty()) return "";
+		String work = parts.size() == 1 ? parts.getFirst()
+				: String.join(", ", parts.subList(0, parts.size() - 1)) + " and " + parts.getLast();
+		if (changes.stream().anyMatch(change -> change.startsWith("reward lowered"))) {
+			return "Hm, let me be fair about it: " + work + ", and I can pay " + rewards + " for that.";
+		}
+		if (changes.stream().anyMatch(change -> change.startsWith("reward set"))) {
+			return "So: " + work + ", and I'll pay you " + rewards + ".";
+		}
+		return "Let me put it plainly: " + work + ", and I'll pay " + rewards + ".";
+	}
+
+	/** One objective as the giver says it: "bring me 16 Coal", "defeat 8 Zombies", "go to Desert". */
+	public static String spokenObjective(DynamicObjectiveKind kind, int count, String name) {
+		return switch (kind) {
+			case OBTAIN -> "bring me " + spoken(count, name);
+			case CRAFT -> "craft " + spoken(count, name);
+			case KILL -> "defeat " + spoken(count, name);
+			case PLACE -> "place " + spoken(count, name);
+			case USE -> "use " + name + (count == 1 ? "" : " " + count + " times");
+			case TRADE -> name.isEmpty() || name.equalsIgnoreCase("any") ? "make " + spoken(count, "trade")
+					: "trade for " + spoken(count, name);
+			case VISIT -> "go to " + name;
+			case CUSTOM -> name;
+		};
+	}
+
+	/** "2 Emeralds", "1 Bread", "3 Glass": a count and a name as spoken. */
+	public static String spoken(int count, String name) {
+		if (count == 1 || name.isEmpty()) return count + " " + name;
+		String lower = name.toLowerCase(Locale.ROOT);
+		String last = lower.substring(lower.lastIndexOf(' ') + 1);
+		boolean plural = lower.endsWith("s") || lower.endsWith("x") || lower.endsWith("sh") || lower.endsWith("ch")
+				|| MASS_NOUNS.contains(last);
+		return count + " " + name + (plural ? "" : "s");
+	}
+
+	/** Names that stay singular after a count: "20 Wheat", "16 Coal". */
+	private static final Set<String> MASS_NOUNS = Set.of("wheat", "bread", "coal", "sand", "dirt", "gravel", "wool",
+			"clay", "redstone", "glowstone", "string", "leather", "flint", "gunpowder", "sugar", "beef", "mutton", "cod",
+			"salmon", "kelp", "bamboo", "dust", "meal", "honey", "netherrack", "obsidian", "cobblestone", "stone",
+			"deepslate", "copper", "iron", "gold", "lapis", "quartz", "fish", "sheep", "deer", "cobweb", "paper",
+			"wood", "moss", "mud", "snow", "ice", "milk", "water", "lava");
+
 	private record Objective(DynamicObjective objective, double effort, String icon, String error) {
 		static Objective error(String why) {
 			return new Objective(null, 0, null, why);
@@ -206,9 +277,9 @@ public final class VillagerQuestRules {
 				if (target == null) return Objective.error("'" + rawTarget + "' is not a biome, structure, or dimension of this world");
 				if (target.equals("dimension:minecraft:overworld")) return Objective.error("the player is already in the overworld");
 				String id = target.substring(target.indexOf(':') + 1);
-				double effort = target.startsWith("dimension:") ? id.equals("minecraft:the_end") ? 12 : 6
+				double effort = target.startsWith("dimension:") ? id.equals("minecraft:the_end") ? 12 : VISIT_NETHER
 						: target.startsWith("structure:") ? RARE_STRUCTURES.contains(id) ? 8
-						: id.startsWith("minecraft:village") ? 1 : 3 : RARE_BIOMES.contains(id) ? 4 : 2;
+						: id.startsWith("minecraft:village") ? 1 : 3 : RARE_BIOMES.contains(id) ? 4 : VISIT_BIOME;
 				return new Objective(new DynamicObjective(DynamicObjectiveKind.VISIT, target, 1, ""), effort, null, null);
 			}
 			case KILL -> {
@@ -218,7 +289,7 @@ public final class VillagerQuestRules {
 				if (BOSSES.contains(creature.id())) return Objective.error(creature.name() + " is far beyond a village errand");
 				if (creature.kind() == CreatureKind.NOT_A_CREATURE) return Objective.error(creature.name() + " cannot be killed");
 				int count = clampCount(asked, 16, creature.name(), changes);
-				double each = creature.kind() == CreatureKind.HOSTILE ? 0.6 : 0.25;
+				double each = creature.kind() == CreatureKind.HOSTILE ? HOSTILE_EACH : PASSIVE_EACH;
 				return new Objective(DynamicObjective.kill(creature.id(), count), count * each, null, null);
 			}
 			case TRADE -> {

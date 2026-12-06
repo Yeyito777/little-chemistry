@@ -25,6 +25,8 @@ class NpcBrainTest {
 		NpcBrain.Reply fenced = NpcBrain.parse("```json\n{\"say\":\"Aye.\",\"emote\":\"Shake Head\"}\n```", 280);
 		assertEquals("Aye.", fenced.say());
 		assertEquals(NpcEmote.SHAKE_HEAD, fenced.emote());
+		assertEquals("", NpcBrain.parse("<invoke name=\"none\"> </invoke>", 280).say());
+		assertEquals("Fine, then.", NpcBrain.parse("<reply>Fine, then.</reply>", 280).say());
 		NpcBrain.Reply prose = NpcBrain.parse("Just words, no JSON.", 280);
 		assertEquals("Just words, no JSON.", prose.say());
 		assertTrue(prose.actions().isEmpty());

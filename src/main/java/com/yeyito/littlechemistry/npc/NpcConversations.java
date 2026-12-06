@@ -116,6 +116,13 @@ public final class NpcConversations {
 			return NpcConversations.this.today();
 		}
 
+		@Override
+		public void say(String text) {
+			if (text == null || text.isBlank()) return;
+			add(NpcChatPayload.Line.NPC, text);
+			NpcSpeech.say((ServerLevel) npc.level(), npc, spec.name(), text, config, player);
+		}
+
 		void add(int speaker, String text) {
 			lines.add(new NpcChatPayload.Line(speaker, text));
 			while (lines.size() > MAX_HISTORY) lines.removeFirst();
