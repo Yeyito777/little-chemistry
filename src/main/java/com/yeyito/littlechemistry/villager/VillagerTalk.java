@@ -216,9 +216,10 @@ public final class VillagerTalk {
 					+ "  collect = bring you n of an item (you keep them); kill = defeat n of a creature; visit target is "
 					+ "biome:<id>, structure:<id> or dimension:<id>; trade = make n villager trades (target an item or "
 					+ "\"any\"). Use real Minecraft ids (minecraft:wheat, minecraft:zombie, biome:minecraft:desert) or the "
-					+ "content: ids of inventions you have heard of. Pay emeralds or things that fit your trade, worth at "
-					+ "most about " + VillagerQuestRules.fmt(cap) + " emeralds and fair for the work (the game lowers "
-					+ "rewards that are too big). One open task per player; the game tells you if it refuses one.";
+					+ "content: ids of inventions you have heard of. Pay emeralds or things that fit your trade, fair for "
+					+ "the work: 2-3 emeralds for an easy errand (20 crops, 16 coal), 5-10 for a hunt or a trip, at most "
+					+ VillagerQuestRules.fmt(cap) + " (the game lowers rewards that are too big). One open task per "
+					+ "player; the game tells you when you cannot give one.";
 		}
 
 		@Override
@@ -261,10 +262,17 @@ public final class VillagerTalk {
 		public void facts(Talk talk, List<String> lines) {
 			ServerPlayer player = talk.player();
 			String giverId = villager.getUUID().toString();
+			boolean mine = false;
 			for (PersonalQuests.View view : PersonalQuests.list(player)) {
 				if (view.complete() || !view.personal().giverId().equals(giverId)) continue;
+				mine = true;
 				lines.add("your open task for " + player.getScoreboardName() + ": '" + view.personal().quest().title()
 						+ "' (" + progress(player, view) + ")");
+			}
+			String blocked = mine ? null : taskBlocked(player, talk.today());
+			if (blocked != null && VillagerPersona.rewardCap(facts()) > 0 && config.quests()) {
+				lines.add("you cannot give " + player.getScoreboardName() + " a new task now: " + blocked
+						+ "; do not offer one");
 			}
 			if (villager instanceof Villager vanilla) {
 				int reputation = vanilla.getPlayerReputation(player);
@@ -273,6 +281,22 @@ public final class VillagerTalk {
 						? "distrusted in the village" : "";
 				if (!standing.isEmpty()) lines.add("village gossip: " + player.getScoreboardName() + " is " + standing);
 			}
+		}
+
+		/** Why this villager cannot give the player a new task now, or null when it can. */
+		private String taskBlocked(ServerPlayer player, long today) {
+			String giverId = villager.getUUID().toString();
+			int open = 0;
+			int givenToday = 0;
+			for (PersonalQuests.View view : PersonalQuests.list(player)) {
+				boolean mine = view.personal().giverId().equals(giverId);
+				if (mine && !view.complete()) return "they still have your task '" + view.personal().quest().title() + "'";
+				if (!view.complete() && view.key().startsWith(QUEST_PREFIX)) open++;
+				if (mine && view.personal().givenDay() == today) givenToday++;
+			}
+			if (open >= config.maxOpenQuests()) return "they already have " + open + " open tasks from villagers";
+			if (givenToday >= config.questsPerDay()) return "you have given them enough tasks for today";
+			return null;
 		}
 
 		private static String progress(ServerPlayer player, PersonalQuests.View view) {
@@ -302,26 +326,12 @@ public final class VillagerTalk {
 			double cap = VillagerPersona.rewardCap(current);
 			if (!settings.quests() || cap <= 0) return "you cannot give tasks";
 			long today = talk.today();
+			String blocked = taskBlocked(player, today);
+			if (blocked != null) {
+				talk.note("No quest given.");
+				return "your task was refused: " + blocked;
+			}
 			String giverId = villager.getUUID().toString();
-			int open = 0;
-			int givenToday = 0;
-			for (PersonalQuests.View view : PersonalQuests.list(player)) {
-				boolean mine = view.personal().giverId().equals(giverId);
-				if (mine && !view.complete()) {
-					return "your task was refused: you already gave " + player.getScoreboardName() + " the task '"
-							+ view.personal().quest().title() + "'";
-				}
-				if (!view.complete() && view.key().startsWith(QUEST_PREFIX)) open++;
-				if (mine && view.personal().givenDay() == today) givenToday++;
-			}
-			if (open >= settings.maxOpenQuests()) {
-				talk.note("No quest given: you already have " + open + " open villager quests.");
-				return "your task was refused: " + player.getScoreboardName() + " already has " + open
-						+ " open tasks from villagers";
-			}
-			if (givenToday >= settings.questsPerDay()) {
-				return "your task was refused: you have given " + player.getScoreboardName() + " enough tasks today";
-			}
 			String questId = "task_" + Long.toString(villager.level().getGameTime(), 36);
 			String giver = giverLabel();
 			VillagerQuestRules.Result result = VillagerQuestRules.build(action.data(),
