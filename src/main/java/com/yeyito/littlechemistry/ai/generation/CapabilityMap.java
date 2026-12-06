@@ -2,6 +2,8 @@ package com.yeyito.littlechemistry.ai.generation;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.yeyito.littlechemistry.content.DynamicHeldType;
+import com.yeyito.littlechemistry.content.GeneratedContentSpec;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -33,9 +35,12 @@ final class CapabilityMap {
 			of("abilities.md", "an active power on a key (cast, shoot, dash, thrust, breathe fire), cooldowns, a mana meter, HUD", "staff wand spell cast caster fireball firebolt mana magic magical "
 					+ "sorcerer wizard dash blink jetpack thruster ability power superpower cooldown",
 					"DynamicAbilitySpec|\\.abilities\\(", "armor"),
-			of("sounds.md", "its own sounds: music, instruments, radios, engines, machine hums, alarms, creature calls",
+			of("sounds.md", "its own synthesized sounds where a vanilla one would sound borrowed: a coilgun's charge and "
+					+ "crack, an electric blade's zap, a machine's hum, instruments, music, engines, creature calls",
 					"music musical song radio jukebox instrument kazoo flute guitar drum horn bell whistle trumpet violin "
-							+ "harp piano ocarina melody speaker siren alarm engine chime roar sing singing boombox",
+							+ "harp piano ocarina melody speaker siren alarm engine chime roar sing singing boombox "
+							+ "gun coilgun railgun blaster cannon motor grinder buzz buzzing hum humming whir electric "
+							+ "induction galvanic tesla",
 					"DynamicSound\\.fromJson|\\.sounds\\(", "entity"),
 			of("effects.md", "a status effect or potion vanilla lacks (food, drink, gas, poison, curse)",
 					"potion elixir tonic brew poison venom curse cursed sickness plague toxin frostbite infection gas",
@@ -48,9 +53,11 @@ final class CapabilityMap {
 					"panel terminal computer console monitor screen display hologram keypad interface book journal diary "
 							+ "lore manual guide notebook ledger letter newspaper scroll sign billboard",
 					"DynamicScreenSpec|DynamicBook\\b|DynamicDisplay\\b|\\.screens\\(", ""),
-			of("screen-fx.md", "light cast while carried; camera shake, flash, zoom, tint, visor overlay, blur, fog",
+			of("screen-fx.md", "light it casts while carried (a magma pick, a lantern sword); camera shake, flash, zoom, "
+					+ "tint, visor overlay, blur, fog",
 					"lantern torch flashlight lamp flashbang stun grenade goggles visor binoculars spyglass telescope "
-							+ "scope zoom vision blind blinding dizzy earthquake",
+							+ "scope zoom vision blind blinding dizzy earthquake magma molten lava searing blazing "
+							+ "incandescent radiant luminous",
 					"DynamicFxSpec|DynamicLightSpec|DynamicScreenFx|DynamicScreenEffect", ""),
 			of("renderfx.md", "glowing parts, animated textures, beams, lasers, arcs, ropes, chains, trails",
 					"glow glowing neon laser beam ray lightning tesla arc zap rope grappling grapple tether chain trail "
@@ -64,7 +71,8 @@ final class CapabilityMap {
 					"talk talking chat chatty speak speaking npc shopkeeper merchant blacksmith smith hermit oracle sage "
 							+ "ghost innkeeper bartender butler mentor storyteller gossip riddle",
 					"DynamicNpcSpec|\\.npc\\(", ""),
-			of("worldgen.md", "found in nature: ores, growing plants, mushrooms, crystals, ruins, shrines, wild spawns",
+			of("worldgen.md", "found in nature: ores, wild plants and saplings, mushrooms, crystals, ruins, shrines, "
+					+ "wild spawns",
 					"ore mineral vein deposit geode mushroom fungus flower herb plant sapling berry bush grow "
 							+ "grows growing wild ruin shrine temple nest fossil meteorite",
 					"DynamicWorldgenSpec", ""),
@@ -177,7 +185,8 @@ final class CapabilityMap {
 	}
 
 	/**
-	 * For `preview`: capabilities the request's words point to that the result's source never uses. Null when none.
+	 * For `preview`: capabilities the result's own words (see {@link #resultText}) point to that its source never uses.
+	 * Null when none.
 	 * Only words that name the capability outright count, so a hint stays rare and specific.
 	 */
 	static String unusedHint(String requestText, String sources) {
@@ -188,30 +197,106 @@ final class CapabilityMap {
 			unused.add("`" + capability.path() + "` (\"" + String.join("\", \"", entry.getValue()) + "\")");
 		}
 		if (unused.isEmpty()) return null;
-		return "The request mentions what these optional contracts provide, and the result does not use them yet: "
+		return "Its name mentions what these optional contracts provide, and the source does not use them yet: "
 				+ String.join(", ", unused) + ". Use them if they fit the concept; ignore this if they do not.";
 	}
 
-	/** The words a request is made of: the displayed name plus every string value of its recipe (ingredient names). */
+	/** Words that make a carried thing read as hot or alight (its name or description). */
+	private static final Set<String> HOT_OR_LIT = Set.of("magma", "molten", "lava", "searing", "blazing", "ember",
+			"embers", "glow", "glowing", "glows", "incandescent", "radiant", "luminous", "lantern", "torch", "lamp",
+			"flaming", "burning", "lit", "smoldering", "smouldering", "sunlit", "shining");
+
+	/**
+	 * For `preview`: capabilities the built result's own shape suggests and its source leaves out, judged from the
+	 * spec rather than from words. Each is a narrow case where the live world's inventions stopped short: a weapon,
+	 * power, machine, or creature heard only through borrowed vanilla sounds; a hot or glowing carried thing that
+	 * lights nothing. Null when none applies.
+	 */
+	static String contentHint(GeneratedContentSpec content, String resultText, String sources) {
+		if (content == null) return null;
+		List<String> hints = new ArrayList<>();
+		String action = signatureAction(content);
+		if (action != null && (content.sounds() == null || content.sounds().isEmpty())
+				&& !capability("sounds.md").used().matcher(sources).find()) {
+			hints.add("Its signature action (" + action + ") is heard only through vanilla sounds. If none of them is truly "
+					+ "its own sound, `reference/contracts/sounds.md` synthesizes one from a short JSON recipe (a charge "
+					+ "whine and crack, a motor's hum, a zap); keep vanilla where it already fits.");
+		}
+		boolean carried = content.block() == null && content.entity() == null && content.fluid() == null;
+		boolean lit = content.fx() != null && content.fx().light() != null;
+		if (carried && !lit && !capability("screen-fx.md").used().matcher(sources).find()) {
+			List<String> hot = new ArrayList<>();
+			for (String word : words(resultText)) if (HOT_OR_LIT.contains(word)) hot.add(word);
+			boolean glowing = content.renderFx() != null && !content.renderFx().glows().isEmpty();
+			if (!hot.isEmpty() || glowing) {
+				hints.add("It reads as " + (hot.isEmpty() ? "glowing (a glow layer)" : "hot or alight (\""
+						+ String.join("\", \"", hot) + "\")") +" yet lights nothing around it; "
+						+ "`reference/contracts/screen-fx.md` (`DynamicLightSpec`) lets it light the cave it is carried "
+						+ "through, if that fits.");
+			}
+		}
+		return hints.isEmpty() ? null : String.join(" ", hints);
+	}
+
+	/** What a result does that players hear: null for things whose sound is just a material's. */
+	private static String signatureAction(GeneratedContentSpec content) {
+		if (content.abilities() != null && !content.abilities().abilities().isEmpty()) return "its abilities";
+		if (content.item() != null && (content.item().heldType() == DynamicHeldType.BOW
+				|| content.item().heldType() == DynamicHeldType.CROSSBOW)) return "firing it";
+		if (content.transport() != null && content.transport().energy() != null) return "running on power";
+		if (content.entity() != null) return "the creature or vehicle itself";
+		return null;
+	}
+
+	private static Capability capability(String contract) {
+		for (Capability capability : CAPABILITIES) if (capability.contract().equals(contract)) return capability;
+		throw new IllegalArgumentException(contract);
+	}
+
+	/**
+	 * The words a request is made of: the displayName plus its recipe's ingredient names. An invented ingredient's
+	 * description and mechanics stay out: their prose ("cable", "rain", "power") pointed every craft made from it at
+	 * unrelated contracts, and noisy pointers teach the model to skip them.
+	 */
 	static String requestText(GenerationRequest request, String chosenDisplayName) {
 		StringBuilder text = new StringBuilder();
 		if (request.fixedDisplayName() != null) text.append(request.fixedDisplayName()).append(' ');
 		if (chosenDisplayName != null) text.append(chosenDisplayName).append(' ');
-		if (request.recipeContext() != null) appendValues(request.recipeContext(), text);
+		if (request.recipeContext() != null) appendNames(request.recipeContext(), text);
 		return text.toString();
 	}
 
-	private static void appendValues(JsonElement element, StringBuilder text) {
+	/**
+	 * The words of the result itself: its name and, when given, its description. `preview` hints from the name, so
+	 * an axe crafted with a sapling is not told about worldgen; the result's own name says what it is.
+	 */
+	static String resultText(GenerationRequest request, String chosenDisplayName, String description) {
+		StringBuilder text = new StringBuilder();
+		if (request.fixedDisplayName() != null) text.append(request.fixedDisplayName()).append(' ');
+		if (chosenDisplayName != null) text.append(chosenDisplayName).append(' ');
+		if (description != null) text.append(description);
+		return text.toString();
+	}
+
+	private static void appendNames(JsonElement element, StringBuilder text) {
 		if (element == null || element.isJsonNull()) return;
-		if (element.isJsonPrimitive()) {
-			if (element.getAsJsonPrimitive().isString()) text.append(element.getAsString()).append(' ');
-		} else if (element.isJsonArray()) {
-			for (JsonElement child : element.getAsJsonArray()) appendValues(child, text);
+		if (element.isJsonArray()) {
+			for (JsonElement child : element.getAsJsonArray()) {
+				if (child.isJsonPrimitive() && child.getAsJsonPrimitive().isString()) {
+					text.append(child.getAsString()).append(' '); // a bare grid of item ids
+				} else {
+					appendNames(child, text);
+				}
+			}
 		} else if (element instanceof JsonObject object) {
 			for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
-				// Engine identity and policy text, not the player's ingredients.
-				if (entry.getKey().equals("cacheDiscriminator") || entry.getKey().equals("visualReferenceDigest")) continue;
-				appendValues(entry.getValue(), text);
+				JsonElement value = entry.getValue();
+				if (entry.getKey().equals("displayName") && value.isJsonPrimitive()) {
+					text.append(value.getAsString()).append(' ');
+				} else if (value.isJsonArray() || value.isJsonObject()) {
+					if (entry.getKey().equals("gameplayProperties") || entry.getKey().equals("behavior")) continue;
+					appendNames(value, text);
+				}
 			}
 		}
 	}
