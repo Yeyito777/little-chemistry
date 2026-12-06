@@ -69,7 +69,7 @@ final class GenerationRequestTest {
 		String compactPrompt = prompt.replaceAll("\\s+", " ");
 
 		assertTrue(prompt.startsWith("Please generate and code the most natural piece of Minecraft content"));
-		assertTrue(prompt.contains("item, block, armor piece, entity, workstation, or existing item"));
+		assertTrue(prompt.contains("item, block, armor piece, entity, or workstation"));
 		assertTrue(prompt.contains("\"minecraft:leather\""));
 		assertTrue(prompt.contains("`.littlechemistry/result.json`"));
 		assertTrue(prompt.contains("\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity|existing\""));
@@ -125,7 +125,7 @@ final class GenerationRequestTest {
 				.map(GenerationContracts.Contract::content).reduce("", String::concat);
 
 		// One terse line per capability; the final discoverability pass restructures this index.
-		assertTrue(index.length() < 4_000, "Common API index regressed to " + index.length() + " characters");
+		assertTrue(index.length() < 4_100, "Common API index regressed to " + index.length() + " characters");
 		assertFalse(index.contains("DynamicWorkstationParticles"));
 		assertFalse(index.contains("DynamicArmorGeometryPart"));
 		assertFalse(index.contains("context.firework"));

@@ -42,12 +42,17 @@ final class GenerationContracts {
 
 			## Contracts (`reference/contracts/`)
 			Kinds (`contract` returns yours): `item.md`, `block.md`, `armor.md`, `entity.md`, `workstation.md`,
-			`projectile-weapon.md`, `storage.md`, `fluid.md` (a liquid's bucket), `enchantment.md` (its tome). Optional ones
+			`projectile-weapon.md`, `storage.md`, `fluid.md` (a liquid's bucket), `enchantment.md` (its tome), `existing.md`
+			(reuse an existing item: bone -> bone meal). Optional ones
 			add a capability to ANY result, often several to one: read each whose use fits before coding.
 			""" + CapabilityMap.indexLines();
 
 	private static final Contract ITEM = new Contract("reference/contracts/item.md", """
 			# Ordinary item contract
+
+			For a recipe whose natural result already exists in the game or this world (a bone ground in a mortar gives bone
+			meal, not a new "bone dust"), do not invent a near-copy: rewrite result.json as `{"kind":"existing",...}` and
+			follow `existing.md` (`reference/ITEMS.txt` lists every id).
 
 			Implement the complete native item properties and behavior implied by the recipe. The process and each ingredient
 			must materially influence identity, pixels, properties, and gameplay. Draw an original icon whose silhouette,
@@ -205,6 +210,10 @@ final class GenerationContracts {
 
 	private static final Contract BLOCK = new Contract("reference/contracts/block.md", """
 			# Ordinary block contract
+
+			For a recipe whose natural result already exists in the game or this world (a bone ground in a mortar gives bone
+			meal, not a new "bone dust"), do not invent a near-copy: rewrite result.json as `{"kind":"existing",...}` and
+			follow `existing.md` (`reference/ITEMS.txt` lists every id).
 
 			Use an ordinary block for a placed object whose primary behavior is neither an independent entity nor a recipe
 			workstation. Define native block properties, drops, shape/model, and meaningful placed behavior from the recipe.

@@ -134,9 +134,16 @@ final class GeneralistGenerationTools {
 			WorkspaceGenerationVerifier.ContractChoice choice =
 					WorkspaceGenerationVerifier.validateContractSelection(request, encoded);
 			addRouting(output, CapabilityMap.requestText(request, choice.displayName()), choice.kind());
+			output.addProperty("reuseCheck", REUSE_CHECK);
 		}
 		return new ToolResult(output, null);
 	}
+
+	/** Shown with a recipe's chosen contract, at the moment the model commits to inventing something. */
+	static final String REUSE_CHECK = "Invent by default. Only when this recipe plainly makes an item that already "
+			+ "exists (vanilla, `reference/ITEMS.txt`, or this world's `existing/`), such as a block crafted back into its "
+			+ "pieces or bone ground into bone meal, give that item instead: rewrite result.json per `"
+			+ ExistingResultContract.PATH + "` and call verify.";
 
 	/** Points the model at the optional contracts its request needs: words in the request, then the kind's usual ones. */
 	private static void addRouting(JsonObject output, String requestText, String kind) {

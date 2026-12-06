@@ -80,8 +80,9 @@ record GenerationRequest(
 			JsonObject displayedRecipe = recipeContext.deepCopy();
 			JsonObject workstation = workstationPolicy == null ? null : workstationIdentity(displayedRecipe);
 			prompt.append("Please generate and code the most natural piece of Minecraft content for the following recipe. ")
-					.append("Infer whether the result should be an item, block, armor piece, entity, workstation, or existing item from the ")
-					.append("ingredients, their arrangement, and the crafting process.\n\nRecipe:\n")
+					.append("Infer whether the result should be an item, block, armor piece, entity, or workstation from the ")
+					.append("ingredients, their arrangement, and the crafting process, or an existing item when the recipe plainly ")
+					.append("makes one that already exists.\n\nRecipe:\n")
 						.append(PRETTY_GSON.toJson(displayedRecipe))
 						.append("\n\n");
 			if (workstationPolicy != null) {

@@ -165,6 +165,6 @@ final class ExistingResultTest {
 	void promptOffersTheExistingKindWithoutNewLines() {
 		String prompt = GenerationRequest.recipe(GRINDER, "Grinds things.", SCHEMA).userPrompt();
 		assertTrue(prompt.contains("|entity|existing\""));
-		assertTrue(prompt.contains("or existing item"));
+		assertTrue(prompt.contains("or an existing item when the recipe plainly makes one that already exists"));
 	}
 }

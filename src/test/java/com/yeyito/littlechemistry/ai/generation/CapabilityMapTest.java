@@ -115,6 +115,7 @@ final class CapabilityMapTest {
 			JsonObject contract = tools.executeApp("contract", new JsonObject()).output();
 			assertTrue(contract.get("ok").getAsBoolean(), contract.toString());
 			assertTrue(contract.get("optionalContracts").getAsString().contains("abilities.md"), contract.toString());
+			assertTrue(contract.get("reuseCheck").getAsString().contains(ExistingResultContract.PATH), contract.toString());
 		}
 	}
 
