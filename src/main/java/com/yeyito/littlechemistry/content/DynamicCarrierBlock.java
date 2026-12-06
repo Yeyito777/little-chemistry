@@ -170,6 +170,25 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 		return com.yeyito.littlechemistry.sound.DynamicBlockSounds.soundType(state.getValue(MATERIAL).soundType());
 	}
 
+	/**
+	 * Vanilla ignores {@code heldItemTransformedTo} on a block's {@code useItemOn} (only item use applies it), so a result
+	 * that swaps the held stack (a single empty bucket filled from a tank) would leave the used-up stack in the hand and
+	 * lose the new one. Put it in the hand here.
+	 */
+	static InteractionResult applyHeldTransform(Player player, InteractionHand hand, ItemStack used, InteractionResult result) {
+		if (hand == null) return result;
+		ItemStack replacement = handReplacement(result, player.getItemInHand(hand));
+		if (replacement != null) player.setItemInHand(hand, replacement);
+		return result;
+	}
+
+	/** The stack the hand must hold after a block use, or null when the hand already holds the right one. */
+	static @org.jspecify.annotations.Nullable ItemStack handReplacement(InteractionResult result, ItemStack inHand) {
+		if (!(result instanceof InteractionResult.Success success)) return null;
+		ItemStack transformed = success.heldItemTransformedTo();
+		return transformed == null || transformed == inHand ? null : transformed;
+	}
+
 	@Override
 	protected InteractionResult useItemOn(ItemStack heldStack, BlockState state, Level level, BlockPos position,
 			Player player, InteractionHand hand, BlockHitResult hit) {
@@ -181,7 +200,7 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 		DynamicContentDefinition definition = definition(level, position);
 		InteractionResult bucket = com.yeyito.littlechemistry.transport.TankBuckets.use(
 				definition, level, position, player, hand, heldStack);
-		if (bucket != null) return bucket;
+		if (bucket != null) return applyHeldTransform(player, hand, heldStack, bucket);
 		// Use behavior goes first, then the native inventory: storage that waxes, scrapes, or steps a dial on use returns
 		// a result, and PASS opens the inventory as usual.
 		if (definition != null && DynamicBehaviorSource.supports(
@@ -190,7 +209,7 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 				if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {
 					InteractionResult result = DynamicBehaviorRegistry.usePlacedBlock(
 							definition, serverLevel, serverPlayer, hand, heldStack, position, state, hit);
-					if (result != InteractionResult.PASS) return result;
+					if (result != InteractionResult.PASS) return applyHeldTransform(player, hand, heldStack, result);
 				}
 			}
 			InteractionResult screen = com.yeyito.littlechemistry.screen.ScreenServer.useBlock(level, position, player, definition);
