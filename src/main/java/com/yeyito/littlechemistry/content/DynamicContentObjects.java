@@ -547,6 +547,24 @@ public final class DynamicContentObjects {
 		return DynamicContentCatalog.find(contentId);
 	}
 
+	/**
+	 * Whether two stacks hold the same item: the same registry item and, for generated content, the same invention
+	 * ({@link #CONTENT_ID}). Count, damage, and other components are ignored, like {@link ItemStack#isSameItem}.
+	 *
+	 * <p>Every generated item of one kind shares a carrier item, so {@code a.getItem() == b.getItem()} and
+	 * {@code a.is(b.getItem())} match ANY two inventions of that kind (scoria and pumice). Compare stacks with this
+	 * (or {@link ItemStack#isSameItem}, which the engine makes respect invention identity) or, ignoring nothing,
+	 * {@link ItemStack#isSameItemSameComponents}.</p>
+	 */
+	public static boolean sameItem(ItemStack first, ItemStack second) {
+		return first.is(second.getItem()) && sameContent(first, second);
+	}
+
+	/** Whether two stacks carry the same generated-content id (both none for ordinary items). */
+	public static boolean sameContent(ItemStack first, ItemStack second) {
+		return CONTENT_ID == null || java.util.Objects.equals(first.get(CONTENT_ID), second.get(CONTENT_ID));
+	}
+
 	/** Infrastructure carriers are never valid standalone item identities. */
 	public static boolean isCarrierItem(Item item) {
 		return item instanceof DynamicItemCarrier || item instanceof DynamicCarrierBlockItem

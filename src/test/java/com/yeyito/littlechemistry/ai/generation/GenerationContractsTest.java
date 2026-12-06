@@ -3,6 +3,8 @@ package com.yeyito.littlechemistry.ai.generation;
 import com.yeyito.littlechemistry.content.DynamicContentType;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 final class GenerationContractsTest {
@@ -42,6 +44,18 @@ final class GenerationContractsTest {
 		assertTrue(workstation.contains("full boolean constructor"));
 		assertTrue(workstation.contains("intentional permanent slot rule"));
 		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("allowPlayerExtract"));
+	}
+
+	@Test
+	void itemIdentityAndHopperSidesAreTaughtInTheContractsThatNeedThem() {
+		for (String path : List.of("reference/contracts/item.md", "reference/contracts/block.md",
+				"reference/contracts/storage.md")) {
+			assertTrue(contract(path).contains("DynamicContentObjects.sameItem(a, b)"), path);
+		}
+		String workstation = contract("reference/contracts/workstation.md");
+		assertTrue(workstation.contains("WorkstationAutomationBehavior"));
+		assertTrue(workstation.contains("never let a hopper below drain inputs or fuel"));
+		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("sameItem"));
 	}
 
 	@Test
