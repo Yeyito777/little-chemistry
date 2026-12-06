@@ -29,10 +29,24 @@ public record HudPlacement(boolean moved, int h, int v, int dx, int dy, float sc
 	 * screen on each axis.
 	 */
 	public static HudPlacement of(HudRect rect, int width, int height, float scale, boolean hidden) {
-		int h = third(rect.x() + rect.w() / 2.0, width);
-		int v = third(rect.y() + rect.h() / 2.0, height);
+		return of(rect, width, height, scale, hidden, horizontal(rect, width), vertical(rect, height));
+	}
+
+	/** The placement of a box dropped at {@code rect}, anchored as given (e.g. like the element it was lined up with). */
+	public static HudPlacement of(HudRect rect, int width, int height, float scale, boolean hidden, int h, int v) {
+		h = Integer.signum(h);
+		v = Integer.signum(v);
 		return new HudPlacement(true, h, v, offset(h, rect.x(), rect.w(), width), offset(v, rect.y(), rect.h(), height),
 				scale, hidden);
+	}
+
+	/** The nearest horizontal anchor of a box: -1 left third, 0 middle, 1 right third. */
+	public static int horizontal(HudRect rect, int width) {
+		return third(rect.x() + rect.w() / 2.0, width);
+	}
+
+	public static int vertical(HudRect rect, int height) {
+		return third(rect.y() + rect.h() / 2.0, height);
 	}
 
 	private static int third(double center, int size) {

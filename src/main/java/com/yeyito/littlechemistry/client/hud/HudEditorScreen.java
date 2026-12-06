@@ -1,5 +1,6 @@
 package com.yeyito.littlechemistry.client.hud;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.ability.AbilityIndex;
 import com.yeyito.littlechemistry.ability.layout.HudLayoutStore;
@@ -55,6 +56,8 @@ public final class HudEditorScreen extends Screen {
 	private Button hide;
 	private Button reset;
 	private final List<AbstractWidget> toolbar = new ArrayList<>();
+	/** The selected or hovered element's name row this frame (the toolbar keeps clear of it). */
+	private HudRect nameRow;
 
 	/** {@code corner} -1 moves; 0..3 (top-left, top-right, bottom-left, bottom-right) scales about the opposite one. */
 	private record Drag(String key, int corner, double mouseX, double mouseY, HudRect start, int naturalWidth,
@@ -147,6 +150,7 @@ public final class HudEditorScreen extends Screen {
 		HudLayouts.Drawn named = current != null ? current : hovered;
 		hide.visible = false;
 		reset.visible = false;
+		nameRow = null;
 		if (named != null) label(graphics, named, named == current);
 		if (drag == null) placeToolbar();
 		super.extractRenderState(graphics, mouseX, mouseY, a);
@@ -163,6 +167,7 @@ public final class HudEditorScreen extends Screen {
 		if (y < SCREEN_PADDING) y = box.bottom() + 3;
 		if (y + rowHeight > height - SCREEN_PADDING) y = Math.max(SCREEN_PADDING, box.y());
 		int x = Math.max(SCREEN_PADDING, Math.min(box.x(), width - SCREEN_PADDING - rowWidth));
+		nameRow = new HudRect(x - 2, y - 1, rowWidth + 4, rowHeight + 2);
 		graphics.fill(x - 2, y - 1, x + 16 + 3 + textWidth + 2, y + rowHeight + 1, 0xC0000000);
 		if (element.owner() == null) {
 			if (HudLayoutStore.ABILITY_BAR.equals(element.key())) {
@@ -189,7 +194,8 @@ public final class HudEditorScreen extends Screen {
 			return HudLayoutStore.VEHICLE.equals(element.key()) ? VEHICLE : ABILITY_BAR;
 		}
 		DynamicContentDefinition definition = AbilityIndex.current().owner(element.owner());
-		return definition == null ? Component.literal(element.owner()) : DynamicContentObjects.displayName(definition);
+		if (definition == null) return Component.literal(element.owner());
+		return icon(element.owner()).getHoverName().copy().withStyle(definition.rarityTier().color());
 	}
 
 	private ItemStack icon(String owner) {
@@ -208,12 +214,10 @@ public final class HudEditorScreen extends Screen {
 		int[] spot = spots[0];
 		for (int[] candidate : spots) {
 			HudRect row = new HudRect(candidate[0], candidate[1], total, 20);
-			boolean free = true;
+			boolean free = nameRow == null || !row.overlaps(nameRow, 2);
 			for (HudLayouts.Drawn element : drawn) {
-				if (row.overlaps(element.box(), 2)) {
-					free = false;
-					break;
-				}
+				if (!free) break;
+				if (row.overlaps(element.box(), 2)) free = false;
 			}
 			if (free) {
 				spot = candidate;
@@ -255,7 +259,7 @@ public final class HudEditorScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (super.mouseClicked(event, doubleClick)) return true;
-		if (event.button() != 0) return false;
+		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
 		HudLayouts.Drawn current = find(selected);
 		if (current != null) {
 			int corner = corner(current.box(), event.x(), event.y());
@@ -283,17 +287,24 @@ public final class HudEditorScreen extends Screen {
 		if (drag.corner() < 0) {
 			HudRect moved = start.at((int) Math.round(start.x() + event.x() - drag.mouseX()),
 					(int) Math.round(start.y() + event.y() - drag.mouseY()));
+			int h = HudPlacement.horizontal(moved, width);
+			int v = HudPlacement.vertical(moved, height);
 			if (event.hasShiftDown()) {
 				guideX = HudSnap.NONE;
 				guideY = HudSnap.NONE;
 			} else {
-				HudSnap.Result snap = HudSnap.move(moved, width, height, others(drag.key()), HudSnap.THRESHOLD,
+				List<String> keys = new ArrayList<>();
+				List<HudRect> others = others(drag.key(), keys);
+				HudSnap.Result snap = HudSnap.move(moved, width, height, others, HudSnap.THRESHOLD,
 						HudLayouts.store().grid() ? GRID_SIZE : 0);
 				moved = moved.at(snap.x(), snap.y());
 				guideX = snap.guideX();
 				guideY = snap.guideY();
+				// Lined up with another element: anchor like it on that axis, so the two stay together on any screen.
+				if (snap.otherX() >= 0) h = anchorOf(keys.get(snap.otherX()), others.get(snap.otherX()), true);
+				if (snap.otherY() >= 0) v = anchorOf(keys.get(snap.otherY()), others.get(snap.otherY()), false);
 			}
-			HudLayouts.set(drag.key(), HudPlacement.of(moved, width, height, scaleOf(drag.key()), hidden));
+			HudLayouts.set(drag.key(), HudPlacement.of(moved, width, height, scaleOf(drag.key()), hidden, h, v));
 			return true;
 		}
 		boolean right = (drag.corner() & 1) != 0;
@@ -376,11 +387,25 @@ public final class HudEditorScreen extends Screen {
 		return placement == null || !placement.moved() ? 1.0F : placement.scale();
 	}
 
-	private List<HudRect> others(String key) {
-		List<HudRect> boxes = new ArrayList<>(drawn.size());
+	/** Other shown elements and the vanilla hotbar (key null): what a dragged element snaps to. */
+	private List<HudRect> others(String key, List<String> keys) {
+		List<HudRect> boxes = new ArrayList<>(drawn.size() + 1);
+		boxes.add(new HudRect(width / 2 - 91, height - 22, 182, 22));
+		keys.add(null);
 		for (HudLayouts.Drawn element : drawn) {
-			if (!element.key().equals(key) && !element.hidden()) boxes.add(element.box());
+			if (!element.key().equals(key) && !element.hidden()) {
+				boxes.add(element.box());
+				keys.add(element.key());
+			}
 		}
 		return boxes;
+	}
+
+	/** An element's anchor on one axis: its saved one, else the nearest third (the hotbar: centre, bottom). */
+	private int anchorOf(String key, HudRect box, boolean horizontal) {
+		if (key == null) return horizontal ? 0 : 1;
+		HudPlacement placement = HudLayouts.placement(key);
+		if (placement != null && placement.moved()) return horizontal ? placement.h() : placement.v();
+		return horizontal ? HudPlacement.horizontal(box, width) : HudPlacement.vertical(box, height);
 	}
 }

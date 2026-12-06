@@ -108,6 +108,27 @@ class HudLayoutTest {
 	}
 
 	@Test
+	void snapReportsTheElementItLinedUpWith() {
+		List<HudRect> others = List.of(new HudRect(10, 10, 20, 10), new HudRect(400, 60, 70, 12));
+		// Stacked right under the second box, right edges aligned.
+		HudSnap.Result under = HudSnap.move(new HudRect(412, 75, 60, 10), 480, 270, others, HudSnap.THRESHOLD, 0);
+		assertEquals(1, under.otherX());
+		assertEquals(1, under.otherY());
+		assertEquals(470 - 60, under.x());
+		assertEquals(72 + HudSnap.GAP, under.y());
+		// Anchored like the box it stacks under (top-right), it stays under it on a shorter screen.
+		HudPlacement above = HudPlacement.of(others.get(1), 480, 270, 1.0F, false);
+		HudPlacement below = HudPlacement.of(new HudRect(under.x(), under.y(), 60, 10), 480, 270, 1.0F, false,
+				above.h(), above.v());
+		HudRect a = above.resolve(70, 12, 427, 240);
+		HudRect b = below.resolve(60, 10, 427, 240);
+		assertEquals(a.bottom() + HudSnap.GAP, b.y());
+		assertEquals(a.right(), b.right());
+		// Screen edges report no element.
+		assertEquals(-1, HudSnap.move(new HudRect(6, 100, 50, 10), 480, 270, others, HudSnap.THRESHOLD, 0).otherX());
+	}
+
+	@Test
 	void gridRoundsWhenNothingElseSnaps() {
 		HudSnap.Result grid = HudSnap.move(new HudRect(301, 203, 61, 9), 480, 270, List.of(), HudSnap.THRESHOLD, 8);
 		assertEquals(304, grid.x());

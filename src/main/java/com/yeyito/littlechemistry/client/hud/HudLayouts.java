@@ -42,6 +42,8 @@ public final class HudLayouts {
 	private static final List<Drawn> LAST_FRAME = new ArrayList<>();
 	private static boolean editing;
 	private static boolean extraPushed;
+	private static UUID serverId;
+	private static String serverKey;
 	private static final Arranger ARRANGER = new Arranger();
 
 	private HudLayouts() {
@@ -85,7 +87,12 @@ public final class HudLayouts {
 	/** The catalog's server id, or null before a catalog arrived. */
 	static String server() {
 		UUID server = ClientCatalogSync.activeServer();
-		return server == null ? null : server.toString();
+		if (server == null) return null;
+		if (!server.equals(serverId)) {
+			serverKey = server.toString();
+			serverId = server;
+		}
+		return serverKey;
 	}
 
 	static HudPlacement placement(String key) {
@@ -132,10 +139,16 @@ public final class HudLayouts {
 	}
 
 	/** The arranger for this frame's HUD, or null when this server has no layout and nothing is being edited. */
+
 	public static HudPainter.Arranger arranger() {
-		if (editing) return ARRANGER;
+		if (editing) {
+			ARRANGER.placements = null;
+			return ARRANGER;
+		}
 		String server = server();
-		if (server == null || store().placements(server).isEmpty()) return null;
+		Map<String, HudPlacement> placements = server == null ? Map.of() : store().placements(server);
+		if (placements.isEmpty()) return null;
+		ARRANGER.placements = placements;
 		return ARRANGER;
 	}
 
@@ -216,17 +229,24 @@ public final class HudLayouts {
 	}
 
 	private static final class Arranger implements HudPainter.Arranger {
+		/** This frame's placements; null while editing (they change under the editor, so read them live). */
+		private Map<String, HudPlacement> placements;
+
+		private HudPlacement placement(HudPainter.Piece piece) {
+			String key = key(piece);
+			if (key == null) return null;
+			return placements != null ? placements.get(key) : HudLayouts.placement(key);
+		}
+
 		@Override
 		public HudRect placed(HudPainter.Piece piece, int w, int h, int width, int height) {
-			String key = key(piece);
-			HudPlacement placement = key == null ? null : placement(key);
+			HudPlacement placement = placement(piece);
 			return placement == null || !placement.moved() ? null : placement.resolve(w, h, width, height);
 		}
 
 		@Override
 		public boolean hidden(HudPainter.Piece piece) {
-			String key = key(piece);
-			HudPlacement placement = key == null ? null : placement(key);
+			HudPlacement placement = placement(piece);
 			return placement != null && placement.hidden();
 		}
 
