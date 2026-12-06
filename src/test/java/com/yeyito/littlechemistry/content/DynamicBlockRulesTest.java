@@ -200,7 +200,8 @@ final class DynamicBlockRulesTest {
 				net.minecraft.tags.BlockTags.INCORRECT_FOR_WOODEN_TOOL)));
 		assertEquals(DynamicBreakingPower.IRON, DynamicBlockMining.toolTier(tool(Items.IRON_HOE,
 				net.minecraft.tags.BlockTags.INCORRECT_FOR_IRON_TOOL)));
-		assertEquals(DynamicBreakingPower.NETHERITE, DynamicBlockMining.toolTier(tool(Items.GOLDEN_HOE, null)));
+		// GOLDEN_SHOVEL: crafting.ItemIdentityTest binds GOLDEN_HOE without a tool component (binding is global).
+		assertEquals(DynamicBreakingPower.NETHERITE, DynamicBlockMining.toolTier(tool(Items.GOLDEN_SHOVEL, null)));
 		assertEquals(DynamicBreakingPower.NONE, DynamicBlockMining.toolTier(ItemStack.EMPTY));
 		assertFalse(DynamicBlockMining.tierAllows(DynamicBreakingPower.IRON, DynamicBreakingPower.STONE));
 		assertFalse(DynamicBlockMining.tierAllows(DynamicBreakingPower.IRON, DynamicBreakingPower.GOLD));

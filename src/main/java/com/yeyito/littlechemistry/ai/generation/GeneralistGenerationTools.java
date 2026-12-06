@@ -544,6 +544,13 @@ final class GeneralistGenerationTools {
 		output.addProperty("displayName", verified.displayName());
 		output.addProperty("outputCount", verified.outputCount());
 		output.addProperty("message", "Compilation and all runtime requirements passed.");
+		List<String> identityWarnings = ItemIdentityLint.warnings(
+				com.yeyito.littlechemistry.behavior.DynamicBehaviorSource.behaviorPart(verified.content().behaviorSource()));
+		if (!identityWarnings.isEmpty()) {
+			JsonArray warnings = new JsonArray();
+			identityWarnings.forEach(warnings::add);
+			output.add("warnings", warnings);
+		}
 		var workstation = verified.content().workstation();
 		if (workstation != null && !workstation.recipesFrom().isEmpty()) {
 			JsonArray shares = new JsonArray();

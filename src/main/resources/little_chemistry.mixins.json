@@ -39,6 +39,7 @@
     "GrindstoneMenuMixin",
     "ItemCooldownsMixin",
     "ItemStackTagsMixin",
+    "ItemStackIdentityMixin",
     "EnchantmentCarrierMixin",
     "LoomMenuMixin",
     "PistonStructureResolverMixin",

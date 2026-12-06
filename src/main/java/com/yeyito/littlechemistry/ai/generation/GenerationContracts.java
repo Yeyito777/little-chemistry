@@ -69,7 +69,9 @@ final class GenerationContracts {
 			(per-attack wear needs durability); only mining tools take a tool category. Generated tools enchant like vanilla
 			ones, and axes/shovels/hoes strip, flatten, and till. A tool that changes what blocks drop (auto-smelting, extra
 			or rarer drops, fortune-like bonuses) implements `ToolDropsBehavior` (`context.smeltAll()`,
-			`awardExperience`) rather than hooking `Block.getDrops`.
+			`awardExperience`) rather than hooking `Block.getDrops`. Generated items of one kind share a carrier item, so
+			`a.getItem() == b.getItem()` and `a.is(b.getItem())` match ANY two inventions (is this tool still held?); tell
+			stacks apart with `DynamicContentObjects.sameItem(a, b)` or `ItemStack.isSameItem`.
 
 			Native components: `builder.component(DataComponents.X, value)` puts any saved vanilla data component on every
 			stack, so express what 26.3 expresses as components instead of hooking or patching stacks: a drink
@@ -285,6 +287,9 @@ final class GenerationContracts {
 			waterlogged like stairs or chests. `BlockTickBehavior.blockTick` runs every server tick
 			per placed block, like a hopper or furnace (return early when idle); scheduled and random ticks remain for slower work.
 			Any block callback may use the live facilities through `Live.of(definition)` (`reference/contracts/live.md`).
+			A filter, sorter, or matcher compares stacks with `DynamicContentObjects.sameItem(a, b)` or `ItemStack.isSameItem`:
+			generated items of one kind share a carrier item, so `a.getItem() == b.getItem()` and `a.is(b.getItem())` match ANY
+			two inventions (a filter set to scoria would take pumice).
 			A natural material, plant, or ruin may also generate in the world, and a seed, crop, mushroom, or sapling (`cross`)
 			grows through stages, into a tree with its own fruit-bearing leaves, with a growth callback:
 			`reference/contracts/worldgen.md`.
@@ -569,6 +574,11 @@ final class GenerationContracts {
 			Use `DynamicWorkstationSlot`'s shorter constructor for ordinary slots: input/fuel/catalyst items remain extractable,
 			outputs reject insertion, and the engine's temporary invention lock still freezes the relevant recipe slots. Choose the
 			full boolean constructor only for an intentional permanent slot rule, never to imitate processing lock behavior.
+			Hoppers and pipes follow the vanilla furnace by default: the top fills non-fuel slots, sides and bottom fill FUEL
+			slots with what burns or more of what they hold (all inputs when there are none), and extraction takes only
+			OUTPUT/BYPRODUCT/STORAGE slots. Implement
+			`WorkstationAutomationBehavior` only for a different rule (`side` is the face touched: UP for a hopper above),
+			and never let a hopper below drain inputs or fuel.
 			A station that suggests a trade (a gem-cutting table and its Gemcutter) can also be a villager job site with its own
 			profession and trades (`progression.md`).
 
@@ -646,6 +656,8 @@ final class GenerationContracts {
 			creative player breaks it and keeps packed ones out of shulker boxes and bundles. A storage block must
 			author a distinct `<baseTextureId>_open` model texture; the engine selects `open` while viewed. Do not fake opening with
 			sounds. A `UsePlacedBlockBehavior` runs before the inventory opens (waxing, dials, sneak actions); PASS opens it.
+			Filters and sorters compare stacks with `DynamicContentObjects.sameItem(a, b)` or `ItemStack.isSameItem`, never
+			`a.getItem() == b.getItem()`/`a.is(b.getItem())`, which match any two inventions sharing a carrier item.
 			Block storage is fireproof unless it opts into `withFlammability` (then burning drops its contents); fire,
 			placement, and mining-tier rules are in `reference/contracts/block.md`.
 			If opening changes physical geometry or the object spans cells, block storage may use the general
