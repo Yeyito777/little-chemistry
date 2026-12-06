@@ -42,6 +42,7 @@
     "EnchantmentCarrierMixin",
     "LoomMenuMixin",
     "PistonStructureResolverMixin",
+    "PlayerInteractOnMixin",
     "PlayerProjectileMixin",
     "ProjectileMixin",
     "RecipeManagerMixin",
