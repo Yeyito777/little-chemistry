@@ -48,7 +48,7 @@ public final class DimensionClient {
 		});
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
 				client.execute(() -> DynamicDimensions.applyClient(currentTarget())));
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> DynamicDimensions.clientDisconnected());
+		ClientDisconnect.register((net.minecraft.client.Minecraft client) -> DynamicDimensions.clientDisconnected());
 		BlockColorRegistry.register(List.of(new BlockTintSource() {
 			@Override
 			public int color(BlockState state) {

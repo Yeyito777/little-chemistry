@@ -55,8 +55,7 @@ public final class RenderFxClient {
 				com.yeyito.littlechemistry.renderfx.RenderFxPayload.TYPE,
 				(payload, context) -> RenderFxBeams.accept(payload));
 		net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(RenderFxBeams::render);
-		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-				(handler, client) -> RenderFxBeams.clear());
+		ClientDisconnect.register((net.minecraft.client.Minecraft client) -> RenderFxBeams.clear());
 	}
 
 	/** Client tick: follow catalog changes and advance animations. */

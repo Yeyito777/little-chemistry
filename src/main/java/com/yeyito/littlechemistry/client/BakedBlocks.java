@@ -92,7 +92,7 @@ public final class BakedBlocks {
 		ModelLoadingPlugin.register(context -> context.modifyBlockModelAfterBake().register((model, bake) ->
 				bake.state().is(DynamicContentObjects.BLOCK) ? new BakedBlockModel(model) : model));
 		ClientTickEvents.END_CLIENT_TICK.register(BakedBlocks::tick);
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+		ClientDisconnect.register((net.minecraft.client.Minecraft client) -> {
 			seenCatalog = List.of();
 			seenByName = Map.of();
 			PLANS.clear();

@@ -35,8 +35,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		com.yeyito.littlechemistry.progression.client.ProgressionClient.initialize();
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
 				com.yeyito.littlechemistry.content.DynamicRegistryAccess.clientJoined(handler.registryAccess()));
-		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
-				com.yeyito.littlechemistry.content.DynamicRegistryAccess.clientLeft());
+		ClientDisconnect.register((net.minecraft.client.Minecraft client) -> com.yeyito.littlechemistry.content.DynamicRegistryAccess.clientLeft());
 		com.yeyito.littlechemistry.live.client.LiveClientRuntime.initialize();
 		StationScreenButton.register();
 		InventoryTweaks.register();
@@ -88,7 +87,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 						(payload, context) -> context.client().gui.setScreen(new WandCreationScreen()));
 		ClientPlayNetworking.registerGlobalReceiver(OpenDeletionScreenPayload.TYPE,
 						(payload, context) -> context.client().gui.setScreen(new WandDeletionScreen()));
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+		ClientDisconnect.register((net.minecraft.client.Minecraft client) -> {
 				DynamicContentCatalog.clear();
 				RuntimeTextureStore.clear(client);
 				PlayerFormRendering.clear();

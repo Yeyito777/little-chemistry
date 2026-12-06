@@ -26,7 +26,7 @@ public final class ChemistryTreeClient {
 				if (client.gui.screen() == null && client.player != null) ChemistryTreeScreen.open();
 			}
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ChemistryTreeScreen.forget());
+		com.yeyito.littlechemistry.client.ClientDisconnect.register((net.minecraft.client.Minecraft client) -> ChemistryTreeScreen.forget());
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (screen instanceof PauseScreen pause && pause.showsPauseMenu()) {
 				// Beside Statistics, outside the two-column grid, so it never overlaps the vanilla buttons.

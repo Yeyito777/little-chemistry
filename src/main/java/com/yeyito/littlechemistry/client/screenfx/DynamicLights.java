@@ -65,7 +65,7 @@ public final class DynamicLights {
 
 	public static void initialize() {
 		ClientTickEvents.END_CLIENT_TICK.register(DynamicLights::tick);
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(DynamicLights::clear));
+		com.yeyito.littlechemistry.client.ClientDisconnect.register(DynamicLights::clear);
 	}
 
 	public static DynamicLightField field() {
