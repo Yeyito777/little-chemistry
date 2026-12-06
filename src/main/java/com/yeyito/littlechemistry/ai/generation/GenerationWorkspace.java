@@ -511,7 +511,7 @@ public final class GenerationWorkspace implements AutoCloseable {
 	public void close() {
 		try {
 			if (!kept) deleteTree(jobRoot);
-			else unlinkExisting(jobRoot);
+			else if (!linksDroppedBeforeWorldOpens) unlinkExisting(jobRoot);
 		} catch (IOException ignored) {
 		} finally {
 			if (existing != null) existing.close();
@@ -975,6 +975,12 @@ public final class GenerationWorkspace implements AutoCloseable {
 		Files.writeString(temporary, text, StandardCharsets.UTF_8);
 		Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
 	}
+
+	/**
+	 * Set when this process drops job links before its world is opened ({@link #unlinkJobsBeforeWorldOpens}, a
+	 * dedicated server): a kept job then keeps its links while the server is down, for the turn that is still running.
+	 */
+	static volatile boolean linksDroppedBeforeWorldOpens;
 
 	/**
 	 * Removes a kept job's links to the world's snapshot. Minecraft refuses to open a world that contains symbolic

@@ -51,6 +51,7 @@ public final class GenerationJobs {
 	private static void unlinkDedicatedServerJobs() {
 		net.fabricmc.loader.api.FabricLoader loader = net.fabricmc.loader.api.FabricLoader.getInstance();
 		if (loader.getEnvironmentType() != net.fabricmc.api.EnvType.SERVER) return;
+		GenerationWorkspace.linksDroppedBeforeWorldOpens = true;
 		java.nio.file.Path directory = loader.getGameDir();
 		String level = "world";
 		java.nio.file.Path properties = directory.resolve("server.properties");

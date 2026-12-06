@@ -122,6 +122,25 @@ final class GenerationJobTest {
 	}
 
 	@Test
+	void onADedicatedServerAKeptWorkspaceKeepsItsLinksForTheTurnStillRunning() throws Exception {
+		Path world = directory.resolve("world");
+		Files.createDirectories(world.resolve("items"));
+		Path root;
+		GenerationWorkspace.linksDroppedBeforeWorldOpens = true;
+		try {
+			try (GenerationWorkspace workspace = GenerationWorkspace.open(world, REQUEST)) {
+				root = workspace.root();
+				workspace.keep();
+			}
+			assertTrue(Files.isSymbolicLink(root.resolve("existing")));
+		} finally {
+			GenerationWorkspace.linksDroppedBeforeWorldOpens = false;
+		}
+		GenerationWorkspace.unlinkJobsBeforeWorldOpens(world);
+		assertFalse(Files.exists(root.resolve("existing"), java.nio.file.LinkOption.NOFOLLOW_LINKS));
+	}
+
+	@Test
 	void jobLinksAreRemovedBeforeTheWorldIsOpened() throws Exception {
 		Path workspace = directory.resolve("generation-workspace");
 		Path job = workspace.resolve(".jobs/crashed");
