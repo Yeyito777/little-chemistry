@@ -86,6 +86,7 @@ public final class GenerationJob {
 		record.addProperty("format", FORMAT);
 		record.addProperty("id", id);
 		record.addProperty("kind", kind);
+		record.addProperty("home", directory.toAbsolutePath().normalize().toString());
 		record.addProperty("created", System.currentTimeMillis());
 		record.add("request", request == null ? new JsonObject() : request.deepCopy());
 		record.add("lock", lock == null ? new JsonObject() : lock.deepCopy());
@@ -121,6 +122,16 @@ public final class GenerationJob {
 				String id = record.get("id").getAsString();
 				String kind = record.get("kind").getAsString();
 				if (!file.getFileName().toString().equals(id + ".json")) throw new IOException("id does not match file");
+				String home = foreignHome(directory, record);
+				if (home != null) {
+					// A copied or moved world: the job, its conversation and its session belong to the world that
+					// wrote it (which may still be running). Carrying it on here would take over that world's turn.
+					LOGGER.warn("Not resuming generation job {}: it was journaled by the world at {}, not this one",
+							id, home);
+					Files.move(file, file.resolveSibling(file.getFileName() + ".foreign"),
+							StandardCopyOption.REPLACE_EXISTING);
+					continue;
+				}
 				jobs.add(new GenerationJob(file, id, kind, record, true));
 			} catch (IOException | RuntimeException malformed) {
 				LOGGER.error("Setting aside unreadable generation job record {}: {}", file, malformed.toString());
@@ -134,6 +145,21 @@ public final class GenerationJob {
 		}
 		jobs.sort(java.util.Comparator.comparingLong(job -> job.longValue("created")));
 		return jobs;
+	}
+
+	/**
+	 * Where a record was journaled if that is not {@code directory} (the world was copied or moved), else null. Judged
+	 * by the record's home, or by its workspace when it has no home.
+	 */
+	static String foreignHome(Path directory, JsonObject record) {
+		Path here = directory.toAbsolutePath().normalize();
+		String home = string(record, "home");
+		if (home != null) return java.nio.file.Paths.get(home).normalize().equals(here) ? null : home;
+		String workspace = string(record, "workspace");
+		if (workspace == null) return null;
+		Path jobs = here.getParent().resolve("generation-workspace").resolve(".jobs");
+		Path parent = java.nio.file.Paths.get(workspace).normalize().getParent();
+		return jobs.equals(parent) ? null : workspace;
 	}
 
 	/** Job directories journaled jobs still use, which a world start must not delete. */

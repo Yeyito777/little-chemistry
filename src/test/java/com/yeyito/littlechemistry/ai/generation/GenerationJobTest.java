@@ -78,6 +78,31 @@ final class GenerationJobTest {
 	}
 
 	@Test
+	void aCopiedWorldNeverCarriesOnTheJobsOfTheWorldItWasCopiedFrom() throws Exception {
+		Path live = directory.resolve("live/little-chemistry/generation-jobs");
+		GenerationJob job = job(live);
+		job.workspace(directory.resolve("live/little-chemistry/generation-workspace/.jobs/abc"));
+		job.checkpoint(new ExocortexAgent.Checkpoint("1790000000000-abcdef", "live-session", 5, "p", 1));
+		job.suspend();
+		assertEquals(1, GenerationJob.load(live).size(), "the world that wrote it resumes it");
+
+		Path copy = directory.resolve("copy/little-chemistry/generation-jobs");
+		Files.createDirectories(copy);
+		Files.copy(live.resolve(job.id() + ".json"), copy.resolve(job.id() + ".json"));
+		assertTrue(GenerationJob.load(copy).isEmpty(), "a copy must not take over the live world's conversation");
+		assertTrue(Files.exists(copy.resolve(job.id() + ".json.foreign")));
+		assertTrue(GenerationJob.workspacesInUse(copy).isEmpty());
+
+		// A record from before homes were journaled is judged by its workspace.
+		JsonObject old = JsonParser.parseString(Files.readString(live.resolve(job.id() + ".json"))).getAsJsonObject();
+		old.remove("home");
+		Files.writeString(copy.resolve(job.id() + ".json"), old.toString());
+		assertTrue(GenerationJob.load(copy).isEmpty());
+		Files.writeString(live.resolve(job.id() + ".json"), old.toString());
+		assertEquals(1, GenerationJob.load(live).size());
+	}
+
+	@Test
 	void startingOverForgetsTheConversationAndWorkspaceButKeepsTheRequest() throws Exception {
 		Path journal = directory.resolve("generation-jobs");
 		GenerationJob job = job(journal);

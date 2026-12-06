@@ -54,7 +54,7 @@ into `preview/*.png` for it to look at before `verify`. A dropped connection or 
 app session. Jobs also survive a server restart: each in-flight job (recipe, wand or command creation, repair) is
 journaled in `<world>/little-chemistry/generation-jobs/`; a stop suspends it without aborting its turn, and the next start
 reconnects with its session, relocks its tables, furnaces, and workstations, picks up the turn (also one that ended
-while the server was down), and commits as usual, or starts it over on the same request when its conversation is gone. The conversation's tools run in Exocortex's app sandbox: writes only inside the job workspace (`reference/`,
+while the server was down), and commits as usual, or starts it over on the same request when its conversation is gone. A copied or moved world never carries on the jobs of the world it came from (their records are set aside as `.foreign`), and job-workspace links are dropped before a dedicated server opens its world and relinked to the current world when a job resumes. The conversation's tools run in Exocortex's app sandbox: writes only inside the job workspace (`reference/`,
 `existing/` and `request.json` stay read-only), no network, and `~/.ssh`-style secrets hidden, because prompts carry
 player-chosen text such as renamed ingredients. Exocortex older than Dec 3 2026 ignores the sandbox;
 `-Dlittlechemistry.generationSandbox=false` turns it off on a host that cannot run one (no `bwrap`).
