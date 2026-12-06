@@ -42,9 +42,23 @@ public final class DynamicCarrierBlockItem extends BlockItem {
 		com.yeyito.littlechemistry.sound.DynamicBlockSounds.enter(DynamicContentObjects.definition(context.getItemInHand()),
 				com.yeyito.littlechemistry.sound.DynamicSoundRole.BLOCK_PLACE);
 		try {
-			return super.place(context);
+			InteractionResult result = super.place(context);
+			resendRefusedAssembly(context, result);
+			return result;
 		} finally {
 			com.yeyito.littlechemistry.sound.DynamicBlockSounds.exit();
+		}
+	}
+
+	/**
+	 * A client that predicted an assembly placement the server refused (an older client checked fewer cells) has
+	 * already taken the item out of its hand, and vanilla never resends an unchanged slot: resend the inventory.
+	 */
+	private static void resendRefusedAssembly(BlockPlaceContext context, InteractionResult result) {
+		if (result.consumesAction() || !(context.getPlayer() instanceof ServerPlayer player)) return;
+		DynamicContentDefinition definition = DynamicContentObjects.definition(context.getItemInHand());
+		if (definition != null && definition.block() != null && definition.block().assembly() != null) {
+			player.containerMenu.sendAllDataToRemote();
 		}
 	}
 
