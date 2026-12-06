@@ -89,6 +89,7 @@ public final class GenerationWorkspace implements AutoCloseable {
 			for (String directory : SOURCE_DIRECTORIES) Files.createDirectories(jobRoot.resolve(directory));
 			linkExisting(jobRoot, existing);
 			copyReferenceIndexes(referenceRoot, jobRoot.resolve("reference"));
+			if (request.flexible()) ItemIndex.write(jobRoot);
 			writeText(jobRoot.resolve("request.json"), GSON.toJson(encodeRequest(request)));
 			if (!request.flexible()) writeFixedSkeleton(jobRoot, request);
 			return new GenerationWorkspace(worldRoot, jobRoot, referenceRoot, jobId, existing);

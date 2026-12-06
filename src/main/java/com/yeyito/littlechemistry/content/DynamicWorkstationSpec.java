@@ -17,7 +17,8 @@ public record DynamicWorkstationSpec(
 		String processDescription,
 		String recipePolicy,
 		DynamicWorkstationRecipeDataSchema recipeDataSchema,
-		DynamicWorkstationParticles particles
+		DynamicWorkstationParticles particles,
+		List<DynamicWorkstationParent> recipesFrom
 ) {
 	public static final int MAX_SLOTS = 54;
 	public static final int MAX_PROCESS_DESCRIPTION_LENGTH = 1_024;
@@ -35,8 +36,40 @@ public record DynamicWorkstationSpec(
 				DynamicWorkstationParticles.LEGACY_DEFAULTS);
 	}
 
+	public DynamicWorkstationSpec(List<DynamicWorkstationSlot> slots, DynamicWorkstationUi ui,
+			String processDescription, String recipePolicy,
+			DynamicWorkstationRecipeDataSchema recipeDataSchema, DynamicWorkstationParticles particles) {
+		this(slots, ui, processDescription, recipePolicy, recipeDataSchema, particles, List.of());
+	}
+
+	/**
+	 * The same workstation sharing the recipes of {@code parents} (e.g. an upgrade of a stone mortar shares the
+	 * mortar's): see {@link DynamicWorkstationParent}.
+	 */
+	public DynamicWorkstationSpec withRecipesFrom(DynamicWorkstationParent... parents) {
+		return withRecipesFrom(List.of(parents));
+	}
+
+	/** As {@link #withRecipesFrom(DynamicWorkstationParent...)}, by content names with slots matched automatically. */
+	public DynamicWorkstationSpec withRecipesFrom(String... workstations) {
+		return withRecipesFrom(java.util.Arrays.stream(workstations).map(DynamicWorkstationParent::of).toList());
+	}
+
+	public DynamicWorkstationSpec withRecipesFrom(List<DynamicWorkstationParent> parents) {
+		return new DynamicWorkstationSpec(slots, ui, processDescription, recipePolicy, recipeDataSchema, particles,
+				parents);
+	}
+
 	public DynamicWorkstationSpec {
 		if (slots == null) throw new IllegalArgumentException("Workstation slot list is required");
+		recipesFrom = recipesFrom == null ? List.of() : List.copyOf(recipesFrom);
+		if (recipesFrom.size() > DynamicWorkstationParent.MAX_PARENTS) {
+			throw new IllegalArgumentException("A workstation shares recipes with at most "
+					+ DynamicWorkstationParent.MAX_PARENTS + " workstations");
+		}
+		if (recipesFrom.stream().map(DynamicWorkstationParent::workstation).distinct().count() != recipesFrom.size()) {
+			throw new IllegalArgumentException("recipesFrom names a workstation twice");
+		}
 		slots = List.copyOf(slots);
 		if (slots.size() < 2 || slots.size() > MAX_SLOTS) {
 			throw new IllegalArgumentException("Workstations require 2-" + MAX_SLOTS + " slots");
@@ -68,6 +101,16 @@ public record DynamicWorkstationSpec(
 		}
 		if (primaryOutputs != 1) {
 			throw new IllegalArgumentException("Workstations require exactly one primary OUTPUT slot");
+		}
+		for (DynamicWorkstationParent parent : recipesFrom) {
+			for (String slotId : parent.slots().keySet()) {
+				DynamicWorkstationSlot slot = null;
+				for (DynamicWorkstationSlot candidate : slots) if (candidate.id().equals(slotId)) slot = candidate;
+				if (slot == null || !slot.role().capturesRecipeInput()) {
+					throw new IllegalArgumentException("recipesFrom " + parent.workstation() + " maps '" + slotId
+							+ "', which is not one of this workstation's recipe-input slots");
+				}
+			}
 		}
 		DynamicWorkstationJson.validateSerializedSize(
 				slots, ui, processDescription, recipePolicy, recipeDataSchema, particles);

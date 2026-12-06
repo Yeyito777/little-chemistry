@@ -37,6 +37,51 @@ final class DynamicBlockAssemblyTest {
 	}
 
 	@Test
+	void benchFootprintLandsOnTheSameCellsItWasCheckedOnForEveryFacing() {
+		// The live Grand Crafting Table: root plus west, south and south-west cells, authored facing north.
+		DynamicBlockModelElement solid = element(true, "wood");
+		DynamicBlockAssemblyVariant bench = new DynamicBlockAssemblyVariant("bench", List.of(
+				new DynamicBlockAssemblyCell(0, 0, 0, List.of(solid)),
+				new DynamicBlockAssemblyCell(-1, 0, 0, List.of(solid)),
+				new DynamicBlockAssemblyCell(0, 0, 1, List.of(solid)),
+				new DynamicBlockAssemblyCell(-1, 0, 1, List.of(solid))));
+		BlockPos root = new BlockPos(10, 64, 10);
+		java.util.Map<Direction, java.util.Set<BlockPos>> expected = java.util.Map.of(
+				Direction.NORTH, java.util.Set.of(root, root.west(), root.south(), root.west().south()),
+				Direction.EAST, java.util.Set.of(root, root.north(), root.west(), root.north().west()),
+				Direction.SOUTH, java.util.Set.of(root, root.east(), root.north(), root.east().north()),
+				Direction.WEST, java.util.Set.of(root, root.south(), root.east(), root.south().east()));
+		for (Direction facing : List.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST)) {
+			java.util.Set<BlockPos> checked = new java.util.HashSet<>();
+			assertTrue(DynamicBlockAssemblyRuntime.fits(bench, root, facing, (cell, member) -> checked.add(member)));
+			java.util.Set<BlockPos> placed = new java.util.HashSet<>();
+			for (DynamicBlockAssemblyCell cell : bench.cells()) {
+				placed.add(DynamicBlockAssemblyRuntime.worldPosition(root, cell.offset(), facing));
+			}
+			assertEquals(expected.get(facing), checked, "checked cells facing " + facing);
+			assertEquals(checked, placed, "placed cells facing " + facing);
+			// The root's back cell is always behind it: the side away from the player the block faces.
+			assertTrue(placed.contains(root.relative(facing.getOpposite())), "back cell facing " + facing);
+		}
+	}
+
+	@Test
+	void aBlockedCellOnlyRejectsTheFacingsThatUseIt() {
+		DynamicBlockModelElement solid = element(true, "wood");
+		DynamicBlockAssemblyVariant bench = new DynamicBlockAssemblyVariant("bench", List.of(
+				new DynamicBlockAssemblyCell(0, 0, 0, List.of(solid)),
+				new DynamicBlockAssemblyCell(-1, 0, 0, List.of(solid)),
+				new DynamicBlockAssemblyCell(0, 0, 1, List.of(solid)),
+				new DynamicBlockAssemblyCell(-1, 0, 1, List.of(solid))));
+		BlockPos root = BlockPos.ZERO;
+		BlockPos chest = root.east(); // occupied: only facing south reaches east of the root
+		for (Direction facing : List.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST)) {
+			boolean fits = DynamicBlockAssemblyRuntime.fits(bench, root, facing, (cell, member) -> !member.equals(chest));
+			assertEquals(facing != Direction.SOUTH && facing != Direction.WEST, fits, "facing " + facing);
+		}
+	}
+
+	@Test
 	void variantsShareOneConnectedFootprintAndMayChangeCollisionGeometry() {
 		DynamicBlockModelElement solid = element(true, "wood");
 		DynamicBlockModelElement visualOnly = element(false, "wood");
@@ -83,7 +128,7 @@ final class DynamicBlockAssemblyTest {
 		DynamicContentDefinition decoded = DynamicContentJson.decode(
 				DynamicContentJson.encode(UUID.randomUUID(), 1, List.of(definition))).definitions().getFirst();
 
-		assertEquals(30, DynamicContentJson.CURRENT_FORMAT);
+		assertEquals(31, DynamicContentJson.CURRENT_FORMAT);
 		assertNotNull(decoded.block().assembly());
 		assertEquals(List.of("closed", "open"), decoded.block().assembly().variants().stream()
 				.map(DynamicBlockAssemblyVariant::id).toList());

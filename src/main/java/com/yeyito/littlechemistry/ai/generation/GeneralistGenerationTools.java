@@ -128,14 +128,53 @@ final class GeneralistGenerationTools {
 		if (contract.path().equals("reference/contracts/entity.md") && !entityReferenceSection.isBlank()) {
 			output.addProperty("entityReferences", entityReferenceSection);
 		}
-		if (!contract.path().equals("reference/contracts/rejection.md")) {
+		if (!contract.path().equals("reference/contracts/rejection.md")
+				&& !contract.path().equals(ExistingResultContract.PATH)) {
 			output.addProperty("liveContractPath", GenerationContracts.LIVE_CONTRACT_PATH);
 			WorkspaceGenerationVerifier.ContractChoice choice =
 					WorkspaceGenerationVerifier.validateContractSelection(request, encoded);
 			addRouting(output, CapabilityMap.requestText(request, choice.displayName()), choice.kind());
+			output.addProperty("reuseCheck", REUSE_CHECK);
+			if (alternatesAllowed()) output.addProperty("alternates", ALTERNATES_HINT);
 		}
 		return new ToolResult(output, null);
 	}
+
+	static final String ALTERNATES_HINT = "Optional: where players would expect other materials to make this same "
+			+ "result, the way vanilla tools take any planks or cobblestone, blackstone and cobbled deepslate (other "
+			+ "woods, stones or metals, or an equivalent ingredient that does not change what it is), add them to "
+			+ "result.json as `alternates` per `" + AlternatesContract.PATH + "`. Leave the field out when the "
+			+ "material is part of the result's identity.";
+
+	private boolean alternatesAllowed() {
+		JsonObject context = request.recipeContext();
+		if (context == null || !context.has("recipeType")) return false;
+		String type = context.get("recipeType").getAsString();
+		return type.equals("workstation") || type.equals("crafting") && request.recipeDataSchema() == null;
+	}
+
+	/** Tells the model how many of its alternates will be cached and which inputs keep the recipe they already have. */
+	private void addAlternates(JsonObject output, com.yeyito.littlechemistry.crafting.RecipeAlternates alternates,
+			String existingOutput) {
+		if (alternates.isEmpty() && alternates.notes().isEmpty()) return;
+		com.yeyito.littlechemistry.crafting.AiCraftingManager manager =
+				com.yeyito.littlechemistry.crafting.AiCraftingManager.active();
+		JsonObject summary;
+		if (manager == null || request.recipeContext() == null) {
+			summary = new JsonObject();
+			summary.addProperty("kept", alternates.entries().size());
+		} else {
+			summary = manager.previewAlternates(request.recipeContext(), alternates, existingOutput);
+		}
+		summary.addProperty("note", "Dropped alternates need no fix; inputs that already make something keep it.");
+		output.add("alternates", summary);
+	}
+
+	/** Shown with a recipe's chosen contract, at the moment the model commits to inventing something. */
+	static final String REUSE_CHECK = "Invent by default. Only when this recipe plainly makes an item that already "
+			+ "exists (vanilla, `reference/ITEMS.txt`, or this world's `existing/`), such as a block crafted back into its "
+			+ "pieces or bone ground into bone meal, give that item instead: rewrite result.json per `"
+			+ ExistingResultContract.PATH + "` and call verify.";
 
 	/** Points the model at the optional contracts its request needs: words in the request, then the kind's usual ones. */
 	private static void addRouting(JsonObject output, String requestText, String kind) {
@@ -484,6 +523,19 @@ final class GeneralistGenerationTools {
 			output.addProperty("message", "The workstation recipe rejection was accepted.");
 			return new ToolResult(output, null, rejection);
 		}
+		ExistingResult existing = WorkspaceGenerationVerifier.readExisting(workspace, request);
+		if (existing != null) {
+			JsonObject output = success();
+			output.addProperty("verified", true);
+			output.addProperty("kind", ExistingResult.KIND);
+			output.addProperty("id", com.yeyito.littlechemistry.crafting.RecipeOutputs.identity(existing.output()));
+			output.addProperty("name", com.yeyito.littlechemistry.crafting.RecipeOutputs.prototype(existing.output())
+					.getHoverName().getString());
+			output.addProperty("outputCount", existing.outputCount());
+			output.addProperty("message", "The recipe will give this existing item.");
+			addAlternates(output, existing.alternates(), existing.output());
+			return new ToolResult(output, null, null, existing);
+		}
 		WorkspaceGenerationVerifier.VerifiedGeneration verified = WorkspaceGenerationVerifier.verify(workspace, request);
 		workspace.stage(verified);
 		JsonObject output = success();
@@ -492,6 +544,23 @@ final class GeneralistGenerationTools {
 		output.addProperty("displayName", verified.displayName());
 		output.addProperty("outputCount", verified.outputCount());
 		output.addProperty("message", "Compilation and all runtime requirements passed.");
+		var workstation = verified.content().workstation();
+		if (workstation != null && !workstation.recipesFrom().isEmpty()) {
+			JsonArray shares = new JsonArray();
+			for (var parent : workstation.recipesFrom()) {
+				var parentDefinition = com.yeyito.littlechemistry.content.DynamicContentCatalog.find(parent.workstation());
+				if (parentDefinition == null || parentDefinition.workstation() == null) continue;
+				JsonObject share = new JsonObject();
+				share.addProperty("workstation", parent.workstation());
+				JsonObject slots = new JsonObject();
+				com.yeyito.littlechemistry.crafting.WorkstationFamilies.slotMap(workstation,
+						parentDefinition.workstation(), parent.slots()).forEach(slots::addProperty);
+				share.add("slotsToParent", slots);
+				shares.add(share);
+			}
+			output.add("sharesRecipesFrom", shares);
+		}
+		addAlternates(output, verified.alternates(), null);
 		return new ToolResult(output, verified);
 	}
 
@@ -593,9 +662,14 @@ final class GeneralistGenerationTools {
 
 	/** Tool results are JSON text; images reach the model as PNG files it Reads (read_texture, preview). */
 	record ToolResult(JsonObject output, WorkspaceGenerationVerifier.VerifiedGeneration verified,
-			com.yeyito.littlechemistry.crafting.WorkstationRecipeRejection rejection) {
+			com.yeyito.littlechemistry.crafting.WorkstationRecipeRejection rejection, ExistingResult existing) {
 		ToolResult(JsonObject output, WorkspaceGenerationVerifier.VerifiedGeneration verified) {
-			this(output, verified, null);
+			this(output, verified, null, null);
+		}
+
+		ToolResult(JsonObject output, WorkspaceGenerationVerifier.VerifiedGeneration verified,
+				com.yeyito.littlechemistry.crafting.WorkstationRecipeRejection rejection) {
+			this(output, verified, rejection, null);
 		}
 	}
 }

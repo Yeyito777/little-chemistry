@@ -81,7 +81,8 @@ record GenerationRequest(
 			JsonObject workstation = workstationPolicy == null ? null : workstationIdentity(displayedRecipe);
 			prompt.append("Please generate and code the most natural piece of Minecraft content for the following recipe. ")
 					.append("Infer whether the result should be an item, block, armor piece, entity, or workstation from the ")
-					.append("ingredients, their arrangement, and the crafting process.\n\nRecipe:\n")
+					.append("ingredients, their arrangement, and the crafting process, or an existing item when the recipe plainly ")
+					.append("makes one that already exists.\n\nRecipe:\n")
 						.append(PRETTY_GSON.toJson(displayedRecipe))
 						.append("\n\n");
 			if (workstationPolicy != null) {
@@ -94,9 +95,10 @@ record GenerationRequest(
 						.append(PRETTY_GSON.toJson(recipeDataSchema))
 						.append("\n\nBefore creating source, choose one terminal result and write it to "
 								+ "`.littlechemistry/result.json`. For an accepted result, use exactly:\n")
-						.append("`{\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity\","
+						.append("`{\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity|existing\","
 								+ "\"capability\":\"ordinary|storage|projectile_weapon|fluid|enchantment|workstation|armor|entity\","
-								+ "\"displayName\":\"...\",\"outputCount\":<natural integer>,\"recipeData\":{...}}`\n")
+								+ "\"displayName\":\"...\",\"outputCount\":<natural integer>,\"recipeData\":{...}"
+								+ "[,\"alternates\":[...]]}`\n")
 						.append("`recipeData` is required and must match the closed schema above. You may instead reject "
 								+ "this workstation recipe only if the workstation is too weak for the craft. For a rejection, "
 								+ "write exactly:\n")
@@ -116,10 +118,11 @@ record GenerationRequest(
 						&& "crafting".equals(displayedRecipe.get("recipeType").getAsString());
 				prompt.append("Before creating source, choose the result and write exactly this shape to "
 						+ "`.littlechemistry/result.json`:\n")
-						.append("`{\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity\","
+						.append("`{\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity|existing\","
 								+ "\"capability\":\"ordinary|storage|projectile_weapon|fluid|enchantment|workstation|armor|entity\","
 								+ "\"displayName\":\"...\",\"outputCount\":<natural integer>"
-								+ (ordinaryCrafting ? ",\"ingredientUses\":{\"<slot>\":\"consume|keep|damage\"}" : "")
+								+ (ordinaryCrafting ? ",\"ingredientUses\":{\"<slot>\":\"consume|keep|damage\"}"
+										+ "[,\"alternates\":[...]]" : "")
 								+ "}`\n")
 						.append("Do not include `recipeData` for ordinary crafting or smelting.\n\n");
 				if (ordinaryCrafting) {

@@ -72,7 +72,7 @@ final class GenerationRequestTest {
 		assertTrue(prompt.contains("item, block, armor piece, entity, or workstation"));
 		assertTrue(prompt.contains("\"minecraft:leather\""));
 		assertTrue(prompt.contains("`.littlechemistry/result.json`"));
-		assertTrue(prompt.contains("\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity\""));
+		assertTrue(prompt.contains("\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity|existing\""));
 		assertTrue(prompt.contains("\"capability\":\"ordinary|storage|projectile_weapon|fluid|enchantment|workstation|armor|entity\""));
 		assertTrue(prompt.contains("\"outputCount\":<natural integer>"));
 		assertTrue(prompt.contains("\"ingredientUses\":{\"<slot>\":\"consume|keep|damage\"}"));
