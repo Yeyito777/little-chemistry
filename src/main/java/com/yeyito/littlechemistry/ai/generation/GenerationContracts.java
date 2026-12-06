@@ -1046,8 +1046,9 @@ final class GenerationContracts {
 			}
 			```
 
-			Abilities (`DynamicAbility.of(id, name)`; ids `[a-z][a-z0-9_]{0,31}`): `withKey(1..4)` binds one of the four
-			rebindable *Little Chemistry Abilities* keys (defaults Z, H, J, K; players see the letter in the ability bar);
+			Abilities (`DynamicAbility.of(id, name)`; ids `[a-z][a-z0-9_]{0,31}`): `withKey(1..4)` picks the ability's
+			default key (slot 1-4: Z, H, J, K); every player can rebind or unbind each ability on its own (Ability Keys
+			screen) and the ability bar shows their key, so text never names a key letter;
 			`withUse()` fires on right-click (ordinary items only, then no `UseAirBehavior`); with neither, behavior fires it
 			with `Abilities.activate(player, definition, id)`. `withCooldown(ticks)`, `withCost(meter, amount)` (all costs
 			must be affordable; paid only when the callback returns true), `withDescription`, `withIcon(texture <= 32x32)`
@@ -1064,7 +1065,8 @@ final class GenerationContracts {
 			(or the context's `meter/addMeter/setMeter`). Another invention's meter is `"<content>:<id>"` (a ring that
 			refills `mana_staff:mana`); `existing/` holds every content's source to find them.
 
-			Keys without an ability: `Abilities.isKeyDown(player, slot)` (hold-to-charge, thrust while held), server side.
+			Held keys, server side (hold-to-charge, thrust while held): `Abilities.isKeyDown(player, definition, id)` (that
+			ability's key, wherever the player bound it); keys without an ability: `Abilities.isKeyDown(player, slot)`.
 			HUD values: `Abilities.setValue(player, definition, name, number)`, `setText(..., string)`,
 			`setTimer(..., ticks)` (counts down on its own).
 

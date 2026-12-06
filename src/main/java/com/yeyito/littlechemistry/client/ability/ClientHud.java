@@ -91,6 +91,14 @@ final class ClientHud {
 		HudPainter.paint(new Canvas(client, graphics), source, graphics.guiWidth(), graphics.guiHeight(), shown, slots);
 	}
 
+	/** An ability's 16x16 icon (its own, or its content's) for screens. */
+	static void abilityIcon(Minecraft client, GuiGraphicsExtractor graphics, String owner,
+			com.yeyito.littlechemistry.ability.DynamicAbility ability, int x, int y) {
+		Canvas canvas = new Canvas(client, graphics);
+		if (ability != null && ability.icon() != null) canvas.texture(ability.icon(), x, y, 16, 16, 0, 0, 1, 1);
+		else canvas.contentIcon(owner, x, y);
+	}
+
 	private record Canvas(Minecraft client, GuiGraphicsExtractor graphics) implements HudPainter.Canvas {
 		@Override
 		public void fill(int x0, int y0, int x1, int y1, int argb) {

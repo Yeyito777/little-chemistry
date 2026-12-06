@@ -11,6 +11,7 @@ public final class AbilityClientState {
 	private static AbilityPlayerState state = new AbilityPlayerState();
 	private static long now;
 	private static final boolean[] KEYS = new boolean[DynamicAbility.KEY_SLOTS + 1];
+	private static final java.util.Set<String> HELD = new java.util.HashSet<>();
 
 	private AbilityClientState() {
 	}
@@ -45,6 +46,7 @@ public final class AbilityClientState {
 	public static synchronized void reset() {
 		state = new AbilityPlayerState();
 		java.util.Arrays.fill(KEYS, false);
+		HELD.clear();
 	}
 
 	public static synchronized void setKey(int slot, boolean down) {
@@ -53,6 +55,28 @@ public final class AbilityClientState {
 
 	static synchronized boolean keyDown(int slot) {
 		return slot >= 1 && slot < KEYS.length && KEYS[slot];
+	}
+
+	/** The local player's own key of {@code ability} ({@code content:id}) went down or up. */
+	public static synchronized void setAbilityHeld(String ability, boolean down) {
+		if (down) HELD.add(ability);
+		else HELD.remove(ability);
+	}
+
+	static synchronized boolean abilityHeld(String ability) {
+		return HELD.contains(ability);
+	}
+
+	/** The slot key, or the key of an ability whose default is that slot. */
+	static synchronized boolean slotDown(int slot) {
+		if (keyDown(slot)) return true;
+		if (HELD.isEmpty()) return false;
+		AbilityIndex index = AbilityIndex.current();
+		for (String held : HELD) {
+			AbilityIndex.AbilityEntry entry = index.ability(held);
+			if (entry != null && entry.ability().key() == slot) return true;
+		}
+		return false;
 	}
 
 	public static synchronized long now() {

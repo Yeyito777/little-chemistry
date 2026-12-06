@@ -22,7 +22,7 @@ public final class AbilityDescriptions {
 		JsonArray abilities = new JsonArray();
 		for (DynamicAbility ability : spec.abilities()) {
 			StringBuilder line = new StringBuilder(definition.name() + ":" + ability.id() + " \"" + ability.name() + "\"");
-			if (ability.key() > 0) line.append(", key ").append(ability.key());
+			if (ability.key() > 0) line.append(", default key ").append(ability.key());
 			if (ability.onUse()) line.append(", on use");
 			if (ability.cooldownTicks() > 0) line.append(", cooldown ").append(ability.cooldownTicks()).append(" ticks");
 			ability.costs().forEach((meter, amount) -> line.append(", costs ").append(HudBinding.format(amount, -1))
