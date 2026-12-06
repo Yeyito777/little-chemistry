@@ -33,6 +33,8 @@ final class ExistingResultContract {
 			the same ingredients into something, give that same result (with an `existing` result) unless this station's
 			process genuinely changes what comes out; you may scale the yield to the station.
 
+			Optionally add `"alternates"` for other inputs that should make the same item (`alternates.md`).
+
 			No source is written. Call `verify` right away; it checks the id, count, and fields and finishes the job.
 			""";
 

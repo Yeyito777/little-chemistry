@@ -5,6 +5,7 @@ import com.yeyito.littlechemistry.content.DynamicArmorSlot;
 import com.yeyito.littlechemistry.content.DynamicContentType;
 import com.yeyito.littlechemistry.content.GeneratedContentSpec;
 import com.yeyito.littlechemistry.crafting.CraftingIngredientUse;
+import com.yeyito.littlechemistry.crafting.RecipeAlternates;
 import com.yeyito.littlechemistry.crafting.WorkstationRecipeRejection;
 
 import java.io.IOException;
@@ -43,7 +44,8 @@ public final class RecipeGenerationAgent {
 			WorkspaceGenerationVerifier.VerifiedGeneration generated = new ContentGenerationAgent(notice)
 					.generateRecipe(recipeContext, workstationPolicy, recipeDataSchema);
 			return new GeneratedRecipe(generated.type(), generated.armorSlot(), generated.displayName(),
-					generated.outputCount(), generated.ingredientUses(), generated.recipeData(), generated.content());
+					generated.outputCount(), generated.ingredientUses(), generated.recipeData(), generated.content(), null,
+					null, generated.alternates());
 		} catch (RecipeRejectedException rejected) {
 			return GeneratedRecipe.rejected(rejected.rejection());
 		} catch (ExistingResultChosenException existing) {
@@ -57,7 +59,14 @@ public final class RecipeGenerationAgent {
 	 */
 	public record GeneratedRecipe(DynamicContentType type, DynamicArmorSlot armorSlot, String displayName,
 			int outputCount, List<CraftingIngredientUse> ingredientUses, JsonObject recipeData, GeneratedContentSpec content,
-			WorkstationRecipeRejection rejection, String existingOutput) {
+			WorkstationRecipeRejection rejection, String existingOutput, RecipeAlternates alternates) {
+		public GeneratedRecipe(DynamicContentType type, DynamicArmorSlot armorSlot, String displayName,
+				int outputCount, List<CraftingIngredientUse> ingredientUses, JsonObject recipeData,
+				GeneratedContentSpec content, WorkstationRecipeRejection rejection, String existingOutput) {
+			this(type, armorSlot, displayName, outputCount, ingredientUses, recipeData, content, rejection,
+					existingOutput, RecipeAlternates.NONE);
+		}
+
 		public GeneratedRecipe(DynamicContentType type, DynamicArmorSlot armorSlot, String displayName,
 				int outputCount, List<CraftingIngredientUse> ingredientUses, JsonObject recipeData,
 				GeneratedContentSpec content, WorkstationRecipeRejection rejection) {
@@ -76,6 +85,7 @@ public final class RecipeGenerationAgent {
 		}
 
 		public GeneratedRecipe {
+			alternates = alternates == null ? RecipeAlternates.NONE : alternates;
 			ingredientUses = ingredientUses == null ? List.of() : List.copyOf(ingredientUses);
 			recipeData = recipeData == null ? new JsonObject() : recipeData.deepCopy();
 			if (existingOutput != null) {
@@ -99,7 +109,7 @@ public final class RecipeGenerationAgent {
 
 		static GeneratedRecipe existing(ExistingResult result) {
 			return new GeneratedRecipe(null, null, null, result.outputCount(), result.ingredientUses(),
-					result.recipeData(), null, null, result.output());
+					result.recipeData(), null, null, result.output(), result.alternates());
 		}
 
 		public boolean isRejected() {

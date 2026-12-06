@@ -97,7 +97,8 @@ record GenerationRequest(
 								+ "`.littlechemistry/result.json`. For an accepted result, use exactly:\n")
 						.append("`{\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity|existing\","
 								+ "\"capability\":\"ordinary|storage|projectile_weapon|fluid|enchantment|workstation|armor|entity\","
-								+ "\"displayName\":\"...\",\"outputCount\":<natural integer>,\"recipeData\":{...}}`\n")
+								+ "\"displayName\":\"...\",\"outputCount\":<natural integer>,\"recipeData\":{...}"
+								+ "[,\"alternates\":[...]]}`\n")
 						.append("`recipeData` is required and must match the closed schema above. You may instead reject "
 								+ "this workstation recipe only if the workstation is too weak for the craft. For a rejection, "
 								+ "write exactly:\n")
@@ -120,7 +121,8 @@ record GenerationRequest(
 						.append("`{\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity|existing\","
 								+ "\"capability\":\"ordinary|storage|projectile_weapon|fluid|enchantment|workstation|armor|entity\","
 								+ "\"displayName\":\"...\",\"outputCount\":<natural integer>"
-								+ (ordinaryCrafting ? ",\"ingredientUses\":{\"<slot>\":\"consume|keep|damage\"}" : "")
+								+ (ordinaryCrafting ? ",\"ingredientUses\":{\"<slot>\":\"consume|keep|damage\"}"
+										+ "[,\"alternates\":[...]]" : "")
 								+ "}`\n")
 						.append("Do not include `recipeData` for ordinary crafting or smelting.\n\n");
 				if (ordinaryCrafting) {

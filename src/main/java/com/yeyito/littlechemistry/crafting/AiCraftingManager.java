@@ -308,7 +308,21 @@ public final class AiCraftingManager {
 		AiWorkstationRecipe inherited = inheritedWorkstationRecipe(signature);
 		if (inherited != null) return inherited;
 		AiWorkstationRecipe recipe = workstationRecipes.get(signature);
+		if (recipe == null) recipe = alternateWorkstationRecipe(signature);
 		return recipe != null && recipe.outputAvailable() ? recipe : null;
+	}
+
+	/** An alternate input set declared for this station's process that matches these inputs by slot, item and count. */
+	private AiWorkstationRecipe alternateWorkstationRecipe(WorkstationRecipeSignature signature) {
+		WorkstationFamilies.Key key = WorkstationFamilies.key(signature.ingredients(), null);
+		if (key == null) return null;
+		AiWorkstationRecipe alternate = familyRecipes(signature.workstationName()).get(key);
+		if (alternate == null || !alternate.isAlternate()
+				|| !alternate.signature().processId().equals(signature.processId())) {
+			return null;
+		}
+		return new AiWorkstationRecipe(signature, alternate.outputName(), alternate.outputCount(),
+				alternate.recipeData(), true);
 	}
 
 	/** Changes whenever any workstation recipe, family link, or definition changes; placed workstations re-check then. */
@@ -445,8 +459,12 @@ public final class AiCraftingManager {
 				WorkstationFamilies.Key key = WorkstationFamilies.key(recipe.signature().ingredients(), null);
 				if (key == null) continue;
 				AiWorkstationRecipe previous = byKey.get(key);
-				// Two processes of one station can share inputs; an accepted recipe beats a rejection.
-				if (previous == null || previous.isRejected() && !recipe.isRejected()) byKey.put(key, recipe);
+				// Two processes of one station can share inputs; an accepted recipe beats a rejection, and a recipe
+				// made for these exact inputs beats an alternate declared for another recipe.
+				if (previous == null || previous.isRejected() && !recipe.isRejected()
+						|| previous.isAlternate() && !recipe.isAlternate() && !recipe.isRejected()) {
+					byKey.put(key, recipe);
+				}
 			}
 			return byKey;
 		});
@@ -930,9 +948,13 @@ public final class AiCraftingManager {
 					consumed.add(use == CraftingIngredientUse.KEEP || use == CraftingIngredientUse.DAMAGE ? 0 : 1);
 				}
 				requireExistingResult(generated, job.signature.ingredients(), consumed);
+				List<String> notes = new ArrayList<>();
+				int before = recipes.size();
 				installRecipe(job.signature, generated.existingOutput(), generated.outputCount(),
-						generated.ingredientUses());
-				notifyRequesters(job, existingResultMessage("Recipe found", generated));
+						generated.ingredientUses(), generated.alternates(), notes);
+				notifyRequesters(job, existingResultMessage("Recipe found", generated)
+						.append(alternatesNote(recipes.size() - before - 1)));
+				logAlternateNotes(notes);
 				recipeReady = true;
 				return;
 			}
@@ -946,7 +968,11 @@ public final class AiCraftingManager {
 			createdDefinition = generated.armorSlot() == null
 					? contentManager.createGenerated(generated.type(), displayName, generated.content())
 					: contentManager.createGenerated(generated.type(), generated.armorSlot(), displayName, generated.content());
-			installRecipe(job.signature, createdDefinition.name(), generated.outputCount(), generated.ingredientUses());
+			List<String> notes = new ArrayList<>();
+			int before = recipes.size();
+			installRecipe(job.signature, createdDefinition.name(), generated.outputCount(), generated.ingredientUses(),
+					generated.alternates(), notes);
+			int alternatesAdded = recipes.size() - before - 1;
 			com.yeyito.littlechemistry.space.InventionCredits.record(server, createdDefinition, job.requesters);
 			finishRecipeTransactionQuietly(recipeTransaction);
 			recipeTransaction = null;
@@ -954,7 +980,9 @@ public final class AiCraftingManager {
 			notifyRequesters(job, Component.literal("[Little Chemistry] Recipe invented: " + quantity)
 					.withStyle(ChatFormatting.GREEN)
 					.append(DynamicContentObjects.displayName(createdDefinition))
-					.append(Component.literal(".").withStyle(ChatFormatting.GREEN)));
+					.append(Component.literal(".").withStyle(ChatFormatting.GREEN))
+					.append(alternatesNote(alternatesAdded)));
+			logAlternateNotes(notes);
 			recipeReady = true;
 		} catch (Exception error) {
 			boolean rolledBack = createdDefinition == null;
@@ -1014,18 +1042,173 @@ public final class AiCraftingManager {
 
 	private void installRecipe(RecipeSignature signature, String outputName, int outputCount,
 			List<CraftingIngredientUse> ingredientUses) throws IOException {
+		installRecipe(signature, outputName, outputCount, ingredientUses, RecipeAlternates.NONE, new ArrayList<>());
+	}
+
+	/** Installs a crafting recipe and the alternates the AI declared for the same result, in one save. */
+	private void installRecipe(RecipeSignature signature, String outputName, int outputCount,
+			List<CraftingIngredientUse> ingredientUses, RecipeAlternates alternates, List<String> notes)
+			throws IOException {
+		Map<RecipeSignature, AiCraftingRecipe> additions = new LinkedHashMap<>();
+		additions.put(signature, new AiCraftingRecipe(signature, outputName, outputCount, ingredientUses));
+		additions.putAll(planCraftingAlternates(signature, outputName, ingredientUses, alternates, notes));
 		Map<RecipeSignature, AiCraftingRecipe> updated = new LinkedHashMap<>(recipes);
-		AiCraftingRecipe installed = new AiCraftingRecipe(signature, outputName, outputCount, ingredientUses);
-		updated.put(signature, installed);
+		updated.putAll(additions);
 		saveRecipes(updated, smeltingRecipes);
 		recipes.clear();
 		recipes.putAll(updated);
 		rebuildRecipeIndex();
-		RecipeDisplayId displayId = assignRecipeDisplay(signature, installed);
-		ClientboundRecipeBookAddPacket.Entry bookEntry = recipeBookEntry(displayId, installed);
-		if (bookEntry != null) {
-			server.getPlayerList().broadcastAll(new ClientboundRecipeBookAddPacket(List.of(bookEntry), false));
+		List<ClientboundRecipeBookAddPacket.Entry> bookEntries = new ArrayList<>();
+		additions.forEach((added, recipe) -> {
+			ClientboundRecipeBookAddPacket.Entry bookEntry = recipeBookEntry(assignRecipeDisplay(added, recipe), recipe);
+			if (bookEntry != null) bookEntries.add(bookEntry);
+		});
+		if (!bookEntries.isEmpty()) {
+			server.getPlayerList().broadcastAll(new ClientboundRecipeBookAddPacket(bookEntries, false));
 		}
+	}
+
+	/**
+	 * The crafting recipes a result's alternates add. A grid that already has a recipe keeps it: vanilla's, or a cached
+	 * one for another result (noted), or one for this result (skipped quietly).
+	 *
+	 * @param output the stored result, or null while only previewing an invention whose name is not known yet
+	 */
+	private Map<RecipeSignature, AiCraftingRecipe> planCraftingAlternates(RecipeSignature original, String output,
+			List<CraftingIngredientUse> uses, RecipeAlternates alternates, List<String> notes) {
+		Map<RecipeSignature, AiCraftingRecipe> planned = new LinkedHashMap<>();
+		for (RecipeAlternates.Alternate alternate : alternates.entries()) {
+			RecipeSignature signature = RecipeAlternates.craftingSignature(alternate, original);
+			String label = describe(alternate);
+			if (signature == null) {
+				notes.add(label + ": an input no longer exists; dropped.");
+				continue;
+			}
+			if (signature.equals(original) || signature.equals(original.mirrored()) || planned.containsKey(signature)
+					|| planned.containsKey(signature.mirrored())) {
+				continue;
+			}
+			CraftingInput input = CraftingInput.of(signature.width(), signature.height(), signature.ingredients());
+			if (server.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, server.overworld()).isPresent()) {
+				notes.add(label + ": a vanilla or datapack recipe already uses that grid, so it keeps its result; dropped.");
+				continue;
+			}
+			AiCraftingRecipe cached = recipes.get(signature);
+			if (cached == null) cached = recipes.get(signature.mirrored());
+			if (cached != null) {
+				if (output == null || !cached.outputName().equals(output)) {
+					notes.add(label + ": that grid already makes " + RecipeOutputs.identity(cached.outputName())
+							+ ", which wins; dropped.");
+				}
+				continue;
+			}
+			if (jobs.containsKey(signature) || jobs.containsKey(signature.mirrored())) {
+				notes.add(label + ": the AI is already inventing that grid; dropped.");
+				continue;
+			}
+			if (output == null) {
+				planned.put(signature, null);
+				continue;
+			}
+			try {
+				AiCraftingRecipe recipe = new AiCraftingRecipe(signature, output, alternate.outputCount(),
+						RecipeAlternates.craftingUses(alternate, original, signature, uses));
+				if (recipe.outputStack().isEmpty()) {
+					notes.add(label + ": " + alternate.outputCount() + " is more than the result stacks to; dropped.");
+					continue;
+				}
+				planned.put(signature, recipe);
+			} catch (IllegalArgumentException invalid) {
+				notes.add(label + ": " + invalid.getMessage() + "; dropped.");
+			}
+		}
+		return planned;
+	}
+
+	private static String describe(RecipeAlternates.Alternate alternate) {
+		if (alternate.grid() != null) {
+			return "Alternate " + alternate.width() + "x" + alternate.height() + " " + alternate.grid().stream()
+					.map(item -> item.isEmpty() ? "_" : RecipeOutputs.identity(item)).toList();
+		}
+		List<String> swaps = new ArrayList<>();
+		alternate.replace().forEach((slot, item) -> swaps.add(slot + "=" + RecipeOutputs.identity(item)));
+		return "Alternate " + String.join(", ", swaps);
+	}
+
+	/**
+	 * What {@code verify} tells the model about its alternates: how many would be cached now and which are dropped
+	 * because the inputs already make something. Reads the caches on the server thread.
+	 */
+	public JsonObject previewAlternates(JsonObject context, RecipeAlternates alternates, String output) {
+		java.util.function.Supplier<JsonObject> preview = () -> {
+			List<String> notes = new ArrayList<>(alternates.notes());
+			int kept;
+			String type = context.has("recipeType") ? context.get("recipeType").getAsString() : "";
+			if (type.equals("workstation")) {
+				WorkstationRecipeSignature original = workstationSignatureFromContext(context);
+				kept = original == null ? 0 : planWorkstationAlternates(original, output, 1, new JsonObject(),
+						alternates, notes).size();
+			} else {
+				RecipeSignature original = craftingSignatureFromContext(context);
+				kept = original == null ? 0 : planCraftingAlternates(original, output, List.of(), alternates, notes).size();
+			}
+			JsonObject summary = new JsonObject();
+			summary.addProperty("kept", kept);
+			if (!notes.isEmpty()) {
+				JsonArray dropped = new JsonArray();
+				notes.forEach(dropped::add);
+				summary.add("notes", dropped);
+			}
+			return summary;
+		};
+		return server.isSameThread() ? preview.get() : server.submit(preview).join();
+	}
+
+	private static RecipeSignature craftingSignatureFromContext(JsonObject context) {
+		try {
+			int width = context.get("width").getAsInt();
+			int height = context.get("height").getAsInt();
+			List<ItemStack> stacks = new ArrayList<>();
+			for (JsonElement element : context.getAsJsonArray("grid")) {
+				String item = contextItem(element);
+				stacks.add(item.isEmpty() ? ItemStack.EMPTY : RecipeOutputs.prototype(item));
+			}
+			return RecipeSignature.fromInput(CraftingInput.of(width, height, stacks));
+		} catch (RuntimeException unreadable) {
+			return null;
+		}
+	}
+
+	private static WorkstationRecipeSignature workstationSignatureFromContext(JsonObject context) {
+		try {
+			String station = context.getAsJsonObject("workstation").get("contentId").getAsString();
+			station = station.substring(station.indexOf(':') + 1);
+			List<WorkstationRecipeSignature.Ingredient> ingredients = new ArrayList<>();
+			for (JsonElement element : context.getAsJsonArray("ingredients")) {
+				JsonObject ingredient = element.getAsJsonObject();
+				if (ingredient.has("empty")) continue;
+				ItemStack stack = RecipeOutputs.prototype(contextItem(ingredient));
+				if (stack.isEmpty()) continue;
+				ingredients.add(new WorkstationRecipeSignature.Ingredient(ingredient.get("slot").getAsString(), stack,
+						ingredient.has("requiredCount") ? ingredient.get("requiredCount").getAsInt() : 1,
+						WorkstationRecipeRequest.IngredientUse.valueOf((ingredient.has("use")
+								? ingredient.get("use").getAsString() : "consume").toUpperCase(java.util.Locale.ROOT))));
+			}
+			String discriminator = context.has("cacheDiscriminator") ? context.get("cacheDiscriminator").getAsString() : "";
+			return new WorkstationRecipeSignature(station, context.get("processId").getAsString(), discriminator,
+					ingredients);
+		} catch (RuntimeException unreadable) {
+			return null;
+		}
+	}
+
+	private static String contextItem(JsonElement element) {
+		if (!(element instanceof JsonObject cell) || cell.has("empty")) return "";
+		if (cell.has("dynamicContentId")) {
+			String id = cell.get("dynamicContentId").getAsString();
+			return id.substring(id.indexOf(':') + 1);
+		}
+		return cell.has("itemId") ? cell.get("itemId").getAsString() : "";
 	}
 
 	private void completeSmelting(ActiveSmeltingJob job, RecipeGenerationAgent.GeneratedRecipe generated,
@@ -1166,9 +1349,13 @@ public final class AiCraftingManager {
 							? ingredient.count() : 0);
 				}
 				requireExistingResult(generated, stacks, consumed);
+				List<String> notes = new ArrayList<>();
+				int before = workstationRecipes.size();
 				installWorkstationRecipe(job.signature, generated.existingOutput(), generated.outputCount(),
-						generated.recipeData());
-				notifyRequesters(job.requesters, existingResultMessage("Workstation recipe found", generated));
+						generated.recipeData(), generated.alternates(), notes);
+				notifyRequesters(job.requesters, existingResultMessage("Workstation recipe found", generated)
+						.append(alternatesNote(workstationRecipes.size() - before - 1)));
+				logAlternateNotes(notes);
 				recipeReady = true;
 				return;
 			}
@@ -1182,7 +1369,11 @@ public final class AiCraftingManager {
 			createdDefinition = generated.armorSlot() == null
 					? contentManager.createGenerated(generated.type(), displayName, generated.content())
 					: contentManager.createGenerated(generated.type(), generated.armorSlot(), displayName, generated.content());
-			installWorkstationRecipe(job.signature, createdDefinition.name(), generated.outputCount(), generated.recipeData());
+			List<String> notes = new ArrayList<>();
+			int before = workstationRecipes.size();
+			installWorkstationRecipe(job.signature, createdDefinition.name(), generated.outputCount(),
+					generated.recipeData(), generated.alternates(), notes);
+			int alternatesAdded = workstationRecipes.size() - before - 1;
 			com.yeyito.littlechemistry.space.InventionCredits.record(server, createdDefinition, job.requesters);
 			finishRecipeTransactionQuietly(recipeTransaction);
 			recipeTransaction = null;
@@ -1191,7 +1382,9 @@ public final class AiCraftingManager {
 					Component.literal("[Little Chemistry] Workstation recipe invented: " + quantity)
 							.withStyle(ChatFormatting.GREEN)
 							.append(DynamicContentObjects.displayName(createdDefinition))
-							.append(Component.literal(".").withStyle(ChatFormatting.GREEN)));
+							.append(Component.literal(".").withStyle(ChatFormatting.GREEN))
+							.append(alternatesNote(alternatesAdded)));
+			logAlternateNotes(notes);
 			recipeReady = true;
 		} catch (Exception error) {
 			boolean rolledBack = createdDefinition == null;
@@ -1221,9 +1414,61 @@ public final class AiCraftingManager {
 
 	private void installWorkstationRecipe(WorkstationRecipeSignature signature, String outputName,
 			int outputCount, JsonObject recipeData) throws IOException {
+		installWorkstationRecipe(signature, outputName, outputCount, recipeData, RecipeAlternates.NONE, new ArrayList<>());
+	}
+
+	/** Installs a workstation recipe and the alternates the AI declared for the same result, in one save. */
+	private void installWorkstationRecipe(WorkstationRecipeSignature signature, String outputName,
+			int outputCount, JsonObject recipeData, RecipeAlternates alternates, List<String> notes) throws IOException {
 		Map<WorkstationRecipeSignature, AiWorkstationRecipe> updated = new LinkedHashMap<>(workstationRecipes);
 		updated.put(signature, new AiWorkstationRecipe(signature, outputName, outputCount, recipeData));
+		updated.putAll(planWorkstationAlternates(signature, outputName, outputCount, recipeData, alternates, notes));
 		installWorkstationRecipes(updated);
+	}
+
+	/**
+	 * The workstation recipes a result's alternates add (same process, counts, uses and recipeData; other items). Inputs
+	 * that already make something here, or in a station this one shares recipes from, keep that recipe.
+	 */
+	private Map<WorkstationRecipeSignature, AiWorkstationRecipe> planWorkstationAlternates(
+			WorkstationRecipeSignature original, String output, int outputCount, JsonObject recipeData,
+			RecipeAlternates alternates, List<String> notes) {
+		Map<WorkstationRecipeSignature, AiWorkstationRecipe> planned = new LinkedHashMap<>();
+		Map<WorkstationFamilies.Key, AiWorkstationRecipe> own = familyRecipes(original.workstationName());
+		Set<WorkstationFamilies.Key> keys = new HashSet<>();
+		keys.add(WorkstationFamilies.key(original.ingredients(), null));
+		for (RecipeAlternates.Alternate alternate : alternates.entries()) {
+			String label = describe(alternate);
+			WorkstationRecipeSignature signature = RecipeAlternates.workstationSignature(alternate, original);
+			if (signature == null) {
+				notes.add(label + ": an input no longer exists; dropped.");
+				continue;
+			}
+			WorkstationFamilies.Key key = WorkstationFamilies.key(signature.ingredients(), null);
+			if (key == null || !keys.add(key)) continue;
+			AiWorkstationRecipe existing = workstationRecipes.get(signature);
+			if (existing == null) existing = own.get(key);
+			if (existing == null) existing = inheritedWorkstationRecipe(signature);
+			if (existing != null) {
+				if (existing.isRejected()) {
+					notes.add(label + ": those inputs were already rejected here, which stands; dropped.");
+				} else if (output == null || !existing.outputName().equals(output)) {
+					notes.add(label + ": those inputs already make " + RecipeOutputs.identity(existing.outputName())
+							+ ", which wins; dropped.");
+				}
+				continue;
+			}
+			if (output == null) {
+				planned.put(signature, null);
+				continue;
+			}
+			if (RecipeOutputs.stack(output, alternate.outputCount()).isEmpty()) {
+				notes.add(label + ": " + alternate.outputCount() + " is more than the result stacks to; dropped.");
+				continue;
+			}
+			planned.put(signature, new AiWorkstationRecipe(signature, output, alternate.outputCount(), recipeData, true));
+		}
+		return planned;
 	}
 
 	private void installWorkstationRejection(WorkstationRecipeSignature signature,
@@ -1265,7 +1510,17 @@ public final class AiCraftingManager {
 		if (problem != null) throw new IllegalArgumentException(problem);
 	}
 
-	static Component existingResultMessage(String what, RecipeGenerationAgent.GeneratedRecipe generated) {
+	private static Component alternatesNote(int added) {
+		if (added <= 0) return Component.empty();
+		return Component.literal(" Also made from " + added + " other input set" + (added == 1 ? "" : "s")
+				+ " (see the recipe viewer).").withStyle(ChatFormatting.GRAY);
+	}
+
+	private static void logAlternateNotes(List<String> notes) {
+		for (String note : notes) LittleChemistry.LOGGER.info("Recipe alternates: {}", note);
+	}
+
+	static net.minecraft.network.chat.MutableComponent existingResultMessage(String what, RecipeGenerationAgent.GeneratedRecipe generated) {
 		ItemStack result = RecipeOutputs.stack(generated.existingOutput(), generated.outputCount());
 		String quantity = generated.outputCount() == 1 ? "" : generated.outputCount() + " × ";
 		return Component.literal("[Little Chemistry] " + what + ": " + quantity).withStyle(ChatFormatting.GREEN)
@@ -1676,8 +1931,9 @@ public final class AiCraftingManager {
 						if (workstationDefinition != null && workstationDefinition.workstation() != null) {
 							workstationDefinition.workstation().recipeDataSchema().validateValue(recipeData);
 						}
+						boolean alternate = encoded.has("alternate") && encoded.get("alternate").getAsBoolean();
 						if (workstationRecipes.putIfAbsent(signature,
-								new AiWorkstationRecipe(signature, output, outputCount, recipeData)) != null) {
+								new AiWorkstationRecipe(signature, output, outputCount, recipeData, alternate)) != null) {
 							recipesNeedRewrite = true;
 						}
 					}
@@ -1964,6 +2220,7 @@ public final class AiCraftingManager {
 				encoded.addProperty("output", recipe.outputName());
 				encoded.addProperty("outputCount", recipe.outputCount());
 				encoded.add("recipeData", recipe.recipeData());
+				if (recipe.isAlternate()) encoded.addProperty("alternate", true);
 			}
 			encodedRecipes.add(encoded);
 		}

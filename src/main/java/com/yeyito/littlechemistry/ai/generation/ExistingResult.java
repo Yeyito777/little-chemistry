@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.crafting.CraftingIngredientUse;
+import com.yeyito.littlechemistry.crafting.RecipeAlternates;
 import com.yeyito.littlechemistry.crafting.RecipeOutputs;
 
 import java.util.HashMap;
@@ -22,10 +23,16 @@ import java.util.function.Function;
  * @param output the stored recipe output: a generated content name or a full registry id ({@link RecipeOutputs})
  */
 public record ExistingResult(String output, int outputCount, List<CraftingIngredientUse> ingredientUses,
-		JsonObject recipeData) {
+		JsonObject recipeData, RecipeAlternates alternates) {
 	public static final String KIND = "existing";
 
+	public ExistingResult(String output, int outputCount, List<CraftingIngredientUse> ingredientUses,
+			JsonObject recipeData) {
+		this(output, outputCount, ingredientUses, recipeData, RecipeAlternates.NONE);
+	}
+
 	public ExistingResult {
+		alternates = alternates == null ? RecipeAlternates.NONE : alternates;
 		if (!RecipeOutputs.isValidStoredOutput(output)) throw new IllegalArgumentException("Invalid existing output");
 		if (outputCount < 1 || outputCount > 64) throw new IllegalArgumentException("outputCount must be 1-64");
 		ingredientUses = ingredientUses == null ? List.of() : List.copyOf(ingredientUses);

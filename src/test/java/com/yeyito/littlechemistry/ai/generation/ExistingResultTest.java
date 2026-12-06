@@ -162,6 +162,29 @@ final class ExistingResultTest {
 	}
 
 	@Test
+	void existingResultsCarryValidatedAlternates() {
+		GenerationRequest request = GenerationRequest.recipe(GRINDER, "Grinds things.", SCHEMA);
+		ExistingResult result = WorkspaceGenerationVerifier.parseExisting(JsonParser.parseString("""
+				{"kind":"existing","id":"minecraft:bone_meal","outputCount":3,"recipeData":{"turns":4},
+				 "alternates":[{"inputs":{"material":"minecraft:oak_log"},"outputCount":1}]}""").getAsJsonObject(),
+				request);
+		assertEquals(1, result.alternates().entries().size());
+		assertEquals(Map.of("material", "minecraft:oak_log"), result.alternates().entries().get(0).replace());
+		assertThrows(IllegalArgumentException.class, () -> WorkspaceGenerationVerifier.parseExisting(
+				JsonParser.parseString("""
+						{"kind":"existing","id":"minecraft:bone_meal","outputCount":3,"recipeData":{"turns":4},
+						 "alternates":[{"inputs":{"material":"minecraft:bone_meal"},"outputCount":2}]}""").getAsJsonObject(),
+				request), "an alternate may not duplicate");
+		assertThrows(IllegalArgumentException.class, () -> WorkspaceGenerationVerifier.parseExisting(
+				JsonParser.parseString("""
+						{"kind":"existing","id":"minecraft:bone_meal","outputCount":3,"recipeData":{"turns":4},
+						 "alternates":[{"inputs":{"fuel":"minecraft:oak_log"}}]}""").getAsJsonObject(), request));
+		assertTrue(WorkspaceGenerationVerifier.parseExisting(JsonParser.parseString(
+				"{\"kind\":\"existing\",\"id\":\"minecraft:bone_meal\",\"outputCount\":3,\"recipeData\":{\"turns\":4}}")
+				.getAsJsonObject(), request).alternates().isEmpty());
+	}
+
+	@Test
 	void promptOffersTheExistingKindWithoutNewLines() {
 		String prompt = GenerationRequest.recipe(GRINDER, "Grinds things.", SCHEMA).userPrompt();
 		assertTrue(prompt.contains("|entity|existing\""));

@@ -135,8 +135,37 @@ final class GeneralistGenerationTools {
 					WorkspaceGenerationVerifier.validateContractSelection(request, encoded);
 			addRouting(output, CapabilityMap.requestText(request, choice.displayName()), choice.kind());
 			output.addProperty("reuseCheck", REUSE_CHECK);
+			if (alternatesAllowed()) output.addProperty("alternates", ALTERNATES_HINT);
 		}
 		return new ToolResult(output, null);
+	}
+
+	static final String ALTERNATES_HINT = "Optional: if players would reasonably expect other materials or equivalent "
+			+ "ingredients to make this same result (other woods, stones or metals), list them as `alternates` per `"
+			+ AlternatesContract.PATH + "`; otherwise leave the field out.";
+
+	private boolean alternatesAllowed() {
+		JsonObject context = request.recipeContext();
+		if (context == null || !context.has("recipeType")) return false;
+		String type = context.get("recipeType").getAsString();
+		return type.equals("workstation") || type.equals("crafting") && request.recipeDataSchema() == null;
+	}
+
+	/** Tells the model how many of its alternates will be cached and which inputs keep the recipe they already have. */
+	private void addAlternates(JsonObject output, com.yeyito.littlechemistry.crafting.RecipeAlternates alternates,
+			String existingOutput) {
+		if (alternates.isEmpty() && alternates.notes().isEmpty()) return;
+		com.yeyito.littlechemistry.crafting.AiCraftingManager manager =
+				com.yeyito.littlechemistry.crafting.AiCraftingManager.active();
+		JsonObject summary;
+		if (manager == null || request.recipeContext() == null) {
+			summary = new JsonObject();
+			summary.addProperty("kept", alternates.entries().size());
+		} else {
+			summary = manager.previewAlternates(request.recipeContext(), alternates, existingOutput);
+		}
+		summary.addProperty("note", "Dropped alternates need no fix; inputs that already make something keep it.");
+		output.add("alternates", summary);
 	}
 
 	/** Shown with a recipe's chosen contract, at the moment the model commits to inventing something. */
@@ -496,6 +525,7 @@ final class GeneralistGenerationTools {
 					.getHoverName().getString());
 			output.addProperty("outputCount", existing.outputCount());
 			output.addProperty("message", "The recipe will give this existing item.");
+			addAlternates(output, existing.alternates(), existing.output());
 			return new ToolResult(output, null, null, existing);
 		}
 		WorkspaceGenerationVerifier.VerifiedGeneration verified = WorkspaceGenerationVerifier.verify(workspace, request);
@@ -522,6 +552,7 @@ final class GeneralistGenerationTools {
 			}
 			output.add("sharesRecipesFrom", shares);
 		}
+		addAlternates(output, verified.alternates(), null);
 		return new ToolResult(output, verified);
 	}
 

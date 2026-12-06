@@ -1274,6 +1274,7 @@ final class GenerationContracts {
 				WeatherContract.document(),
 				ArtContract.document(),
 				ExistingResultContract.document(),
+				AlternatesContract.document(),
 				LIVE,
 				REJECTION);
 	}
