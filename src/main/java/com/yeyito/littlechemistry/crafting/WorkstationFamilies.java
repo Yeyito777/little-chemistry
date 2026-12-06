@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Workstation families: a workstation that declares {@code recipesFrom} another (an electric mortar from the stone
@@ -30,6 +31,21 @@ import java.util.function.Function;
  * station's own and are not compared.
  */
 public final class WorkstationFamilies {
+	/**
+	 * Which recipe a family member runs for some inputs. A working recipe of its own (cached before it joined the
+	 * family, or invented for inputs its ancestors lacked) keeps its result, so linking stations never changes what a
+	 * station already makes; inputs it makes nothing from (none cached, or a rejection) use what an ancestor makes.
+	 *
+	 * @param own          the member's own recipe or alternate for these inputs, or null
+	 * @param ownWorks     whether {@code own} makes something (not a rejection, output still exists)
+	 * @param inherited    the recipe an ancestor has for these inputs, or null; only asked when {@code own} doesn't work
+	 */
+	public static <R> R runs(R own, boolean ownWorks, Supplier<R> inherited) {
+		if (own != null && ownWorks) return own;
+		R shared = inherited.get();
+		return shared != null ? shared : own;
+	}
+
 	/** Ancestors are followed at most this many links up. */
 	public static final int MAX_DEPTH = 4;
 

@@ -61,9 +61,16 @@ public final class AiRecipeViewerExport {
 			builder.workstationCategory(definition.name(), definition.displayName(),
 					DynamicContentObjects.createStack(definition));
 		}
-		// Inherited recipes first: a family member lists every recipe it shares, and a recipe an ancestor has for the
-		// same inputs hides the member's own (the ancestor's is the one that runs).
-		Map<String, java.util.Set<WorkstationFamilies.Key>> inherited = exportInherited(manager, builder);
+		// Inherited recipes first: a family member lists every recipe it shares, except for inputs it has a working
+		// recipe of its own for (its own is the one that runs, WorkstationFamilies.runs).
+		Map<String, java.util.Set<WorkstationFamilies.Key>> own = new java.util.HashMap<>();
+		for (Map.Entry<WorkstationRecipeSignature, AiWorkstationRecipe> entry : manager.viewerWorkstationRecipes().entrySet()) {
+			AiWorkstationRecipe recipe = entry.getValue();
+			if (recipe.isRejected() || recipe.outputStack().isEmpty()) continue;
+			own.computeIfAbsent(entry.getKey().workstationName(), name -> new java.util.HashSet<>())
+					.add(WorkstationFamilies.key(entry.getKey().ingredients(), null));
+		}
+		exportInherited(manager, builder, own);
 		index = 0;
 		for (Map.Entry<WorkstationRecipeSignature, AiWorkstationRecipe> entry : manager.viewerWorkstationRecipes().entrySet()) {
 			index++;
@@ -72,8 +79,6 @@ public final class AiRecipeViewerExport {
 			WorkstationRecipeSignature signature = entry.getKey();
 			DynamicContentDefinition workstation = DynamicContentCatalog.find(signature.workstationName());
 			if (workstation == null || workstation.workstation() == null) continue;
-			java.util.Set<WorkstationFamilies.Key> shadowed = inherited.get(workstation.name());
-			if (shadowed != null && shadowed.contains(WorkstationFamilies.key(signature.ingredients(), null))) continue;
 			ItemStack output = recipe.outputStack();
 			if (output.isEmpty()) continue;
 			List<ViewerSnapshot.Slot> inputs = new ArrayList<>();
@@ -90,13 +95,12 @@ public final class AiRecipeViewerExport {
 		}
 	}
 
-	private static Map<String, java.util.Set<WorkstationFamilies.Key>> exportInherited(AiCraftingManager manager,
-			ViewerSnapshotBuilder builder) {
-		Map<String, java.util.Set<WorkstationFamilies.Key>> inheritedKeys = new java.util.HashMap<>();
+	private static void exportInherited(AiCraftingManager manager, ViewerSnapshotBuilder builder,
+			Map<String, java.util.Set<WorkstationFamilies.Key>> own) {
 		for (DynamicContentDefinition child : DynamicContentCatalog.definitions()) {
 			if (child.workstation() == null || child.workstation().recipesFrom().isEmpty()) continue;
-			java.util.Set<WorkstationFamilies.Key> keys = new java.util.HashSet<>();
-			inheritedKeys.put(child.name(), keys);
+			java.util.Set<WorkstationFamilies.Key> keys =
+					new java.util.HashSet<>(own.getOrDefault(child.name(), java.util.Set.of()));
 			int capacity = child.workstation().primaryOutputSlot().maxStack();
 			String outputSlot = child.workstation().primaryOutputSlot().id();
 			int index = 0;
@@ -132,7 +136,6 @@ public final class AiRecipeViewerExport {
 				}
 			}
 		}
-		return inheritedKeys;
 	}
 
 	private static void exportStations(AiCraftingManager manager, ViewerSnapshotBuilder builder) {

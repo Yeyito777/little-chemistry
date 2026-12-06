@@ -314,15 +314,15 @@ public final class AiCraftingManager {
 	}
 
 	/**
-	 * The recipe for a placed workstation's captured inputs. A recipe its family ancestors already have for the same
-	 * inputs wins over the workstation's own, so an upgraded station always matches the one it upgrades.
+	 * The recipe for a placed workstation's captured inputs. The workstation's own working recipe wins; inputs it makes
+	 * nothing from use what its family ancestors make (see {@link WorkstationFamilies#runs}).
 	 */
 	public AiWorkstationRecipe findWorkstationRecipe(WorkstationRecipeSignature signature) {
 		if (signature == null) return null;
-		AiWorkstationRecipe inherited = inheritedWorkstationRecipe(signature);
-		if (inherited != null) return inherited;
-		AiWorkstationRecipe recipe = workstationRecipes.get(signature);
-		if (recipe == null) recipe = alternateWorkstationRecipe(signature);
+		AiWorkstationRecipe own = workstationRecipes.get(signature);
+		if (own == null) own = alternateWorkstationRecipe(signature);
+		boolean ownWorks = own != null && !own.isRejected() && own.outputAvailable();
+		AiWorkstationRecipe recipe = WorkstationFamilies.runs(own, ownWorks, () -> inheritedWorkstationRecipe(signature));
 		return recipe != null && recipe.outputAvailable() ? recipe : null;
 	}
 
