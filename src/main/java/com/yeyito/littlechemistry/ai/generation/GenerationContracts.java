@@ -276,7 +276,9 @@ final class GenerationContracts {
 			waterlogged like stairs or chests. `BlockTickBehavior.blockTick` runs every server tick
 			per placed block, like a hopper or furnace (return early when idle); scheduled and random ticks remain for slower work.
 			Any block callback may use the live facilities through `Live.of(definition)` (`reference/contracts/live.md`).
-			A natural material, plant, or ruin may also generate in the world: `reference/contracts/worldgen.md`.
+			A natural material, plant, or ruin may also generate in the world, and a seed, crop, mushroom, or sapling (`cross`)
+			grows through stages, into a tree with its own fruit-bearing leaves, with a growth callback:
+			`reference/contracts/worldgen.md`.
 			A job site for its own villager profession, trades, loot, advancements, quests: `reference/contracts/progression.md`.
 			Shared traits other inventions react to, wireless channels, sensors, logic, observers, pulses, and timers:
 			`reference/contracts/traits.md`.

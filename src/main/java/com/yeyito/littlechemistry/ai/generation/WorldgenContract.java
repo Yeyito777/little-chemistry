@@ -47,6 +47,32 @@ final class WorldgenContract {
 			  minutes per stage 1.2-120 (wheat ~5). `withLight(0-15)`, `withSoil(blocks...)` (default farmland and dirt),
 			  `withoutBonemeal()`, `growsInto("<structure id>")` (a sapling: when mature it may grow into one of this spec's
 			  SURFACE structures if there is room). Young stages drop the item (the seed); mature drops the drop table.
+			- Trees (a sapling): `growsIntoTree(DynamicTreeSpec.of("minecraft:oak_log", leavesTexture))` grows a tree with its
+			  own leaves when mature (random ticks; bone meal 45% per use, like vanilla), if there is room. The leaves are a
+			  real leaves block drawn with the 16x16 texture (binary alpha), decaying like vanilla when the trunk is a log;
+			  the trunk is any block state or `content:<name>` of an existing block. `.withHeight(2-16, ..)`,
+			  `.withCanopy(Canopy.BLOB|ROUND|CONE|FLAT, radius 1-4)` (oak, ball, spruce, acacia), `.withFruit(
+			  DynamicFruitSpec.of("minecraft:apple", stageOverlays, minutesToRipen 2-240))`: 1-3 16x16 overlays drawn over the
+			  leaves as the fruit ripens (ripe last; transparent pixels show the leaves), `.withBearing(0.02-1)` share of the
+			  leaves that bear (default 0.25), `.withCount(min, max)` per pick. Players pick a ripe leaf by using it (it
+			  flowers again); bone meal ripens it; breaking a ripe leaf drops the fruit, any leaf may drop the sapling (5%).
+			  An apple sapling:
+
+			  ```java
+			  .withGrowth(DynamicGrowthSpec.of(List.of(sprout, sapling), 6)
+			          .growsIntoTree(DynamicTreeSpec.of("minecraft:oak_log", DynamicTextureSpec.fromPng("textures/<id>/leaves.png"))
+			                  .withHeight(4, 6).withCanopy(DynamicTreeSpec.Canopy.BLOB, 2)
+			                  .withFruit(DynamicFruitSpec.of("minecraft:apple", List.of(blossom, green, red), 20))))
+			  ```
+			- Growth callback (any growing plant, crop, mushroom, or its tree's leaves): implement `PlantGrowthBehavior`
+			  (`plantGrow(DynamicPlantGrowth growth)`) to run code before each step; return true when you did the step
+			  yourself (the default is skipped). `growth.event()` is STAGE (a young plant advances), MATURE (a mature plant's
+			  next step: its tree or structure; called on mature crops too, e.g. to spread mushrooms), FRUIT (a leaf ripens),
+			  or HARVEST (a player picks ripe fruit); `cause()` is RANDOM_TICK, BONEMEAL, or PLAYER. Helpers: `growTree()`,
+			  `growTree(pos)`, `growStructure(id)`, `setStage(n)`, `setFruit(n)`, `placePlant(pos, stage)`,
+			  `placeLeaves(pos, fruit)`, `fruit()` (fresh fruit stacks), `remove()`, plus `level()`, `position()`,
+			  `random()`, `player()`. E.g. a golden apple sapling that rarely bears a golden apple on HARVEST, or a mushroom
+			  that spreads to a dark neighbour on MATURE.
 			- Structures (up to 3; any block or entity result): `DynamicStructureTemplate.surface(id, palette, layers,
 			  rarity)`, `.underground(id, palette, layers, rarity, minY, maxY)`, `.underwater(...)`. `palette` maps one
 			  character to `minecraft:block[state]`, `minecraft:air` (carve), `self`, or `content:<name>` (another generated
@@ -66,7 +92,7 @@ final class WorldgenContract {
 
 			`verify` checks every limit, reference, block state, and tag above, and that the world still has a free
 			natural-form slot (48 ores, 48 plants). `preview` adds an ore cross-section with per-chunk counts, the growth
-			stages, and an isometric render of each structure; Read them and fix proportions before finishing.
+			stages, the grown tree with its leaves at each fruit stage, and an isometric render of each structure; Read them and fix proportions before finishing.
 			""";
 
 	private WorldgenContract() {

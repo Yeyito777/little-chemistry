@@ -7,6 +7,9 @@ import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentManager;
 import com.yeyito.littlechemistry.content.GeneratedContentSpec;
 import com.yeyito.littlechemistry.worldgen.DynamicGrowthSpec;
+import com.yeyito.littlechemistry.worldgen.TreeShape;
+import com.yeyito.littlechemistry.worldgen.DynamicFruitSpec;
+import com.yeyito.littlechemistry.worldgen.DynamicTreeSpec;
 import com.yeyito.littlechemistry.worldgen.DynamicNaturalPlacement;
 import com.yeyito.littlechemistry.worldgen.DynamicOreVein;
 import com.yeyito.littlechemistry.worldgen.DynamicPlantPatch;
@@ -74,6 +77,12 @@ public final class WorldgenPreview {
 			growth(spec, model).writePng(directory.resolve("worldgen-growth.png"));
 			sheets.add(new ContentPreview.Sheet("worldgen-growth.png", "growth stages seedling to mature as the world draws "
 					+ "them (cut-out crossed planes on farmland), then each stage texture enlarged"));
+		}
+		if (spec.growth() != null && spec.growth().tree() != null) {
+			tree(spec, content).writePng(directory.resolve("worldgen-tree.png"));
+			sheets.add(new ContentPreview.Sheet("worldgen-tree.png", "the tree the mature plant grows into, as planned for "
+					+ "one sapling (heights vary within the range) on a ground plate: trunk, its own leaves, bearing leaves "
+					+ "drawn ripe; then the leaves at each fruit stage (bare, then ripening to ripe) enlarged"));
 		}
 		for (DynamicStructureTemplate structure : spec.structures()) {
 			String file = "worldgen-structure-" + structure.id() + ".png";
@@ -241,6 +250,69 @@ public final class WorldgenPreview {
 		sheet.label(String.format(Locale.ROOT, "%.1f min per stage  light %d+%s", growth.minutesPerStage(), growth.minLight(),
 				growth.bonemeal() ? "  bone meal" : ""), 6, notes);
 		if (growth.matureStructure() != null) sheet.label("grows into " + growth.matureStructure(), 6, notes + 18);
+		return sheet;
+	}
+
+	private static PreviewImage tree(DynamicWorldgenSpec spec, GeneratedContentSpec content) {
+		DynamicTreeSpec tree = spec.growth().tree();
+		PreviewMeshBuilder builder = new PreviewMeshBuilder();
+		Look trunk = tree.trunk().equals("self") ? null : look(builder, "L", tree.trunk(), content);
+		int[][] leaves = NaturalArt.leaves(spec);
+		builder.texture(new PreviewTexture("lv0", 16, 16, leaves[0]));
+		builder.texture(new PreviewTexture("lv3", 16, 16, leaves[DynamicFruitSpec.RIPE]));
+		List<AABB> cube = List.of(new AABB(0, 0, 0, 1, 1, 1));
+		Look bare = new Look("lv0", "lv0", "lv0", cube, false, false);
+		Look ripe = new Look("lv3", "lv3", "lv3", cube, false, false);
+		RandomSource random = RandomSource.create(7L);
+		List<TreeShape.Part> parts = TreeShape.plan(tree, random);
+		int reach = TreeShape.bounds(parts)[2] + 1;
+		builder.texture(new PreviewTexture("ground", 16, 16, flat(0xFF5E9E3A)));
+		for (int x = -reach; x <= reach; x++) for (int z = -reach; z <= reach; z++) {
+			builder.quad(new float[] {x * 16, -0.05F, z * 16, x * 16 + 16, -0.05F, z * 16, x * 16 + 16, -0.05F, z * 16 + 16,
+					x * 16, -0.05F, z * 16 + 16}, new float[] {0, 0, 16, 0, 16, 16, 0, 16}, "ground", true);
+		}
+		int bearing = 0, total = 0;
+		for (TreeShape.Part part : parts) {
+			Look look;
+			if (part.log()) {
+				look = trunk;
+			} else {
+				total++;
+				boolean fruit = tree.fruit() != null && random.nextFloat() < tree.fruit().bearing();
+				if (fruit) bearing++;
+				look = fruit ? ripe : bare;
+			}
+			if (look == null) continue;
+			float ox = part.x() * 16, oy = part.y() * 16, oz = part.z() * 16;
+			if (look.cross()) {
+				cross(builder, look.side(), ox, oy, oz);
+				continue;
+			}
+			for (AABB box : look.boxes()) for (Direction direction : Direction.values()) face(builder, look, box, direction, ox, oy, oz);
+		}
+		PreviewImage render = PreviewRenderer.sheet(builder.build(), STRUCTURE_VIEWS.subList(0, 2), VIEW_CELL, 2);
+		List<PreviewImage> icons = new ArrayList<>();
+		String[] names = {"leaves", "fruit 1", "fruit 2", "ripe"};
+		for (int stage = 0; stage < leaves.length; stage++) {
+			if (stage > 0 && tree.fruit() == null) break;
+			PreviewImage icon = new PreviewImage(ICON_CELL, ICON_CELL, PreviewImage.BACKGROUND);
+			icon.texture(new PreviewTexture("s", 16, 16, leaves[stage]), 16, 24, 8, true);
+			icon.label(names[stage], 6, 6);
+			icons.add(icon);
+		}
+		PreviewImage strip = PreviewImage.grid(icons, Math.min(4, icons.size()));
+		PreviewImage sheet = new PreviewImage(Math.max(render.width(), strip.width()), render.height() + strip.height() + 48,
+				0xFF303030);
+		sheet.blit(render, 0, 0);
+		sheet.blit(strip, 0, render.height() + 4);
+		int notes = render.height() + strip.height() + 10;
+		sheet.label(String.format(Locale.ROOT, "trunk %s  height %d-%d  %s canopy r%d", tree.trunk(), tree.minHeight(),
+				tree.maxHeight(), tree.canopy().serializedName(), tree.radius()), 6, notes);
+		if (tree.fruit() != null) {
+			DynamicFruitSpec fruit = tree.fruit();
+			sheet.label(String.format(Locale.ROOT, "fruit %s x%d-%d  ~%.0f min to ripen  %d of %d leaves bear here",
+					fruit.item(), fruit.minCount(), fruit.maxCount(), fruit.minutesToRipen(), bearing, total), 6, notes + 18);
+		}
 		return sheet;
 	}
 

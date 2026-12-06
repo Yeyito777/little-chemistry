@@ -59,6 +59,24 @@ public final class WorldgenValidation {
 			}
 		}
 		if (spec.growth() != null) blocks(spec.growth().soil(), "Growth soil");
+		DynamicTreeSpec tree = spec.growth() == null ? null : spec.growth().tree();
+		if (tree != null) {
+			if (tree.trunk().equals("self")) {
+				ValidationProblems.report("Tree trunk: name a log (minecraft:oak_log) or content:<name> of an existing block; "
+						+ "the sapling itself cannot be the trunk");
+			} else {
+				placed(tree.trunk(), generated, type, ownPool, byName, "Tree trunk");
+				BlockState trunk = vanilla(tree.trunk(), "Tree trunk");
+				if (trunk != null && (trunk.isAir() || !trunk.getFluidState().isEmpty() || trunk.hasBlockEntity())) {
+					ValidationProblems.report("Tree trunk " + tree.trunk() + " must be a plain solid block such as a log");
+				}
+			}
+			if (tree.fruit() != null && tree.fruit().item().equals("self")) {
+				ValidationProblems.report("Tree fruit: name the fruit item (minecraft:apple or content:<name>), not self");
+			} else if (tree.fruit() != null) {
+				item(tree.fruit().item(), byName, "Tree fruit");
+			}
+		}
 		for (DynamicStructureTemplate structure : spec.structures()) {
 			String subject = "Structure '" + structure.id() + "'";
 			biomes(structure.where(), subject);

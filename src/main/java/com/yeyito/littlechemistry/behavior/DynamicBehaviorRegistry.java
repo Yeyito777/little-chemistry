@@ -321,6 +321,13 @@ public final class DynamicBehaviorRegistry {
 		});
 	}
 
+	/** True when the behavior handled this growth step itself; failures fall back to the default step. */
+	public static boolean plantGrow(DynamicContentDefinition definition, com.yeyito.littlechemistry.worldgen.DynamicPlantGrowth growth) {
+		Boolean handled = invoke(definition, growth.player(), PlantGrowthBehavior.class, false, false,
+				behavior -> behavior.plantGrow(growth));
+		return handled != null && handled;
+	}
+
 	public static void scheduledTickBlock(DynamicContentDefinition definition, ServerLevel level, BlockPos position,
 			BlockState state, RandomSource random) {
 		invoke(definition, null, ScheduledTickBlockBehavior.class, null, null, behavior -> {

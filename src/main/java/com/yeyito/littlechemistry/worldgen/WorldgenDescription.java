@@ -26,6 +26,13 @@ public final class WorldgenDescription {
 					growth.stages().size(), growth.minutesPerStage(), growth.minLight(), String.join(" ", growth.soil()),
 					growth.bonemeal() ? ", bone meal" : "", growth.matureStructure() == null ? "" : ", grows into "
 							+ growth.matureStructure()));
+			DynamicTreeSpec tree = growth.tree();
+			if (tree != null) {
+				lines.add(String.format(Locale.ROOT, "grows into a tree: %s trunk %d-%d tall, %s canopy radius %d, own leaves%s",
+						tree.trunk(), tree.minHeight(), tree.maxHeight(), tree.canopy().serializedName(), tree.radius(),
+						tree.fruit() == null ? "" : String.format(Locale.ROOT, " bearing %s (%.0f%% of leaves, ~%.0f min to ripen)",
+								tree.fruit().item(), tree.fruit().bearing() * 100, tree.fruit().minutesToRipen())));
+			}
 		}
 		for (DynamicStructureTemplate structure : spec.structures()) {
 			lines.add(String.format(Locale.ROOT, "structure %s: %dx%dx%d %s, one per %d chunks (%s)", structure.id(),
