@@ -56,6 +56,7 @@ public final class NpcClient {
 	}
 
 	private static boolean isNpc(Entity entity) {
+		if (com.yeyito.littlechemistry.villager.VillagerTalk.talks(entity)) return true;
 		if (!(entity instanceof DynamicCarrierEntity carrier)) return false;
 		DynamicContentDefinition definition = carrier.definition();
 		return definition != null && NpcDefinitions.npc(definition) != null;
