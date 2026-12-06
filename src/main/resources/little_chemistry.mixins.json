@@ -105,6 +105,7 @@
     "SpaceSkyRendererMixin",
     "SpaceWeatherMixin",
     "FoodHudMixin",
+    "OverlayMessageWrapMixin",
     "ItemTooltipInfoMixin",
     "ItemModelsAccessor",
     "FogRendererAccessor",
