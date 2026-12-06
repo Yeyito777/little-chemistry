@@ -146,12 +146,15 @@ final class CapabilityMapTest {
 		JsonObject recipe = JsonParser.parseString("{\"recipeType\":\"crafting\",\"grid\":[{\"slot\":0,"
 				+ "\"displayName\":\"Oak Sapling\"},{\"slot\":1,\"displayName\":\"Iron Axe\"}]}").getAsJsonObject();
 		GenerationRequest request = GenerationRequest.recipe(recipe, null, null);
-		assertNull(CapabilityMap.unusedHint(CapabilityMap.resultText(request, "Timberfell Axe",
-				"Fells a whole tree at once."), "builder.item(props);"));
-		String hint = CapabilityMap.unusedHint(CapabilityMap.resultText(request, "Apple Sapling",
-				"Grows into an apple tree."), "builder.block(props);");
+		assertNull(CapabilityMap.unusedHint(CapabilityMap.resultText(request, "Timberfell Axe", null),
+				"builder.item(props);"));
+		String hint = CapabilityMap.unusedHint(CapabilityMap.resultText(request, "Apple Sapling", null),
+				"builder.block(props);");
 		assertNotNull(hint);
 		assertTrue(hint.contains("worldgen.md"), hint);
+		// A description's passing words (a storm, gears) are not what the result is.
+		assertNull(CapabilityMap.unusedHint(CapabilityMap.resultText(request, "Steel Ingot", null),
+				"builder.item(props);"));
 	}
 
 	@Test

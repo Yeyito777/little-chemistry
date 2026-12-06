@@ -197,7 +197,7 @@ final class CapabilityMap {
 			unused.add("`" + capability.path() + "` (\"" + String.join("\", \"", entry.getValue()) + "\")");
 		}
 		if (unused.isEmpty()) return null;
-		return "Its name or description mentions what these optional contracts provide, and the source does not use them yet: "
+		return "Its name mentions what these optional contracts provide, and the source does not use them yet: "
 				+ String.join(", ", unused) + ". Use them if they fit the concept; ignore this if they do not.";
 	}
 
@@ -267,8 +267,8 @@ final class CapabilityMap {
 	}
 
 	/**
-	 * The words of the result itself: its name and the description it was given. `preview` hints from these, so an
-	 * axe crafted with a sapling is not told about worldgen; the result's own words say what it is.
+	 * The words of the result itself: its name and, when given, its description. `preview` hints from the name, so
+	 * an axe crafted with a sapling is not told about worldgen; the result's own name says what it is.
 	 */
 	static String resultText(GenerationRequest request, String chosenDisplayName, String description) {
 		StringBuilder text = new StringBuilder();

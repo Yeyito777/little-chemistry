@@ -232,9 +232,10 @@ final class GeneralistGenerationTools {
 		output.addProperty("next", sheets.isEmpty() ? "The factory built nothing visual to preview."
 				: "Read each file to see it; fix what looks wrong, then preview again or verify.");
 		String sources = authoredSources();
-		String resultText = CapabilityMap.resultText(request, selectedDisplayName(), content.description());
-		String unused = CapabilityMap.unusedHint(resultText, sources);
-		String fits = CapabilityMap.contentHint(content, resultText, sources);
+		// Word hints read the result's name only: descriptions mention storms, gears, and power in passing.
+		String unused = CapabilityMap.unusedHint(CapabilityMap.resultText(request, selectedDisplayName(), null), sources);
+		String fits = CapabilityMap.contentHint(content,
+				CapabilityMap.resultText(request, selectedDisplayName(), content.description()), sources);
 		if (unused != null || fits != null) {
 			output.addProperty("optionalContracts", unused == null ? fits : fits == null ? unused : unused + " " + fits);
 		}
