@@ -8,6 +8,7 @@ import com.mojang.serialization.JsonOps;
 import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.LittleChemistrySettings;
 import com.yeyito.littlechemistry.ai.generation.GenerationJob;
+import com.yeyito.littlechemistry.ai.generation.GenerationJobs;
 import com.yeyito.littlechemistry.ai.generation.GenerationWorkspace;
 import com.yeyito.littlechemistry.ai.generation.RecipeGenerationAgent;
 import com.yeyito.littlechemistry.behavior.WorkstationRecipeRequest;
@@ -779,7 +780,7 @@ public final class AiCraftingManager {
 		try {
 			if (failure != null) {
 				String message = safeMessage(failure);
-				notifyRequesters(job, error("The AI could not make this recipe: " + message));
+				notifyResult(job.journal, job.requesters, error("The AI could not make this recipe: " + message));
 				LittleChemistry.LOGGER.warn("AI recipe generation failed: {}", message);
 				return;
 			}
@@ -809,7 +810,7 @@ public final class AiCraftingManager {
 			finishRecipeTransactionQuietly(recipeTransaction);
 			recipeTransaction = null;
 			String quantity = generated.outputCount() == 1 ? "" : generated.outputCount() + " × ";
-			notifyRequesters(job, Component.literal("[Little Chemistry] Recipe invented: " + quantity)
+			notifyResult(job.journal, job.requesters, Component.literal("[Little Chemistry] Recipe invented: " + quantity)
 					.withStyle(ChatFormatting.GREEN)
 					.append(DynamicContentObjects.displayName(createdDefinition))
 					.append(Component.literal(".").withStyle(ChatFormatting.GREEN)));
@@ -900,7 +901,7 @@ public final class AiCraftingManager {
 		try {
 			if (failure != null) {
 				String message = safeMessage(failure);
-				notifyRequesters(job.requesters, error("The AI could not make this smelting recipe: " + message));
+				notifyResult(job.journal, job.requesters, error("The AI could not make this smelting recipe: " + message));
 				LittleChemistry.LOGGER.warn("AI smelting recipe generation failed: {}", message);
 				return;
 			}
@@ -928,7 +929,7 @@ public final class AiCraftingManager {
 			finishRecipeTransactionQuietly(recipeTransaction);
 			recipeTransaction = null;
 			String quantity = generated.outputCount() == 1 ? "" : generated.outputCount() + " × ";
-			notifyRequesters(job.requesters, Component.literal("[Little Chemistry] Smelting recipe invented: " + quantity)
+			notifyResult(job.journal, job.requesters, Component.literal("[Little Chemistry] Smelting recipe invented: " + quantity)
 					.withStyle(ChatFormatting.GREEN)
 					.append(DynamicContentObjects.displayName(createdDefinition))
 					.append(Component.literal(".").withStyle(ChatFormatting.GREEN)));
@@ -984,7 +985,7 @@ public final class AiCraftingManager {
 		try {
 			if (failure != null) {
 				String message = safeMessage(failure);
-				notifyRequesters(job.requesters,
+				notifyResult(job.journal, job.requesters,
 						error("The AI could not make this workstation recipe: " + message));
 				LittleChemistry.LOGGER.warn("AI workstation recipe generation failed: {}", message);
 				return;
@@ -1028,7 +1029,7 @@ public final class AiCraftingManager {
 			finishRecipeTransactionQuietly(recipeTransaction);
 			recipeTransaction = null;
 			String quantity = generated.outputCount() == 1 ? "" : generated.outputCount() + " × ";
-			notifyRequesters(job.requesters,
+			notifyResult(job.journal, job.requesters,
 					Component.literal("[Little Chemistry] Workstation recipe invented: " + quantity)
 							.withStyle(ChatFormatting.GREEN)
 							.append(DynamicContentObjects.displayName(createdDefinition))
@@ -1165,6 +1166,15 @@ public final class AiCraftingManager {
 
 	private void notifyRequesters(ActiveJob job, Component message) {
 		notifyRequesters(job.requesters, message);
+	}
+
+	/**
+	 * A job's outcome. A job carried over a restart usually ends before its requesters have rejoined, so they hear it
+	 * when they next join.
+	 */
+	private void notifyResult(GenerationJob journal, Set<UUID> requesters, Component message) {
+		if (journal != null && journal.resumed()) GenerationJobs.tell(server, Set.copyOf(requesters), message, () -> true);
+		else notifyRequesters(requesters, message);
 	}
 
 	void notifyRequesters(Set<UUID> requesters, Component message) {
