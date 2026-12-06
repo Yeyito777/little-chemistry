@@ -19,9 +19,11 @@ import java.util.List;
  * @param bonemeal        whether bone meal advances it (1-2 stages per use)
  * @param matureStructure id of one of this definition's structures that replaces the plant when it would grow past
  *                        mature (a sapling growing into a tree), or null to just stay mature
+ * @param tree            the tree a mature sapling grows into, with its own leaves (and fruit), or null; at most one of
+ *                        {@code matureStructure} and {@code tree}
  */
 public record DynamicGrowthSpec(List<DynamicTextureSpec> stages, float minutesPerStage, int minLight, List<String> soil,
-		boolean bonemeal, @Nullable String matureStructure) {
+		boolean bonemeal, @Nullable String matureStructure, @Nullable DynamicTreeSpec tree) {
 	public static final int MAX_YOUNG_STAGES = 7;
 	public static final List<String> DEFAULT_SOIL = List.of("minecraft:farmland", "#minecraft:dirt");
 	/** Seconds between random ticks of one block at randomTickSpeed 3: 4096 / 3 ticks. */
@@ -37,6 +39,12 @@ public record DynamicGrowthSpec(List<DynamicTextureSpec> stages, float minutesPe
 		if (!(minutesPerStage >= 1.2F && minutesPerStage <= 120F)) ValidationProblems.report("Growth minutesPerStage must be 1.2-120");
 		if (minLight < 0 || minLight > 15) ValidationProblems.report("Growth minLight must be 0-15");
 		if (matureStructure != null && matureStructure.isBlank()) matureStructure = null;
+		if (matureStructure != null && tree != null) ValidationProblems.report("A plant grows into a structure or a tree, not both");
+	}
+
+	public DynamicGrowthSpec(List<DynamicTextureSpec> stages, float minutesPerStage, int minLight, List<String> soil,
+			boolean bonemeal, @Nullable String matureStructure) {
+		this(stages, minutesPerStage, minLight, soil, bonemeal, matureStructure, null);
 	}
 
 	/** Grows on farmland or dirt in light 9+, bone meal works. */
@@ -45,20 +53,33 @@ public record DynamicGrowthSpec(List<DynamicTextureSpec> stages, float minutesPe
 	}
 
 	public DynamicGrowthSpec withLight(int value) {
-		return new DynamicGrowthSpec(stages, minutesPerStage, value, soil, bonemeal, matureStructure);
+		return new DynamicGrowthSpec(stages, minutesPerStage, value, soil, bonemeal, matureStructure, tree);
 	}
 
 	public DynamicGrowthSpec withSoil(String... value) {
-		return new DynamicGrowthSpec(stages, minutesPerStage, minLight, List.of(value), bonemeal, matureStructure);
+		return new DynamicGrowthSpec(stages, minutesPerStage, minLight, List.of(value), bonemeal, matureStructure, tree);
 	}
 
 	public DynamicGrowthSpec withoutBonemeal() {
-		return new DynamicGrowthSpec(stages, minutesPerStage, minLight, soil, false, matureStructure);
+		return new DynamicGrowthSpec(stages, minutesPerStage, minLight, soil, false, matureStructure, tree);
 	}
 
 	/** When mature, the next growth step replaces the plant with this structure (from this definition). */
 	public DynamicGrowthSpec growsInto(String structureId) {
-		return new DynamicGrowthSpec(stages, minutesPerStage, minLight, soil, bonemeal, structureId);
+		return new DynamicGrowthSpec(stages, minutesPerStage, minLight, soil, bonemeal, structureId, tree);
+	}
+
+	/**
+	 * When mature, the next growth step (random tick or bone meal) grows this tree in its place: trunk, its own leaves
+	 * and their fruit. Needs room like a vanilla sapling.
+	 */
+	public DynamicGrowthSpec growsIntoTree(DynamicTreeSpec value) {
+		return new DynamicGrowthSpec(stages, minutesPerStage, minLight, soil, bonemeal, matureStructure, value);
+	}
+
+	/** Whether a mature plant still has a next step (a structure or a tree). */
+	public boolean growsOn() {
+		return matureStructure != null || tree != null;
 	}
 
 	/** Stages including the mature one. */

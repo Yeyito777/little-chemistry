@@ -25,6 +25,7 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Arrays;
+import java.util.List;
 
 public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<DynamicBlockEntity, DynamicBlockRenderState> {
 	@Override
@@ -179,15 +180,18 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 			if (state.rig != null) breakOrder = submitRig(state, poseStack, nodes, breakOrder);
 			if (state.breakProgress != null) {
 				int progress = Math.clamp(state.breakProgress.progress(), 0, ModelBakery.DESTROY_TYPES.size() - 1);
-				// The chunk model draws a baked block's crack overlay, like any vanilla block's.
-				if (!state.plan.baked()) nodes.order(breakOrder).submitCustomGeometry(
+				// The crumbling pass cracks a baked block's chunk model (BakedBlockModel); the textures drawn here
+				// (under glow layers) take their crack here, after the glow, which would otherwise cover it.
+				List<String> cracked = state.plan.baked() ? crackedTextureIds(state) : null;
+				if (cracked == null || !cracked.isEmpty()) nodes.order(breakOrder).submitCustomGeometry(
 						poseStack,
 						ModelBakery.DESTROY_TYPES.get(progress),
 						(pose, vertices) -> {
 							VertexConsumer decal = new SheetedDecalTextureGenerator(
 									vertices, state.breakProgress.cameraPose(), 1.0F);
 							if (state.model == null) renderLegacyGeometry(state, pose, decal);
-							else renderModelGeometry(state, null, pose, decal);
+							else if (cracked == null) renderModelGeometry(state, null, pose, decal);
+							else for (String textureId : cracked) renderModelGeometry(state, textureId, pose, decal);
 						}
 				);
 				if (state.rig != null) {
@@ -270,6 +274,18 @@ public final class DynamicBlockEntityRenderer implements BlockEntityRenderer<Dyn
 			}
 		}
 		return hidden;
+	}
+
+	/** Texture ids of a baked block that this renderer draws (and so cracks) rather than the chunk mesh. */
+	static List<String> crackedTextureIds(DynamicBlockRenderState state) {
+		if (state.model == null || state.plan.glowTargets().isEmpty()) return List.of();
+		List<String> drawn = new java.util.ArrayList<>();
+		for (String textureId : renderedTextureIds(state)) {
+			if (!state.plan.bakesTexture(textureForState(state.model, textureId, state.visualState).hash())) {
+				drawn.add(textureId);
+			}
+		}
+		return drawn;
 	}
 
 	static java.util.List<String> renderedTextureIds(DynamicBlockRenderState state) {

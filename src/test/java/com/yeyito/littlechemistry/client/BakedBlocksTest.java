@@ -195,6 +195,33 @@ final class BakedBlocksTest {
 	}
 
 	@Test
+	void crackCoversTheChunkMeshAndTheRendererTexturesBetweenThem() {
+		DynamicBlockModel model = model(List.of(
+				element(0, 0, 0, 16, 2, 16, "base", "top"),
+				element(2, 2, 2, 14, 12, 14, "top", "side")));
+		sync(model);
+		DynamicBlockMeshes.Mesh mesh = DynamicBlockMeshes.mesh(DynamicBlockShape.CUSTOM, model, null,
+				false, false, false, false);
+		DynamicBlockRenderState state = new DynamicBlockRenderState();
+		state.model = model;
+		state.shape = DynamicBlockShape.CUSTOM;
+		state.plan = ALL;
+		// Wholly baked: the crumbling pass cracks the chunk model, the renderer adds nothing.
+		assertEquals(List.of(), DynamicBlockEntityRenderer.crackedTextureIds(state));
+		// A glow over "top": the renderer draws and cracks that texture; the chunk mesh holds (and cracks) the rest.
+		state.plan = new BakedBlocks.Plan(true, true, Set.of(model.texture("top").hash()));
+		List<String> cracked = DynamicBlockEntityRenderer.crackedTextureIds(state);
+		assertEquals(List.of("top"), cracked);
+		int byRenderer = 0;
+		for (DynamicBlockMeshes.Group group : mesh.groups()) {
+			if (cracked.contains(group.textureId())) byRenderer += group.vertices().length / (DynamicBlockMeshes.STRIDE * 4);
+		}
+		assertTrue(byRenderer > 0);
+		assertEquals(quadCount(mesh), byRenderer
+				+ emit(model, mesh, OctahedralGroup.IDENTITY, state.plan, new Level(Map.of())).size());
+	}
+
+	@Test
 	void cullsQuadsHiddenBySolidAndPartialNeighbours() {
 		DynamicBlockModel model = model(List.of(
 				element(0, 0, 0, 16, 16, 16, "base", "base"),

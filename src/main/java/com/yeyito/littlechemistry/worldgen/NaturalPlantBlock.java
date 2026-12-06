@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.worldgen;
 
+import com.yeyito.littlechemistry.behavior.DynamicBehaviorCapability;
+import com.yeyito.littlechemistry.behavior.DynamicBehaviorRegistry;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
 import com.yeyito.littlechemistry.content.DynamicWorldgenAccess;
@@ -116,17 +118,28 @@ public final class NaturalPlantBlock extends Block implements BonemealableBlock,
 		DynamicContentDefinition definition = definition();
 		DynamicGrowthSpec growth = definition == null || definition.worldgen() == null ? null : definition.worldgen().growth();
 		if (growth == null) return;
+		if (state.getValue(STAGE) >= growth.stages().size() && !growth.growsOn()
+				&& !DynamicBehaviorRegistry.supports(definition, DynamicBehaviorCapability.PLANT_GROWTH)) return;
 		if (level.getRawBrightness(position.above(), 0) < growth.minLight()) return;
 		if (random.nextDouble() >= growth.chancePerRandomTick()) return;
-		grow(level, position, state, definition, growth, 1, random);
+		grow(level, position, state, definition, growth, 1, random, DynamicPlantGrowth.Cause.RANDOM_TICK);
 	}
 
+	/**
+	 * One growth step: the behavior's {@code plantGrow} may take it over; otherwise a young plant advances and a mature
+	 * one grows into its tree or structure.
+	 */
 	private void grow(ServerLevel level, BlockPos position, BlockState state, DynamicContentDefinition definition,
-			DynamicGrowthSpec growth, int stages, RandomSource random) {
+			DynamicGrowthSpec growth, int stages, RandomSource random, DynamicPlantGrowth.Cause cause) {
 		int mature = growth.stages().size();
 		int stage = state.getValue(STAGE);
+		DynamicPlantGrowth.Event event = stage >= mature ? DynamicPlantGrowth.Event.MATURE : DynamicPlantGrowth.Event.STAGE;
+		if (DynamicBehaviorRegistry.plantGrow(definition, new DynamicPlantGrowth(level, position, state, random,
+				definition, event, cause, null))) return;
+		if (!level.getBlockState(position).is(this)) return;
 		if (stage >= mature) {
-			if (growth.matureStructure() != null) {
+			if (growth.tree() != null) TreeGrower.grow(level, position, definition, growth.tree(), random);
+			else if (growth.matureStructure() != null) {
 				NaturalWorldgen.growInto(level, position, definition, growth.matureStructure(), random);
 			}
 			return;
@@ -139,7 +152,7 @@ public final class NaturalPlantBlock extends Block implements BonemealableBlock,
 		DynamicContentDefinition definition = definition();
 		DynamicGrowthSpec growth = definition == null || definition.worldgen() == null ? null : definition.worldgen().growth();
 		return growth != null && growth.bonemeal()
-				&& (state.getValue(STAGE) < growth.stages().size() || growth.matureStructure() != null);
+				&& (state.getValue(STAGE) < growth.stages().size() || growth.growsOn());
 	}
 
 	@Override
@@ -153,7 +166,7 @@ public final class NaturalPlantBlock extends Block implements BonemealableBlock,
 		DynamicGrowthSpec growth = definition == null || definition.worldgen() == null ? null : definition.worldgen().growth();
 		if (growth == null) return;
 		if (state.getValue(STAGE) >= growth.stages().size() && random.nextFloat() >= 0.45F) return; // Saplings: 45% per use.
-		grow(level, position, state, definition, growth, 1 + random.nextInt(2), random);
+		grow(level, position, state, definition, growth, 1 + random.nextInt(2), random, DynamicPlantGrowth.Cause.BONEMEAL);
 	}
 
 	@Override

@@ -18,7 +18,8 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Natural ores and plants are real chunk-meshed blocks whose models point at reserved block-atlas sprites
- * ({@code little_chemistry:natural/cube_<n>_top|side|bottom|deep}, {@code natural/plant_<n>_<stage>}), stitched from
+ * ({@code little_chemistry:natural/cube_<n>_top|side|bottom|deep}, {@code natural/plant_<n>_<stage>},
+ * {@code natural/leaves_<n>_<fruit>} for the tree plant n grows into), stitched from
  * blank images. Binding an invention to a slot writes its artwork into those sprites, as the fluid slots do, so a new
  * invention shows in already-meshed chunks with no resource reload and no per-frame cost.
  */
@@ -60,7 +61,10 @@ public final class NaturalBlockTextures {
 			DynamicContentDefinition plant = NaturalWorldgen.definition(NaturalPool.PLANT, slot);
 			if (plant != PLANTS[slot] || rewriteAll && plant != null) {
 				PLANTS[slot] = plant;
-				if (plant != null) writePlant(atlas, texture, slot, plant);
+				if (plant != null) {
+					writePlant(atlas, texture, slot, plant);
+					writeLeaves(atlas, texture, slot, plant);
+				}
 			}
 		}
 	}
@@ -88,6 +92,20 @@ public final class NaturalBlockTextures {
 		}
 		for (int stage = 0; stage < NaturalPlantBlock.STAGES; stage++) {
 			upload(atlas, texture, LittleChemistry.id("natural/plant_" + slot + "_" + stage), stages[stage], false);
+		}
+	}
+
+	private static void writeLeaves(TextureAtlas atlas, GpuTexture texture, int slot, DynamicContentDefinition definition) {
+		int[][] stages;
+		try {
+			stages = NaturalArt.leaves(definition.worldgen());
+		} catch (RuntimeException failure) {
+			LittleChemistry.LOGGER.warn("Could not draw the leaves of {}", definition.name(), failure);
+			return;
+		}
+		if (stages == null) return;
+		for (int stage = 0; stage < stages.length; stage++) {
+			upload(atlas, texture, LittleChemistry.id("natural/leaves_" + slot + "_" + stage), stages[stage], true);
 		}
 	}
 

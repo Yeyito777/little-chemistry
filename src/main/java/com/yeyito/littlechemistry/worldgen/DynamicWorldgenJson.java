@@ -58,6 +58,7 @@ public final class DynamicWorldgenJson {
 			value.add("soil", strings(growth.soil()));
 			value.addProperty("bonemeal", growth.bonemeal());
 			if (growth.matureStructure() != null) value.addProperty("matureStructure", growth.matureStructure());
+			if (growth.tree() != null) value.add("tree", encodeTree(growth.tree()));
 			root.add("growth", value);
 		}
 		JsonArray structures = new JsonArray();
@@ -138,7 +139,8 @@ public final class DynamicWorldgenJson {
 			for (JsonElement stage : value.getAsJsonArray("stages")) stages.add(decodeTexture(stage.getAsJsonObject()));
 			growth = new DynamicGrowthSpec(stages, value.get("minutesPerStage").getAsFloat(), value.get("minLight").getAsInt(),
 					stringList(value, "soil"), value.get("bonemeal").getAsBoolean(),
-					value.has("matureStructure") ? value.get("matureStructure").getAsString() : null);
+					value.has("matureStructure") ? value.get("matureStructure").getAsString() : null,
+					value.has("tree") ? decodeTree(value.getAsJsonObject("tree")) : null);
 		}
 		List<DynamicStructureTemplate> structures = new ArrayList<>();
 		for (JsonElement element : array(root, "structures")) {
@@ -175,6 +177,44 @@ public final class DynamicWorldgenJson {
 		DynamicTextureSpec deepslate = root.has("deepslateTexture") ? decodeTexture(root.getAsJsonObject("deepslateTexture")) : null;
 		return new DynamicWorldgenSpec(root.get("slot").getAsInt(), ores, patches, growth, structures, spawns, deepslate,
 				root.get("minExperience").getAsInt(), root.get("maxExperience").getAsInt());
+	}
+
+	private static JsonObject encodeTree(DynamicTreeSpec tree) {
+		JsonObject value = new JsonObject();
+		value.addProperty("trunk", tree.trunk());
+		value.addProperty("minHeight", tree.minHeight());
+		value.addProperty("maxHeight", tree.maxHeight());
+		value.addProperty("canopy", tree.canopy().serializedName());
+		value.addProperty("radius", tree.radius());
+		value.add("leaves", encodeTexture(tree.leaves()));
+		if (tree.fruit() != null) {
+			DynamicFruitSpec fruit = tree.fruit();
+			JsonObject encoded = new JsonObject();
+			encoded.addProperty("item", fruit.item());
+			JsonArray stages = new JsonArray();
+			fruit.stages().forEach(stage -> stages.add(encodeTexture(stage)));
+			encoded.add("stages", stages);
+			encoded.addProperty("minutesToRipen", fruit.minutesToRipen());
+			encoded.addProperty("bearing", fruit.bearing());
+			encoded.addProperty("minCount", fruit.minCount());
+			encoded.addProperty("maxCount", fruit.maxCount());
+			value.add("fruit", encoded);
+		}
+		return value;
+	}
+
+	private static DynamicTreeSpec decodeTree(JsonObject value) {
+		DynamicFruitSpec fruit = null;
+		if (value.has("fruit")) {
+			JsonObject encoded = value.getAsJsonObject("fruit");
+			List<DynamicTextureSpec> stages = new ArrayList<>();
+			for (JsonElement stage : array(encoded, "stages")) stages.add(decodeTexture(stage.getAsJsonObject()));
+			fruit = new DynamicFruitSpec(encoded.get("item").getAsString(), stages, encoded.get("minutesToRipen").getAsFloat(),
+					encoded.get("bearing").getAsFloat(), encoded.get("minCount").getAsInt(), encoded.get("maxCount").getAsInt());
+		}
+		return new DynamicTreeSpec(value.get("trunk").getAsString(), value.get("minHeight").getAsInt(),
+				value.get("maxHeight").getAsInt(), DynamicTreeSpec.Canopy.parse(value.get("canopy").getAsString()),
+				value.get("radius").getAsInt(), decodeTexture(value.getAsJsonObject("leaves")), fruit);
 	}
 
 	private static JsonObject encodeFilter(DynamicBiomeFilter filter) {

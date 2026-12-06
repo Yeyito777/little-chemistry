@@ -47,7 +47,9 @@ public final class ScreenFxPreview {
 			light(fx.light()).writePng(directory.resolve("light.png"));
 			sheets.add(new ContentPreview.Sheet("light.png", "the light cast by the carrier (yellow square, eye "
 					+ "height) in a pitch-dark cave: the floor from above and a wall 3 blocks away, each square one "
-					+ "block, beside a torch-level white light for scale"));
+					+ "block, beside a torch-level white light for scale" + (fx.light().stateDriven()
+							? "; first at its state values 1, 0.3 and 0 (the state behavior sets on the stack/entity)"
+							: "")));
 		}
 		return sheets;
 	}
@@ -349,10 +351,20 @@ public final class ScreenFxPreview {
 	/** The carrier's light on a dark cave floor (top-down) and wall, beside a torch for scale. */
 	public static PreviewImage light(DynamicLightSpec light) {
 		List<PreviewImage> cells = new ArrayList<>();
-		cells.add(lightCell("this light " + light.level() + " " + String.format(Locale.ROOT, "%06X", light.color()),
-				light.level(), light.color(), when(light)));
+		if (light.stateDriven()) {
+			// The light as its state sets it: full, a faint 0.3 (banked, idling), and 0 (dark).
+			for (double value : new double[] {1, 0.3}) {
+				int level = light.levelAt(value), color = light.colorAt(value);
+				cells.add(lightCell("state." + light.state() + "=" + (value == 1 ? "1" : "0.3") + ": " + level + " "
+						+ String.format(Locale.ROOT, "%06X", color), level, color, when(light)));
+			}
+			cells.add(lightCell("state." + light.state() + "=0: dark", 0, DynamicLightSpec.WHITE, when(light)));
+		} else {
+			cells.add(lightCell("this light " + light.level() + " " + String.format(Locale.ROOT, "%06X", light.color()),
+					light.level(), light.color(), when(light)));
+		}
 		cells.add(lightCell("torch 14 for scale", 14, DynamicLightSpec.WHITE, "held"));
-		return PreviewImage.grid(cells, 2);
+		return PreviewImage.grid(cells, cells.size());
 	}
 
 	private static String when(DynamicLightSpec light) {
@@ -367,7 +379,7 @@ public final class ScreenFxPreview {
 		int blocks = 33, scale = 8;
 		PreviewImage cell = new PreviewImage(blocks * scale + 8, blocks * scale + 16 * scale + 72, 0xFF202020);
 		DynamicLightField field = new DynamicLightField(new double[] {16.5}, new double[] {1.6}, new double[] {16.5},
-				new int[] {level}, new int[] {color}, 1);
+				new int[] {level}, new int[] {color}, level > 0 ? 1 : 0);
 		// Floor (y = 0 blocks) seen from above; the carrier stands at the centre.
 		int top = 36;
 		for (int z = 0; z < blocks; z++) {

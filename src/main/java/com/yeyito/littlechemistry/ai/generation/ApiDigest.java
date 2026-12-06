@@ -146,7 +146,8 @@ final class ApiDigest {
 	/** The natural-occurrence API, appended to worldgen.md. */
 	static String worldgen() {
 		return CACHE.computeIfAbsent("worldgen", ignored -> digest("Worldgen API signatures", List.of(
-				"com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec")));
+				"com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec",
+				"com.yeyito.littlechemistry.behavior.PlantGrowthBehavior")));
 	}
 
 	/** The invented-dimension API, appended to dimension.md. */
@@ -278,6 +279,7 @@ final class ApiDigest {
 		if (callback.name().startsWith("FLUID_")) return capability.equals("fluid");
 		if (callback.name().startsWith("ENCHANTMENT_")) return capability.equals("enchantment");
 		if (callback.name().startsWith("EFFECT_")) return false; // Listed in effects.md's own digest.
+		if (callback == DynamicBehaviorCapability.PLANT_GROWTH) return false; // Listed in worldgen.md's own digest.
 		if (capability.equals("fluid") && (callback == DynamicBehaviorCapability.USE_AIR
 				|| callback == DynamicBehaviorCapability.USE_ON_BLOCK)) return false;
 		try {

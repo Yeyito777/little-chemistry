@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "fruit=0": {
+      "model": "little_chemistry:block/natural/leaves_24_0"
+    },
+    "fruit=1": {
+      "model": "little_chemistry:block/natural/leaves_24_1"
+    },
+    "fruit=2": {
+      "model": "little_chemistry:block/natural/leaves_24_2"
+    },
+    "fruit=3": {
+      "model": "little_chemistry:block/natural/leaves_24_3"
+    }
+  }
+}
