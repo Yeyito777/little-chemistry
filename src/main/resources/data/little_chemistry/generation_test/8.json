@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "name": "Material variants",
+  "recipes": [
+    {"label": "Cobblestone hammer", "width": 3, "height": 3,
+     "ingredients": ["minecraft:cobblestone", "minecraft:cobblestone", "minecraft:cobblestone",
+                     "minecraft:cobblestone", "minecraft:stick", "minecraft:cobblestone",
+                     null, "minecraft:stick", null]},
+    {"label": "Plank mallet", "width": 2, "height": 3,
+     "ingredients": ["minecraft:oak_planks", "minecraft:oak_planks",
+                     "minecraft:oak_planks", "minecraft:oak_planks",
+                     null, "minecraft:stick"]},
+    {"label": "Iron nugget fishing hook", "width": 2, "height": 2,
+     "ingredients": ["minecraft:iron_nugget", null, "minecraft:iron_nugget", "minecraft:string"]}
+  ]
+}
