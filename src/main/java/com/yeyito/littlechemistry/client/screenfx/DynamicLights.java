@@ -4,6 +4,7 @@ import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.content.DynamicCarrierEntity;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
+import com.yeyito.littlechemistry.content.DynamicHeldState;
 import com.yeyito.littlechemistry.screenfx.DynamicLightField;
 import com.yeyito.littlechemistry.screenfx.DynamicLightSpec;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
@@ -227,7 +228,9 @@ public final class DynamicLights {
 		if (entity instanceof DynamicCarrierEntity carrier) {
 			DynamicContentDefinition definition = carrier.definition();
 			DynamicLightSpec own = definition == null ? null : definition.fx().light();
-			if (own != null && own.shines(DynamicLightSpec.When.SELF)) return own;
+			if (own != null && own.shines(DynamicLightSpec.When.SELF)) {
+				return own.stateDriven() ? own.at(carrier.syncedState(own.state())) : own;
+			}
 		}
 		if (entity instanceof LivingEntity living) {
 			DynamicLightSpec best = brighter(null, stackLight(living.getMainHandItem(), DynamicLightSpec.When.HELD));
@@ -248,7 +251,8 @@ public final class DynamicLights {
 		if (stack.isEmpty() || !stack.has(DynamicContentObjects.CONTENT_ID)) return null;
 		DynamicContentDefinition definition = DynamicContentObjects.definition(stack);
 		DynamicLightSpec light = definition == null ? null : definition.fx().light();
-		return light != null && light.shines(situation) ? light : null;
+		if (light == null || !light.shines(situation)) return null;
+		return light.stateDriven() ? light.at(DynamicHeldState.get(stack, light.state())) : light;
 	}
 
 	private static DynamicLightSpec brighter(DynamicLightSpec a, DynamicLightSpec b) {

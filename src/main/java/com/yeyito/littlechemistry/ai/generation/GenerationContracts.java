@@ -127,6 +127,22 @@ final class GenerationContracts {
 			passes walls like other moving-light mods. A colour tints the blocks it dominates (in daylight or next to brighter
 			lamps it fades); keep `0xFFFFFF` for plain light.
 
+			Light that follows the item's own state (a pick that is banked or blazing, a lantern you open and shut, a wand that
+			glows while charged): `.whileState("key")` shines only while the stack's held state `key` is above 0, at the level
+			times the value (clamped 0..1), and `.dimColor(0xRRGGBB)` is its colour at low values, blending to the main colour
+			at 1. Behavior sets the value on the server with `DynamicHeldState.set(stack, "key", value)`; it is per stack,
+			saves with it, and reaches every client with it. A generated entity's `When.SELF` light reads its entity state key
+			the same way (`state.setDouble("key", value)`). For example a searing greatpick that is banked embers until struck
+			and blazes after each block it breaks:
+
+			```java
+			builder.fx(DynamicFxSpec.light(DynamicLightSpec.of(14, 0xFFB040).withWhen(When.HELD, When.DROPPED)
+			        .whileState("heat").dimColor(0xC02800)));            // 0 dark, 0.3 dull red level 4, 1 orange level 14
+			// behavior: after mining, blaze; once a second (inventory tick, gameTime % 20 == 0) cool towards banked embers
+			DynamicHeldState.set(stack, "heat", 1);
+			DynamicHeldState.set(stack, "heat", Math.max(0.3, DynamicHeldState.get(stack, "heat") - 0.1));
+			```
+
 			Screen effects (`DynamicScreenEffect.of("id")`, then chain; each call returns a new effect):
 			- `envelope(attack 0..10, hold 0..60, release 0..10)` seconds (default 0.1, 0.5, 0.5); `pulse(hz 0..3, depth 0..1)`
 			- `shake(strength 0..1, frequency 0.5..25 Hz)`, `fov(multiplier 0.5..1.6)` (below 1 zooms in), `roll(degrees -25..25)`

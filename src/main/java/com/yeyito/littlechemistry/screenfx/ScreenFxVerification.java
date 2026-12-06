@@ -7,7 +7,8 @@ import java.util.regex.Pattern;
 
 /**
  * {@code verify} checks for screen effects and carried light beyond the records' own range checks: overlays that would
- * draw nothing or blind the player, played effects nothing plays, and literal effect ids passed to
+ * draw nothing or blind the player, played effects nothing plays, a state-driven light nothing switches on, and
+ * literal effect ids passed to
  * {@link DynamicScreenFx} that this content does not define.
  */
 public final class ScreenFxVerification {
@@ -51,7 +52,14 @@ public final class ScreenFxVerification {
 				throw new IllegalArgumentException("Screen overlay '" + overlay.id() + "' is not drawn by any effect");
 			}
 		}
-		List<String> referenced = referencedEffectIds(behaviorSource);
+		DynamicLightSpec light = fx.light();
+		if (light != null && light.stateDriven()
+				&& (behaviorSource == null || !behaviorSource.contains("\"" + light.state() + "\""))) {
+			throw new IllegalArgumentException("Light follows state '" + light.state() + "' (whileState) but behavior "
+					+ "never names it, so it would stay dark; set it with DynamicHeldState.set(stack, \"" + light.state()
+					+ "\", value) (an entity: its state key), or drop whileState for a light that always shines");
+		}
+				List<String> referenced = referencedEffectIds(behaviorSource);
 		boolean calls = behaviorSource != null && CALL.matcher(behaviorSource).find();
 		for (String id : referenced) {
 			DynamicScreenEffect effect = fx.effect(id);
