@@ -5,6 +5,8 @@ optional capabilities each result used.
   discover.py run   --rcon-port 25582 --player LCDiscover --world ~/.cache/lc-x/server/world --out before.json
   discover.py score --world ... --out before.json          (rescore finished jobs, e.g. after editing MARKERS)
   discover.py compare before.json after.json
+  discover.py suite --suite 4 --rcon-port 25582 --player LCDiscover --world ... --out recipes-before.json
+                                           (player-style crafting recipes: the model names the result itself)
 
 `run` needs a test server with RCON and one connected player (creation commands must come from a player; the battery
 sends `execute as <player> run littlechemistry ... create <name>`). Use a FRESH copy of the world for every run: a
@@ -294,6 +296,160 @@ def compare(args):
               f"{s['avgTokens']} output tokens")
 
 
+SUITES = HERE.parents[1] / "src/main/resources/data/little_chemistry/generation_test"
+
+
+def load_suite(number):
+    data = json.loads((SUITES / f"{number}.json").read_text())
+    cases = []
+    for recipe in data["recipes"]:
+        if "expect" not in recipe:
+            continue
+        cells = []
+        for index, item in enumerate(recipe["ingredients"]):
+            if item:
+                cells.append((index % recipe["width"], index // recipe["width"], item))
+        cases.append({"name": recipe["label"], "expect": recipe["expect"], "grid": sorted(cells)})
+    return cases
+
+
+def request_grid(cid):
+    """The (x, y, itemId) cells of a crafting conversation's recipe, or None."""
+    with db() as conn:
+        row = conn.execute("select content_json from messages where conversation_id = ? and sequence = 0",
+                           (cid,)).fetchone()
+    if not row:
+        return None
+    text = json.loads(row[0])
+    text = text if isinstance(text, str) else "".join(b.get("text", "") for b in text if isinstance(b, dict))
+    start = text.find("Recipe:\n{")
+    if start < 0:
+        return None
+    try:
+        recipe, _ = json.JSONDecoder().raw_decode(text[start + len("Recipe:\n"):])
+    except ValueError:
+        return None
+    return sorted((c["x"], c["y"], c["itemId"]) for c in recipe.get("grid", []) if c.get("itemId"))
+
+
+def chosen_name(cid):
+    """The last displayName the model wrote to .littlechemistry/result.json."""
+    with db() as conn:
+        text = "".join(r[0] for r in conn.execute(
+            "select content_json from messages where conversation_id = ? and role = 'assistant'", (cid,)))
+    names = re.findall(r'displayName\\\\*"\s*:\s*\\\\*"([^"\\]+)', text)
+    return names[-1] if names else None
+
+
+def suite_run(args):
+    gen = Path(args.world).expanduser() / "little-chemistry/generation-workspace"
+    cases = load_suite(args.suite)
+    out_path = Path(args.out)
+    results = json.loads(out_path.read_text()) if out_path.exists() else {}
+    log = Path(args.server_log).expanduser() if args.server_log else None
+    if not results:
+        submitted = int(time.time() * 1000)
+        reply = rcon(args.rcon_port, args.password, f"execute as {args.player} run littlechemistry test {args.suite}")[0]
+        print(f"suite {args.suite}: {reply.strip()[:200]}", flush=True)
+        results = {c["name"]: {"status": "running", "submitted": submitted} for c in cases}
+        out_path.write_text(json.dumps(results, indent=1))
+    world_marker = str(gen)
+    deadline = time.time() + args.timeout * 60
+    while any(r["status"] == "running" for r in results.values()) and time.time() < deadline:
+        time.sleep(20)
+        log_text = log.read_text(errors="replace") if log and log.exists() else ""
+        submitted = min(r["submitted"] for r in results.values())
+        with db() as conn:
+            rows = conn.execute("select id from conversations where title like 'Invent % result' and created_at >= ? "
+                                "and deleted_at is null order by created_at", (submitted - 5000,)).fetchall()
+        claimed = {r.get("conversation") for r in results.values()}
+        for (cid,) in rows:
+            if cid in claimed:
+                continue
+            grid = request_grid(cid)
+            for case in cases:
+                entry = results[case["name"]]
+                if entry.get("conversation") is None and grid is not None and [list(c) for c in grid] == [list(c) for c in case["grid"]]:
+                    with db() as conn:
+                        own = any(world_marker in r[0] for r in conn.execute(
+                            "select content_json from messages where conversation_id = ? and role = 'assistant' limit 4", (cid,)))
+                    if own:
+                        entry["conversation"] = cid
+                        claimed.add(cid)
+                        break
+        for case in cases:
+            entry = results[case["name"]]
+            cid = entry.get("conversation")
+            if entry["status"] != "running" or not cid:
+                continue
+            if f"Generation conversation {cid} finished" not in log_text:
+                continue
+            finish_case(case, entry, gen)
+            print(f"{entry['status']} {case['name']} -> {entry.get('result')}: used={entry.get('used')} "
+                  f"hit={entry.get('hit')} contracts={entry.get('contracts')}", flush=True)
+        out_path.write_text(json.dumps(results, indent=1))
+    suite_report(cases, results)
+
+
+def finish_case(case, entry, gen):
+    cid = entry["conversation"]
+    name = chosen_name(cid)
+    entry["result"] = name
+    folder = result_dir(gen, normalize_id(name)) if name else None
+    if folder is None:
+        entry["status"] = "failed"
+    else:
+        sources = "".join(p.read_text(errors="replace") for p in folder.rglob("*.java"))
+        helpers = gen / "helpers" / normalize_id(name)
+        if helpers.is_dir():
+            sources += "".join(p.read_text(errors="replace") for p in helpers.rglob("*.java"))
+        used = sorted(cap for cap, pattern in MARKERS.items() if re.search(pattern, sources))
+        entry.update({"status": "done", "dir": str(folder), "used": used,
+                      "hit": [any(cap in used for cap in group) for group in case["expect"]]})
+    entry.update(conversation_stats(cid))
+    entry["contracts"] = contracts_read(cid)
+
+
+# Capabilities every kind may use without it being a bolt-on (behavior plumbing, vanilla-style particles).
+BASELINE = {"live", "traits", "particles", "storage", "workstation"}
+
+
+def suite_report(cases, results):
+    print("\n| recipe | result | expected | used | contracts opened | min |\n|---|---|---|---|---|---|")
+    for case in cases:
+        e = results.get(case["name"], {})
+        expected = " + ".join("/".join(g) for g in case["expect"]) or "(control)"
+        if e.get("status") != "done":
+            mark = e.get("status", "-").upper()
+        elif case["expect"]:
+            mark = "ok" if all(e["hit"]) else "MISS"
+        else:
+            extra = [c for c in e["used"] if c not in BASELINE]
+            mark = "plain" if not extra else "extra: " + ",".join(extra)
+        print(f"| {case['name']} | {e.get('result', '')} | {expected} ({mark}) | {', '.join(e.get('used', []))} | "
+              f"{', '.join(e.get('contracts', []))} | {e.get('minutes', '')} |")
+    s = summary([c for c in cases if c["expect"]], results)
+    controls = [c for c in cases if not c["expect"] and results.get(c["name"], {}).get("status") == "done"]
+    extras = sum(len([u for u in results[c["name"]]["used"] if u not in BASELINE]) for c in controls)
+    tokens = [results[c["name"]]["tokens"] for c in cases if results.get(c["name"], {}).get("tokens")]
+    minutes = [results[c["name"]]["minutes"] for c in cases if results.get(c["name"], {}).get("minutes")]
+    print(f"\nscore: {s['hit']}/{s['expected']} expected capabilities used; controls: {extras} optional capabilities "
+          f"across {len(controls)} plain recipes; avg {round(sum(minutes) / max(1, len(minutes)), 1)} min, "
+          f"{round(sum(tokens) / max(1, len(tokens)))} output tokens per job")
+
+
+def suite_rescore(args):
+    gen = Path(args.world).expanduser() / "little-chemistry/generation-workspace"
+    cases = load_suite(args.suite)
+    results = json.loads(Path(args.out).read_text())
+    for case in cases:
+        entry = results.get(case["name"])
+        if entry and entry.get("conversation"):
+            finish_case(case, entry, gen)
+    Path(args.out).write_text(json.dumps(results, indent=1))
+    suite_report(cases, results)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -310,12 +466,23 @@ def main():
             s.add_argument("--server-log", help="server stdout log, to notice jobs that end without a result")
             s.add_argument("--concurrency", type=int, default=6)
             s.add_argument("--timeout", type=float, default=75, help="minutes per job")
+    for name in ("suite", "suite-score"):
+        s = sub.add_parser(name)
+        s.add_argument("--suite", type=int, required=True, help="generation_test suite number (4, 5)")
+        s.add_argument("--world", required=True)
+        s.add_argument("--out", required=True)
+        if name == "suite":
+            s.add_argument("--rcon-port", type=int, required=True)
+            s.add_argument("--password", default="lc5test")
+            s.add_argument("--player", required=True)
+            s.add_argument("--server-log", required=True, help="server stdout log: jobs end when it reports them finished")
+            s.add_argument("--timeout", type=float, default=90, help="minutes for the whole suite")
     c = sub.add_parser("compare")
     c.add_argument("before")
     c.add_argument("after")
     c.add_argument("--battery", default=str(HERE / "battery.json"))
     args = p.parse_args()
-    {"run": run, "score": rescore, "compare": compare}[args.cmd](args)
+    {"run": run, "score": rescore, "compare": compare, "suite": suite_run, "suite-score": suite_rescore}[args.cmd](args)
 
 
 if __name__ == "__main__":

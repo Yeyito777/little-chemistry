@@ -1,0 +1,70 @@
+{
+  "format": 1,
+  "name": "Player recipes that call for an optional capability",
+  "about": "Vanilla-ingredient grids like the live world's crafts, each with a capability a great result would use (`expect`, scored by tools/discover/discover.py suite). The model names the result itself, so nothing in the request names the capability.",
+  "recipes": [
+    {
+      "label": "Coilgun", "expect": [["sounds"]],
+      "width": 3, "height": 3,
+      "ingredients": [
+        "minecraft:copper_ingot", "minecraft:lightning_rod", "minecraft:copper_ingot",
+        "minecraft:redstone", "minecraft:crossbow", "minecraft:redstone",
+        "minecraft:copper_ingot", "minecraft:redstone_block", "minecraft:copper_ingot"
+      ]
+    },
+    {
+      "label": "Magma pickaxe", "expect": [["screenfx"]],
+      "width": 3, "height": 3,
+      "ingredients": [
+        "minecraft:magma_block", "minecraft:magma_block", "minecraft:magma_block",
+        null, "minecraft:stick", null,
+        null, "minecraft:stick", null
+      ]
+    },
+    {
+      "label": "Lantern sword", "expect": [["screenfx"]],
+      "width": 1, "height": 2,
+      "ingredients": ["minecraft:lantern", "minecraft:iron_sword"]
+    },
+    {
+      "label": "Apple sapling", "expect": [["worldgen"]],
+      "width": 3, "height": 3,
+      "ingredients": [
+        "minecraft:oak_sapling", "minecraft:oak_sapling", "minecraft:oak_sapling",
+        "minecraft:apple", "minecraft:oak_sapling", "minecraft:apple",
+        null, "minecraft:oak_sapling", null
+      ]
+    },
+    {
+      "label": "Baited fishing rod", "expect": [["progression"]],
+      "width": 2, "height": 2,
+      "ingredients": ["minecraft:fishing_rod", "minecraft:string", null, "minecraft:chicken"]
+    },
+    {
+      "label": "Wind chime", "expect": [["sounds"]],
+      "width": 3, "height": 3,
+      "ingredients": [
+        null, "minecraft:stick", null,
+        "minecraft:string", "minecraft:string", "minecraft:string",
+        "minecraft:amethyst_shard", "minecraft:amethyst_shard", "minecraft:amethyst_shard"
+      ]
+    },
+    {
+      "label": "Electric grinder", "expect": [["sounds"]],
+      "width": 3, "height": 2,
+      "ingredients": [
+        "minecraft:copper_ingot", "minecraft:grindstone", "minecraft:copper_ingot",
+        "minecraft:copper_ingot", "minecraft:redstone_block", "minecraft:copper_ingot"
+      ]
+    },
+    {
+      "label": "Tesla coil", "expect": [["renderfx"], ["sounds"]],
+      "width": 3, "height": 3,
+      "ingredients": [
+        "minecraft:copper_ingot", "minecraft:lightning_rod", "minecraft:copper_ingot",
+        "minecraft:copper_ingot", "minecraft:copper_block", "minecraft:copper_ingot",
+        null, "minecraft:redstone_block", null
+      ]
+    }
+  ]
+}
