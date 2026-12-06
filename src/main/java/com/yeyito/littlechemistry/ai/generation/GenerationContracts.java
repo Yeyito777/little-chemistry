@@ -578,7 +578,7 @@ final class GenerationContracts {
 			`withRecipesFrom(DynamicWorkstationParent.of("stone_mortar", Map.of("hopper", "material")))` (this slot -> the
 			parent's). Every recipe the parent has (and gets later) then works here with the same result and no AI call, the
 			recipe viewer lists them here, and recipes invented here see the parent's for consistency; new inputs still get
-			their own recipes. Keep slot ids and recipeData field names the same as the parent's where the process is alike.
+			their own recipes, and a recipe this station already has keeps its result. Keep slot ids and recipeData field names the same as the parent's where the process is alike.
 
 			Implement deterministic capture/ingredient use in `WorkstationBehavior.createWorkstationRecipe` and placement-local
 			processing, progress, fuel, and state in `WorkstationTickBehavior.workstationTick`; the behavior entry implements both.

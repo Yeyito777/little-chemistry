@@ -82,6 +82,23 @@ class DynamicWorkstationFamilyTest {
 	}
 
 	@Test
+	void aMembersOwnWorkingRecipeWinsOverAnAncestorsForTheSameInputs() {
+		// Linking an electric grinder to the stone mortar must not turn its cobblestone -> rock_flour into stone_grit.
+		int[] asked = {0};
+		assertEquals("rock_flour", WorkstationFamilies.runs("rock_flour", true, () -> {
+			asked[0]++;
+			return "stone_grit";
+		}));
+		assertEquals(0, asked[0]);
+		// Inputs it makes nothing from use the ancestor's recipe: none cached, a rejection, or a deleted output.
+		assertEquals("stone_grit", WorkstationFamilies.runs(null, false, () -> "stone_grit"));
+		assertEquals("stone_grit", WorkstationFamilies.runs("rejected", false, () -> "stone_grit"));
+		// Nothing shared: its own (rejection) stands, or nothing.
+		assertEquals("rejected", WorkstationFamilies.runs("rejected", false, () -> null));
+		assertNull(WorkstationFamilies.runs(null, false, () -> null));
+	}
+
+	@Test
 	void recipesFromRoundTripsAndIsOmittedWhenEmpty() {
 		DynamicWorkstationSpec plain = station("material", "additive");
 		assertFalse(DynamicWorkstationJson.encode(plain).has("recipesFrom"));

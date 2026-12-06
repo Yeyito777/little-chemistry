@@ -106,7 +106,7 @@ public final class WorkstationFamilyCommands {
 		Map<String, String> map = WorkstationFamilies.slotMap(child.workstation(), parent.workstation(), slots);
 		context.getSource().sendSuccess(() -> Component.literal(child.displayName() + " now shares the "
 				+ shared + " recipe(s) of " + parent.displayName() + " (slots " + map + "); where both have a recipe "
-				+ "for the same inputs, " + parent.displayName() + "'s is used.").withStyle(ChatFormatting.GREEN), true);
+				+ "for the same inputs, " + child.displayName() + " keeps its own.").withStyle(ChatFormatting.GREEN), true);
 		return 1;
 	}
 
