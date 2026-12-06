@@ -8,6 +8,8 @@ import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import net.fabricmc.fabric.api.client.model.loading.v1.wrapper.WrapperBlockStateModel;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.ShadeMode;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
@@ -35,6 +37,10 @@ import java.util.function.Predicate;
  *
  * A quad lying on the block's side is left out when the neighbour hides that side (a solid or opaque block, or a
  * generated neighbour whose opaque faces cover the quad), as vanilla culls faces.
+ *
+ * The same quads give a block being mined its crack overlay: Minecraft's crumbling pass draws the block's model with
+ * the destroy-stage texture projected over it, but asks for the quads without a level (see {@link #crackingLevel}).
+ * Whatever the block-entity renderer draws (glow-covered textures, rigs, unbaked blocks) takes its crack there.
  */
 final class BakedBlockModel extends WrapperBlockStateModel {
 	BakedBlockModel(BlockStateModel wrapped) {
@@ -45,7 +51,20 @@ final class BakedBlockModel extends WrapperBlockStateModel {
 	public void emitQuads(QuadEmitter emitter, BlockAndTintGetter level, BlockPos pos, BlockState state,
 			RandomSource random, Predicate<@Nullable Direction> cullTest) {
 		if (!BakedBlocks.enabled() || !BakedBlockAtlas.ready()) return;
-		if (!(level.getBlockEntityRenderData(pos) instanceof DynamicBlockEntity.RenderData data)) return;
+		boolean crack = false;
+		DynamicBlockEntity.RenderData data = level.getBlockEntityRenderData(pos) instanceof DynamicBlockEntity.RenderData
+				found ? found : null;
+		if (data == null) {
+			// The crumbling pass asks for the block's quads without a level; the crack overlay needs the very same
+			// geometry, so read the placed block from the client level instead.
+			ClientLevel client = crackingLevel(level, pos, state);
+			if (client == null || !(client.getBlockEntityRenderData(pos) instanceof DynamicBlockEntity.RenderData live)) {
+				return;
+			}
+			data = live;
+			level = client;
+			crack = true;
+		}
 		DynamicContentDefinition definition = DynamicContentCatalog.find(data.contentId());
 		BakedBlocks.Plan plan = BakedBlocks.plan(definition);
 		if (!plan.baked()) return;
@@ -66,6 +85,7 @@ final class BakedBlockModel extends WrapperBlockStateModel {
 			emitter.nominalFace(side);
 			emitter.emit();
 		}, look, plan, level, pos, state);
+		if (crack) return;
 		BakedBlocks.BakeStats.quadsEmitted(quads);
 		BakedBlocks.BakeStats.BLOCKS_EMITTED.incrementAndGet();
 	}
@@ -75,6 +95,17 @@ final class BakedBlockModel extends WrapperBlockStateModel {
 	interface QuadSink {
 		void quad(float[] positions, float[] uvs, ChunkSectionLayer layer, boolean emissive, boolean axisAligned,
 				@Nullable Direction side);
+	}
+
+	/**
+	 * The client level when Minecraft's crumbling pass asks for {@code state} at {@code pos}: it passes an empty
+	 * level, and only a block being broken right now is drawn this way. Null for every other caller.
+	 */
+	private static @Nullable ClientLevel crackingLevel(BlockAndTintGetter level, BlockPos pos, BlockState state) {
+		if (level != BlockAndTintGetter.EMPTY) return null;
+		ClientLevel client = Minecraft.getInstance().level;
+		if (client == null || !client.destructionProgress().containsKey(pos.asLong())) return null;
+		return client.getBlockState(pos) == state ? client : null;
 	}
 
 	static int emit(QuadSink sink, BakedBlocks.Look look, BakedBlocks.Plan plan, BlockGetter level, BlockPos pos,
