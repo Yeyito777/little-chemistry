@@ -16,15 +16,22 @@ import java.util.Locale;
  * the server checks again.
  */
 public final class NpcBrain {
-	public static final List<String> ACTIONS = List.of("offer", "shop", "give", "quest", "follow", "stay", "end");
+	public static final List<String> ACTIONS = List.of("offer", "shop", "give", "quest", "follow", "stay", "task", "end");
 
 	private NpcBrain() {
 	}
 
-	/** One action a reply asks for; the server decides whether it happens. */
-	public record Action(String kind, String trade, String item, int count, String quest) {
+	/**
+	 * One action a reply asks for; the server decides whether it happens. {@code data} is the whole action object as
+	 * the model wrote it (for actions with more fields, like a character's {@code task}); may be null.
+	 */
+	public record Action(String kind, String trade, String item, int count, String quest, JsonObject data) {
 		public Action(String kind, String trade, String item, int count) {
-			this(kind, trade, item, count, null);
+			this(kind, trade, item, count, null, null);
+		}
+
+		public Action(String kind, String trade, String item, int count, String quest) {
+			this(kind, trade, item, count, quest, null);
 		}
 
 		public String describe() {
@@ -53,6 +60,12 @@ public final class NpcBrain {
 	/** The system prompt for an NPC that may also hand out {@code quests}. */
 	public static String systemPrompt(DynamicNpcSpec npc, List<Quest> quests, String playerName, String memory,
 			String worldSummary, int maxReplyChars) {
+		return systemPrompt(npc, quests, playerName, memory, worldSummary, maxReplyChars, "");
+	}
+
+	/** The system prompt with {@code extraActions} (lines of a character's own actions) in the list of what it can do. */
+	public static String systemPrompt(DynamicNpcSpec npc, List<Quest> quests, String playerName, String memory,
+			String worldSummary, int maxReplyChars, String extraActions) {
 		StringBuilder prompt = new StringBuilder();
 		prompt.append("You are ").append(npc.name()).append(", ").append(npc.role())
 				.append(", a character living in a Minecraft world. Stay in character.\n");
@@ -96,6 +109,7 @@ public final class NpcBrain {
 		if (npc.follow()) {
 			prompt.append("- follow the player: {\"do\":\"follow\"}; stop and stay here: {\"do\":\"stay\"}\n");
 		}
+		if (extraActions != null && !extraActions.isBlank()) prompt.append(extraActions.strip()).append('\n');
 		prompt.append("- end the conversation and turn away: {\"do\":\"end\"}\n");
 		prompt.append("Nothing else is possible: you cannot run commands, change the world, or give anything not listed.\n"
 				+ "Only promise what this list lets you do, and do it with its action in the same reply. Never promise or "
@@ -220,7 +234,7 @@ public final class NpcBrain {
 				count = 1;
 			}
 		}
-		return new Action(kind, string(json, "trade"), string(json, "item"), count, string(json, "quest"));
+		return new Action(kind, string(json, "trade"), string(json, "item"), count, string(json, "quest"), json);
 	}
 
 	private static String string(JsonObject json, String key) {
