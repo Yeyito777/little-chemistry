@@ -28,6 +28,9 @@ public interface NpcCharacter {
 
 		/** The current in-game day. */
 		long today();
+
+		/** A line the character says aloud now, after its last reply (the model does not see it; tell it with an outcome). */
+		void say(String text);
 	}
 
 	/** Its memory key: what it remembers about players is stored under this name. */

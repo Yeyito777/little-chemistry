@@ -9,6 +9,7 @@ import com.yeyito.littlechemistry.progression.PersonalQuest;
 import com.yeyito.littlechemistry.progression.PersonalQuests;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -148,10 +149,10 @@ class VillagerQuestRulesTest {
 
 	@Test
 	void rewardsAreCappedByWorkAndLevel() {
-		// Bringing 1 wheat is worth little: a 20-emerald reward is lowered to the cap of 2.
+		// Bringing 1 wheat is worth little: a 20-emerald reward is lowered to what any task pays.
 		var tiny = build("{\"goal\":\"collect\",\"target\":\"wheat\",\"count\":1,\"reward\":\"emerald\",\"rewardCount\":20}");
 		assertTrue(tiny.ok());
-		assertEquals(2, tiny.quest().rewards().getFirst().count());
+		assertEquals(VillagerQuestRules.ANY_TASK_PAY, tiny.quest().rewards().getFirst().count());
 		assertTrue(tiny.changes().getFirst().contains("lowered"));
 		// A diamond is worth more than the whole task may pay: refused, emeralds suggested.
 		var diamond = build("{\"goal\":\"collect\",\"target\":\"wheat\",\"count\":1,\"reward\":\"diamond\"}");
@@ -165,6 +166,57 @@ class VillagerQuestRulesTest {
 				+ "\"rewardCount\":40}", new VillagerQuestRules.Giver("Bram the Toolsmith", "task_b", 32));
 		assertEquals(14, master.quest().rewards().getFirst().count());
 		assertTrue(master.rewardValue() <= VillagerQuestRules.rewardCap(master.effort(), 32));
+	}
+
+	@Test
+	void payTheModelHearsIsThePayTheServerAllows() {
+		// The release smoke test: three emeralds for a small errand was cut to two. Any task now pays the stated amount.
+		var errand = build("{\"goal\":\"collect\",\"target\":\"wheat\",\"count\":10,\"reward\":\"emerald\","
+				+ "\"rewardCount\":3}");
+		assertEquals(3, errand.quest().rewards().getFirst().count());
+		assertTrue(errand.changes().isEmpty(), errand.changes().toString());
+		assertEquals("", VillagerQuestRules.correction(errand.changes(), List.of("bring me 10 Wheat"), "3 Emeralds"));
+		// Every number in the pay line is exactly what the rules allow for that work.
+		VillagerQuestRules.Giver master = new VillagerQuestRules.Giver("Bram the Toolsmith", "task_b", 32);
+		String line = VillagerQuestRules.payLine(32);
+		var hunt = build("{\"goal\":\"kill\",\"target\":\"zombie\",\"count\":8,\"reward\":\"emerald\",\"rewardCount\":64}",
+				master);
+		var trip = build("{\"goal\":\"visit\",\"target\":\"biome:desert\",\"reward\":\"emerald\",\"rewardCount\":64}", master);
+		var nether = build("{\"goal\":\"visit\",\"target\":\"dimension:the_nether\",\"reward\":\"emerald\","
+				+ "\"rewardCount\":64}", master);
+		assertTrue(line.startsWith("up to 3 emeralds for any task"), line);
+		assertTrue(line.contains("defeating 8 zombies: " + hunt.quest().rewards().getFirst().count() + ","), line);
+		assertTrue(line.contains("another biome: " + trip.quest().rewards().getFirst().count() + ","), line);
+		assertTrue(line.contains("to the Nether: " + nether.quest().rewards().getFirst().count() + ","), line);
+		assertTrue(line.endsWith("never more than 32"), line);
+		// A giver whose own limit is the smallest pay hears just that.
+		assertEquals("up to 2 emeralds for any task", VillagerQuestRules.payLine(2));
+		assertTrue(VillagerQuestRules.payLine(6).contains("to the Nether: 6"));
+	}
+
+	@Test
+	void changedTermsAreRestatedInTheGiversVoice() {
+		var lowered = build("{\"goal\":\"collect\",\"target\":\"wheat\",\"count\":20,\"reward\":\"emerald\","
+				+ "\"rewardCount\":5}");
+		assertEquals(3, lowered.quest().rewards().getFirst().count());
+		String said = VillagerQuestRules.correction(lowered.changes(), List.of(VillagerQuestRules.spokenObjective(
+				DynamicObjectiveKind.OBTAIN, 20, "Wheat")), VillagerQuestRules.spoken(3, "Emerald"));
+		assertEquals("Hm, let me be fair about it: bring me 20 Wheat, and I can pay 3 Emeralds for that.", said);
+		var unpaid = build("{\"goal\":\"kill\",\"target\":\"zombie\",\"count\":4}");
+		String named = VillagerQuestRules.correction(unpaid.changes(), List.of(VillagerQuestRules.spokenObjective(
+				DynamicObjectiveKind.KILL, 4, "Zombie")), "3 Emeralds");
+		assertEquals("So: defeat 4 Zombies, and I'll pay you 3 Emeralds.", named);
+		var counted = build("{\"goal\":\"kill\",\"target\":\"zombie\",\"count\":50,\"reward\":\"emerald\","
+				+ "\"rewardCount\":1}");
+		String recount = VillagerQuestRules.correction(counted.changes(), List.of("defeat 16 Zombies", "go to Desert"),
+				"1 Emerald");
+		assertEquals("Let me put it plainly: defeat 16 Zombies and go to Desert, and I'll pay 1 Emerald.", recount);
+		for (String line : List.of(said, named, recount)) assertFalse(line.toLowerCase().contains("game"), line);
+		assertEquals("3 Glass", VillagerQuestRules.spoken(3, "Glass"));
+		assertEquals("16 Coal", VillagerQuestRules.spoken(16, "Coal"));
+		assertEquals("4 Iron Ingots", VillagerQuestRules.spoken(4, "Iron Ingot"));
+		assertEquals("make 2 trades", VillagerQuestRules.spokenObjective(DynamicObjectiveKind.TRADE, 2, "any"));
+		assertEquals("use Bell 3 times", VillagerQuestRules.spokenObjective(DynamicObjectiveKind.USE, 3, "Bell"));
 	}
 
 	@Test
