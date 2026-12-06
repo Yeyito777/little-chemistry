@@ -465,6 +465,17 @@ limit, a global hourly limit, concurrent replies, open conversations, chat range
 summary size. `/lcnpc talk|say <text>|trade <id>|end` work without the screen; operators have `/lcnpc
 stats|list|reload|forget <player>|forget all`.
 
+Vanilla villagers and wandering traders talk too (Talk key or `/lcnpc talk`; right-click still trades), through the
+same chat, model, limits, and memory (one memory per villager). Each has a stable persona from its name (a stable
+generated one when it has no name tag), profession, level, and village type, and has heard of the world's
+inventions that fit its trade. A villager can give the player a task: one or more collect, craft, kill, use, place,
+visit, or trade goals naming vanilla ids or existing inventions, checked by the server (things that exist and can be
+obtained, no protected or boss creatures, bounded counts) and paid with real items worth no more than the work and the
+villager's level allow (emeralds count). The task goes into the quest log (Y) with its giver and is turned in by talking
+to that villager again, which pays the reward and takes delivered items. `config/little-chemistry/villagers.json` turns
+this on or off and sets open quests per player (3), quests per villager per player per day (2), and how many in-game
+days an unfinished one lasts (7); a dead villager forgets its players and drops its open quests.
+
 ## Requirements
 
 - Minecraft 26.3

@@ -50,6 +50,7 @@ public final class NpcServer {
 	public static void register() {
 		PayloadTypeRegistry.clientboundPlay().register(NpcChatPayload.TYPE, NpcChatPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(NpcChatActionPayload.TYPE, NpcChatActionPayload.CODEC);
+		com.yeyito.littlechemistry.villager.VillagerTalk.register();
 		Path config = FabricLoader.getInstance().getConfigDir().resolve("little-chemistry").resolve("npcs.json");
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			ExocortexNpcModel exocortex = new ExocortexNpcModel(() -> {
@@ -168,7 +169,7 @@ public final class NpcServer {
 		ServerPlayer player = context.getSource().getPlayerOrException();
 		double range = conversations.config().maxDistance();
 		Entity nearest = player.level().getEntities(player, new AABB(player.blockPosition()).inflate(range),
-						entity -> NpcConversations.spec(entity) != null).stream()
+						NpcConversations::canTalk).stream()
 				.min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
 		if (nearest == null || !conversations.open(player, nearest)) {
 			context.getSource().sendFailure(Component.literal("No one to talk to nearby"));

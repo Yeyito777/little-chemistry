@@ -62,6 +62,8 @@ public final class ProgressionPlayers {
 
 	public static void register() {
 		PayloadTypeRegistry.clientboundPlay().register(QuestStatePayload.TYPE, QuestStatePayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(com.yeyito.littlechemistry.network.PersonalQuestsPayload.TYPE,
+				com.yeyito.littlechemistry.network.PersonalQuestsPayload.CODEC);
 		ProgressionIndex.onChange(ProgressionPlayers::catalogChanged);
 		ServerLifecycleEvents.SERVER_STARTED.register(started -> {
 			server = started;
@@ -124,7 +126,14 @@ public final class ProgressionPlayers {
 	static void refresh(ServerPlayer player) {
 		ProgressionIndex index = ProgressionIndex.current();
 		PlayerProgress state = state(player);
-		if (state.quests.keySet().removeIf(key -> !index.quests().containsKey(key))) state.dirty = true;
+		if (state.quests.keySet().removeIf(key -> !index.quests().containsKey(key) && !state.personal.containsKey(key))) {
+			state.dirty = true;
+		}
+		long today = Math.floorDiv(player.level().getOverworldClockTime(), 24000L);
+		for (String title : PersonalQuests.expire(player, today)) {
+			player.sendSystemMessage(Component.literal("Quest expired: ").withStyle(ChatFormatting.GRAY)
+					.append(Component.literal(title).withStyle(ChatFormatting.WHITE)));
+		}
 		state.counters.keySet().removeIf(key -> !index.advancements().containsKey(Identifier.tryParse(key)));
 		startAvailable(player, state, index);
 	}
@@ -169,10 +178,11 @@ public final class ProgressionPlayers {
 			INVENTORY_DIRTY.clear();
 			for (ServerPlayer player : players) if (!player.isRemoved()) inventory(player, index);
 		}
-		boolean visits = current.getTickCount() % 20 == 0 && !index.listeners(DynamicObjectiveKind.VISIT).isEmpty();
+		boolean second = current.getTickCount() % 20 == 0;
+		boolean visits = second && !index.listeners(DynamicObjectiveKind.VISIT).isEmpty();
 		for (ServerPlayer player : current.getPlayerList().getPlayers()) {
-			if (visits) visit(player, index);
 			PlayerProgress state = player.getAttached(STATE);
+			if (visits || second && !PersonalQuests.listeners(state, DynamicObjectiveKind.VISIT).isEmpty()) visit(player, index);
 			if (state != null && state.dirty) sync(player, state, false, "");
 		}
 	}
@@ -180,7 +190,8 @@ public final class ProgressionPlayers {
 	/** An inventory slot changed (vanilla's inventory_changed trigger); evaluated at the end of the tick. */
 	public static void inventoryChanged(ServerPlayer player) {
 		ProgressionIndex index = ProgressionIndex.current();
-		if (index.listeners(DynamicObjectiveKind.OBTAIN).isEmpty() && index.obtainStarts().isEmpty()) return;
+		if (index.listeners(DynamicObjectiveKind.OBTAIN).isEmpty() && index.obtainStarts().isEmpty()
+				&& PersonalQuests.listeners(player.getAttached(STATE), DynamicObjectiveKind.OBTAIN).isEmpty()) return;
 		INVENTORY_DIRTY.add(player);
 	}
 
@@ -191,7 +202,8 @@ public final class ProgressionPlayers {
 			if (entry == null || state.quests.containsKey(key) || !requirementsMet(state, entry)) continue;
 			if (count(player, "self", entry.owner()) > 0) start(player, state, entry);
 		}
-		for (ProgressionIndex.Listener listener : index.listeners(DynamicObjectiveKind.OBTAIN)) {
+		for (ProgressionIndex.Listener listener : withPersonal(index.listeners(DynamicObjectiveKind.OBTAIN), state,
+				DynamicObjectiveKind.OBTAIN)) {
 			if (listener.advancement() != null) {
 				if (ProgressionAdvancements.has(player, listener.advancement().id())) continue;
 				if (count(player, listener.objective().target(), listener.owner()) >= listener.objective().count()) {
@@ -224,7 +236,8 @@ public final class ProgressionPlayers {
 		ServerLevel level = player.level();
 		BlockPos pos = player.blockPosition();
 		PlayerProgress state = state(player);
-		for (ProgressionIndex.Listener listener : index.listeners(DynamicObjectiveKind.VISIT)) {
+		for (ProgressionIndex.Listener listener : withPersonal(index.listeners(DynamicObjectiveKind.VISIT), state,
+				DynamicObjectiveKind.VISIT)) {
 			if (!pending(player, state, listener)) continue;
 			if (at(level, pos, listener.objective())) advance(player, state, listener, 1);
 		}
@@ -278,13 +291,25 @@ public final class ProgressionPlayers {
 	}
 
 	static void event(ServerPlayer player, DynamicObjectiveKind kind, Predicate<ProgressionIndex.Listener> match, int amount) {
-		List<ProgressionIndex.Listener> listeners = ProgressionIndex.current().listeners(kind);
+		List<ProgressionIndex.Listener> listeners = withPersonal(ProgressionIndex.current().listeners(kind),
+				player.getAttached(STATE), kind);
 		if (listeners.isEmpty()) return;
 		PlayerProgress state = state(player);
 		for (ProgressionIndex.Listener listener : listeners) {
 			if (!pending(player, state, listener) || !match.test(listener)) continue;
 			advance(player, state, listener, amount);
 		}
+	}
+
+	/** The catalog's listeners plus the player's own personal-quest listeners of the same kind. */
+	private static List<ProgressionIndex.Listener> withPersonal(List<ProgressionIndex.Listener> listeners,
+			@Nullable PlayerProgress state, DynamicObjectiveKind kind) {
+		List<ProgressionIndex.Listener> personal = PersonalQuests.listeners(state, kind);
+		if (personal.isEmpty()) return listeners;
+		if (listeners.isEmpty()) return personal;
+		List<ProgressionIndex.Listener> all = new ArrayList<>(listeners);
+		all.addAll(personal);
+		return all;
 	}
 
 	private static boolean pending(ServerPlayer player, PlayerProgress state, ProgressionIndex.Listener listener) {
@@ -310,6 +335,7 @@ public final class ProgressionPlayers {
 	private static void maybeComplete(ServerPlayer player, PlayerProgress state, ProgressionIndex.QuestEntry entry) {
 		PlayerProgress.Quest quest = state.quests.get(entry.key());
 		if (quest == null || quest.complete) return;
+		if (state.personal.containsKey(entry.key())) PersonalQuests.checkReady(player, state, entry);
 		List<DynamicObjective> objectives = entry.quest().objectives();
 		for (int index = 0; index < objectives.size(); index++) {
 			DynamicObjective objective = objectives.get(index);
@@ -374,9 +400,10 @@ public final class ProgressionPlayers {
 		state.dirty = false;
 		if (!ServerPlayNetworking.canSend(player, QuestStatePayload.TYPE)) return;
 		ProgressionIndex index = ProgressionIndex.current();
+		PersonalQuests.sync(player, state);
 		List<QuestStatePayload.Entry> entries = new ArrayList<>();
 		for (Map.Entry<String, PlayerProgress.Quest> entry : state.quests.entrySet()) {
-			if (!index.quests().containsKey(entry.getKey())) continue;
+			if (!index.quests().containsKey(entry.getKey()) && !state.personal.containsKey(entry.getKey())) continue;
 			entries.add(new QuestStatePayload.Entry(entry.getKey(), entry.getValue().complete, entry.getValue().counts()));
 		}
 		ServerPlayNetworking.send(player, new QuestStatePayload(entries, open, focus));

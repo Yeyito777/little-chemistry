@@ -37,7 +37,8 @@ public final class QuestLogScreen extends Screen {
 	private int scroll;
 	private List<Row> rows = List.of();
 
-	private record Row(ProgressionIndex.QuestEntry entry, QuestStatePayload.Entry state) {
+	/** {@code giver}: who gave a personal quest (empty for an invention's quests). */
+	private record Row(ProgressionIndex.QuestEntry entry, QuestStatePayload.Entry state, String giver) {
 	}
 
 	public QuestLogScreen(String focus) {
@@ -57,7 +58,14 @@ public final class QuestLogScreen extends Screen {
 		for (ProgressionIndex.QuestEntry entry : index.quests().values()) {
 			QuestStatePayload.Entry state = QuestClientState.quests().get(entry.key());
 			if (state == null) continue;
-			(state.complete() ? done : active).add(new Row(entry, state));
+			(state.complete() ? done : active).add(new Row(entry, state, ""));
+		}
+		for (var personal : QuestClientState.personal().entrySet()) {
+			QuestStatePayload.Entry state = QuestClientState.quests().get(personal.getKey());
+			if (state == null) continue;
+			ProgressionIndex.QuestEntry entry = new ProgressionIndex.QuestEntry(personal.getKey(), "",
+					personal.getValue().quest(), List.of());
+			(state.complete() ? done : active).add(new Row(entry, state, personal.getValue().giver()));
 		}
 		List<Row> all = new ArrayList<>(active);
 		all.addAll(done);
@@ -117,6 +125,10 @@ public final class QuestLogScreen extends Screen {
 		if (!icon.isEmpty()) graphics.item(icon, x, y);
 		graphics.text(font, quest.title(), x + 20, y + 4, row.state().complete() ? DONE : GOLD, false);
 		y += 20;
+		if (!row.giver().isEmpty()) {
+			graphics.text(font, font.plainSubstrByWidth("From " + row.giver(), width), x, y, MUTED, false);
+			y += 12;
+		}
 		if (!quest.description().isEmpty()) {
 			for (FormattedCharSequence line : font.split(Component.literal(quest.description()), width)) {
 				graphics.text(font, line, x, y, TEXT, false);

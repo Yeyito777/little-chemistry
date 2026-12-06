@@ -17,6 +17,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.Logger;
@@ -68,10 +69,13 @@ public final class NpcConversations {
 	private final AtomicLong notesContextTokens = new AtomicLong();
 
 	/** One player's conversation with one NPC. */
-	final class Session {
+	final class Session implements NpcCharacter.Talk {
 		final ServerPlayer player;
-		final DynamicCarrierEntity npc;
+		final Mob npc;
+		/** The generated NPC's content name, or a character's memory key. */
 		final String content;
+		/** Null for generated NPCs. */
+		final NpcCharacter character;
 		DynamicNpcSpec spec;
 		String conversation;
 		String systemPrompt;
@@ -83,12 +87,33 @@ public final class NpcConversations {
 		boolean closing;
 		long lastActivity;
 
-		Session(ServerPlayer player, DynamicCarrierEntity npc, String content, DynamicNpcSpec spec) {
+		Session(ServerPlayer player, Mob npc, String content, DynamicNpcSpec spec, NpcCharacter character) {
 			this.player = player;
 			this.npc = npc;
 			this.content = content;
 			this.spec = spec;
+			this.character = character;
 			this.lastActivity = System.currentTimeMillis();
+		}
+
+		@Override
+		public ServerPlayer player() {
+			return player;
+		}
+
+		@Override
+		public void note(String text) {
+			NpcConversations.this.note(this, text);
+		}
+
+		@Override
+		public void outcome(String text) {
+			if (text != null && !text.isBlank()) outcomes.add(text);
+		}
+
+		@Override
+		public long today() {
+			return NpcConversations.this.today();
 		}
 
 		void add(int speaker, String text) {
@@ -118,6 +143,11 @@ public final class NpcConversations {
 		return memory;
 	}
 
+	/** Whether players can talk to this entity: a generated NPC or a registered {@link NpcCharacter}. */
+	public static boolean canTalk(Entity entity) {
+		return spec(entity) != null || NpcCharacter.of(entity) != null;
+	}
+
 	/** The NPC persona of an entity, or null when it is not a talking NPC. */
 	public static DynamicNpcSpec spec(Entity entity) {
 		if (!(entity instanceof DynamicCarrierEntity carrier)) return null;
@@ -129,8 +159,10 @@ public final class NpcConversations {
 
 	/** Right-click or the Talk key: opens (or re-shows) a conversation. False when this is not a talking NPC. */
 	public boolean open(ServerPlayer player, Entity entity) {
-		DynamicNpcSpec spec = spec(entity);
-		if (spec == null || !(entity instanceof DynamicCarrierEntity npc) || !npc.isAlive()) return false;
+		NpcCharacter character = spec(entity) == null ? NpcCharacter.of(entity) : null;
+		DynamicNpcSpec spec = character != null ? character.spec() : spec(entity);
+		Mob npc = character != null ? character.entity() : entity instanceof DynamicCarrierEntity carrier ? carrier : null;
+		if (spec == null || npc == null || !npc.isAlive()) return false;
 		if (!config.enabled()) {
 			player.sendSystemMessage(net.minecraft.network.chat.Component.literal(spec.name()
 					+ " has nothing to say (NPC chat is off on this server)."));
@@ -148,16 +180,20 @@ public final class NpcConversations {
 					+ " is busy; too many conversations on the server right now."));
 			return true;
 		}
-		Session session = new Session(player, npc, npc.contentName(), spec);
+		String key = character != null ? character.key() : ((DynamicCarrierEntity) npc).contentName();
+		Session session = new Session(player, npc, key, spec, character);
 		byPlayer.put(player.getUUID(), session);
-		follow(npc, npc.dynamicState().contains(FOLLOW_STATE) ? currentFollow(npc) : null);
+		if (npc instanceof DynamicCarrierEntity carrier) {
+			follow(carrier, carrier.dynamicState().contains(FOLLOW_STATE) ? currentFollow(carrier) : null);
+		}
 		ServerLevel level = (ServerLevel) npc.level();
 		String greeting = spec.greetingFor(!memory.notes(session.content, player.getUUID()).isEmpty());
 		session.add(NpcChatPayload.Line.NPC, greeting);
 		send(session, false, "");
 		NpcSpeech.say(level, npc, spec.name(), greeting, config, player);
-		emote(level, npc, NpcEmote.WAVE);
+		emote(session, NpcEmote.WAVE);
 		npc.getLookControl().setLookAt(player);
+		if (character != null) character.opened(session);
 		return true;
 	}
 
@@ -182,6 +218,7 @@ public final class NpcConversations {
 			return;
 		}
 		session.lastActivity = System.currentTimeMillis();
+		if (session.character != null) session.character.beforeTurn(session);
 		if (session.systemPrompt == null) prepare(session);
 		session.turns++;
 		session.add(NpcChatPayload.Line.PLAYER, text);
@@ -284,6 +321,7 @@ public final class NpcConversations {
 			for (NpcBrain.Quest quest : quests) states.add(quest.id() + " " + questState(session, quest.id()));
 			facts.add("your quests for " + session.player.getScoreboardName() + ": " + String.join(", ", states));
 		}
+		if (session.character != null) session.character.facts(session, facts);
 		for (String outcome : session.outcomes) facts.add(outcome);
 		return facts;
 	}
@@ -296,8 +334,8 @@ public final class NpcConversations {
 		String say = reply.say().isEmpty() ? "…" : reply.say();
 		session.add(NpcChatPayload.Line.NPC, say);
 		NpcSpeech.say(level, session.npc, session.spec.name(), say, config, session.player);
-		emote(level, session.npc, reply.emote());
-		talking(session.npc, say.length());
+		emote(session, reply.emote());
+		talking(session, say.length());
 		boolean end = false;
 		for (NpcBrain.Action action : reply.actions()) {
 			if ("end".equals(action.kind())) {
@@ -330,6 +368,9 @@ public final class NpcConversations {
 
 	/** Does one requested action if the server allows it; returns the outcome the model hears next turn. */
 	String act(Session session, NpcBrain.Action action) {
+		if (session.character != null && session.character.handles(action.kind())) {
+			return session.character.act(session, action);
+		}
 		DynamicNpcSpec spec = session.spec;
 		ServerPlayer player = session.player;
 		long today = today();
@@ -372,14 +413,15 @@ public final class NpcConversations {
 				return "you gave " + player.getScoreboardName() + " your quest " + quest.id();
 			}
 			case "follow" -> {
-				if (!spec.follow()) return "you cannot follow anyone";
-				follow(session.npc, player.getUUID());
+				if (!spec.follow() || !(session.npc instanceof DynamicCarrierEntity carrier)) return "you cannot follow anyone";
+				follow(carrier, player.getUUID());
 				note(session, spec.name() + " is following you.");
 				return "you are now following " + player.getScoreboardName();
 			}
 			case "stay" -> {
-				boolean wasFollowing = session.npc.dynamicState().contains(FOLLOW_STATE);
-				follow(session.npc, null);
+				if (!(session.npc instanceof DynamicCarrierEntity carrier)) return "you stay where you are";
+				boolean wasFollowing = carrier.dynamicState().contains(FOLLOW_STATE);
+				follow(carrier, null);
 				if (wasFollowing) note(session, spec.name() + " stays here.");
 				return "you stay where you are";
 			}
@@ -419,7 +461,7 @@ public final class NpcConversations {
 		note(session, "Traded " + NpcItems.describe(trade.wants()) + " for " + NpcItems.describe(trade.gives()) + ".");
 		session.outcomes.add(player.getScoreboardName() + " accepted your trade " + id);
 		ServerLevel level = (ServerLevel) session.npc.level();
-		emote(level, session.npc, NpcEmote.NOD);
+		emote(session, NpcEmote.NOD);
 		level.sendParticles(ParticleTypes.HAPPY_VILLAGER, session.npc.getX(), session.npc.getY()
 				+ session.npc.getBbHeight() * 0.8, session.npc.getZ(), 6, 0.3, 0.3, 0.3, 0);
 	}
@@ -450,10 +492,15 @@ public final class NpcConversations {
 		}
 	}
 
-	private void emote(ServerLevel level, DynamicCarrierEntity npc, NpcEmote emote) {
+	private void emote(Session session, NpcEmote emote) {
 		if (emote == null || emote == NpcEmote.NONE) return;
-		npc.dynamicState().setInt(EMOTE_STATE, emote.code());
-		emoteEnds.put(npc.getUUID(), level.getGameTime() + 40);
+		Mob npc = session.npc;
+		ServerLevel level = (ServerLevel) npc.level();
+		if (npc instanceof DynamicCarrierEntity carrier) {
+			carrier.dynamicState().setInt(EMOTE_STATE, emote.code());
+			emoteEnds.put(npc.getUUID(), level.getGameTime() + 40);
+		}
+		if (session.character != null) session.character.express(level, emote);
 		ParticleOptions particle = switch (emote) {
 			case ANGRY -> ParticleTypes.ANGRY_VILLAGER;
 			case LAUGH, CHEER -> ParticleTypes.HAPPY_VILLAGER;
@@ -468,7 +515,11 @@ public final class NpcConversations {
 		}
 	}
 
-	private void talking(DynamicCarrierEntity npc, int chars) {
+	private void talking(Session session, int chars) {
+		if (!(session.npc instanceof DynamicCarrierEntity npc)) {
+			if (session.character != null) session.character.express((ServerLevel) session.npc.level(), NpcEmote.NONE);
+			return;
+		}
 		npc.dynamicState().setInt(TALKING_STATE, 1);
 		emoteEnds.merge(npc.getUUID(), ((ServerLevel) npc.level()).getGameTime() + Math.min(160, 10 + chars), Math::max);
 	}
@@ -485,6 +536,7 @@ public final class NpcConversations {
 		if (session.closing) return;
 		session.closing = true;
 		byPlayer.remove(session.player.getUUID(), session);
+		if (session.character != null) session.character.closed(session.player);
 		if (session.player.connection != null) send(session, true, reason);
 		String conversation;
 		synchronized (session) {
@@ -501,6 +553,7 @@ public final class NpcConversations {
 		String name = session.player.getScoreboardName();
 		NpcConfig used = config;
 		List<String> unreported = List.copyOf(session.outcomes);
+		boolean generated = session.character == null;
 		Thread.ofVirtual().name("Little Chemistry NPC memory").start(() -> {
 			try {
 				NpcModel.Turn notes = model.send(conversation,
@@ -518,7 +571,7 @@ public final class NpcConversations {
 					return;
 				}
 				server.execute(() -> {
-					if (DynamicContentCatalog.find(content) == null) return;
+					if (generated && DynamicContentCatalog.find(content) == null) return;
 					memory.setNotes(content, player, cleaned, today(), System.currentTimeMillis());
 					memory.save();
 				});
@@ -537,6 +590,10 @@ public final class NpcConversations {
 		NpcSpeech.tick(gameTime);
 		for (Session session : byPlayer.values()) {
 			if (session.closing) continue;
+			if (session.character != null) {
+				session.character.hold(session.player);
+				continue;
+			}
 			session.npc.getNavigation().stop();
 			session.npc.getLookControl().setLookAt(session.player);
 		}
@@ -580,8 +637,13 @@ public final class NpcConversations {
 		long now = System.currentTimeMillis();
 		for (Session session : List.copyOf(byPlayer.values())) {
 			if (session.closing) continue;
-			DynamicContentDefinition definition = DynamicContentCatalog.find(session.content);
-			DynamicNpcSpec spec = definition == null ? null : NpcDefinitions.npc(definition);
+			DynamicNpcSpec spec;
+			if (session.character != null) {
+				spec = session.npc.isAlive() ? session.character.spec() : null;
+			} else {
+				DynamicContentDefinition definition = DynamicContentCatalog.find(session.content);
+				spec = definition == null ? null : NpcDefinitions.npc(definition);
+			}
 			if (spec == null) {
 				close(session, session.spec.name() + " is gone.", false);
 				NpcSpeech.clear(session.npc);
@@ -700,8 +762,9 @@ public final class NpcConversations {
 	void prepare(Session session) {
 		String notes = memory.notes(session.content, session.player.getUUID());
 		String world = session.spec.worldKnowledge() ? worldSummary(config.worldSummaryEntries()) : "";
+		String extra = session.character == null ? "" : session.character.promptActions(session.player);
 		session.systemPrompt = NpcBrain.systemPrompt(session.spec, quests(session.content),
-				session.player.getScoreboardName(), notes, world, config.maxReplyChars());
+				session.player.getScoreboardName(), notes, world, config.maxReplyChars(), extra);
 	}
 
 	/** The quests this NPC may hand out: its invention's quests that start from code (quest givers). */
