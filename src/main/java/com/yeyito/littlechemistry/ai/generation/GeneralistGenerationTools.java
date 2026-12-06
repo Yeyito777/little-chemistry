@@ -128,7 +128,8 @@ final class GeneralistGenerationTools {
 		if (contract.path().equals("reference/contracts/entity.md") && !entityReferenceSection.isBlank()) {
 			output.addProperty("entityReferences", entityReferenceSection);
 		}
-		if (!contract.path().equals("reference/contracts/rejection.md")) {
+		if (!contract.path().equals("reference/contracts/rejection.md")
+				&& !contract.path().equals(ExistingResultContract.PATH)) {
 			output.addProperty("liveContractPath", GenerationContracts.LIVE_CONTRACT_PATH);
 			WorkspaceGenerationVerifier.ContractChoice choice =
 					WorkspaceGenerationVerifier.validateContractSelection(request, encoded);
@@ -478,6 +479,18 @@ final class GeneralistGenerationTools {
 			output.addProperty("message", "The workstation recipe rejection was accepted.");
 			return new ToolResult(output, null, rejection);
 		}
+		ExistingResult existing = WorkspaceGenerationVerifier.readExisting(workspace, request);
+		if (existing != null) {
+			JsonObject output = success();
+			output.addProperty("verified", true);
+			output.addProperty("kind", ExistingResult.KIND);
+			output.addProperty("id", com.yeyito.littlechemistry.crafting.RecipeOutputs.identity(existing.output()));
+			output.addProperty("name", com.yeyito.littlechemistry.crafting.RecipeOutputs.prototype(existing.output())
+					.getHoverName().getString());
+			output.addProperty("outputCount", existing.outputCount());
+			output.addProperty("message", "The recipe will give this existing item.");
+			return new ToolResult(output, null, null, existing);
+		}
 		WorkspaceGenerationVerifier.VerifiedGeneration verified = WorkspaceGenerationVerifier.verify(workspace, request);
 		workspace.stage(verified);
 		JsonObject output = success();
@@ -486,6 +499,22 @@ final class GeneralistGenerationTools {
 		output.addProperty("displayName", verified.displayName());
 		output.addProperty("outputCount", verified.outputCount());
 		output.addProperty("message", "Compilation and all runtime requirements passed.");
+		var workstation = verified.content().workstation();
+		if (workstation != null && !workstation.recipesFrom().isEmpty()) {
+			JsonArray shares = new JsonArray();
+			for (var parent : workstation.recipesFrom()) {
+				var parentDefinition = com.yeyito.littlechemistry.content.DynamicContentCatalog.find(parent.workstation());
+				if (parentDefinition == null || parentDefinition.workstation() == null) continue;
+				JsonObject share = new JsonObject();
+				share.addProperty("workstation", parent.workstation());
+				JsonObject slots = new JsonObject();
+				com.yeyito.littlechemistry.crafting.WorkstationFamilies.slotMap(workstation,
+						parentDefinition.workstation(), parent.slots()).forEach(slots::addProperty);
+				share.add("slotsToParent", slots);
+				shares.add(share);
+			}
+			output.add("sharesRecipesFrom", shares);
+		}
 		return new ToolResult(output, verified);
 	}
 
@@ -587,9 +616,14 @@ final class GeneralistGenerationTools {
 
 	/** Tool results are JSON text; images reach the model as PNG files it Reads (read_texture, preview). */
 	record ToolResult(JsonObject output, WorkspaceGenerationVerifier.VerifiedGeneration verified,
-			com.yeyito.littlechemistry.crafting.WorkstationRecipeRejection rejection) {
+			com.yeyito.littlechemistry.crafting.WorkstationRecipeRejection rejection, ExistingResult existing) {
 		ToolResult(JsonObject output, WorkspaceGenerationVerifier.VerifiedGeneration verified) {
-			this(output, verified, null);
+			this(output, verified, null, null);
+		}
+
+		ToolResult(JsonObject output, WorkspaceGenerationVerifier.VerifiedGeneration verified,
+				com.yeyito.littlechemistry.crafting.WorkstationRecipeRejection rejection) {
+			this(output, verified, rejection, null);
 		}
 	}
 }

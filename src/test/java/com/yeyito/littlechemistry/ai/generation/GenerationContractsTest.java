@@ -100,6 +100,7 @@ final class GenerationContractsTest {
 		java.util.Set<String> missing = new java.util.TreeSet<>(byFile.keySet());
 		missing.removeAll(reached);
 		missing.remove("rejection.md"); // the contract tool hands it out for a rejection result; nothing links to it
+		missing.remove("existing.md"); // likewise for an existing-item result (the prompt's "existing" kind)
 		assertEquals(java.util.Set.of(), missing, "Contracts no document or the API index leads to");
 	}
 

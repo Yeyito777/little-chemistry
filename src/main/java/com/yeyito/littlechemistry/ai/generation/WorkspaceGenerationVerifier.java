@@ -78,6 +78,9 @@ final class WorkspaceGenerationVerifier {
 		if (readRejection(workspace, request) != null) {
 			throw new IllegalArgumentException("A workstation recipe rejection is terminal and does not compile source");
 		}
+		if (request.flexible() && ExistingResult.isExisting(readResult(workspace))) {
+			throw new IllegalArgumentException("An existing result is terminal and does not compile source; call verify");
+		}
 		Selection selection;
 		if (request.flexible()) selection = readSelection(workspace, request);
 		else if (request.fixedType() == DynamicContentType.ITEM) selection = readFixedItemSelection(workspace, request);
@@ -248,6 +251,61 @@ final class WorkspaceGenerationVerifier {
 		encoded.add("category", result.get("category").deepCopy());
 		encoded.add("description", result.get("description").deepCopy());
 		return WorkstationRecipeRejection.fromJson(encoded);
+	}
+
+	/** The existing item a recipe result.json reuses, or null when it chose something else. */
+	static ExistingResult readExisting(GenerationWorkspace workspace, GenerationRequest request) throws IOException {
+		if (!request.flexible()) return null;
+		JsonObject result = readResult(workspace);
+		return ExistingResult.isExisting(result) ? parseExisting(result, request) : null;
+	}
+
+	static ExistingResult parseExisting(JsonObject result, GenerationRequest request) {
+		if (!request.flexible()) {
+			throw new IllegalArgumentException("Only recipe results may reuse an existing item");
+		}
+		boolean ordinaryCrafting = isOrdinaryCraftingRequest(request);
+		Set<String> allowed = request.recipeDataSchema() != null
+				? Set.of("kind", "id", "outputCount", "recipeData")
+				: ordinaryCrafting ? Set.of("kind", "id", "outputCount", "ingredientUses")
+				: Set.of("kind", "id", "outputCount");
+		for (String key : result.keySet()) {
+			if (!allowed.contains(key)) {
+				throw new IllegalArgumentException("Unknown field for an existing result: " + key + " (allowed: "
+						+ String.join(", ", new java.util.TreeSet<>(allowed)) + "; see " + ExistingResultContract.PATH + ")");
+			}
+		}
+		String id;
+		double rawCount;
+		try {
+			id = result.get("id").getAsString();
+			rawCount = result.get("outputCount").getAsDouble();
+		} catch (RuntimeException invalid) {
+			throw new IllegalArgumentException("An existing result requires string id and integer outputCount (see "
+					+ ExistingResultContract.PATH + ")", invalid);
+		}
+		if (!Double.isFinite(rawCount) || rawCount != Math.rint(rawCount) || rawCount < 1 || rawCount > 64) {
+			throw new IllegalArgumentException("Recipe outputCount must be an integer from 1 to 64");
+		}
+		int count = (int) rawCount;
+		int capacity = primaryOutputCapacity(request.recipeContext());
+		if (count > capacity) {
+			throw new IllegalArgumentException("Recipe outputCount " + count + " exceeds output capacity " + capacity);
+		}
+		JsonObject recipeData = new JsonObject();
+		if (request.recipeDataSchema() != null) {
+			try {
+				recipeData = result.getAsJsonObject("recipeData").deepCopy();
+			} catch (RuntimeException missing) {
+				throw new IllegalArgumentException("Workstation result requires object recipeData", missing);
+			}
+			new DynamicWorkstationRecipeDataSchema(request.recipeDataSchema()).validateValue(recipeData);
+		}
+		List<CraftingIngredientUse> ingredientUses = ordinaryCrafting
+				? parseCraftingIngredientUses(result, request.recipeContext()) : List.of();
+		String output = ExistingResult.checkedOutput(id, count, request.recipeContext(), ingredientUses,
+				DynamicContentCatalog::find);
+		return new ExistingResult(output, count, ingredientUses, recipeData);
 	}
 
 	private static Selection readFixedBlockSelection(GenerationWorkspace workspace, GenerationRequest request)
@@ -438,6 +496,10 @@ final class WorkspaceGenerationVerifier {
 				&& result.get("kind").getAsString().equals("rejection")) {
 			parseRejection(result, request);
 			return new ContractChoice("rejection", null, null, null);
+		}
+		if (ExistingResult.isExisting(result)) {
+			parseExisting(result, request);
+			return new ContractChoice(ExistingResult.KIND, null, null, null);
 		}
 		Selection selection;
 		if (request.flexible()) selection = parseSelection(result, request);

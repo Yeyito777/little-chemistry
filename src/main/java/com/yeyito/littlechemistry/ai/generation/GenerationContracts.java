@@ -542,6 +542,14 @@ final class GenerationContracts {
 			A station that suggests a trade (a gem-cutting table and its Gemcutter) can also be a villager job site with its own
 			profession and trades (`progression.md`).
 
+			A workstation that is an upgrade or variant of an existing one (crafted from it: an electric mortar from a stone
+			mortar) shares that station's recipes: `spec.withRecipesFrom("stone_mortar")` with the parent's content name
+			from existing/. Input slots match by id, then by role in order; when ids differ, map them explicitly with
+			`withRecipesFrom(DynamicWorkstationParent.of("stone_mortar", Map.of("hopper", "material")))` (this slot -> the
+			parent's). Every recipe the parent has (and gets later) then works here with the same result and no AI call, the
+			recipe viewer lists them here, and recipes invented here see the parent's for consistency; new inputs still get
+			their own recipes. Keep slot ids and recipeData field names the same as the parent's where the process is alike.
+
 			Implement deterministic capture/ingredient use in `WorkstationBehavior.createWorkstationRecipe` and placement-local
 			processing, progress, fuel, and state in `WorkstationTickBehavior.workstationTick`; the behavior entry implements both.
 			One behavior instance serves every placed workstation: keep state in the context, and declare only static final
@@ -1256,6 +1264,7 @@ final class GenerationContracts {
 				ProgressionContract.document(),
 				WeatherContract.document(),
 				ArtContract.document(),
+				ExistingResultContract.document(),
 				LIVE,
 				REJECTION);
 	}
@@ -1264,6 +1273,7 @@ final class GenerationContracts {
 		WorkspaceGenerationVerifier.ContractChoice selection =
 				WorkspaceGenerationVerifier.validateContractSelection(request, encoded);
 		if (selection.kind().equals("rejection")) return REJECTION;
+		if (selection.kind().equals(ExistingResult.KIND)) return ExistingResultContract.document();
 		return switch (selection.kind() + ":" + selection.capability()) {
 			case "item:ordinary" -> ITEM;
 			case "item:storage", "block:storage" -> STORAGE;

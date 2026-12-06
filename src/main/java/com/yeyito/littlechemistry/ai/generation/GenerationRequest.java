@@ -80,7 +80,7 @@ record GenerationRequest(
 			JsonObject displayedRecipe = recipeContext.deepCopy();
 			JsonObject workstation = workstationPolicy == null ? null : workstationIdentity(displayedRecipe);
 			prompt.append("Please generate and code the most natural piece of Minecraft content for the following recipe. ")
-					.append("Infer whether the result should be an item, block, armor piece, entity, or workstation from the ")
+					.append("Infer whether the result should be an item, block, armor piece, entity, workstation, or existing item from the ")
 					.append("ingredients, their arrangement, and the crafting process.\n\nRecipe:\n")
 						.append(PRETTY_GSON.toJson(displayedRecipe))
 						.append("\n\n");
@@ -94,7 +94,7 @@ record GenerationRequest(
 						.append(PRETTY_GSON.toJson(recipeDataSchema))
 						.append("\n\nBefore creating source, choose one terminal result and write it to "
 								+ "`.littlechemistry/result.json`. For an accepted result, use exactly:\n")
-						.append("`{\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity\","
+						.append("`{\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity|existing\","
 								+ "\"capability\":\"ordinary|storage|projectile_weapon|fluid|enchantment|workstation|armor|entity\","
 								+ "\"displayName\":\"...\",\"outputCount\":<natural integer>,\"recipeData\":{...}}`\n")
 						.append("`recipeData` is required and must match the closed schema above. You may instead reject "
@@ -116,7 +116,7 @@ record GenerationRequest(
 						&& "crafting".equals(displayedRecipe.get("recipeType").getAsString());
 				prompt.append("Before creating source, choose the result and write exactly this shape to "
 						+ "`.littlechemistry/result.json`:\n")
-						.append("`{\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity\","
+						.append("`{\"kind\":\"item|block|workstation|helmet|chestplate|leggings|boots|entity|existing\","
 								+ "\"capability\":\"ordinary|storage|projectile_weapon|fluid|enchantment|workstation|armor|entity\","
 								+ "\"displayName\":\"...\",\"outputCount\":<natural integer>"
 								+ (ordinaryCrafting ? ",\"ingredientUses\":{\"<slot>\":\"consume|keep|damage\"}" : "")

@@ -83,6 +83,8 @@ import java.util.concurrent.Future;
 public final class AiCraftingManager {
 	private static final int TABLES_FORMAT = 2;
 	private static final int RECIPES_FORMAT = 7;
+	/** Written instead of {@link #RECIPES_FORMAT} only while a recipe gives an existing registered item. */
+	private static final int RECIPES_FORMAT_EXISTING_RESULTS = 8;
 	// This is the canonical server-wide limit for concurrent crafts of every supported kind.
 	private static final int MAX_ACTIVE_JOBS = 32;
 	private static final int PARTICLE_INTERVAL_TICKS = 8;
@@ -110,6 +112,12 @@ public final class AiCraftingManager {
 	private final Map<Container, SmeltingRecipeSignature> furnaceLocks = new IdentityHashMap<>();
 	private final Set<SharedCraftingContainer> animatedTables =
 			Collections.newSetFromMap(new IdentityHashMap<>());
+	/** Recipes each workstation family member shares, by ancestor name and family key; rebuilt on change. */
+	private final Map<String, Map<WorkstationFamilies.Key, AiWorkstationRecipe>> familyIndex = new HashMap<>();
+	/** A child workstation's inherited recipe per captured signature (empty: none); cleared on change. */
+	private final Map<WorkstationRecipeSignature, Optional<AiWorkstationRecipe>> inheritedRecipes = new HashMap<>();
+	private List<DynamicContentDefinition> familyCatalog;
+	private int workstationRecipeRevision;
 	private int nextRecipeDisplayId = -1;
 	private int particleTicks;
 	private boolean tablesDirty;
@@ -291,10 +299,157 @@ public final class AiCraftingManager {
 				.getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(stack), level).isPresent();
 	}
 
+	/**
+	 * The recipe for a placed workstation's captured inputs. A recipe its family ancestors already have for the same
+	 * inputs wins over the workstation's own, so an upgraded station always matches the one it upgrades.
+	 */
 	public AiWorkstationRecipe findWorkstationRecipe(WorkstationRecipeSignature signature) {
 		if (signature == null) return null;
+		AiWorkstationRecipe inherited = inheritedWorkstationRecipe(signature);
+		if (inherited != null) return inherited;
 		AiWorkstationRecipe recipe = workstationRecipes.get(signature);
 		return recipe != null && recipe.outputAvailable() ? recipe : null;
+	}
+
+	/** Changes whenever any workstation recipe, family link, or definition changes; placed workstations re-check then. */
+	public int workstationRecipeStamp() {
+		noteCatalog();
+		return workstationRecipeRevision;
+	}
+
+	/** Called after a workstation's recipesFrom changes outside a generation (the family command). */
+	public void workstationFamiliesChanged() {
+		workstationRecipesChanged();
+		com.yeyito.littlechemistry.viewer.RecipeViewerServer.markDirty();
+	}
+
+	private void workstationRecipesChanged() {
+		workstationRecipeRevision++;
+		familyIndex.clear();
+		inheritedRecipes.clear();
+	}
+
+	private void noteCatalog() {
+		List<DynamicContentDefinition> current = DynamicContentCatalog.definitions();
+		if (current != familyCatalog) {
+			familyCatalog = current;
+			workstationRecipesChanged();
+		}
+	}
+
+	private AiWorkstationRecipe inheritedWorkstationRecipe(WorkstationRecipeSignature signature) {
+		noteCatalog();
+		Optional<AiWorkstationRecipe> cached = inheritedRecipes.get(signature);
+		if (cached != null) return cached.orElse(null);
+		AiWorkstationRecipe found = null;
+		DynamicContentDefinition child = DynamicContentCatalog.find(signature.workstationName());
+		if (child != null && child.workstation() != null && !child.workstation().recipesFrom().isEmpty()) {
+			int capacity = child.workstation().primaryOutputSlot().maxStack();
+			for (WorkstationFamilies.Link link : WorkstationFamilies.ancestors(child, DynamicContentCatalog::find)) {
+				WorkstationFamilies.Key key = WorkstationFamilies.key(signature.ingredients(), link.childToAncestor());
+				if (key == null) continue;
+				AiWorkstationRecipe recipe = familyRecipes(link.ancestor().name()).get(key);
+				if (recipe == null || recipe.isRejected() || !recipe.outputAvailable()
+						|| recipe.outputCount() > capacity) continue;
+				found = new AiWorkstationRecipe(signature, recipe.outputName(), recipe.outputCount(),
+						WorkstationFamilies.adaptRecipeData(child.workstation().recipeDataSchema(), recipe.recipeData()));
+				break;
+			}
+		}
+		if (inheritedRecipes.size() > 4_096) inheritedRecipes.clear();
+		inheritedRecipes.put(signature, Optional.ofNullable(found));
+		return found;
+	}
+
+	private static final int MAX_FAMILY_CONTEXT_RECIPES = 24;
+
+	/**
+	 * The cached recipes of this workstation's family (the stations it shares recipes from, and those sharing its), with
+	 * their slots named as this workstation's, most relevant first (sharing an ingredient with {@code signature}).
+	 */
+	JsonArray familyContext(DynamicContentDefinition definition, WorkstationRecipeSignature signature) {
+		record Candidate(JsonObject entry, boolean related) {
+		}
+		Set<String> identities = new HashSet<>();
+		for (WorkstationRecipeSignature.Ingredient ingredient : signature.ingredients()) {
+			identities.add(RecipeOutputs.identity(ingredient.stack()));
+		}
+		List<Candidate> candidates = new ArrayList<>();
+		for (WorkstationFamilies.Link link : WorkstationFamilies.ancestors(definition, DynamicContentCatalog::find)) {
+			Map<String, String> toHere = WorkstationFamilies.invert(link.childToAncestor());
+			for (AiWorkstationRecipe recipe : familyRecipes(link.ancestor().name()).values()) {
+				JsonObject entry = familyEntry(link.ancestor(), "parent", recipe, toHere, identities);
+				if (entry != null) candidates.add(new Candidate(entry, entry.remove("related").getAsBoolean()));
+			}
+		}
+		for (DynamicContentDefinition descendant : WorkstationFamilies.descendants(definition.name(),
+				DynamicContentCatalog.definitions(), DynamicContentCatalog::find)) {
+			Map<String, String> toHere = null;
+			for (WorkstationFamilies.Link link : WorkstationFamilies.ancestors(descendant, DynamicContentCatalog::find)) {
+				if (link.ancestor().name().equals(definition.name())) toHere = link.childToAncestor();
+			}
+			if (toHere == null) continue;
+			for (AiWorkstationRecipe recipe : familyRecipes(descendant.name()).values()) {
+				JsonObject entry = familyEntry(descendant, "shares this station's recipes", recipe, toHere, identities);
+				if (entry != null) candidates.add(new Candidate(entry, entry.remove("related").getAsBoolean()));
+			}
+		}
+		JsonArray result = new JsonArray();
+		candidates.stream().filter(Candidate::related).limit(MAX_FAMILY_CONTEXT_RECIPES)
+				.forEach(candidate -> result.add(candidate.entry()));
+		candidates.stream().filter(candidate -> !candidate.related())
+				.limit(Math.max(0, MAX_FAMILY_CONTEXT_RECIPES - result.size()))
+				.forEach(candidate -> result.add(candidate.entry()));
+		return result;
+	}
+
+	private static JsonObject familyEntry(DynamicContentDefinition station, String relation, AiWorkstationRecipe recipe,
+			Map<String, String> slotsHere, Set<String> identities) {
+		if (recipe.isRejected() || !recipe.outputAvailable()) return null;
+		JsonObject entry = new JsonObject();
+		entry.addProperty("workstation", LittleChemistry.MOD_ID + ":" + station.name());
+		entry.addProperty("workstationName", station.displayName());
+		entry.addProperty("relation", relation);
+		JsonArray inputs = new JsonArray();
+		boolean related = false;
+		for (WorkstationRecipeSignature.Ingredient ingredient : recipe.signature().ingredients()) {
+			JsonObject input = new JsonObject();
+			String slot = slotsHere.get(ingredient.slotId());
+			input.addProperty("slot", slot == null ? ingredient.slotId() : slot);
+			input.addProperty("itemId", RecipeOutputs.identity(ingredient.stack()));
+			input.addProperty("displayName", ItemIdentity.realName(ingredient.stack()));
+			input.addProperty("count", ingredient.count());
+			input.addProperty("use", ingredient.use().name().toLowerCase(java.util.Locale.ROOT));
+			related |= identities.contains(RecipeOutputs.identity(ingredient.stack()));
+			inputs.add(input);
+		}
+		entry.add("inputs", inputs);
+		JsonObject result = new JsonObject();
+		ItemStack output = recipe.outputStack();
+		result.addProperty("id", RecipeOutputs.identity(recipe.outputName()));
+		result.addProperty("displayName", output.getHoverName().getString());
+		result.addProperty("count", recipe.outputCount());
+		entry.add("result", result);
+		JsonObject data = recipe.recipeData();
+		if (!data.isEmpty()) entry.add("recipeData", data);
+		entry.addProperty("related", related);
+		return entry;
+	}
+
+	/** One workstation's own cached recipes by family key (its slots as they are). */
+	Map<WorkstationFamilies.Key, AiWorkstationRecipe> familyRecipes(String workstation) {
+		return familyIndex.computeIfAbsent(workstation, name -> {
+			Map<WorkstationFamilies.Key, AiWorkstationRecipe> byKey = new HashMap<>();
+			for (AiWorkstationRecipe recipe : workstationRecipes.values()) {
+				if (!recipe.signature().workstationName().equals(name)) continue;
+				WorkstationFamilies.Key key = WorkstationFamilies.key(recipe.signature().ingredients(), null);
+				if (key == null) continue;
+				AiWorkstationRecipe previous = byKey.get(key);
+				// Two processes of one station can share inputs; an accepted recipe beats a rejection.
+				if (previous == null || previous.isRejected() && !recipe.isRejected()) byKey.put(key, recipe);
+			}
+			return byKey;
+		});
 	}
 
 	/** Returns the recipe signature currently locking this placed workstation. */
@@ -609,6 +764,8 @@ public final class AiCraftingManager {
 
 		try {
 			JsonObject context = signature.toAiContext(definition, request.aiContext());
+			JsonArray family = familyContext(definition, signature);
+			if (!family.isEmpty()) context.add("familyRecipes", family);
 			job.task = submitGeneration(job.promise, context, definition.workstation().recipePolicy(),
 					definition.workstation().recipeDataSchema().schema(), job.requesters);
 		} catch (Throwable submissionFailure) {
@@ -703,6 +860,7 @@ public final class AiCraftingManager {
 		smeltingRecipes.putAll(updatedSmelting);
 		workstationRecipes.clear();
 		workstationRecipes.putAll(updatedWorkstations);
+		workstationRecipesChanged();
 		for (RecipeDisplayId displayId : removedDisplays) recipesByDisplayId.remove(displayId);
 		recipeDisplayIds.keySet().removeIf(signature -> !updated.containsKey(signature));
 		rebuildRecipeIndex();
@@ -762,6 +920,20 @@ public final class AiCraftingManager {
 			if (server.getRecipeManager().getRecipeFor(
 					RecipeType.CRAFTING, completedInput, server.overworld()).isPresent()) {
 				notifyRequesters(job, error("That crafting grid gained a recipe while the AI was working."));
+				return;
+			}
+			if (generated.isExisting()) {
+				AiCraftingRecipe reused = new AiCraftingRecipe(job.signature, generated.existingOutput(),
+						generated.outputCount(), generated.ingredientUses());
+				List<Integer> consumed = new ArrayList<>();
+				for (CraftingIngredientUse use : reused.ingredientUses()) {
+					consumed.add(use == CraftingIngredientUse.KEEP || use == CraftingIngredientUse.DAMAGE ? 0 : 1);
+				}
+				requireExistingResult(generated, job.signature.ingredients(), consumed);
+				installRecipe(job.signature, generated.existingOutput(), generated.outputCount(),
+						generated.ingredientUses());
+				notifyRequesters(job, existingResultMessage("Recipe found", generated));
+				recipeReady = true;
 				return;
 			}
 			contentManager = DynamicContentManager.active();
@@ -881,6 +1053,12 @@ public final class AiCraftingManager {
 				notifyRequesters(job.requesters, error("That ingredient gained a smelting recipe while the AI was working."));
 				return;
 			}
+			if (generated.isExisting()) {
+				requireExistingResult(generated, List.of(job.signature.ingredient()), List.of(1));
+				installSmeltingRecipe(job.signature, generated.existingOutput(), generated.outputCount());
+				notifyRequesters(job.requesters, existingResultMessage("Smelting recipe found", generated));
+				return;
+			}
 			contentManager = DynamicContentManager.active();
 			if (contentManager == null || !contentManager.belongsTo(server)) {
 				notifyRequesters(job.requesters, error("The server stopped before the smelting recipe could be added."));
@@ -979,6 +1157,21 @@ public final class AiCraftingManager {
 				throw new IllegalArgumentException("Generated workstation output count exceeds the primary output capacity");
 			}
 			workstationDefinition.workstation().recipeDataSchema().validateValue(generated.recipeData());
+			if (generated.isExisting()) {
+				List<ItemStack> stacks = new ArrayList<>();
+				List<Integer> consumed = new ArrayList<>();
+				for (WorkstationRecipeSignature.Ingredient ingredient : job.signature.ingredients()) {
+					stacks.add(ingredient.stack());
+					consumed.add(ingredient.use() == WorkstationRecipeRequest.IngredientUse.CONSUME
+							? ingredient.count() : 0);
+				}
+				requireExistingResult(generated, stacks, consumed);
+				installWorkstationRecipe(job.signature, generated.existingOutput(), generated.outputCount(),
+						generated.recipeData());
+				notifyRequesters(job.requesters, existingResultMessage("Workstation recipe found", generated));
+				recipeReady = true;
+				return;
+			}
 			contentManager = DynamicContentManager.active();
 			if (contentManager == null || !contentManager.belongsTo(server)) {
 				notifyRequesters(job.requesters, error("The server stopped before the workstation recipe could be added."));
@@ -1045,6 +1238,39 @@ public final class AiCraftingManager {
 		saveRecipes(recipes, smeltingRecipes, updated);
 		workstationRecipes.clear();
 		workstationRecipes.putAll(updated);
+		workstationRecipesChanged();
+	}
+
+	/** Checks, on the server thread, that an existing result still exists and does not duplicate an ingredient. */
+	static void requireExistingResult(RecipeGenerationAgent.GeneratedRecipe generated, List<ItemStack> ingredients,
+			List<Integer> consumedCounts) {
+		String output = generated.existingOutput();
+		ItemStack prototype = RecipeOutputs.prototype(output);
+		if (prototype.isEmpty()) {
+			throw new IllegalArgumentException("The existing result " + output + " no longer exists");
+		}
+		if (generated.outputCount() > prototype.getMaxStackSize()) {
+			throw new IllegalArgumentException("The existing result stacks to only " + prototype.getMaxStackSize());
+		}
+		Map<String, Integer> consumed = new HashMap<>();
+		Set<String> present = new HashSet<>();
+		for (int index = 0; index < ingredients.size(); index++) {
+			ItemStack ingredient = ingredients.get(index);
+			if (ingredient.isEmpty()) continue;
+			String identity = RecipeOutputs.identity(ingredient);
+			present.add(identity);
+			consumed.merge(identity, consumedCounts.get(index), Integer::sum);
+		}
+		String problem = RecipeOutputs.duplicationProblem(output, generated.outputCount(), consumed, present);
+		if (problem != null) throw new IllegalArgumentException(problem);
+	}
+
+	static Component existingResultMessage(String what, RecipeGenerationAgent.GeneratedRecipe generated) {
+		ItemStack result = RecipeOutputs.stack(generated.existingOutput(), generated.outputCount());
+		String quantity = generated.outputCount() == 1 ? "" : generated.outputCount() + " × ";
+		return Component.literal("[Little Chemistry] " + what + ": " + quantity).withStyle(ChatFormatting.GREEN)
+				.append(result.isEmpty() ? Component.literal(generated.existingOutput()) : result.getHoverName())
+				.append(Component.literal(".").withStyle(ChatFormatting.GREEN));
 	}
 
 	static void discardPendingSource(RecipeGenerationAgent.GeneratedRecipe generated) {
@@ -1221,7 +1447,7 @@ public final class AiCraftingManager {
 	private RecipeHolder<CraftingRecipe> craftingHolder(AiCraftingRecipe recipe) {
 		ResourceKey<Recipe<?>> key = ResourceKey.create(Registries.RECIPE,
 				LittleChemistry.id("ai/" + Integer.toUnsignedString(recipe.signature().hashCode(), 16)
-						+ "_" + recipe.outputName()));
+						+ "_" + RecipeOutputs.pathSegment(recipe.outputName())));
 		return new RecipeHolder<>(key, recipe);
 	}
 
@@ -1245,7 +1471,7 @@ public final class AiCraftingManager {
 	private ResourceKey<Recipe<?>> legacySmeltingRecipeKey(SmeltingRecipeSignature signature, String outputName) {
 		return ResourceKey.create(Registries.RECIPE,
 				LittleChemistry.id("ai/smelting_" + Integer.toUnsignedString(signature.hashCode(), 16)
-						+ "_" + outputName));
+						+ "_" + RecipeOutputs.pathSegment(outputName)));
 	}
 
 	void rebuildRecipeIndex() {
@@ -1263,11 +1489,11 @@ public final class AiCraftingManager {
 
 	private boolean pruneUnavailableRecipes() {
 		boolean craftingRemoved = recipes.entrySet().removeIf(entry ->
-				DynamicContentCatalog.find(entry.getValue().outputName()) == null
+				!RecipeOutputs.available(entry.getValue().outputName())
 						|| entry.getKey().referencesUnavailableDynamicContent()
 						|| !entry.getKey().hasCurrentVisualReferences());
 		boolean smeltingRemoved = smeltingRecipes.entrySet().removeIf(entry ->
-				DynamicContentCatalog.find(entry.getValue().outputName()) == null
+				!RecipeOutputs.available(entry.getValue().outputName())
 						|| entry.getKey().referencesUnavailableDynamicContent()
 						|| !entry.getKey().hasCurrentVisualReferences());
 		boolean workstationRemoved = workstationRecipes.entrySet().removeIf(entry -> {
@@ -1313,7 +1539,7 @@ public final class AiCraftingManager {
 	private void loadRecipes() throws IOException {
 		if (!Files.isRegularFile(recipesFile)) return;
 		JsonObject root = parseObject(recipesFile);
-		int format = requireFormat(root, 1, RECIPES_FORMAT);
+		int format = requireFormat(root, 1, RECIPES_FORMAT_EXISTING_RESULTS);
 		if (format < RECIPES_FORMAT) recipesNeedRewrite = true;
 		JsonArray encodedRecipes = root.getAsJsonArray("recipes");
 		if (encodedRecipes == null || encodedRecipes.size() > 100_000) throw new IOException("Invalid AI recipe list");
@@ -1326,7 +1552,8 @@ public final class AiCraftingManager {
 				throw new IOException("Rejected AI workstation recipe cannot contain an output");
 			}
 			String output = rejected ? null : encoded.get("output").getAsString();
-			if (!rejected && !output.matches("[a-z0-9_]{1,64}")) {
+			if (!rejected && (!RecipeOutputs.isValidStoredOutput(output)
+					|| RecipeOutputs.isRegistryOutput(output) && format < RECIPES_FORMAT_EXISTING_RESULTS)) {
 				throw new IOException("Invalid AI recipe output identifier");
 			}
 			double rawOutputCount = rejected ? 1.0
@@ -1668,7 +1895,14 @@ public final class AiCraftingManager {
 			Map<SmeltingRecipeSignature, AiSmeltingRecipe> savedSmeltingRecipes,
 			Map<WorkstationRecipeSignature, AiWorkstationRecipe> savedWorkstationRecipes) throws IOException {
 		JsonObject root = new JsonObject();
-		root.addProperty("format", RECIPES_FORMAT);
+		boolean existingResults = savedRecipes.values().stream()
+				.anyMatch(recipe -> RecipeOutputs.isRegistryOutput(recipe.outputName()))
+				|| savedSmeltingRecipes.values().stream()
+				.anyMatch(recipe -> RecipeOutputs.isRegistryOutput(recipe.outputName()))
+				|| savedWorkstationRecipes.values().stream()
+				.anyMatch(recipe -> RecipeOutputs.isRegistryOutput(recipe.outputName()));
+		// Worlds that never reuse a registered item keep the older format, so they still open in older versions.
+		root.addProperty("format", existingResults ? RECIPES_FORMAT_EXISTING_RESULTS : RECIPES_FORMAT);
 		JsonArray encodedRecipes = new JsonArray();
 		var ops = server.registryAccess().createSerializationContext(JsonOps.INSTANCE);
 		for (AiCraftingRecipe recipe : savedRecipes.values()) {
