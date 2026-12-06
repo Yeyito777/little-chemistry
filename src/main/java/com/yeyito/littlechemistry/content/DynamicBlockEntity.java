@@ -181,6 +181,29 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		return false;
 	}
 
+	/** Checks in a row that found this assembly cell's root block missing. */
+	private int orphanedChecks;
+
+	/**
+	 * Removes an assembly cell whose root block is gone (destroyed by something that bypassed the block's own removal,
+	 * e.g. an explosion or a world edit): the cell holds nothing (the root keeps the inventory and state), cannot work,
+	 * and would show its workstation as "Making Recipe…" forever. Checked every two seconds, only while the root's
+	 * chunk is loaded, and only after three checks in a row agree, so a cell is never removed while its root loads.
+	 */
+	private void removeIfOrphaned(ServerLevel level, BlockPos position) {
+		if (Math.floorMod(level.getGameTime() + position.asLong(), 40L) != 0) return;
+		BlockPos rootPosition = DynamicBlockAssemblyRuntime.rootPosition(position, assemblyOffset,
+				getBlockState().getValue(DynamicCarrierBlock.FACING));
+		if (!level.isLoaded(rootPosition) || DynamicBlockAssemblyRuntime.rootEntity(level, position) != null) {
+			orphanedChecks = 0;
+			return;
+		}
+		if (++orphanedChecks < 3) return;
+		LOGGER.warn("Removing an orphaned {} assembly cell at {}: its root block at {} is gone", contentId, position,
+				rootPosition);
+		level.removeBlock(position, false);
+	}
+
 	public void lockWorkstation(WorkstationRecipeSignature signature) {
 		if (signature == null) throw new IllegalArgumentException("Workstation lock signature is required");
 		recipeStatus = WorkstationRecipeStatus.GENERATING;
@@ -215,7 +238,10 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 			entity.reconciledDefinition = current;
 			DynamicBlockStateSync.reconcile(level, position, state, previous, current);
 		}
-		if (!entity.assemblyOffset.equals(BlockPos.ZERO)) return;
+		if (!entity.assemblyOffset.equals(BlockPos.ZERO)) {
+			entity.removeIfOrphaned(level, position);
+			return;
+		}
 		if (entity.assemblyStateNeedsReconcile) {
 			entity.assemblyStateNeedsReconcile = false;
 			DynamicBlockAssemblyRuntime.setVariant(level, entity, entity.generatedState.get("geometry"));

@@ -74,7 +74,13 @@ public final class ContentGenerationAgent {
 
 	public GeneratedContentSpec generate(DynamicContentType type, DynamicArmorSlot requestedArmorSlot,
 			String requestedName) throws IOException, InterruptedException {
-		return run(GenerationRequest.fixed(type, requestedArmorSlot, requestedName, 1, null)).content();
+		return generate(type, requestedArmorSlot, requestedName, null);
+	}
+
+	/** As above, journaled as {@code job} so a server restart carries it on (null: not journaled). */
+	public GeneratedContentSpec generate(DynamicContentType type, DynamicArmorSlot requestedArmorSlot,
+			String requestedName, GenerationJob job) throws IOException, InterruptedException {
+		return run(GenerationRequest.fixed(type, requestedArmorSlot, requestedName, 1, null), job).content();
 	}
 
 	public GeneratedContentSpec generate(DynamicContentType type, String requestedName)
@@ -83,18 +89,51 @@ public final class ContentGenerationAgent {
 	}
 
 	WorkspaceGenerationVerifier.VerifiedGeneration generateRecipe(JsonObject recipeContext, String workstationPolicy,
-			JsonObject recipeDataSchema) throws IOException, InterruptedException {
-		return run(GenerationRequest.recipe(recipeContext, workstationPolicy, recipeDataSchema));
+			JsonObject recipeDataSchema, GenerationJob job) throws IOException, InterruptedException {
+		return run(GenerationRequest.recipe(recipeContext, workstationPolicy, recipeDataSchema), job);
 	}
 
-	private WorkspaceGenerationVerifier.VerifiedGeneration run(GenerationRequest request)
+	/** The conversation of a journaled job is gone: the job starts over on the same request. */
+	private static final class StartOver extends Exception {
+		StartOver(String message) {
+			super(message);
+		}
+	}
+
+	private WorkspaceGenerationVerifier.VerifiedGeneration run(GenerationRequest request, GenerationJob job)
 			throws IOException, InterruptedException {
+		while (true) {
+			try {
+				return attempt(request, job);
+			} catch (StartOver over) {
+				if (job.attempts() >= GenerationJob.MAX_ATTEMPTS) {
+					throw new IOException("its AI conversation was lost " + job.attempts() + " times");
+				}
+				LOGGER.info("{}: {}; starting it over on the same request", job, over.getMessage());
+				ExocortexAgent.abandon(job.checkpoint());
+				job.startOver();
+				notice.accept("The AI's conversation for this job did not survive the restart; starting it over.");
+			}
+		}
+	}
+
+	private WorkspaceGenerationVerifier.VerifiedGeneration attempt(GenerationRequest request, GenerationJob job)
+			throws IOException, InterruptedException, StartOver {
 		DynamicContentManager manager = DynamicContentManager.active();
 		if (manager == null) throw new IOException("Dynamic content is not available yet");
 		long opening = System.nanoTime();
-		try (GenerationWorkspace workspace = GenerationWorkspace.open(
-				manager.generationWorkspaceRoot(), request)) {
-			LOGGER.info("Generation workspace {} ready in {} ms", workspace.jobId(), (System.nanoTime() - opening) / 1_000_000);
+		ExocortexAgent.Checkpoint saved = job == null ? null : job.checkpoint();
+		GenerationWorkspace reopened = null;
+		if (saved != null && job.workspace() != null) {
+			reopened = GenerationWorkspace.reopen(manager.generationWorkspaceRoot(), job.workspace());
+			if (reopened == null) throw new StartOver("its workspace " + job.workspace() + " is gone");
+		}
+		boolean continuing = reopened != null;
+		try (GenerationWorkspace workspace = continuing ? reopened
+				: GenerationWorkspace.open(manager.generationWorkspaceRoot(), request)) {
+			if (job != null && !continuing) job.workspace(workspace.root());
+			LOGGER.info("Generation workspace {} ready in {} ms{}", workspace.jobId(),
+					(System.nanoTime() - opening) / 1_000_000, continuing ? " (continuing " + job + ")" : "");
 			RecipeVisualReferences.Bundle visualReferences = RecipeVisualReferences.forRequest(request.recipeContext());
 			String entityReferences = visualReferences.entityReferenceSection(workspace.root());
 			GeneralistGenerationTools toolset = new GeneralistGenerationTools(workspace, request, entityReferences);
@@ -105,10 +144,7 @@ public final class ContentGenerationAgent {
 			AtomicReference<ExistingResult> existing = new AtomicReference<>();
 			// Set once the job has failed (time limit, abort): a verify still running then must not stage a result.
 			java.util.concurrent.atomic.AtomicBoolean abandoned = new java.util.concurrent.atomic.AtomicBoolean();
-			ExocortexAgent agent = new ExocortexAgent(new ExocortexAgent.Options(
-					title(request), SYSTEM_PROMPT, workspace.root(), BUILTIN_TOOLS,
-					GeneralistGenerationTools.appToolDefinitions(), ExocortexAgent.MODEL, ExocortexAgent.EFFORT, "saved"),
-					(name, input) -> {
+			ExocortexAgent.ToolExecutor tools = (name, input) -> {
 						GeneralistGenerationTools.ToolResult result = toolset.executeApp(name, input);
 						synchronized (staged) {
 							if (abandoned.get() && result.verified() != null) {
@@ -137,12 +173,31 @@ public final class ContentGenerationAgent {
 						}
 						boolean ok = result.output().has("ok") && result.output().get("ok").getAsBoolean();
 						return new ExocortexAgent.ToolOutput(PRETTY.toJson(result.output()), !ok);
-					}).timeLimit(ExocortexAgent.jobTimeLimit());
+					};
+			ExocortexAgent agent = new ExocortexAgent(new ExocortexAgent.Options(
+					title(request), SYSTEM_PROMPT, workspace.root(), BUILTIN_TOOLS,
+					GeneralistGenerationTools.appToolDefinitions(), ExocortexAgent.MODEL, ExocortexAgent.EFFORT, "saved"),
+					tools).timeLimit(job == null ? ExocortexAgent.jobTimeLimit() : job.remaining(ExocortexAgent.jobTimeLimit()));
+			if (job != null) {
+				agent.checkpoints(job::checkpoint);
+				job.attach(agent);
+			}
 			try {
 				java.util.function.BooleanSupplier finished = () -> staged.get() != null || rejected.get() != null
 						|| existing.get() != null;
-				ExocortexAgent.Result result = agent.run(request.userPrompt(initialReferences), finished, FOLLOW_UP,
-						MAX_FOLLOW_UPS);
+				ExocortexAgent.Result result;
+				if (continuing) {
+					try {
+						// A verify that passed before the restart staged nothing in this process: check the
+						// workspace ourselves once the turn is over instead of asking the model to verify again.
+						result = agent.continueRun(saved, finished, FOLLOW_UP, MAX_FOLLOW_UPS,
+								() -> verifyAfterRestart(tools, finished));
+					} catch (ExocortexAgent.ConversationGoneException gone) {
+						throw new StartOver(gone.getMessage());
+					}
+				} else {
+					result = agent.run(request.userPrompt(initialReferences), finished, FOLLOW_UP, MAX_FOLLOW_UPS);
+				}
 				LOGGER.info("Generation conversation {} finished after {} turn(s)", result.conversationId(), result.turns());
 				// Safety net: verify builds what commit builds, but the live catalog may have moved since (slots taken).
 				// A result the game would refuse goes back to the same conversation instead of ending the job empty.
@@ -168,17 +223,31 @@ public final class ContentGenerationAgent {
 					ConversationLedger.record(workspace.worldRoot(), DynamicContentManager.normalizeIdentifier(
 							verified.displayName()), result.conversationId(), workspace.root());
 				}
-			} catch (IOException | InterruptedException | RuntimeException failure) {
+			} catch (IOException | InterruptedException | RuntimeException | StartOver failure) {
 				synchronized (staged) {
 					abandoned.set(true);
 					WorkspaceGenerationVerifier.VerifiedGeneration pending = staged.get();
 					if (pending != null) GenerationWorkspace.discardPending(pending.content());
 				}
+				// Suspended for a restart: the conversation goes on in Exocortex and needs this directory after it.
+				if (failure instanceof ExocortexAgent.SuspendedException) workspace.keep();
 				throw failure;
 			}
 			if (rejected.get() != null) throw new RecipeRejectedException(rejected.get());
 			if (existing.get() != null && staged.get() == null) throw new ExistingResultChosenException(existing.get());
 			return staged.get();
+		}
+	}
+
+	/** Runs {@code verify} on the restored workspace when the resumed turn ended without a staged result. */
+	private static void verifyAfterRestart(ExocortexAgent.ToolExecutor tools,
+			java.util.function.BooleanSupplier finished) {
+		if (finished.getAsBoolean()) return;
+		try {
+			ExocortexAgent.ToolOutput output = tools.execute("verify", new JsonObject());
+			LOGGER.info("Verified the restored workspace after a restart: {}", output.error() ? "not yet" : "staged");
+		} catch (Exception failure) {
+			LOGGER.info("Could not verify the restored workspace after a restart: {}", failure.toString());
 		}
 	}
 

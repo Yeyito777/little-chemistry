@@ -33,6 +33,7 @@ import java.util.function.Consumer;
 public final class ExocortexConnection implements AutoCloseable {
 	public static final String APP_NAME = "little-chemistry";
 	public static final int APP_API_VERSION = 1;
+	static final long RECONNECT_GRACE_MILLIS = 30 * 60_000L;
 	private static final Logger LOGGER = LoggerFactory.getLogger("little_chemistry/exocortex");
 
 	private final SocketChannel channel;
@@ -72,7 +73,9 @@ public final class ExocortexConnection implements AutoCloseable {
 		JsonObject app = new JsonObject();
 		app.addProperty("name", APP_NAME);
 		app.addProperty("version", "5");
-		app.addProperty("reconnectGraceMs", 600_000);
+		// A restarting server reconnects with the session of each job it journaled (GenerationJob): while it is away,
+		// the model's calls to our tools wait this long for it (up to each tool's own timeout) instead of failing.
+		app.addProperty("reconnectGraceMs", RECONNECT_GRACE_MILLIS);
 		if (session != null) app.addProperty("session", session);
 		hello.add("app", app);
 		hello.add("capabilities", new com.google.gson.JsonArray());

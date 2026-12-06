@@ -50,6 +50,8 @@ public final class GenerationWorkspace implements AutoCloseable {
 	private final ExistingSnapshot.Lease existing;
 	private DynamicBehaviorCompiler.Compiled cachedBehavior;
 	private boolean staged;
+	/** Set when the job is suspended for a restart: closing then keeps the directory for the next server process. */
+	private volatile boolean kept;
 
 	private GenerationWorkspace(Path worldRoot, Path jobRoot, Path referenceRoot, String jobId,
 			ExistingSnapshot.Lease existing) {
@@ -98,6 +100,43 @@ public final class GenerationWorkspace implements AutoCloseable {
 			deleteTree(jobRoot);
 			throw failure;
 		}
+	}
+
+	/**
+	 * The workspace of a job journaled by an earlier server process ({@link GenerationJob}), exactly as its
+	 * conversation left it, with {@code existing/} linked again to the world's current snapshot (the previous one was
+	 * reset at start). Null when the directory is gone or is not a job directory of this world; the job then starts
+	 * over.
+	 */
+	static GenerationWorkspace reopen(Path requestedWorldRoot, Path requestedJobRoot) throws IOException {
+		Path worldRoot = requestedWorldRoot.toAbsolutePath().normalize();
+		Path jobRoot = requestedJobRoot.toAbsolutePath().normalize();
+		if (!jobRoot.getParent().equals(worldRoot.resolve(".jobs"))
+				|| !Files.isDirectory(jobRoot.resolve(".littlechemistry"), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+			return null;
+		}
+		Path referenceRoot = worldRoot.resolve("reference");
+		prepareReference(referenceRoot);
+		ExistingSnapshot.Lease existing = ExistingSnapshot.acquire(worldRoot);
+		try {
+			for (String name : List.of("existing", ".existing-sourcepath")) {
+				Path link = jobRoot.resolve(name);
+				// Its snapshot was reset at start, so the link dangles (and Files.exists, which follows it, says no).
+				if (Files.isSymbolicLink(link)) Files.delete(link);
+				else deleteTree(link);
+			}
+			linkExisting(jobRoot, existing);
+			for (String directory : SOURCE_DIRECTORIES) Files.createDirectories(jobRoot.resolve(directory));
+			return new GenerationWorkspace(worldRoot, jobRoot, referenceRoot, jobRoot.getFileName().toString(), existing);
+		} catch (IOException | RuntimeException failure) {
+			existing.close();
+			throw failure;
+		}
+	}
+
+	/** Keeps this job's directory when it closes: the job was suspended and continues after a restart. */
+	void keep() {
+		kept = true;
 	}
 
 	/**
@@ -472,7 +511,8 @@ public final class GenerationWorkspace implements AutoCloseable {
 	@Override
 	public void close() {
 		try {
-			deleteTree(jobRoot);
+			if (!kept) deleteTree(jobRoot);
+			else if (!linksDroppedBeforeWorldOpens) unlinkExisting(jobRoot);
 		} catch (IOException ignored) {
 		} finally {
 			if (existing != null) existing.close();
@@ -488,7 +528,8 @@ public final class GenerationWorkspace implements AutoCloseable {
 			java.util.Map<String, java.util.Set<String>> recoveryDefinitionDigests) throws IOException {
 		Path worldRoot = requestedWorldRoot.toAbsolutePath().normalize();
 		Files.createDirectories(worldRoot);
-		deleteTree(worldRoot.resolve(".jobs"));
+		deleteJobsExcept(worldRoot.resolve(".jobs"),
+				GenerationJob.workspacesInUse(GenerationJob.directoryForWorkspaceRoot(worldRoot)));
 		ExistingSnapshot.reset(worldRoot);
 		for (String directory : SOURCE_DIRECTORIES) Files.createDirectories(worldRoot.resolve(directory));
 		recoverPending(worldRoot, definitions, recoveryDefinitionDigests);
@@ -934,6 +975,52 @@ public final class GenerationWorkspace implements AutoCloseable {
 		Path temporary = path.resolveSibling(path.getFileName() + ".tmp-" + UUID.randomUUID());
 		Files.writeString(temporary, text, StandardCharsets.UTF_8);
 		Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
+	}
+
+	/**
+	 * Set when this process drops job links before its world is opened ({@link #unlinkJobsBeforeWorldOpens}, a
+	 * dedicated server): a kept job then keeps its links while the server is down, for the turn that is still running.
+	 */
+	static volatile boolean linksDroppedBeforeWorldOpens;
+
+	/**
+	 * Removes a kept job's links to the world's snapshot. Minecraft refuses to open a world that contains symbolic
+	 * links, and {@link #reopen} links the job again after the world is open.
+	 */
+	static void unlinkExisting(Path jobRoot) throws IOException {
+		for (String name : List.of("existing", ".existing-sourcepath")) {
+			Path link = jobRoot.resolve(name);
+			if (Files.isSymbolicLink(link)) Files.delete(link);
+		}
+	}
+
+	/**
+	 * Removes every job's snapshot links in a world's generation workspace before Minecraft validates the world (a
+	 * server stopped or crashed with jobs in flight leaves them; Minecraft then refuses to start).
+	 */
+	public static void unlinkJobsBeforeWorldOpens(Path generationWorkspaceRoot) {
+		Path jobs = generationWorkspaceRoot.resolve(".jobs");
+		if (!Files.isDirectory(jobs, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
+		try (var children = Files.list(jobs)) {
+			for (Path job : children.toList()) {
+				if (Files.isDirectory(job, java.nio.file.LinkOption.NOFOLLOW_LINKS)) unlinkExisting(job);
+			}
+		} catch (IOException ignored) {
+			// The world's own validation reports what is left.
+		}
+	}
+
+	/** Deletes the job directories of earlier processes except the ones journaled jobs will carry on in. */
+	static void deleteJobsExcept(Path jobs, Set<Path> kept) throws IOException {
+		if (!Files.isDirectory(jobs, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+			deleteTree(jobs);
+			return;
+		}
+		try (var children = Files.list(jobs)) {
+			for (Path child : children.toList()) {
+				if (!kept.contains(child.toAbsolutePath().normalize())) deleteTree(child);
+			}
+		}
 	}
 
 	private static void deleteTree(Path root) throws IOException {

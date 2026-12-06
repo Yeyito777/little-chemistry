@@ -7,6 +7,8 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.LittleChemistrySettings;
+import com.yeyito.littlechemistry.ai.generation.GenerationJob;
+import com.yeyito.littlechemistry.ai.generation.GenerationJobs;
 import com.yeyito.littlechemistry.ai.generation.GenerationWorkspace;
 import com.yeyito.littlechemistry.ai.generation.RecipeGenerationAgent;
 import com.yeyito.littlechemistry.behavior.WorkstationRecipeRequest;
@@ -112,6 +114,11 @@ public final class AiCraftingManager {
 	private final Map<Container, SmeltingRecipeSignature> furnaceLocks = new IdentityHashMap<>();
 	private final Set<SharedCraftingContainer> animatedTables =
 			Collections.newSetFromMap(new IdentityHashMap<>());
+	/** Portable tables whose journaled job resumed before their carrier was seen again; locked when it is. */
+	private final Map<UUID, ActiveJob> resumedPortableJobs = new HashMap<>();
+	/** Furnaces whose journaled smelting job resumed; locked when their block entity is next asked about. */
+	private final Map<TableKey, ActiveSmeltingJob> resumedFurnaceJobs = new HashMap<>();
+	private int sweepTicks;
 	/** Recipes each workstation family member shares, by ancestor name and family key; rebuilt on change. */
 	private final Map<String, Map<WorkstationFamilies.Key, AiWorkstationRecipe>> familyIndex = new HashMap<>();
 	/** A child workstation's inherited recipe per captured signature (empty: none); cleared on change. */
@@ -158,23 +165,21 @@ public final class AiCraftingManager {
 		AiCraftingManager manager = active;
 		if (manager == null || manager.server != server) return;
 		active = null;
+		// Journaled jobs are suspended, not cancelled: their conversations keep running and the next start resumes them.
 		for (ActiveJob job : List.copyOf(manager.jobs.values())) {
-			job.promise.completeExceptionally(new IllegalStateException("Server stopped during recipe generation"));
-			if (job.task != null) job.task.cancel(true);
+			if (suspendOrCancel(job.journal, job.promise, job.task)) continue;
 			job.tables.forEach(table -> table.unlock(job.signature));
 		}
 		manager.jobs.clear();
 		manager.portableTables.clear();
+		manager.resumedPortableJobs.clear();
+		manager.resumedFurnaceJobs.clear();
 		for (ActiveSmeltingJob job : List.copyOf(manager.smeltingJobs.values())) {
-			job.promise.completeExceptionally(new IllegalStateException("Server stopped during recipe generation"));
-			if (job.task != null) job.task.cancel(true);
+			suspendOrCancel(job.journal, job.promise, job.task);
 		}
 		manager.smeltingJobs.clear();
 		Set<ActiveWorkstationJob> workstationJobs = new HashSet<>(manager.workstationJobs.values());
-		for (ActiveWorkstationJob job : workstationJobs) {
-			job.promise.completeExceptionally(new IllegalStateException("Server stopped during recipe generation"));
-			if (job.task != null) job.task.cancel(true);
-		}
+		workstationJobs.removeIf(job -> suspendOrCancel(job.journal, job.promise, job.task));
 		manager.workstationJobs.clear();
 		for (ActiveWorkstationJob job : workstationJobs) {
 			job.workstations.forEach(key -> manager.finishLoadedWorkstation(key, job.signature, false));
@@ -216,6 +221,10 @@ public final class AiCraftingManager {
 			manager.particleTicks = 0;
 			manager.emitTableParticles();
 		}
+		if (++manager.sweepTicks >= LOCK_SWEEP_INTERVAL_TICKS) {
+			manager.sweepTicks = 0;
+			manager.sweepOrphanLocks();
+		}
 		if (!manager.tablesDirty) return;
 		try {
 			manager.flushTables();
@@ -239,6 +248,7 @@ public final class AiCraftingManager {
 			portableTables.put(tableId, table);
 		}
 		table.attachPortableCarrier(carrier);
+		relockResumedPortable(tableId, table);
 		return table;
 	}
 
@@ -251,6 +261,10 @@ public final class AiCraftingManager {
 		if (table != null) {
 			table.attachPortableCarrier(carrier);
 			if (!table.hasViewers() && !table.isLocked()) portableTables.remove(tableId, table);
+			return;
+		}
+		if (resumedPortableJobs.containsKey(tableId)) {
+			portableTable(level, tableId, carrier);
 			return;
 		}
 
@@ -525,7 +539,8 @@ public final class AiCraftingManager {
 	}
 
 	public boolean isSmeltingLocked(Container furnace) {
-		return furnaceLocks.containsKey(furnace);
+		if (furnaceLocks.containsKey(furnace)) return true;
+		return !resumedFurnaceJobs.isEmpty() && relockResumedFurnace(furnace);
 	}
 
 	/** Adds every server-owned runtime recipe to a player's otherwise vanilla recipe book. */
@@ -635,6 +650,7 @@ public final class AiCraftingManager {
 		if (existing != null) {
 			existing.tables.add(table);
 			existing.requesters.add(player.getUUID());
+			journalJoin(existing.journal, craftingLock(existing), player.getUUID());
 			return true;
 		}
 
@@ -644,8 +660,10 @@ public final class AiCraftingManager {
 		jobs.put(signature, job);
 		JsonObject context = signature.toAiContext();
 		try {
-			job.task = submitGeneration(job.promise, context, job.requesters);
+			job.journal = journal("crafting", context, null, null, craftingLock(job), job.requesters);
+			job.task = submitGeneration(job.promise, context, null, null, job.requesters, job.journal);
 		} catch (Throwable submissionFailure) {
+			finishJournal(job.journal);
 			jobs.remove(signature);
 			table.unlock(signature);
 			player.sendSystemMessage(error("Could not start the recipe generation job."));
@@ -698,6 +716,7 @@ public final class AiCraftingManager {
 		if (existing != null) {
 			existing.furnaces.add(furnace);
 			existing.requesters.add(player.getUUID());
+			journalJoin(existing.journal, smeltingLock(existing), player.getUUID());
 			return true;
 		}
 
@@ -706,8 +725,11 @@ public final class AiCraftingManager {
 		job.requesters.add(player.getUUID());
 		smeltingJobs.put(signature, job);
 		try {
-			job.task = submitGeneration(job.promise, signature.toAiContext(), job.requesters);
+			JsonObject context = signature.toAiContext();
+			job.journal = journal("smelting", context, null, null, smeltingLock(job), job.requesters);
+			job.task = submitGeneration(job.promise, context, null, null, job.requesters, job.journal);
 		} catch (Throwable submissionFailure) {
+			finishJournal(job.journal);
 			smeltingJobs.remove(signature);
 			unlockFurnace(furnace, signature);
 			player.sendSystemMessage(error("Could not start the smelting recipe generation job."));
@@ -778,15 +800,21 @@ public final class AiCraftingManager {
 			return false;
 		}
 		job.requesters.add(player.getUUID());
-		if (existing != null) return true;
+		if (existing != null) {
+			journalJoin(existing.journal, workstationLock(existing), player.getUUID());
+			return true;
+		}
 
 		try {
 			JsonObject context = signature.toAiContext(definition, request.aiContext());
 			JsonArray family = familyContext(definition, signature);
 			if (!family.isEmpty()) context.add("familyRecipes", family);
-			job.task = submitGeneration(job.promise, context, definition.workstation().recipePolicy(),
-					definition.workstation().recipeDataSchema().schema(), job.requesters);
+			String policy = definition.workstation().recipePolicy();
+			JsonObject schema = definition.workstation().recipeDataSchema().schema();
+			job.journal = journal("workstation", context, policy, schema, workstationLock(job), job.requesters);
+			job.task = submitGeneration(job.promise, context, policy, schema, job.requesters, job.journal);
 		} catch (Throwable submissionFailure) {
+			finishJournal(job.journal);
 			removeWorkstationJob(job);
 			finishLoadedWorkstation(workstationKey, signature, false);
 			player.sendSystemMessage(error("Could not start the workstation recipe generation job."));
@@ -891,6 +919,7 @@ public final class AiCraftingManager {
 	private void cancelJobsReferencing(Set<String> deletedNames) {
 		for (ActiveJob job : List.copyOf(jobs.values())) {
 			if (!job.signature.referencesDynamicContent(deletedNames) || !jobs.remove(job.signature, job)) continue;
+			finishJournal(job.journal);
 			if (job.task != null) job.task.cancel(true);
 			notifyRequesters(job, error("Recipe generation stopped because one of its ingredients was deleted."));
 			job.tables.forEach(table -> table.unlock(job.signature));
@@ -898,6 +927,7 @@ public final class AiCraftingManager {
 		for (ActiveSmeltingJob job : List.copyOf(smeltingJobs.values())) {
 			if (!job.signature.referencesDynamicContent(deletedNames)
 					|| !smeltingJobs.remove(job.signature, job)) continue;
+			finishJournal(job.journal);
 			if (job.task != null) job.task.cancel(true);
 			notifyRequesters(job.requesters,
 					error("Smelting recipe generation stopped because its ingredient was deleted."));
@@ -906,6 +936,7 @@ public final class AiCraftingManager {
 		for (ActiveWorkstationJob job : new HashSet<>(workstationJobs.values())) {
 			if (!job.signature.referencesDynamicContent(deletedNames)
 					|| !removeWorkstationJob(job)) continue;
+			finishJournal(job.journal);
 			if (job.task != null) job.task.cancel(true);
 			notifyRequesters(job.requesters,
 					error("Workstation recipe generation stopped because the workstation or an ingredient was deleted."));
@@ -925,7 +956,7 @@ public final class AiCraftingManager {
 		try {
 			if (failure != null) {
 				String message = safeMessage(failure);
-				notifyRequesters(job, error("The AI could not make this recipe: " + message));
+				notifyResult(job.journal, job.requesters, error("The AI could not make this recipe: " + message));
 				LittleChemistry.LOGGER.warn("AI recipe generation failed: {}", message);
 				return;
 			}
@@ -977,7 +1008,7 @@ public final class AiCraftingManager {
 			finishRecipeTransactionQuietly(recipeTransaction);
 			recipeTransaction = null;
 			String quantity = generated.outputCount() == 1 ? "" : generated.outputCount() + " × ";
-			notifyRequesters(job, Component.literal("[Little Chemistry] Recipe invented: " + quantity)
+			notifyResult(job.journal, job.requesters, Component.literal("[Little Chemistry] Recipe invented: " + quantity)
 					.withStyle(ChatFormatting.GREEN)
 					.append(DynamicContentObjects.displayName(createdDefinition))
 					.append(Component.literal(".").withStyle(ChatFormatting.GREEN))
@@ -1001,7 +1032,9 @@ public final class AiCraftingManager {
 			LittleChemistry.LOGGER.error("Could not commit an AI crafting recipe", error);
 		} finally {
 			discardPendingSource(generated);
+			finishJournal(job.journal);
 			jobs.remove(job.signature, job);
+			resumedPortableJobs.values().removeIf(waiting -> waiting == job);
 			boolean succeeded = recipeReady;
 			job.tables.forEach(table -> table.finishGeneration(job.signature, succeeded));
 		}
@@ -1223,7 +1256,7 @@ public final class AiCraftingManager {
 		try {
 			if (failure != null) {
 				String message = safeMessage(failure);
-				notifyRequesters(job.requesters, error("The AI could not make this smelting recipe: " + message));
+				notifyResult(job.journal, job.requesters, error("The AI could not make this smelting recipe: " + message));
 				LittleChemistry.LOGGER.warn("AI smelting recipe generation failed: {}", message);
 				return;
 			}
@@ -1257,7 +1290,7 @@ public final class AiCraftingManager {
 			finishRecipeTransactionQuietly(recipeTransaction);
 			recipeTransaction = null;
 			String quantity = generated.outputCount() == 1 ? "" : generated.outputCount() + " × ";
-			notifyRequesters(job.requesters, Component.literal("[Little Chemistry] Smelting recipe invented: " + quantity)
+			notifyResult(job.journal, job.requesters, Component.literal("[Little Chemistry] Smelting recipe invented: " + quantity)
 					.withStyle(ChatFormatting.GREEN)
 					.append(DynamicContentObjects.displayName(createdDefinition))
 					.append(Component.literal(".").withStyle(ChatFormatting.GREEN)));
@@ -1280,7 +1313,9 @@ public final class AiCraftingManager {
 			LittleChemistry.LOGGER.error("Could not commit an AI smelting recipe", error);
 		} finally {
 			discardPendingSource(generated);
+			finishJournal(job.journal);
 			smeltingJobs.remove(job.signature, job);
+			resumedFurnaceJobs.values().removeIf(waiting -> waiting == job);
 			job.furnaces.forEach(furnace -> unlockFurnace(furnace, job.signature));
 		}
 	}
@@ -1311,7 +1346,7 @@ public final class AiCraftingManager {
 		try {
 			if (failure != null) {
 				String message = safeMessage(failure);
-				notifyRequesters(job.requesters,
+				notifyResult(job.journal, job.requesters,
 						error("The AI could not make this workstation recipe: " + message));
 				LittleChemistry.LOGGER.warn("AI workstation recipe generation failed: {}", message);
 				return;
@@ -1378,7 +1413,7 @@ public final class AiCraftingManager {
 			finishRecipeTransactionQuietly(recipeTransaction);
 			recipeTransaction = null;
 			String quantity = generated.outputCount() == 1 ? "" : generated.outputCount() + " × ";
-			notifyRequesters(job.requesters,
+			notifyResult(job.journal, job.requesters,
 					Component.literal("[Little Chemistry] Workstation recipe invented: " + quantity)
 							.withStyle(ChatFormatting.GREEN)
 							.append(DynamicContentObjects.displayName(createdDefinition))
@@ -1406,6 +1441,7 @@ public final class AiCraftingManager {
 			LittleChemistry.LOGGER.error("Could not commit an AI workstation recipe", error);
 		} finally {
 			discardPendingSource(generated);
+			finishJournal(job.journal);
 			removeWorkstationJob(job);
 			boolean succeeded = recipeReady;
 			job.workstations.forEach(key -> finishLoadedWorkstation(key, job.signature, succeeded));
@@ -1613,6 +1649,15 @@ public final class AiCraftingManager {
 		notifyRequesters(job.requesters, message);
 	}
 
+	/**
+	 * A job's outcome. A job carried over a restart usually ends before its requesters have rejoined, so they hear it
+	 * when they next join.
+	 */
+	private void notifyResult(GenerationJob journal, Set<UUID> requesters, Component message) {
+		if (journal != null && journal.resumed()) GenerationJobs.tell(server, Set.copyOf(requesters), message, () -> true);
+		else notifyRequesters(requesters, message);
+	}
+
 	void notifyRequesters(Set<UUID> requesters, Component message) {
 		for (UUID playerId : requesters) {
 			ServerPlayer player = server.getPlayerList().getPlayer(playerId);
@@ -1622,24 +1667,26 @@ public final class AiCraftingManager {
 
 	Future<?> submitGeneration(CompletableFuture<RecipeGenerationAgent.GeneratedRecipe> promise,
 			JsonObject context) {
-		return submitGeneration(promise, context, null, null, null);
+		return submitGeneration(promise, context, null, null, null, null);
 	}
 
 	/** As above; {@code requesters} (read on the server thread) hear the job's progress notices. */
 	Future<?> submitGeneration(CompletableFuture<RecipeGenerationAgent.GeneratedRecipe> promise,
 			JsonObject context, Set<UUID> requesters) {
-		return submitGeneration(promise, context, null, null, requesters);
+		return submitGeneration(promise, context, null, null, requesters, null);
 	}
 
-	private Future<?> submitGeneration(CompletableFuture<RecipeGenerationAgent.GeneratedRecipe> promise,
-			JsonObject context, String workstationPolicy, JsonObject recipeDataSchema, Set<UUID> requesters) {
+	/** As above, journaled as {@code journal} (null: not carried over a restart). */
+	Future<?> submitGeneration(CompletableFuture<RecipeGenerationAgent.GeneratedRecipe> promise,
+			JsonObject context, String workstationPolicy, JsonObject recipeDataSchema, Set<UUID> requesters,
+			GenerationJob journal) {
 		java.util.function.Consumer<String> notice = requesters == null ? null : message -> server.execute(() ->
 				notifyRequesters(requesters, Component.literal("[Little Chemistry] " + message)
 						.withStyle(ChatFormatting.GRAY)));
 		return GENERATION_EXECUTOR.submit(() -> {
 			try {
 				promise.complete(new RecipeGenerationAgent().generate(
-						context, workstationPolicy, recipeDataSchema, notice));
+						context, workstationPolicy, recipeDataSchema, notice, journal));
 			} catch (InterruptedException interrupted) {
 				Thread.currentThread().interrupt();
 				promise.completeExceptionally(interrupted);
@@ -2274,6 +2321,313 @@ public final class AiCraftingManager {
 		return safe.length() <= 500 ? safe : safe.substring(0, 500) + "…";
 	}
 
+	// Journaled jobs (GenerationJob): a server stop suspends them, the next start carries them on, and a periodic sweep
+	// makes sure no table, furnace, or workstation stays locked without a running job behind it.
+
+	private static final int LOCK_SWEEP_INTERVAL_TICKS = 200;
+
+	/** Suspends a journaled job for the next start, or cancels one that is not journaled; true when suspended. */
+	private static boolean suspendOrCancel(GenerationJob journal, CompletableFuture<?> promise, Future<?> task) {
+		if (journal != null) journal.suspend();
+		if (journal != null && journal.suspended()) return true;
+		promise.completeExceptionally(new IllegalStateException("Server stopped during recipe generation"));
+		if (task != null) task.cancel(true);
+		return false;
+	}
+
+	/** Journals a new recipe job; null when the journal cannot be written (the job then runs, but not across a stop). */
+	GenerationJob journal(String kind, JsonObject context, String policy, JsonObject schema, JsonObject lock,
+			Set<UUID> requesters) {
+		JsonObject request = new JsonObject();
+		request.add("context", context.deepCopy());
+		if (policy != null) {
+			request.addProperty("policy", policy);
+			request.add("schema", schema.deepCopy());
+		}
+		try {
+			return GenerationJob.create(GenerationJob.directory(server), kind, request, lock, requesters);
+		} catch (IOException | RuntimeException error) {
+			LittleChemistry.LOGGER.warn("Could not journal a {} recipe job; it will not survive a restart", kind, error);
+			return null;
+		}
+	}
+
+	static void journalJoin(GenerationJob journal, JsonObject lock, UUID requester) {
+		if (journal == null) return;
+		journal.lock(lock);
+		journal.addRequester(requester);
+	}
+
+	static void finishJournal(GenerationJob journal) {
+		if (journal != null) journal.finish();
+	}
+
+	com.mojang.serialization.DynamicOps<JsonElement> jsonOps() {
+		return server.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+	}
+
+	private JsonObject craftingLock(ActiveJob job) {
+		JsonObject lock = new JsonObject();
+		lock.add("signature", RecipeJobCodec.crafting(jsonOps(), job.signature));
+		JsonArray places = new JsonArray();
+		for (SharedCraftingContainer table : job.tables) {
+			places.add(table.isPortable() ? RecipeJobCodec.portable(table.portableId())
+					: RecipeJobCodec.place(table.key().dimension(), table.key().packedPos()));
+		}
+		for (Map.Entry<UUID, ActiveJob> waiting : resumedPortableJobs.entrySet()) {
+			if (waiting.getValue() == job) places.add(RecipeJobCodec.portable(waiting.getKey()));
+		}
+		lock.add("tables", places);
+		return lock;
+	}
+
+	private JsonObject smeltingLock(ActiveSmeltingJob job) {
+		JsonObject lock = new JsonObject();
+		lock.add("signature", RecipeJobCodec.smelting(jsonOps(), job.signature));
+		JsonArray places = new JsonArray();
+		for (Container furnace : job.furnaces) {
+			if (furnace instanceof FurnaceBlockEntity entity && entity.getLevel() != null) {
+				places.add(RecipeJobCodec.place(entity.getLevel().dimension(), entity.getBlockPos().asLong()));
+			}
+		}
+		for (Map.Entry<TableKey, ActiveSmeltingJob> waiting : resumedFurnaceJobs.entrySet()) {
+			if (waiting.getValue() == job) {
+				places.add(RecipeJobCodec.place(waiting.getKey().dimension(), waiting.getKey().packedPos()));
+			}
+		}
+		lock.add("furnaces", places);
+		return lock;
+	}
+
+	private JsonObject workstationLock(ActiveWorkstationJob job) {
+		JsonObject lock = new JsonObject();
+		lock.add("signature", RecipeJobCodec.workstation(jsonOps(), job.signature));
+		JsonArray places = new JsonArray();
+		for (WorkstationKey key : job.workstations) places.add(RecipeJobCodec.place(key.dimension(), key.packedPos()));
+		lock.add("workstations", places);
+		return lock;
+	}
+
+	/**
+	 * Carries on the recipe jobs an earlier server process journaled; called once at start, after the content catalog
+	 * loaded. Each gets its locks back and continues its conversation (or starts over on the same request when the
+	 * conversation is gone). A job that can no longer run (its ingredient or workstation was deleted) is dropped and
+	 * its requesters are told. Returns the kinds it did not handle.
+	 */
+	public List<GenerationJob> resumeJournaledJobs(List<GenerationJob> journaled) {
+		List<GenerationJob> others = new ArrayList<>();
+		for (GenerationJob journal : journaled) {
+			try {
+				switch (journal.kind()) {
+					case "crafting" -> resumeCrafting(journal);
+					case "smelting" -> resumeSmelting(journal);
+					case "workstation" -> resumeWorkstation(journal);
+					case "station" -> stations.resume(journal);
+					default -> others.add(journal);
+				}
+			} catch (RuntimeException unreadable) {
+				LittleChemistry.LOGGER.error("Could not resume {}; dropping it", journal, unreadable);
+				com.yeyito.littlechemistry.ai.generation.GenerationJobs.giveUp(server, journal, error(
+						"A recipe the AI was inventing before the server restarted could not be carried on: "
+								+ safeMessage(unreadable)));
+			}
+		}
+		return others;
+	}
+
+	private void resumeCrafting(GenerationJob journal) {
+		JsonObject lock = journal.lock();
+		RecipeSignature signature = RecipeJobCodec.crafting(jsonOps(), lock.getAsJsonObject("signature"));
+		if (signature.referencesUnavailableDynamicContent()) {
+			com.yeyito.littlechemistry.ai.generation.GenerationJobs.giveUp(server, journal, error(
+					"A crafting ingredient was deleted, so the recipe the AI was inventing before the restart was dropped."));
+			return;
+		}
+		CraftingInput input = CraftingInput.of(signature.width(), signature.height(), signature.ingredients());
+		if (jobs.containsKey(signature) || jobs.containsKey(signature.mirrored())
+				|| server.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, server.overworld()).isPresent()) {
+			LittleChemistry.LOGGER.info("{} already has its recipe; nothing to resume", journal);
+			journal.finish();
+			return;
+		}
+		ActiveJob job = new ActiveJob(signature);
+		job.journal = journal.adopt();
+		job.requesters.addAll(journal.requesters());
+		for (JsonElement element : lock.getAsJsonArray("tables")) {
+			JsonObject place = element.getAsJsonObject();
+			if (place.has("portable")) {
+				resumedPortableJobs.put(UUID.fromString(place.get("portable").getAsString()), job);
+				continue;
+			}
+			ServerLevel level = server.getLevel(RecipeJobCodec.dimension(place));
+			if (level == null) continue;
+			SharedCraftingContainer table = table(level, BlockPos.of(RecipeJobCodec.pos(place)));
+			RecipeSignature current = RecipeSignature.capture(table);
+			if (!table.isLocked() && current != null
+					&& (current.equals(signature) || current.mirrored().equals(signature))) {
+				table.lock(signature);
+				job.tables.add(table);
+			}
+		}
+		jobs.put(signature, job);
+		JsonObject context = journal.request().getAsJsonObject("context");
+		job.task = submitGeneration(job.promise, context, null, null, job.requesters, job.journal);
+		job.promise.whenComplete((generated, failure) -> {
+			if (!server.isRunning()) {
+				discardPendingSource(generated);
+				return;
+			}
+			server.execute(() -> complete(job, generated, failure));
+		});
+		announceResumed(journal, job.requesters, () -> jobs.get(signature) == job);
+	}
+
+	private void resumeSmelting(GenerationJob journal) {
+		JsonObject lock = journal.lock();
+		SmeltingRecipeSignature signature = RecipeJobCodec.smelting(jsonOps(), lock.getAsJsonObject("signature"));
+		if (signature.referencesUnavailableDynamicContent()) {
+			com.yeyito.littlechemistry.ai.generation.GenerationJobs.giveUp(server, journal, error(
+					"The smelting ingredient was deleted, so the recipe the AI was inventing before the restart was dropped."));
+			return;
+		}
+		if (smeltingJobs.containsKey(signature) || server.getRecipeManager().getRecipeFor(RecipeType.SMELTING,
+				new SingleRecipeInput(signature.ingredient()), server.overworld()).isPresent()) {
+			LittleChemistry.LOGGER.info("{} already has its recipe; nothing to resume", journal);
+			journal.finish();
+			return;
+		}
+		ActiveSmeltingJob job = new ActiveSmeltingJob(signature);
+		job.journal = journal.adopt();
+		job.requesters.addAll(journal.requesters());
+		for (JsonElement element : lock.getAsJsonArray("furnaces")) {
+			JsonObject place = element.getAsJsonObject();
+			resumedFurnaceJobs.put(new TableKey(RecipeJobCodec.dimension(place), RecipeJobCodec.pos(place)), job);
+		}
+		smeltingJobs.put(signature, job);
+		JsonObject context = journal.request().getAsJsonObject("context");
+		job.task = submitGeneration(job.promise, context, null, null, job.requesters, job.journal);
+		job.promise.whenComplete((generated, failure) -> {
+			if (!server.isRunning()) {
+				discardPendingSource(generated);
+				return;
+			}
+			server.execute(() -> completeSmelting(job, generated, failure));
+		});
+		announceResumed(journal, job.requesters, () -> smeltingJobs.get(signature) == job);
+	}
+
+	private void resumeWorkstation(GenerationJob journal) {
+		JsonObject lock = journal.lock();
+		WorkstationRecipeSignature signature = RecipeJobCodec.workstation(jsonOps(), lock.getAsJsonObject("signature"));
+		DynamicContentDefinition definition = DynamicContentCatalog.find(signature.workstationName());
+		if (definition == null || definition.workstation() == null || signature.referencesUnavailableDynamicContent()) {
+			com.yeyito.littlechemistry.ai.generation.GenerationJobs.giveUp(server, journal, error(
+					"The workstation or one of its ingredients was deleted, so the recipe the AI was inventing before "
+							+ "the restart was dropped."));
+			return;
+		}
+		if (findWorkstationRecipe(signature) != null || findWorkstationJob(signature) != null) {
+			LittleChemistry.LOGGER.info("{} already has its recipe; nothing to resume", journal);
+			journal.finish();
+			return;
+		}
+		ActiveWorkstationJob job = new ActiveWorkstationJob(signature);
+		for (JsonElement element : lock.getAsJsonArray("workstations")) {
+			JsonObject place = element.getAsJsonObject();
+			WorkstationKey key = new WorkstationKey(RecipeJobCodec.dimension(place), RecipeJobCodec.pos(place));
+			if (workstationJobs.putIfAbsent(key, job) == null) job.workstations.add(key);
+		}
+		if (job.workstations.isEmpty()) {
+			LittleChemistry.LOGGER.warn("{} has no workstation left to lock; dropping it", journal);
+			journal.finish();
+			return;
+		}
+		job.journal = journal.adopt();
+		job.requesters.addAll(journal.requesters());
+		JsonObject request = journal.request();
+		job.task = submitGeneration(job.promise, request.getAsJsonObject("context"),
+				request.get("policy").getAsString(), request.getAsJsonObject("schema"), job.requesters, job.journal);
+		job.promise.whenComplete((generated, failure) -> {
+			if (!server.isRunning()) {
+				discardPendingSource(generated);
+				return;
+			}
+			server.execute(() -> completeWorkstation(job, generated, failure));
+		});
+		announceResumed(journal, job.requesters, () -> isWorkstationJobActive(job));
+	}
+
+	void announceResumed(GenerationJob journal, Set<UUID> requesters, java.util.function.BooleanSupplier stillRunning) {
+		LittleChemistry.LOGGER.info("Resumed {} for {} requester(s)", journal, requesters.size());
+		com.yeyito.littlechemistry.ai.generation.GenerationJobs.tell(server, requesters,
+				Component.literal("[Little Chemistry] The server restarted; the AI is still inventing your recipes.")
+						.withStyle(ChatFormatting.GRAY), stillRunning);
+	}
+
+	/** Locks a portable table again for the job that resumed while its carrier was out of sight. */
+	private void relockResumedPortable(UUID tableId, SharedCraftingContainer table) {
+		if (resumedPortableJobs.isEmpty()) return;
+		ActiveJob job = resumedPortableJobs.remove(tableId);
+		if (job == null || jobs.get(job.signature) != job || table.isLocked()) return;
+		RecipeSignature current = RecipeSignature.capture(table);
+		if (current == null || !(current.equals(job.signature) || current.mirrored().equals(job.signature))) return;
+		table.lock(job.signature);
+		job.tables.add(table);
+	}
+
+	/** Locks a furnace again for the smelting job that resumed while its block entity was not loaded. */
+	private boolean relockResumedFurnace(Container furnace) {
+		if (!(furnace instanceof FurnaceBlockEntity entity) || !(entity.getLevel() instanceof ServerLevel level)) {
+			return false;
+		}
+		ActiveSmeltingJob job = resumedFurnaceJobs.remove(TableKey.of(level, entity.getBlockPos()));
+		if (job == null || smeltingJobs.get(job.signature) != job) return false;
+		if (!job.signature.equals(SmeltingRecipeSignature.fromStack(furnace.getItem(0)))) return false;
+		furnaceLocks.put(furnace, job.signature);
+		job.furnaces.add(furnace);
+		return true;
+	}
+
+	/**
+	 * Every lock must end unlocked or resumed: releases table and furnace locks no registered job holds, and completes a
+	 * job whose result arrived but whose completion never ran (it would keep its table on "Making Recipe" forever).
+	 */
+	void sweepOrphanLocks() {
+		for (ActiveJob job : List.copyOf(jobs.values())) {
+			if (RecipeJobSweep.stale(job.promise, job.journal, () -> ++job.doneSweeps, () -> job.doneSweeps = 0)) {
+				LittleChemistry.LOGGER.warn("Completing a crafting recipe job whose completion never ran");
+				complete(job, RecipeJobSweep.resultOf(job.promise), RecipeJobSweep.failureOf(job.promise));
+			}
+		}
+		for (ActiveSmeltingJob job : List.copyOf(smeltingJobs.values())) {
+			if (RecipeJobSweep.stale(job.promise, job.journal, () -> ++job.doneSweeps, () -> job.doneSweeps = 0)) {
+				LittleChemistry.LOGGER.warn("Completing a smelting recipe job whose completion never ran");
+				completeSmelting(job, RecipeJobSweep.resultOf(job.promise), RecipeJobSweep.failureOf(job.promise));
+			}
+		}
+		for (ActiveWorkstationJob job : new HashSet<>(workstationJobs.values())) {
+			if (RecipeJobSweep.stale(job.promise, job.journal, () -> ++job.doneSweeps, () -> job.doneSweeps = 0)) {
+				LittleChemistry.LOGGER.warn("Completing a workstation recipe job whose completion never ran");
+				completeWorkstation(job, RecipeJobSweep.resultOf(job.promise), RecipeJobSweep.failureOf(job.promise));
+			}
+		}
+		List<SharedCraftingContainer> locked = new ArrayList<>();
+		for (SharedCraftingContainer table : tables.values()) if (table.isLocked()) locked.add(table);
+		for (SharedCraftingContainer table : portableTables.values()) if (table.isLocked()) locked.add(table);
+		for (SharedCraftingContainer table : locked) {
+			RecipeSignature held = table.lockSignature();
+			ActiveJob job = held == null ? null : jobs.get(held);
+			if (job != null && job.tables.contains(table)) continue;
+			LittleChemistry.LOGGER.warn("Unlocking a crafting grid locked for a recipe job that no longer exists");
+			table.unlock(held);
+		}
+		furnaceLocks.entrySet().removeIf(entry -> {
+			ActiveSmeltingJob job = smeltingJobs.get(entry.getValue());
+			return job == null || !job.furnaces.contains(entry.getKey());
+		});
+		stations.sweep();
+	}
+
 	public record TableKey(ResourceKey<Level> dimension, long packedPos) {
 		static TableKey of(ServerLevel level, BlockPos pos) {
 			return new TableKey(level.dimension(), pos.asLong());
@@ -2292,6 +2646,8 @@ public final class AiCraftingManager {
 		private final Set<UUID> requesters = new HashSet<>();
 		private final CompletableFuture<RecipeGenerationAgent.GeneratedRecipe> promise = new CompletableFuture<>();
 		private Future<?> task;
+		private GenerationJob journal;
+		private int doneSweeps;
 
 		private ActiveJob(RecipeSignature signature) {
 			this.signature = signature;
@@ -2304,6 +2660,8 @@ public final class AiCraftingManager {
 		private final Set<UUID> requesters = new HashSet<>();
 		private final CompletableFuture<RecipeGenerationAgent.GeneratedRecipe> promise = new CompletableFuture<>();
 		private Future<?> task;
+		private GenerationJob journal;
+		private int doneSweeps;
 
 		private ActiveSmeltingJob(SmeltingRecipeSignature signature) {
 			this.signature = signature;
@@ -2317,6 +2675,8 @@ public final class AiCraftingManager {
 		private final Set<UUID> requesters = new HashSet<>();
 		private final CompletableFuture<RecipeGenerationAgent.GeneratedRecipe> promise = new CompletableFuture<>();
 		private Future<?> task;
+		private GenerationJob journal;
+		private int doneSweeps;
 
 		private ActiveWorkstationJob(WorkstationRecipeSignature signature) {
 			this.signature = signature;

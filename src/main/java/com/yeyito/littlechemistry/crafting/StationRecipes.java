@@ -54,6 +54,8 @@ public final class StationRecipes {
 		final Set<UUID> requesters = new HashSet<>();
 		final CompletableFuture<RecipeGenerationAgent.GeneratedRecipe> promise = new CompletableFuture<>();
 		Future<?> task;
+		com.yeyito.littlechemistry.ai.generation.GenerationJob journal;
+		int doneSweeps;
 
 		Job(StationSignature signature) {
 			this.signature = signature;
@@ -130,6 +132,7 @@ public final class StationRecipes {
 		Job existing = jobs.get(signature);
 		if (existing != null) {
 			existing.requesters.add(player.getUUID());
+			if (existing.journal != null) existing.journal.addRequester(player.getUUID());
 			return true;
 		}
 		if (!manager.canStartJob()) {
@@ -140,8 +143,11 @@ public final class StationRecipes {
 		job.requesters.add(player.getUUID());
 		jobs.put(signature, job);
 		try {
-			job.task = manager.submitGeneration(job.promise, signature.toAiContext(), job.requesters);
+			JsonObject context = signature.toAiContext();
+			job.journal = manager.journal("station", context, null, null, lock(signature), job.requesters);
+			job.task = manager.submitGeneration(job.promise, context, null, null, job.requesters, job.journal);
 		} catch (Throwable submissionFailure) {
+			AiCraftingManager.finishJournal(job.journal);
 			jobs.remove(signature);
 			player.sendSystemMessage(AiCraftingManager.error("Could not start the recipe generation job."));
 			LittleChemistry.LOGGER.error("Could not submit a workstation recipe generation job", submissionFailure);
@@ -227,6 +233,7 @@ public final class StationRecipes {
 			LittleChemistry.LOGGER.error("Could not commit an AI {} recipe", station, error);
 		} finally {
 			AiCraftingManager.discardPendingSource(generated);
+			AiCraftingManager.finishJournal(job.journal);
 			jobs.remove(job.signature, job);
 			refreshOpenMenus();
 		}
@@ -240,6 +247,7 @@ public final class StationRecipes {
 	void removeReferences(Set<String> names) throws IOException {
 		for (Job job : List.copyOf(jobs.values())) {
 			if (!job.signature.referencesDynamicContent(names) || !jobs.remove(job.signature, job)) continue;
+			AiCraftingManager.finishJournal(job.journal);
 			if (job.task != null) job.task.cancel(true);
 			manager.notifyRequesters(job.requesters, AiCraftingManager.error(
 					"Recipe generation stopped because one of its ingredients was deleted."));
@@ -254,10 +262,58 @@ public final class StationRecipes {
 
 	void stop() {
 		for (Job job : List.copyOf(jobs.values())) {
+			// A journaled job is suspended for the next start instead of cancelled.
+			if (job.journal != null) job.journal.suspend();
+			if (job.journal != null && job.journal.suspended()) continue;
 			job.promise.completeExceptionally(new IllegalStateException("Server stopped during recipe generation"));
 			if (job.task != null) job.task.cancel(true);
 		}
 		jobs.clear();
+	}
+
+	private JsonObject lock(StationSignature signature) {
+		JsonObject lock = new JsonObject();
+		lock.add("signature", RecipeJobCodec.station(manager.jsonOps(), signature));
+		return lock;
+	}
+
+	/** Carries on a vanilla-station recipe job an earlier server process journaled. */
+	void resume(com.yeyito.littlechemistry.ai.generation.GenerationJob journal) {
+		StationSignature signature = RecipeJobCodec.station(manager.jsonOps(),
+				journal.lock().getAsJsonObject("signature"));
+		if (signature.referencesUnavailableDynamicContent()) {
+			com.yeyito.littlechemistry.ai.generation.GenerationJobs.giveUp(server, journal, AiCraftingManager.error(
+					"An ingredient was deleted, so the recipe the AI was inventing before the restart was dropped."));
+			return;
+		}
+		if (recipes.containsKey(signature) || jobs.containsKey(signature)) {
+			journal.finish();
+			return;
+		}
+		Job job = new Job(signature);
+		job.journal = journal.adopt();
+		job.requesters.addAll(journal.requesters());
+		jobs.put(signature, job);
+		job.task = manager.submitGeneration(job.promise, journal.request().getAsJsonObject("context"), null, null,
+				job.requesters, job.journal);
+		job.promise.whenComplete((generated, failure) -> {
+			if (!server.isRunning()) {
+				AiCraftingManager.discardPendingSource(generated);
+				return;
+			}
+			server.execute(() -> complete(job, generated, failure));
+		});
+		manager.announceResumed(journal, job.requesters, () -> jobs.get(signature) == job);
+	}
+
+	/** Completes a job whose result arrived but whose completion never ran, so its menus leave "Making Recipe". */
+	void sweep() {
+		for (Job job : List.copyOf(jobs.values())) {
+			if (RecipeJobSweep.stale(job.promise, job.journal, () -> ++job.doneSweeps, () -> job.doneSweeps = 0)) {
+				LittleChemistry.LOGGER.warn("Completing a station recipe job whose completion never ran");
+				complete(job, RecipeJobSweep.resultOf(job.promise), RecipeJobSweep.failureOf(job.promise));
+			}
+		}
 	}
 
 	private void refreshOpenMenus() {
