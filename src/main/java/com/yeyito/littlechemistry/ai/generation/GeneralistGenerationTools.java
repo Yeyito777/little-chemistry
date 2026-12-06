@@ -231,8 +231,13 @@ final class GeneralistGenerationTools {
 		output.addProperty("renderMs", (System.nanoTime() - start) / 1_000_000);
 		output.addProperty("next", sheets.isEmpty() ? "The factory built nothing visual to preview."
 				: "Read each file to see it; fix what looks wrong, then preview again or verify.");
-		String unused = CapabilityMap.unusedHint(CapabilityMap.requestText(request, selectedDisplayName()), authoredSources());
-		if (unused != null) output.addProperty("optionalContracts", unused);
+		String sources = authoredSources();
+		String resultText = CapabilityMap.resultText(request, selectedDisplayName(), content.description());
+		String unused = CapabilityMap.unusedHint(resultText, sources);
+		String fits = CapabilityMap.contentHint(content, resultText, sources);
+		if (unused != null || fits != null) {
+			output.addProperty("optionalContracts", unused == null ? fits : fits == null ? unused : unused + " " + fits);
+		}
 		return new ToolResult(output, null);
 	}
 
