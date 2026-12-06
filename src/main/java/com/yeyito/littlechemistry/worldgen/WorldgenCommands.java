@@ -118,13 +118,19 @@ final class WorldgenCommands {
 	}
 
 	private static boolean natural(BlockState state) {
-		return state.getBlock() instanceof NaturalCubeBlock || state.getBlock() instanceof NaturalPlantBlock;
+		return state.getBlock() instanceof NaturalCubeBlock || state.getBlock() instanceof NaturalPlantBlock
+				|| state.getBlock() instanceof NaturalLeavesBlock;
 	}
 
 	private static String name(BlockState state) {
 		DynamicContentDefinition definition = state.getBlock() instanceof NaturalCubeBlock cube ? cube.definition()
-				: state.getBlock() instanceof NaturalPlantBlock plant ? plant.definition() : null;
+				: state.getBlock() instanceof NaturalPlantBlock plant ? plant.definition()
+				: state.getBlock() instanceof NaturalLeavesBlock leaves ? leaves.definition() : null;
 		if (definition == null) return natural(state) ? "(unbound)" : null;
+		if (state.getBlock() instanceof NaturalLeavesBlock) {
+			int fruit = state.getValue(NaturalLeavesBlock.FRUIT);
+			return definition.name() + " leaves" + (fruit == 0 ? "" : fruit == DynamicFruitSpec.RIPE ? " ripe" : " fruit " + fruit);
+		}
 		if (state.getBlock() instanceof NaturalPlantBlock) {
 			return definition.name() + " stage " + state.getValue(NaturalPlantBlock.STAGE);
 		}

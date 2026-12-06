@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generates the natural-form block pools' resources: blockstates, models, blank sprites and worldgen data.
 
-Every natural ore (natural_cube_N) and natural plant (natural_plant_N) slot reserves its own block-atlas sprites; the
-client overwrites them with the bound invention's artwork at runtime (NaturalBlockTextures). The blanks decide the
+Every natural ore (natural_cube_N), natural plant (natural_plant_N) and tree-leaves (natural_leaves_N, the leaves of the
+tree plant slot N grows into) slot reserves its own block-atlas sprites; the client overwrites them with the bound invention's artwork at runtime (NaturalBlockTextures). The blanks decide the
 chunk render layer when models bake: opaque cubes render solid, plants (with transparent pixels) render cutout.
 Run from the repository root after changing SLOTS, STAGES or NaturalBase.
 """
@@ -13,6 +13,7 @@ import zlib
 
 SLOTS = 48
 STAGES = 8
+FRUIT_STAGES = 4
 BASES = ["stone", "deepslate", "tuff", "netherrack", "blackstone", "basalt", "end_stone", "dirt", "sand", "gravel", "air"]
 DEEP = {"deepslate", "tuff"}
 PHASES = {
@@ -60,9 +61,31 @@ def plant_blank(x, y):
     return (128, 128, 128, 255) if (x, y) == (8, 15) else (0, 0, 0, 0)
 
 
+def write_merged_tag(path, values):
+    """Adds values to a block tag file, keeping entries other code put there."""
+    existing = {"replace": False, "values": []}
+    if os.path.exists(path):
+        with open(path) as source:
+            existing = json.load(source)
+    kept = [value for value in existing["values"] if not (isinstance(value, str) and value.startswith("little_chemistry:natural_leaves_"))]
+    existing["values"] = kept + values
+    write(path, existing)
+
+
 def main():
     textures = f"{ASSETS}/textures/natural"
+    leaves_ids = [f"little_chemistry:natural_leaves_{slot}" for slot in range(SLOTS)]
+    write(f"{ROOT}/data/minecraft/tags/block/leaves.json", {"replace": False, "values": leaves_ids})
+    write_merged_tag(f"{ROOT}/data/minecraft/tags/block/mineable/hoe.json", leaves_ids)
     for slot in range(SLOTS):
+        for fruit in range(FRUIT_STAGES):
+            png(f"{textures}/leaves_{slot}_{fruit}.png", plant_blank)
+            write(f"{ASSETS}/models/block/natural/leaves_{slot}_{fruit}.json", {
+                "parent": "minecraft:block/cube_all",
+                "textures": {"all": f"little_chemistry:natural/leaves_{slot}_{fruit}"},
+            })
+        write(f"{ASSETS}/blockstates/natural_leaves_{slot}.json", {"variants": {
+            f"fruit={fruit}": {"model": f"little_chemistry:block/natural/leaves_{slot}_{fruit}"} for fruit in range(FRUIT_STAGES)}})
         for face in ("top", "side", "bottom", "deep"):
             png(f"{textures}/cube_{slot}_{face}.png", cube_blank)
         for stage in range(STAGES):

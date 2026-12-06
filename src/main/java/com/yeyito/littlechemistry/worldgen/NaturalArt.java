@@ -53,6 +53,30 @@ public final class NaturalArt {
 		return stages;
 	}
 
+	/**
+	 * The four pictures of a tree's leaves, one per fruit stage (0 bare, 1-3 ripening): the leaves texture cut out, with
+	 * the stage's fruit overlay drawn over it. Null when the definition declares no tree.
+	 */
+	public static int @Nullable [][] leaves(@Nullable DynamicWorldgenSpec spec) {
+		DynamicTreeSpec tree = spec == null || spec.growth() == null ? null : spec.growth().tree();
+		if (tree == null) return null;
+		int[] bare = cutout(tree.leaves().argb());
+		int[][] stages = new int[DynamicFruitSpec.RIPE + 1][];
+		for (int stage = 0; stage < stages.length; stage++) {
+			int overlay = tree.fruit() == null ? -1 : tree.fruit().overlayIndex(stage);
+			stages[stage] = overlay < 0 ? bare : withFruit(bare, tree.fruit().stages().get(overlay).argb());
+		}
+		return stages;
+	}
+
+	private static int[] withFruit(int[] leaves, int[] fruit) {
+		int[] result = leaves.clone();
+		for (int index = 0; index < result.length; index++) {
+			if ((fruit[index] >>> 24) >= 128) result[index] = fruit[index] | 0xFF000000;
+		}
+		return result;
+	}
+
 	/** One model face resampled (nearest) over its UV rectangle to 16x16. */
 	public static int[] face(DynamicBlockModel model, Direction direction) {
 		DynamicBlockModelFace face = model.faces().get(direction);

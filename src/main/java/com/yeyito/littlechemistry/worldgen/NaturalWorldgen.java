@@ -22,6 +22,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.GenerationStep;
@@ -47,6 +48,8 @@ public final class NaturalWorldgen {
 	public static final WorldgenStats STATS = new WorldgenStats();
 	private static final NaturalCubeBlock[] CUBES = new NaturalCubeBlock[DynamicWorldgenSpec.SLOTS];
 	private static final NaturalPlantBlock[] PLANTS = new NaturalPlantBlock[DynamicWorldgenSpec.SLOTS];
+	/** Leaves of the tree plant slot n grows into ({@link DynamicTreeSpec}); bound through the plant slot. */
+	private static final NaturalLeavesBlock[] LEAVES = new NaturalLeavesBlock[DynamicWorldgenSpec.SLOTS];
 	private static volatile Binding binding = Binding.EMPTY;
 	private static volatile @Nullable MinecraftServer server;
 	/** True once the server's own catalog is bound: before that every natural block merely looks unbound. */
@@ -88,6 +91,15 @@ public final class NaturalWorldgen {
 					BlockBehaviour.Properties.of().setId(plantKey).mapColor(MapColor.PLANT).noCollision().noOcclusion()
 							.instabreak().randomTicks().noLootTable().sound(SoundType.GRASS)
 							.pushReaction(PushReaction.POPPED)));
+			ResourceKey<Block> leavesKey = ResourceKey.create(Registries.BLOCK, LittleChemistry.id("natural_leaves_" + slot));
+			LEAVES[slot] = Registry.register(BuiltInRegistries.BLOCK, leavesKey, new NaturalLeavesBlock(slot,
+					BlockBehaviour.Properties.of().setId(leavesKey).mapColor(MapColor.PLANT).strength(0.2F).randomTicks()
+							.sound(SoundType.GRASS).noOcclusion().noLootTable()
+							.isValidSpawn((state, level, position, type) -> false)
+							.isSuffocating((state, level, position) -> false)
+							.isViewBlocking((state, level, position, box) -> false)
+							.ignitedByLava().pushReaction(PushReaction.POPPED)
+							.isRedstoneConductor((state, level, position) -> false)));
 		}
 		Registry.register(BuiltInRegistries.FEATURE_TYPE, LittleChemistry.id("invented"), InventedFeature.CODEC);
 		addFeature("invented_underground_structures", GenerationStep.Decoration.UNDERGROUND_STRUCTURES);
@@ -149,7 +161,10 @@ public final class NaturalWorldgen {
 			}
 			for (int slot = 0; slot < DynamicWorldgenSpec.SLOTS; slot++) {
 				if (changed(previous.cubes()[slot], cubes[slot])) pendingSweep.add(CUBES[slot]);
-				if (changed(previous.plants()[slot], plants[slot])) pendingSweep.add(PLANTS[slot]);
+				if (changed(previous.plants()[slot], plants[slot])) {
+					pendingSweep.add(PLANTS[slot]);
+					pendingSweep.add(LEAVES[slot]);
+				}
 			}
 			if (!pendingSweep.isEmpty()) sweepRequested = true;
 		}
@@ -184,6 +199,10 @@ public final class NaturalWorldgen {
 		return PLANTS[slot];
 	}
 
+	public static NaturalLeavesBlock leaves(int slot) {
+		return LEAVES[slot];
+	}
+
 	/**
 	 * Planting a growing invention's item puts its natural plant at stage 0 instead of a carrier block, so it grows.
 	 * Null when the definition is not a growing plant bound to a slot.
@@ -215,8 +234,14 @@ public final class NaturalWorldgen {
 	/** A mature plant becomes its structure (a sapling into its tree) if there is room. */
 	static void growInto(ServerLevel level, BlockPos plant, DynamicContentDefinition definition, String structure,
 			RandomSource random) {
+		growIntoChecked(level, plant, definition, structure, random);
+	}
+
+	/** {@link #growInto}, saying whether the structure was placed. */
+	static boolean growIntoChecked(ServerLevel level, BlockPos plant, DynamicContentDefinition definition, String structure,
+			RandomSource random) {
 		WorldgenIndex.Structure compiled = binding.index().structure(definition.name(), structure);
-		if (compiled != null) WorldgenPlacer.growInto(level, compiled, plant, random);
+		return compiled != null && WorldgenPlacer.growInto(level, compiled, plant, random);
 	}
 
 	// ---- cleanup of natural blocks whose definition is gone
@@ -225,6 +250,7 @@ public final class NaturalWorldgen {
 		Block block = state.getBlock();
 		if (block instanceof NaturalCubeBlock cube) return cube.definition() == null;
 		if (block instanceof NaturalPlantBlock plant) return plant.definition() == null;
+		if (block instanceof NaturalLeavesBlock leaves) return leaves.definition() == null;
 		return false;
 	}
 
@@ -312,7 +338,7 @@ public final class NaturalWorldgen {
 				if (!stale.test(state)) continue;
 				BlockState replacement = state.getBlock() instanceof NaturalCubeBlock
 						? state.getValue(NaturalCubeBlock.BASE).revert()
-						: state.getValue(NaturalPlantBlock.WATERLOGGED) ? net.minecraft.world.level.block.Blocks.WATER.defaultBlockState()
+						: state.getValue(BlockStateProperties.WATERLOGGED) ? net.minecraft.world.level.block.Blocks.WATER.defaultBlockState()
 						: net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
 				position.set(chunk.getPos().getMinBlockX() + x, baseY + y, chunk.getPos().getMinBlockZ() + z);
 				level.setBlock(position, replacement, Block.UPDATE_CLIENTS);

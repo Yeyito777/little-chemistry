@@ -368,14 +368,17 @@ public class DynamicCarrierEntity extends TamableAnimal {
 		}
 	}
 
-	/** Rig states in declaration order, then the states glow layers read that the rig does not declare. */
+	/** Rig states in declaration order, then the states glow layers and a state-driven light read that the rig lacks. */
 	public static java.util.List<String> syncedStateNames(DynamicContentDefinition definition) {
 		DynamicEntityModel model = definition.entityModel();
 		java.util.List<String> rigStates = model == null || !model.usesRig() ? java.util.List.<String>of() : model.rig().states();
 		java.util.List<String> glowStates = definition.renderFx().stateNames();
-		if (glowStates.isEmpty()) return rigStates;
+		var light = definition.fx().light();
+		String lightState = light == null ? null : light.state();
+		if (glowStates.isEmpty() && (lightState == null || rigStates.contains(lightState))) return rigStates;
 		java.util.List<String> names = new java.util.ArrayList<>(rigStates);
 		for (String name : glowStates) if (!names.contains(name)) names.add(name);
+		if (lightState != null && !names.contains(lightState)) names.add(lightState);
 		return names;
 	}
 

@@ -26,6 +26,10 @@ public final class DynamicFxJson {
 				if (spec.light().shines(situation)) when.add(situation.serializedName());
 			}
 			light.add("when", when);
+			if (spec.light().state() != null) light.addProperty("state", spec.light().state());
+			if (spec.light().dimColor() != DynamicLightSpec.NO_DIM_COLOR) {
+				light.addProperty("dimColor", hex(spec.light().dimColor(), 6));
+			}
 			encoded.add("light", light);
 		}
 		if (!spec.effects().isEmpty()) {
@@ -75,7 +79,9 @@ public final class DynamicFxJson {
 			for (JsonElement situation : value.getAsJsonArray("when")) {
 				when.add(DynamicLightSpec.When.parse(situation.getAsString()));
 			}
-			light = new DynamicLightSpec(value.get("level").getAsInt(), parseHex(value.get("color").getAsString()), when);
+			light = new DynamicLightSpec(value.get("level").getAsInt(), parseHex(value.get("color").getAsString()), when,
+					value.has("state") ? value.get("state").getAsString() : null,
+					value.has("dimColor") ? parseHex(value.get("dimColor").getAsString()) : DynamicLightSpec.NO_DIM_COLOR);
 		}
 		List<DynamicScreenEffect> effects = new ArrayList<>();
 		if (encoded.has("effects")) {

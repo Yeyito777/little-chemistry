@@ -1,16 +1,10 @@
 {
   "format": 1,
-  "name": "Material variants",
+  "name": "State-driven carried light and growing trees",
+  "about": "Recipes for the two engine gaps found in the 6.0 audit: a fire-fed pick whose light should follow its own lit/banked state, and saplings that should grow a tree whose leaves bear fruit. Scored by tools/discover/discover.py suite like suites 4 and 5.",
   "recipes": [
-    {"label": "Cobblestone hammer", "width": 3, "height": 3,
-     "ingredients": ["minecraft:cobblestone", "minecraft:cobblestone", "minecraft:cobblestone",
-                     "minecraft:cobblestone", "minecraft:stick", "minecraft:cobblestone",
-                     null, "minecraft:stick", null]},
-    {"label": "Plank mallet", "width": 2, "height": 3,
-     "ingredients": ["minecraft:oak_planks", "minecraft:oak_planks",
-                     "minecraft:oak_planks", "minecraft:oak_planks",
-                     null, "minecraft:stick"]},
-    {"label": "Iron nugget fishing hook", "width": 2, "height": 2,
-     "ingredients": ["minecraft:iron_nugget", null, "minecraft:iron_nugget", "minecraft:string"]}
+    {"label": "Searing pickaxe", "expect": [["screenfx"]], "width": 3, "height": 3, "ingredients": ["minecraft:campfire", "minecraft:campfire", "minecraft:campfire", null, "minecraft:iron_pickaxe", null, null, "minecraft:charcoal", null]},
+    {"label": "Apple sapling", "expect": [["worldgen"]], "width": 3, "height": 3, "ingredients": ["minecraft:oak_sapling", "minecraft:oak_sapling", "minecraft:oak_sapling", "minecraft:apple", "minecraft:oak_sapling", "minecraft:apple", null, "minecraft:oak_sapling", null]},
+    {"label": "Golden apple sapling", "expect": [["worldgen"]], "width": 3, "height": 3, "ingredients": ["minecraft:gold_nugget", "minecraft:oak_sapling", "minecraft:gold_nugget", "minecraft:oak_sapling", "minecraft:golden_apple", "minecraft:oak_sapling", "minecraft:gold_nugget", "minecraft:bone_meal", "minecraft:gold_nugget"]}
   ]
 }

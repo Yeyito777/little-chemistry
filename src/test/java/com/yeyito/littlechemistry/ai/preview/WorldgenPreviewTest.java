@@ -120,4 +120,19 @@ final class WorldgenPreviewTest {
 		int green = count(plants.resolve("worldgen-growth.png"), rgb -> (rgb >> 8 & 0xFF) > 140 && (rgb >> 16 & 0xFF) < 100);
 		assertTrue(green > 500, "plant pixels: " + green);
 	}
+
+	@Test
+	void treeSheetShowsTheGrownTreeAndRipeFruit(@TempDir Path temporary) throws Exception {
+		String out = System.getenv("LC_WORLDGEN_PREVIEW_OUT");
+		Path directory = (out == null ? temporary : Path.of(out)).resolve("tree");
+		var spec = com.yeyito.littlechemistry.worldgen.TreeGrowthTest.appleSapling().withSlot(-1);
+		var sheets = ContentPreview.write(block(DynamicBlockShape.CROSS, sprout(14), spec), directory);
+		assertTrue(sheets.stream().anyMatch(sheet -> sheet.file().equals("worldgen-tree.png")), sheets::toString);
+		int red = count(directory.resolve("worldgen-tree.png"), rgb -> (rgb >> 16 & 0xFF) > 170 && (rgb >> 8 & 0xFF) < 70
+				&& (rgb & 0xFF) < 70);
+		int leafy = count(directory.resolve("worldgen-tree.png"), rgb -> (rgb >> 8 & 0xFF) > 110 && (rgb >> 16 & 0xFF) < 100
+				&& (rgb & 0xFF) < 80);
+		assertTrue(red > 200, "ripe fruit pixels: " + red);
+		assertTrue(leafy > 3000, "leaf pixels: " + leafy);
+	}
 }
