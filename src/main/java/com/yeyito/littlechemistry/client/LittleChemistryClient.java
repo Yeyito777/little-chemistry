@@ -79,6 +79,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		DynamicEnchantmentClient.initialize();
 		DimensionClient.initialize();
 		RenderFxClient.initialize();
+		TableItemsClient.initialize();
 		com.yeyito.littlechemistry.art.client.ArtClient.initialize();
 		ClientCatalogSync.initialize();
 		ClientPlayNetworking.registerGlobalReceiver(DynamicAssetPayload.TYPE,
