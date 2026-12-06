@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.components.Tooltip;
@@ -40,6 +41,8 @@ import java.util.Set;
  * <li>Shift + left-drag with an empty cursor: shift-clicks every slot the cursor enters.</li>
  * <li>Wheel over a stack: down moves one item to the other inventory, up pulls one matching item from it.</li>
  * </ul>
+ * Each tweak stands down when another installed mod already does it (see {@link OtherMouseMods}); the sort buttons
+ * stay.
  */
 final class InventoryTweaks {
 	private static final int LEFT = 1;
@@ -58,16 +61,29 @@ final class InventoryTweaks {
 	}
 
 	static void register() {
+		String dragOwner = OtherMouseMods.dragOwner(FabricLoader.getInstance()::isModLoaded).orElse(null);
+		String wheelOwner = OtherMouseMods.wheelOwner(FabricLoader.getInstance()::isModLoaded).orElse(null);
+		if (dragOwner != null) {
+			LittleChemistry.LOGGER.info("{} is installed; Little Chemistry's inventory drag tweaks are off", dragOwner);
+		}
+		if (wheelOwner != null) {
+			LittleChemistry.LOGGER.info("{} is installed; Little Chemistry's inventory wheel tweak is off", wheelOwner);
+		}
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (!(screen instanceof AbstractContainerScreen<?> container)
 					|| screen instanceof CreativeModeInventoryScreen) return;
 			reset();
 			addSortButtons(container);
-			ScreenMouseEvents.allowMouseClick(screen).register((current, event) -> mouseClicked(container, event));
-			ScreenMouseEvents.allowMouseDrag(screen).register((current, event, dx, dy) -> mouseDragged(container, event));
-			ScreenMouseEvents.allowMouseRelease(screen).register((current, event) -> mouseReleased());
-			ScreenMouseEvents.allowMouseScroll(screen).register((current, x, y, scrollX, scrollY) ->
-					mouseScrolled(container, x, y, scrollY));
+			if (dragOwner == null) {
+				ScreenMouseEvents.allowMouseClick(screen).register((current, event) -> mouseClicked(container, event));
+				ScreenMouseEvents.allowMouseDrag(screen).register((current, event, dx, dy) ->
+						mouseDragged(container, event));
+				ScreenMouseEvents.allowMouseRelease(screen).register((current, event) -> mouseReleased());
+			}
+			if (wheelOwner == null) {
+				ScreenMouseEvents.allowMouseScroll(screen).register((current, x, y, scrollX, scrollY) ->
+						mouseScrolled(container, x, y, scrollY));
+			}
 			ScreenEvents.remove(screen).register(removed -> reset());
 		});
 	}

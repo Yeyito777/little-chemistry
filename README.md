@@ -272,6 +272,9 @@ container clicks, so it behaves like doing the clicks by hand and works on any s
 - Mouse wheel over a stack: down moves one item to the other inventory (a matching stack first, then a free slot), up
   pulls one matching item from it. In the player inventory screen the other inventory is the hotbar or main inventory.
 
+A tweak stands down when an installed client mod already does it, so a drag never clicks each slot twice: Mouse Tweaks
+and Item Scroller take over the drags and the wheel, Mouse Wheelie the wheel.
+
 A sort button sits at the top-right of each storage section (chests, barrels, shulker boxes, portable storage, and the
 player's main inventory; the hotbar keeps its layout). It merges equal stacks and orders them by item. Sorting runs on
 the server (`little_chemistry:sort_inventory`), so the button only appears on servers with this version.
