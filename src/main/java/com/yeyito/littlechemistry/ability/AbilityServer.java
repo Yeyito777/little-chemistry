@@ -4,6 +4,7 @@ import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.behavior.DynamicAbilityContext;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorRegistry;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
+import com.yeyito.littlechemistry.network.AbilityInputPayload;
 import com.yeyito.littlechemistry.network.AbilityKeyPayload;
 import com.yeyito.littlechemistry.network.AbilityStatePayload;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
@@ -49,12 +50,20 @@ public final class AbilityServer {
 
 	public static void register() {
 		PayloadTypeRegistry.serverboundPlay().register(AbilityKeyPayload.TYPE, AbilityKeyPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(AbilityInputPayload.TYPE, AbilityInputPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(AbilityStatePayload.TYPE, AbilityStatePayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(AbilityKeyPayload.TYPE,
 				(payload, context) -> key(context.player(), payload.slot(), payload.down()));
+		ServerPlayNetworking.registerGlobalReceiver(AbilityInputPayload.TYPE,
+				(payload, context) -> input(context.player(), payload));
 		ServerTickEvents.START_SERVER_TICK.register(server -> now = server.getTickCount());
 		ServerTickEvents.END_SERVER_TICK.register(AbilityServer::tick);
-		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> state(handler.getPlayer()).dirty = true);
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+			AbilityPlayerState state = state(handler.getPlayer());
+			state.releaseKeys();
+			state.legacyKeys = false;
+			state.dirty = true;
+		});
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> respawned(newPlayer, alive));
 	}
 
@@ -84,7 +93,7 @@ public final class AbilityServer {
 
 	private static void respawned(ServerPlayer player, boolean alive) {
 		AbilityPlayerState state = state(player);
-		java.util.Arrays.fill(state.keys, false);
+		state.releaseKeys();
 		if (!alive) {
 			for (AbilityIndex.MeterEntry entry : AbilityIndex.current().meters()) {
 				if (entry.meter().resetOnDeath()) {
@@ -145,21 +154,68 @@ public final class AbilityServer {
 		return colon > 0 && index.owner(key.substring(0, colon)) != null;
 	}
 
+	/** A 6.1.0-style slot key: every ability on that slot is a candidate, as before per-ability keys. */
 	private static void key(ServerPlayer player, int slot, boolean down) {
 		if (slot < 1 || slot > DynamicAbility.KEY_SLOTS) return;
 		AbilityPlayerState state = state(player);
+		state.legacyKeys = true;
 		boolean was = state.keys[slot];
 		state.keys[slot] = down;
 		if (down && !was) activateKey(player, slot);
 	}
 
+	/** Per-ability input: a slot's held state only, or one named ability's key. */
+	private static void input(ServerPlayer player, AbilityInputPayload payload) {
+		AbilityPlayerState state = state(player);
+		if (payload.ability().isEmpty()) {
+			if (payload.slot() >= 1 && payload.slot() <= DynamicAbility.KEY_SLOTS) state.keys[payload.slot()] = payload.down();
+			return;
+		}
+		if (!payload.down()) {
+			state.heldAbilities.remove(payload.ability());
+			return;
+		}
+		AbilityIndex index = AbilityIndex.current();
+		AbilityIndex.AbilityEntry entry = index.ability(payload.ability());
+		if (entry == null || !bindable(entry.ability())) return;
+		if (!state.heldAbilities.add(entry.key())) return;
+		AbilityPresence presence = AbilityPresence.of(player);
+		if (!active(entry, presence, state, now)) return;
+		List<AbilityIndex.AbilityEntry> candidates = new ArrayList<>(1);
+		candidates.add(entry);
+		run(player, candidates, presence, entry.ability().key(), null);
+	}
+
+	/** Whether players may put {@code ability} on a key: it has a default key or fires on use. */
+	public static boolean bindable(DynamicAbility ability) {
+		return ability.key() > 0 || ability.onUse();
+	}
+
+	/** Slot key {@code slot} is held, or the own key of an ability whose default is that slot. */
+	static boolean slotDown(AbilityPlayerState state, int slot) {
+		if (state.keyDown(slot)) return true;
+		if (state.heldAbilities.isEmpty()) return false;
+		AbilityIndex index = AbilityIndex.current();
+		for (String held : state.heldAbilities) {
+			AbilityIndex.AbilityEntry entry = index.ability(held);
+			if (entry != null && entry.ability().key() == slot) return true;
+		}
+		return false;
+	}
+
+	/** The ability's own key is held (for 6.1.0 clients: its slot key). */
+	static boolean abilityDown(AbilityPlayerState state, AbilityIndex.AbilityEntry entry) {
+		if (state.abilityHeld(entry.key())) return true;
+		return state.legacyKeys && entry.ability().key() > 0 && state.keyDown(entry.ability().key());
+	}
+
 	/** Whether {@code entry} is usable by {@code player} now (present in its scope, or granted). */
-	static boolean active(AbilityIndex.AbilityEntry entry, AbilityPresence presence, AbilityPlayerState state, long now) {
+	public static boolean active(AbilityIndex.AbilityEntry entry, AbilityPresence presence, AbilityPlayerState state, long now) {
 		return presence.has(entry.owner().name(), entry.scope()) || state.granted(entry.key(), now);
 	}
 
 	/** The scope priority used to pick between several abilities on one key: hands first, grants last. */
-	static int priority(AbilityIndex.AbilityEntry entry, AbilityPresence presence) {
+	public static int priority(AbilityIndex.AbilityEntry entry, AbilityPresence presence) {
 		String owner = entry.owner().name();
 		if (owner.equals(presence.mainHand()) && entry.scope() == DynamicAbilityScope.HELD) return 0;
 		return switch (entry.scope()) {

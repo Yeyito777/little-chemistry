@@ -6,6 +6,7 @@ import com.yeyito.littlechemistry.ability.AbilityHudModel;
 import com.yeyito.littlechemistry.ability.AbilityIndex;
 import com.yeyito.littlechemistry.ability.AbilityPresence;
 import com.yeyito.littlechemistry.ability.HudPainter;
+import com.yeyito.littlechemistry.network.AbilityInputPayload;
 import com.yeyito.littlechemistry.network.AbilityKeyPayload;
 import com.yeyito.littlechemistry.network.AbilityStatePayload;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -22,8 +23,8 @@ import net.minecraft.client.player.LocalPlayer;
 import java.util.List;
 
 /**
- * Client side of abilities: four rebindable ability keys (presses and releases go to the server, which decides), the
- * synced state, and the HUD layer. Visible pieces and ability slots are worked out once per tick; a frame only draws.
+ * Client side of abilities: the four slot keys (each ability's default binding; per-ability bindings live in
+ * {@link AbilityBinds}), the synced state, and the HUD layer. Visible pieces and ability slots are worked out once per tick; a frame only draws.
  */
 public final class AbilityClient {
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(LittleChemistry.id("abilities"));
@@ -45,11 +46,13 @@ public final class AbilityClient {
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			AbilityClientState.reset();
 			java.util.Arrays.fill(SENT, false);
+			AbilityBinds.forgetPressed();
 			pieces = List.of();
 			slots = List.of();
 			ClientHud.clear(client);
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(AbilityClient::tick);
+		AbilityKeysEntry.initialize();
 		HudElementRegistry.addLast(LittleChemistry.id("abilities"), AbilityClient::draw);
 	}
 
@@ -61,11 +64,17 @@ public final class AbilityClient {
 			boolean clicked = false;
 			while (KEYS[i].consumeClick()) clicked = true;
 			boolean down = KEYS[i].isDown() || clicked;
-			if (down != SENT[i] && ClientPlayNetworking.canSend(AbilityKeyPayload.TYPE)) {
+			if (down == SENT[i]) continue;
+			if (AbilityBinds.perAbilityServer()) {
+				// Only the held state: abilities fire from their own bindings (AbilityBinds).
+				ClientPlayNetworking.send(AbilityInputPayload.slot(i + 1, down));
+			} else if (ClientPlayNetworking.canSend(AbilityKeyPayload.TYPE)) {
 				ClientPlayNetworking.send(new AbilityKeyPayload(i + 1, down));
-				SENT[i] = down;
-				AbilityClientState.setKey(i + 1, down);
+			} else {
+				continue;
 			}
+			SENT[i] = down;
+			AbilityClientState.setKey(i + 1, down);
 		}
 		AbilityIndex index = AbilityIndex.current();
 		ClientHud.tick(client, index);
@@ -81,10 +90,8 @@ public final class AbilityClient {
 		slots = AbilityHudModel.slots(index, presence, state, now, AbilityClient::keyLabel);
 	}
 
-	static String keyLabel(int slot) {
-		if (slot < 1 || slot > KEYS.length) return "";
-		String name = KEYS[slot - 1].getTranslatedKeyMessage().getString();
-		return name.length() <= 2 ? name.toUpperCase(java.util.Locale.ROOT) : name.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+	static String keyLabel(AbilityIndex.AbilityEntry entry) {
+		return AbilityBinds.shortLabel(AbilityBinds.effective(entry));
 	}
 
 	private static void draw(GuiGraphicsExtractor graphics, DeltaTracker delta) {

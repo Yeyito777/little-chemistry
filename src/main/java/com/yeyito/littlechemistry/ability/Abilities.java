@@ -100,10 +100,21 @@ public final class Abilities {
 				AbilityServer.now());
 	}
 
-	/** Whether Little Chemistry ability key {@code slot} (1-4) is held down right now. */
+	/**
+	 * Whether Little Chemistry ability key {@code slot} (1-4) is held down right now: the slot key itself, or the key
+	 * the player bound to an ability whose default is that slot.
+	 */
 	public static boolean isKeyDown(Player player, int slot) {
-		if (player instanceof ServerPlayer server) return AbilityServer.state(server).keyDown(slot);
-		return AbilityClientState.keyDown(slot);
+		if (player instanceof ServerPlayer server) return AbilityServer.slotDown(AbilityServer.state(server), slot);
+		return AbilityClientState.slotDown(slot);
+	}
+
+	/** Whether the key the player bound to this ability is held down right now (hold-to-charge, thrust while held). */
+	public static boolean isKeyDown(Player player, DynamicContentDefinition definition, String ability) {
+		AbilityIndex.AbilityEntry entry = AbilityIndex.current().ability(key(definition, ability));
+		if (entry == null) return false;
+		if (player instanceof ServerPlayer server) return AbilityServer.abilityDown(AbilityServer.state(server), entry);
+		return AbilityClientState.abilityHeld(entry.key());
 	}
 
 	/** A number HUD pieces show through {@code value:<name>} (and compasses through {@code point:<prefix>}). */

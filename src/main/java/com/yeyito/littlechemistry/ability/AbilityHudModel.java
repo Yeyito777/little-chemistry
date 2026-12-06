@@ -4,7 +4,7 @@ import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.IntFunction;
+import java.util.function.Function;
 
 /** Which HUD pieces and ability-bar slots a player sees, from what they hold, wear, carry, ride, and were granted. */
 public final class AbilityHudModel {
@@ -29,14 +29,16 @@ public final class AbilityHudModel {
 		return pieces;
 	}
 
-	/** Every usable ability, in key order (key-less ones last), with cooldown and affordability. */
+	/**
+	 * Every usable ability with cooldown and affordability, labelled with the key the player bound to it. Ordered by
+	 * default slot (key-less last) and, on one slot, in the order a shared key tries them.
+	 */
 	public static List<HudPainter.AbilitySlot> slots(AbilityIndex index, AbilityPresence presence,
-			AbilityPlayerState state, long now, IntFunction<String> keyLabel) {
+			AbilityPlayerState state, long now, Function<AbilityIndex.AbilityEntry, String> keyLabel) {
 		List<AbilityIndex.AbilityEntry> active = new ArrayList<>();
 		for (AbilityIndex.AbilityEntry entry : index.abilities()) {
 			if (AbilityServer.active(entry, presence, state, now)) active.add(entry);
 		}
-		// By key, and on a shared key in the order the server tries them, so the one a press fires comes first.
 		active.sort(java.util.Comparator.<AbilityIndex.AbilityEntry>comparingInt(
 						entry -> entry.ability().key() == 0 ? 99 : entry.ability().key())
 				.thenComparingInt(entry -> AbilityServer.priority(entry, presence)));
@@ -52,7 +54,7 @@ public final class AbilityHudModel {
 				AbilityIndex.MeterEntry meter = index.meter(meterKey);
 				if (meter == null || state.meter(meterKey, meter.meter()) + 1.0E-9 < cost.getValue()) affordable = false;
 			}
-			String label = ability.key() > 0 ? keyLabel.apply(ability.key()) : "";
+			String label = keyLabel.apply(entry);
 			slots.add(new HudPainter.AbilitySlot(entry.owner().name(), ability, label, cooldown, affordable));
 		}
 		return slots;

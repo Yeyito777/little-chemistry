@@ -24,6 +24,10 @@ public final class AbilityPlayerState {
 	final Map<String, String> texts = new HashMap<>();
 	final Map<String, long[]> timers = new HashMap<>();
 	final boolean[] keys = new boolean[DynamicAbility.KEY_SLOTS + 1];
+	/** Abilities ({@code content:id}) whose own key is held now (clients that bind keys per ability); not saved. */
+	final java.util.Set<String> heldAbilities = new java.util.HashSet<>();
+	/** This player's client sends slot keys only (6.1.0 and older): an ability's key is its slot key. */
+	boolean legacyKeys;
 	/** Something changed that the client must see now. */
 	boolean dirty = true;
 	/** Only regeneration moved; the client predicts it, so this is sent at a slower cadence. */
@@ -153,6 +157,16 @@ public final class AbilityPlayerState {
 
 	public boolean keyDown(int slot) {
 		return slot >= 1 && slot < keys.length && keys[slot];
+	}
+
+	public boolean abilityHeld(String ability) {
+		return heldAbilities.contains(ability);
+	}
+
+	/** Forgets every held key (respawn, join). */
+	void releaseKeys() {
+		java.util.Arrays.fill(keys, false);
+		heldAbilities.clear();
 	}
 
 	/** Drops expired cooldowns, grants and timers so the state stays small. */

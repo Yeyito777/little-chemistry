@@ -7,8 +7,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * A named action a player triggers: one of the four rebindable Little Chemistry ability keys ({@code key} 1-4, 0 =
- * none), right-clicking the item ({@code onUse}), or behavior calling {@code Abilities.activate}. The server checks
+ * A named action a player triggers: its own key ({@code key} 1-4 picks the default, Little Chemistry ability slot
+ * keys Z/H/J/K; 0 = none; players rebind or unbind every ability on its own), right-clicking the item
+ * ({@code onUse}), or behavior calling {@code Abilities.activate}. The server checks
  * {@code scope}, the cooldown and every meter cost, then calls {@code AbilityBehavior.activateAbility}; only when that
  * returns true are the costs paid and the cooldown started. {@code icon} (up to 32x32) replaces the content's icon in
  * the ability bar.
@@ -49,7 +50,7 @@ public record DynamicAbility(String id, String name, String description, int key
 		return new DynamicAbility(id, name, "", 0, false, 0, Map.of(), DynamicAbilityScope.NATURAL, null);
 	}
 
-	/** Binds the ability to Little Chemistry ability key 1-4 (players rebind them in Controls). */
+	/** Its default key: Little Chemistry ability slot 1-4 (Z, H, J, K); players can rebind each ability. */
 	public DynamicAbility withKey(int slot) {
 		return new DynamicAbility(id, name, description, slot, onUse, cooldownTicks, costs, scope, icon);
 	}

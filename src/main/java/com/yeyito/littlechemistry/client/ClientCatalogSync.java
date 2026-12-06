@@ -272,6 +272,7 @@ public final class ClientCatalogSync {
 		}
 		LOGGER.debug("Committed Little Chemistry revision {} textures and catalog in {} ms", prepared.revision(),
 				TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+		com.yeyito.littlechemistry.client.ability.AbilityBinds.catalogApplied(prepared.serverId(), prepared.definitions());
 		step(prepared, "live features", () -> {
 			com.yeyito.littlechemistry.live.client.LiveClientRuntime.catalogApplied(client, prepared.liveSources());
 			if (client.level != null) {
