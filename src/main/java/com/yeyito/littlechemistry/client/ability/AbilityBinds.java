@@ -224,8 +224,21 @@ public final class AbilityBinds {
 		return bind.modifierPrefix(true) + base;
 	}
 
-	/** Modifiers held right now. */
+	/** Minecraft modifier bits of the key or mouse event being handled now; -1 outside one. */
+	private static int eventModifiers = -1;
+
+	/** Called first for every key and mouse button event (with its own modifier bits). */
+	public static void eventModifiers(int bits) {
+		int held = 0;
+		if ((bits & InputConstants.MOD_SHIFT) != 0) held |= AbilityBind.SHIFT;
+		if ((bits & InputConstants.MOD_CONTROL) != 0) held |= AbilityBind.CTRL;
+		if ((bits & InputConstants.MOD_ALT) != 0) held |= AbilityBind.ALT;
+		eventModifiers = held;
+	}
+
+	/** Modifiers held with the current press: the event's own, else the keyboard's state now. */
 	public static int heldModifiers() {
+		if (eventModifiers >= 0) return eventModifiers;
 		int held = 0;
 		if (InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT)) {
 			held |= AbilityBind.SHIFT;
@@ -248,6 +261,7 @@ public final class AbilityBinds {
 		AbilityIndex index = AbilityIndex.current();
 		if (index.isEmpty()) return;
 		int held = heldModifiers();
+		eventModifiers = -1;
 		List<AbilityIndex.AbilityEntry> matching = new ArrayList<>();
 		for (AbilityIndex.AbilityEntry entry : index.abilities()) {
 			if (bindable(entry.ability()) && effective(entry).matches(input, held)) matching.add(entry);

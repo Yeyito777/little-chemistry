@@ -3,7 +3,9 @@
   "package": "com.yeyito.littlechemistry.client.ability.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "KeyMappingAbilityBindsMixin"
+    "KeyMappingAbilityBindsMixin",
+    "KeyboardModifiersAbilityBindsMixin",
+    "MouseModifiersAbilityBindsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -36,7 +36,8 @@ import java.util.Set;
 /**
  * Every bindable ability in the world's catalog, grouped by invention: its key (click, then press any key or mouse
  * button, optionally with Shift/Ctrl/Alt; Escape clears it), a reset to the default, and a stripe where it clashes
- * with another ability or a vanilla/Little Chemistry key. Abilities the player has right now are drawn bright.
+ * with another ability or a vanilla/Little Chemistry key (red when the player has both abilities right now, so one press
+ * picks between them). Abilities the player has right now are drawn bright and their inventions listed first.
  */
 public final class AbilityKeysScreen extends OptionsSubScreen {
 	public static final Component TITLE = Component.translatable("screen.little_chemistry.ability_keys");
@@ -212,7 +213,10 @@ public final class AbilityKeysScreen extends OptionsSubScreen {
 				if (availableOnly && !available.contains(entry.key())) continue;
 				byOwner.computeIfAbsent(entry.owner(), unused -> new ArrayList<>()).add(entry);
 			}
-			for (var group : byOwner.entrySet()) {
+			// Inventions the player has an ability of right now come first.
+			List<Map.Entry<DynamicContentDefinition, List<AbilityIndex.AbilityEntry>>> groups = new ArrayList<>(byOwner.entrySet());
+			groups.sort(java.util.Comparator.comparingInt(group -> hasAvailable(group.getValue()) ? 0 : 1));
+			for (var group : groups) {
 				addEntry(new HeaderRow(group.getKey()), 20);
 				for (AbilityIndex.AbilityEntry entry : group.getValue()) {
 					AbilityRow row = new AbilityRow(entry);
@@ -229,6 +233,13 @@ public final class AbilityKeysScreen extends OptionsSubScreen {
 			Map<String, AbilityBind> binds = AbilityBinds.effectiveAll(AbilityIndex.current());
 			Map<String, List<String>> clashes = AbilityBindResolver.clashes(binds);
 			for (AbilityRow row : rows) row.refresh(binds.get(row.entry.key()), clashes.getOrDefault(row.entry.key(), List.of()));
+		}
+
+		private boolean hasAvailable(List<AbilityIndex.AbilityEntry> entries) {
+			for (AbilityIndex.AbilityEntry entry : entries) {
+				if (available.contains(entry.key())) return true;
+			}
+			return false;
 		}
 
 		boolean anyChanged() {
@@ -287,12 +298,15 @@ public final class AbilityKeysScreen extends OptionsSubScreen {
 		}
 
 		final class AbilityRow extends Row {
+			private static final int MAX_TOOLTIP_NAMES = 5;
 			private final AbilityIndex.AbilityEntry entry;
 			private final Component name;
 			private final Button change;
 			private final Button reset;
 			private AbilityBind bind = AbilityBind.UNBOUND;
 			private boolean clash;
+			/** It clashes with another ability the player has right now: one press picks between them. */
+			private boolean liveClash;
 
 			AbilityRow(AbilityIndex.AbilityEntry entry) {
 				this.entry = entry;
@@ -307,20 +321,29 @@ public final class AbilityKeysScreen extends OptionsSubScreen {
 			void refresh(AbilityBind bind, List<String> clashingAbilities) {
 				this.bind = bind == null ? AbilityBind.UNBOUND : bind;
 				reset.active = !AbilityBinds.isDefault(entry);
-				List<Component> clashes = new ArrayList<>();
+				// Abilities the player has right now first (red), then key mappings, then the rest; at most a few names.
+				List<Component> live = new ArrayList<>();
+				List<Component> other = new ArrayList<>();
 				AbilityIndex index = AbilityIndex.current();
-				for (String other : clashingAbilities) {
-					AbilityIndex.AbilityEntry otherEntry = index.ability(other);
+				for (String key : clashingAbilities) {
+					AbilityIndex.AbilityEntry otherEntry = index.ability(key);
 					if (otherEntry == null) continue;
-					clashes.add(Component.literal(otherEntry.ability().name() + " (" + otherEntry.owner().displayName() + ")"));
+					Component label = Component.literal(otherEntry.ability().name() + " (" + otherEntry.owner().displayName() + ")");
+					if (available.contains(entry.key()) && available.contains(key)) live.add(label.copy().withStyle(ChatFormatting.RED));
+					else other.add(label);
 				}
+				liveClash = !live.isEmpty();
+				List<Component> clashes = new ArrayList<>(live);
 				clashes.addAll(AbilityBinds.mappingClashes(this.bind));
+				clashes.addAll(other);
 				clash = !clashes.isEmpty();
 				MutableComponent tooltip = Component.empty();
-				for (int i = 0; i < clashes.size(); i++) {
+				int shown = Math.min(clashes.size(), MAX_TOOLTIP_NAMES);
+				for (int i = 0; i < shown; i++) {
 					if (i > 0) tooltip.append(", ");
 					tooltip.append(clashes.get(i));
 				}
+				if (clashes.size() > shown) tooltip.append(" +" + (clashes.size() - shown));
 				change.setTooltip(clash ? Tooltip.create(Component.translatable("controls.keybinds.duplicateKeybinds", tooltip)) : null);
 				updateMessage();
 			}
@@ -329,7 +352,7 @@ public final class AbilityKeysScreen extends OptionsSubScreen {
 				Component message = AbilityBinds.label(bind);
 				if (clash) {
 					message = Component.literal("[ ").append(message.copy().withStyle(ChatFormatting.WHITE)).append(" ]")
-							.withStyle(ChatFormatting.YELLOW);
+							.withStyle(liveClash ? ChatFormatting.RED : ChatFormatting.YELLOW);
 				}
 				if (screen.selected == entry) {
 					Component capture = screen.pendingModifier != null
@@ -372,7 +395,7 @@ public final class AbilityKeysScreen extends OptionsSubScreen {
 				}
 				if (clash) {
 					int stripe = change.getX() - 6;
-					graphics.fill(stripe, getContentY() - 1, stripe + 3, getContentBottom(), 0xFFFFFF00);
+					graphics.fill(stripe, getContentY() - 1, stripe + 3, getContentBottom(), liveClash ? 0xFFFF4040 : 0xFFFFFF00);
 				}
 			}
 
