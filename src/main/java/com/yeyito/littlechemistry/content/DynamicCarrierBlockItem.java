@@ -173,8 +173,12 @@ public final class DynamicCarrierBlockItem extends BlockItem {
 		state = DynamicBlockPlacementRules.placementState(definition, context, state);
 		if (state == null) return null;
 		state = state.setValue(DynamicCarrierBlock.OPAQUE, DynamicBlockStateSync.opaque(definition, state));
-		return state.setValue(DynamicCarrierBlock.WATERLOGGED, inWaterSource(context.getLevel(), context.getClickedPos())
+		state = state.setValue(DynamicCarrierBlock.WATERLOGGED, inWaterSource(context.getLevel(), context.getClickedPos())
 				&& DynamicCarrierBlock.waterloggable(definition, state, context.getLevel(), context.getClickedPos()));
+		// Only now is the facing final (placement rules turn the block to face the player): check every cell with it.
+		DynamicBlockAssembly assembly = definition.block().assembly();
+		if (assembly != null && !assemblyFits(context, assembly, state)) return null;
+		return state;
 	}
 
 	private static boolean inWaterSource(net.minecraft.world.level.LevelReader level, BlockPos position) {
@@ -189,28 +193,30 @@ public final class DynamicCarrierBlockItem extends BlockItem {
 			return super.canPlace(context, stateForPlacement);
 		}
 		BlockPos position = context.getClickedPos();
-		DynamicBlockAssembly assembly = definition.block().assembly();
-		if (assembly != null) {
-			var level = context.getLevel();
-			var player = context.getPlayer();
-			var facing = stateForPlacement.getValue(DynamicCarrierBlock.FACING);
-			for (DynamicBlockAssemblyCell cell : assembly.initialVariant().cells()) {
-				BlockPos member = DynamicBlockAssemblyRuntime.worldPosition(position, cell.offset(), facing);
-				if (!level.isInWorldBounds(member) || !level.getWorldBorder().isWithinBounds(member)
-						|| level.getBlockEntity(member) != null || !level.getBlockState(member).canBeReplaced()
-						|| player != null && !player.mayUseItemAt(member, context.getClickedFace(), context.getItemInHand())) {
-					return false;
-				}
-				var shape = DynamicCarrierBlock.customShape(cell.elements(), true, facing).move(member);
-				if (!level.isUnobstructed(null, shape)) return false;
-			}
-			return true;
-		}
+		// Vanilla asks this before the placement rules set the real facing; assemblies are checked against the final
+		// state in getPlacementState and again right before their cells are placed.
+		if (definition.block().assembly() != null) return true;
 		return stateForPlacement.canSurvive(context.getLevel(), position)
 				&& context.getLevel().isUnobstructed(null,
 						DynamicCarrierBlock.collisionShape(
 								definition, stateForPlacement, context.getLevel(), position).move(position));
 	}
+
+	/** Every cell, at the position and with the shape it gets for {@code state}'s facing, is free to take. */
+	private static boolean assemblyFits(BlockPlaceContext context, DynamicBlockAssembly assembly, BlockState state) {
+		var level = context.getLevel();
+		var player = context.getPlayer();
+		var facing = state.getValue(DynamicCarrierBlock.FACING);
+		return DynamicBlockAssemblyRuntime.fits(assembly.initialVariant(), context.getClickedPos(), facing,
+				(cell, member) -> level.isInWorldBounds(member) && level.getWorldBorder().isWithinBounds(member)
+						&& level.getBlockEntity(member) == null && level.getBlockState(member).canBeReplaced()
+						&& (player == null || player.mayUseItemAt(member, context.getClickedFace(), context.getItemInHand()))
+						&& level.isUnobstructed(null,
+								DynamicCarrierBlock.customShape(cell.elements(), true, facing).move(member)));
+	}
+
+	/** Clients + immediate + known shape: place a cell without neighbour or shape updates. */
+	private static final int CELL_RESERVE_FLAGS = 2 | 8 | 16;
 
 	@Override
 	protected boolean placeBlock(BlockPlaceContext context, BlockState state) {
@@ -223,6 +229,7 @@ public final class DynamicCarrierBlockItem extends BlockItem {
 		var facing = state.getValue(DynamicCarrierBlock.FACING);
 		var contentId = context.getItemInHand().get(DynamicContentObjects.CONTENT_ID);
 		if (contentId == null) return false;
+		if (!assemblyFits(context, assembly, state)) return false;
 		List<DynamicBlockAssemblyCell> cells = new ArrayList<>(assembly.initialVariant().cells());
 		cells.sort(Comparator.comparing(cell -> !cell.offset().equals(BlockPos.ZERO)));
 		List<BlockPos> placed = new ArrayList<>();
@@ -234,7 +241,11 @@ public final class DynamicCarrierBlockItem extends BlockItem {
 				BlockState memberState = state.setValue(DynamicCarrierBlock.WATERLOGGED, inWaterSource(level, member)
 						&& !net.minecraft.world.level.block.Block.isShapeFullBlock(
 								DynamicCarrierBlock.customShape(cell.elements(), true, facing)));
-				if (!level.setBlock(member, memberState, 11)) throw new IllegalStateException("Could not reserve assembly cell");
+				// No neighbour or shape updates yet: a half-built assembly would look broken to its own cells (a
+				// behaviour that drops the block when its partner cell is missing would fire on the root).
+				if (!level.setBlock(member, memberState, CELL_RESERVE_FLAGS)) {
+					throw new IllegalStateException("Could not reserve assembly cell");
+				}
 				placed.add(member);
 				if (!(level.getBlockEntity(member) instanceof DynamicBlockEntity blockEntity)) {
 					throw new IllegalStateException("Assembly cell did not create its carrier block entity");
@@ -242,13 +253,25 @@ public final class DynamicCarrierBlockItem extends BlockItem {
 				blockEntity.initializeAssembly(contentId, cell.offset());
 				level.sendBlockUpdated(member, memberState, memberState, 3);
 			}
-			return true;
 		} catch (RuntimeException failure) {
 			for (int index = placed.size() - 1; index >= 0; index--) {
-				level.setBlock(placed.get(index), replaced.get(index), 11);
+				level.setBlock(placed.get(index), replaced.get(index), CELL_RESERVE_FLAGS);
 			}
 			return false;
 		}
+		// Every cell now knows its assembly: tell the neighbours, as setBlock with flag 11 would have.
+		for (int index = 0; index < placed.size(); index++) {
+			BlockPos member = placed.get(index);
+			BlockState placedState = level.getBlockState(member);
+			level.updateNeighborsAt(member, replaced.get(index).getBlock());
+			if (!level.isClientSide() && placedState.hasAnalogOutputSignal()) {
+				level.updateNeighbourForOutputSignal(member, placedState.getBlock());
+			}
+			replaced.get(index).updateIndirectNeighbourShapes(level, member, 10, 511);
+			placedState.updateNeighbourShapes(level, member, 10, 511);
+			placedState.updateIndirectNeighbourShapes(level, member, 10, 511);
+		}
+		return true;
 	}
 
 	@Override
