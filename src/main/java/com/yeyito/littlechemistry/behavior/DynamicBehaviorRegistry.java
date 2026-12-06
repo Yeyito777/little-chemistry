@@ -215,9 +215,11 @@ public final class DynamicBehaviorRegistry {
 
 	/** The drops a block broken with a generated tool leaves; {@code context.drops()} when unhandled or failing. */
 	public static List<ItemStack> toolDrops(DynamicToolDropsContext context) {
+		// A tool that re-rolls a block's loot (Block.getDrops with itself) gets the plain roll back, not its own hook
+		// again: Dec 2026 a "re-cast the ore's loot" pickaxe recursed until the server thread stalled.
 		List<ItemStack> result = invoke(context.definition(),
 				context.breaker() instanceof ServerPlayer player ? player : null, ToolDropsBehavior.class,
-				context.drops(), context.drops(), behavior -> behavior.toolDrops(context));
+				context.drops(), context.drops(), behavior -> behavior.toolDrops(context), 1);
 		return result == null ? context.drops() : result;
 	}
 
@@ -736,13 +738,58 @@ public final class DynamicBehaviorRegistry {
 	private static <B extends DynamicBehavior, T> T invoke(DynamicContentDefinition definition,
 			@Nullable ServerPlayer player, Class<B> capability, T unhandledResult, T failureResult,
 			BehaviorCall<B, T> call) {
+		return invoke(definition, player, capability, unhandledResult, failureResult, call, MAX_REENTRY);
+	}
+
+	/**
+	 * Calls one behavior callback. A callback that re-enters itself (same content and capability, same thread) deeper
+	 * than {@code maxDepth} gets {@code unhandledResult}, as if the content did not handle it, so generated code that
+	 * triggers its own hook cannot recurse into a stack overflow (each overflow caught per frame stalls the server).
+	 */
+	private static <B extends DynamicBehavior, T> T invoke(DynamicContentDefinition definition,
+			@Nullable ServerPlayer player, Class<B> capability, T unhandledResult, T failureResult,
+			BehaviorCall<B, T> call, int maxDepth) {
 		Loaded loaded = loaded(definition.name());
 		if (loaded == null || loaded.failures.disabled || !capability.isInstance(loaded.behavior)) return unhandledResult;
+		Reentry reentry = REENTRY.get();
+		String key = definition.name() + '|' + capability.getName();
+		if (!reentry.enter(key, maxDepth)) {
+			if (REENTRY_WARNED.add(key)) {
+				LittleChemistry.LOGGER.warn("Generated behavior {} re-entered its own {} more than {} deep; the nested "
+						+ "call is treated as unhandled", definition.name(), capability.getSimpleName(), maxDepth);
+			}
+			return unhandledResult;
+		}
 		try {
 			return call.invoke(capability.cast(loaded.behavior));
 		} catch (Throwable error) {
 			failed(definition, loaded, capability, player, error);
 			return failureResult;
+		} finally {
+			reentry.exit(key);
+		}
+	}
+
+	/** How deep one content's callback may re-enter itself before the nested call is unhandled. */
+	static final int MAX_REENTRY = 8;
+	private static final ThreadLocal<Reentry> REENTRY = ThreadLocal.withInitial(Reentry::new);
+	private static final java.util.Set<String> REENTRY_WARNED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+	/** Per-thread depth of each content callback currently running. */
+	static final class Reentry {
+		private final java.util.HashMap<String, Integer> depth = new java.util.HashMap<>();
+
+		boolean enter(String key, int maxDepth) {
+			int current = depth.getOrDefault(key, 0);
+			if (current >= maxDepth) return false;
+			depth.put(key, current + 1);
+			return true;
+		}
+
+		void exit(String key) {
+			int current = depth.getOrDefault(key, 0);
+			if (current <= 1) depth.remove(key);
+			else depth.put(key, current - 1);
 		}
 	}
 
