@@ -1,7 +1,5 @@
 package com.yeyito.littlechemistry.crafting;
 
-import com.yeyito.littlechemistry.content.DynamicContentCatalog;
-import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
 import net.fabricmc.fabric.api.recipe.v1.ingredient.DefaultCustomIngredients;
 import net.minecraft.core.NonNullList;
@@ -152,12 +150,7 @@ final class AiCraftingRecipe implements CraftingRecipe {
 	}
 
 	ItemStack outputStack() {
-		DynamicContentDefinition definition = DynamicContentCatalog.find(outputName);
-		if (definition == null) return ItemStack.EMPTY;
-		ItemStack stack = DynamicContentObjects.createStack(definition);
-		if (outputCount > stack.getMaxStackSize()) return ItemStack.EMPTY;
-		stack.setCount(outputCount);
-		return stack;
+		return RecipeOutputs.stack(outputName, outputCount);
 	}
 
 	@Override

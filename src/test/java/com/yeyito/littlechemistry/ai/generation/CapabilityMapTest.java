@@ -41,7 +41,7 @@ final class CapabilityMapTest {
 		Set<String> mapped = CapabilityMap.capabilities().stream().map(CapabilityMap.Capability::path)
 				.collect(Collectors.toSet());
 		Set<String> kinds = Set.of("item", "block", "armor", "entity", "workstation", "projectile-weapon", "storage",
-				"fluid", "enchantment", "rejection");
+				"fluid", "enchantment", "rejection", "existing", "alternates");
 		for (GenerationContracts.Contract contract : GenerationContracts.documents()) {
 			String name = contract.path().substring("reference/contracts/".length(), contract.path().length() - 3);
 			if (kinds.contains(name)) continue;
@@ -123,6 +123,7 @@ final class CapabilityMapTest {
 			JsonObject contract = tools.executeApp("contract", new JsonObject()).output();
 			assertTrue(contract.get("ok").getAsBoolean(), contract.toString());
 			assertTrue(contract.get("optionalContracts").getAsString().contains("abilities.md"), contract.toString());
+			assertTrue(contract.get("reuseCheck").getAsString().contains(ExistingResultContract.PATH), contract.toString());
 		}
 	}
 

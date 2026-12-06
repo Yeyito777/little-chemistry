@@ -513,6 +513,38 @@ public final class DynamicContentManager {
 		return updated;
 	}
 
+	/**
+	 * Publishes a workstation's new recipe family ({@code recipesFrom}) in place, like {@link #replaceBehavior}: same
+	 * identity and placed blocks; the catalog, journal, clients, and world source export all update.
+	 */
+	public synchronized DynamicContentDefinition replaceWorkstationFamily(String name,
+			List<DynamicWorkstationParent> recipesFrom) throws IOException {
+		int index = -1;
+		for (int candidate = 0; candidate < definitions.size(); candidate++) {
+			if (definitions.get(candidate).name().equals(name)) index = candidate;
+		}
+		if (index < 0) throw new IOException("No generated content named " + name);
+		DynamicContentDefinition current = definitions.get(index);
+		if (current.workstation() == null) throw new IllegalArgumentException(name + " is not a workstation");
+		DynamicWorkstationSpec spec = current.workstation().withRecipesFrom(recipesFrom);
+		com.yeyito.littlechemistry.crafting.WorkstationFamilies.validate(name, spec, DynamicContentCatalog::find);
+		DynamicContentDefinition updated = DynamicWorkstationFamilyEdits.withWorkstation(current, spec);
+		long started = System.nanoTime();
+		List<DynamicContentDefinition> updatedDefinitions = new ArrayList<>(definitions);
+		updatedDefinitions.set(index, updated);
+		DynamicContentSync.Delta delta = sync.prepare(revision + 1, List.of(updated), List.of());
+		persist(delta, updatedDefinitions);
+		DynamicContentCatalog.replace(definitions);
+		sync.published(delta, definitions);
+		logCommit("Relinked the recipe family of " + name, started);
+		try {
+			GenerationWorkspace.exportDefinition(generationWorkspaceRoot(), updated);
+		} catch (IOException sourceFailure) {
+			LittleChemistry.LOGGER.warn("Could not update world generation source for {}", name, sourceFailure);
+		}
+		return updated;
+	}
+
 	public boolean containsName(String requestedName) {
 		String name = normalizeIdentifier(normalizeDisplayName(requestedName));
 		return definitions.stream().anyMatch(definition -> definition.name().equals(name));
@@ -542,6 +574,9 @@ public final class DynamicContentManager {
 		List<DynamicContentDefinition> updatedDefinitions = definitions.stream()
 				.filter(definition -> !names.contains(definition.name()))
 				.toList();
+		// Workstations that shared recipes from deleted ones stop naming them.
+		DynamicWorkstationFamilyEdits.Changed unlinked = DynamicWorkstationFamilyEdits.dropLinksTo(updatedDefinitions, names);
+		if (unlinked != null) updatedDefinitions = unlinked.catalog();
 		int deleted = definitions.size() - updatedDefinitions.size();
 		if (deleted == 0) {
 			throw new IllegalArgumentException("None of the selected content still exists");
@@ -597,7 +632,8 @@ public final class DynamicContentManager {
 		com.yeyito.littlechemistry.worldgen.NaturalSlots.release(dataFile.resolveSibling("natural-slots.txt"), definitions, removed);
 		com.yeyito.littlechemistry.dimension.RealmSlots.release(
 				dataFile.resolveSibling(com.yeyito.littlechemistry.dimension.RealmSlots.FILE), definitions, removed);
-		DynamicContentSync.Delta delta = sync.prepare(revision + 1, List.of(), removed);
+		DynamicContentSync.Delta delta = sync.prepare(revision + 1,
+				unlinked == null ? List.of() : unlinked.changed(), removed);
 		persist(delta, updatedDefinitions);
 		DynamicContentCatalog.replace(definitions);
 		DynamicBehaviorRegistry.remove(names);
@@ -617,6 +653,16 @@ public final class DynamicContentManager {
 		sync.published(delta, definitions);
 		logCommit("Deleted " + removed, started);
 		GenerationWorkspace.removeDefinitions(generationWorkspaceRoot(), names);
+		if (unlinked != null) {
+			for (DynamicContentDefinition relinked : unlinked.changed()) {
+				try {
+					GenerationWorkspace.exportDefinition(generationWorkspaceRoot(), relinked);
+				} catch (IOException sourceFailure) {
+					LittleChemistry.LOGGER.warn("Could not update world generation source for {}", relinked.name(),
+							sourceFailure);
+				}
+			}
+		}
 		return deleted;
 	}
 

@@ -40,6 +40,8 @@ import java.util.concurrent.Future;
 /** The server's invented recipes for vanilla workstations and the AI jobs inventing more. Server thread only. */
 public final class StationRecipes {
 	private static final int FORMAT = 1;
+	/** Written instead of {@link #FORMAT} only while a recipe gives an existing registered item. */
+	private static final int FORMAT_EXISTING_RESULTS = 2;
 
 	private final AiCraftingManager manager;
 	private final MinecraftServer server;
@@ -176,6 +178,19 @@ public final class StationRecipes {
 						"An ingredient was deleted while its recipe was being made."));
 				return;
 			}
+			if (generated.isExisting()) {
+				List<ItemStack> inputs = job.signature.inputs();
+				List<Integer> consumed = new ArrayList<>(java.util.Collections.nCopies(inputs.size(), 1));
+				AiCraftingManager.requireExistingResult(generated, inputs, consumed);
+				int count = Math.min(generated.outputCount(), job.signature.station().maximumOutput());
+				Map<StationSignature, AiStationRecipe> updated = new LinkedHashMap<>(recipes);
+				updated.put(job.signature, new AiStationRecipe(job.signature, generated.existingOutput(), count,
+						job.signature.visualReferenceDigest(), UUID.randomUUID()));
+				install(updated);
+				manager.notifyRequesters(job.requesters,
+						AiCraftingManager.existingResultMessage(station + " recipe found", generated));
+				return;
+			}
 			contentManager = DynamicContentManager.active();
 			if (contentManager == null || !contentManager.belongsTo(server)) return;
 			String displayName = AiCraftingManager.uniqueDisplayName(contentManager, generated.displayName());
@@ -262,7 +277,7 @@ public final class StationRecipes {
 	private void load() throws IOException {
 		if (!Files.isRegularFile(file)) return;
 		JsonObject root = AiCraftingManager.parseObject(file);
-		AiCraftingManager.requireFormat(root, 1, FORMAT);
+		AiCraftingManager.requireFormat(root, 1, FORMAT_EXISTING_RESULTS);
 		var ops = server.registryAccess().createSerializationContext(JsonOps.INSTANCE);
 		boolean pruned = false;
 		for (JsonElement element : root.getAsJsonArray("recipes")) {
@@ -277,7 +292,8 @@ public final class StationRecipes {
 				String output = encoded.get("output").getAsString();
 				String digest = RecipeVisualReferences.migrateCompatibleDigestForStacks(signature.inputs(),
 						encoded.get("visualReferenceDigest").getAsString());
-				if (DynamicContentCatalog.find(output) == null || signature.referencesUnavailableDynamicContent()
+				if (!RecipeOutputs.isValidStoredOutput(output)) throw new IllegalArgumentException("Invalid output");
+				if (!RecipeOutputs.available(output) || signature.referencesUnavailableDynamicContent()
 						|| !digest.equals(signature.visualReferenceDigest())) {
 					pruned = true;
 					continue;
@@ -296,7 +312,8 @@ public final class StationRecipes {
 
 	private void save(Collection<AiStationRecipe> saved) throws IOException {
 		JsonObject root = new JsonObject();
-		root.addProperty("format", FORMAT);
+		root.addProperty("format", saved.stream().anyMatch(recipe -> RecipeOutputs.isRegistryOutput(recipe.outputName()))
+				? FORMAT_EXISTING_RESULTS : FORMAT);
 		JsonArray encodedRecipes = new JsonArray();
 		var ops = server.registryAccess().createSerializationContext(JsonOps.INSTANCE);
 		for (AiStationRecipe recipe : saved) {

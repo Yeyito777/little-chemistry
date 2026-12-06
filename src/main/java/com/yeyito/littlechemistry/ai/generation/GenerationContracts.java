@@ -42,12 +42,17 @@ final class GenerationContracts {
 
 			## Contracts (`reference/contracts/`)
 			Kinds (`contract` returns yours): `item.md`, `block.md`, `armor.md`, `entity.md`, `workstation.md`,
-			`projectile-weapon.md`, `storage.md`, `fluid.md` (a liquid's bucket), `enchantment.md` (its tome). Optional ones
+			`projectile-weapon.md`, `storage.md`, `fluid.md` (a liquid's bucket), `enchantment.md` (its tome), `existing.md`
+			(reuse an existing item: bone -> bone meal). Optional ones
 			add a capability to ANY result, often several to one: read each whose use fits before coding.
 			""" + CapabilityMap.indexLines();
 
 	private static final Contract ITEM = new Contract("reference/contracts/item.md", """
 			# Ordinary item contract
+
+			For a recipe whose natural result already exists in the game or this world (a bone ground in a mortar gives bone
+			meal, not a new "bone dust"), do not invent a near-copy: rewrite result.json as `{"kind":"existing",...}` and
+			follow `existing.md` (`reference/ITEMS.txt` lists every id).
 
 			Implement the complete native item properties and behavior implied by the recipe. The process and each ingredient
 			must materially influence identity, pixels, properties, and gameplay. Draw an original icon whose silhouette,
@@ -223,6 +228,10 @@ final class GenerationContracts {
 
 	private static final Contract BLOCK = new Contract("reference/contracts/block.md", """
 			# Ordinary block contract
+
+			For a recipe whose natural result already exists in the game or this world (a bone ground in a mortar gives bone
+			meal, not a new "bone dust"), do not invent a near-copy: rewrite result.json as `{"kind":"existing",...}` and
+			follow `existing.md` (`reference/ITEMS.txt` lists every id).
 
 			Use an ordinary block for a placed object whose primary behavior is neither an independent entity nor a recipe
 			workstation. Define native block properties, drops, shape/model, and meaningful placed behavior from the recipe.
@@ -562,6 +571,14 @@ final class GenerationContracts {
 			full boolean constructor only for an intentional permanent slot rule, never to imitate processing lock behavior.
 			A station that suggests a trade (a gem-cutting table and its Gemcutter) can also be a villager job site with its own
 			profession and trades (`progression.md`).
+
+			A workstation that is an upgrade or variant of an existing one (crafted from it: an electric mortar from a stone
+			mortar) shares that station's recipes: `spec.withRecipesFrom("stone_mortar")` with the parent's content name
+			from existing/. Input slots match by id, then by role in order; when ids differ, map them explicitly with
+			`withRecipesFrom(DynamicWorkstationParent.of("stone_mortar", Map.of("hopper", "material")))` (this slot -> the
+			parent's). Every recipe the parent has (and gets later) then works here with the same result and no AI call, the
+			recipe viewer lists them here, and recipes invented here see the parent's for consistency; new inputs still get
+			their own recipes. Keep slot ids and recipeData field names the same as the parent's where the process is alike.
 
 			Implement deterministic capture/ingredient use in `WorkstationBehavior.createWorkstationRecipe` and placement-local
 			processing, progress, fuel, and state in `WorkstationTickBehavior.workstationTick`; the behavior entry implements both.
@@ -1282,6 +1299,8 @@ final class GenerationContracts {
 				ProgressionContract.document(),
 				WeatherContract.document(),
 				ArtContract.document(),
+				ExistingResultContract.document(),
+				AlternatesContract.document(),
 				LIVE,
 				REJECTION);
 	}
@@ -1290,6 +1309,7 @@ final class GenerationContracts {
 		WorkspaceGenerationVerifier.ContractChoice selection =
 				WorkspaceGenerationVerifier.validateContractSelection(request, encoded);
 		if (selection.kind().equals("rejection")) return REJECTION;
+		if (selection.kind().equals(ExistingResult.KIND)) return ExistingResultContract.document();
 		return switch (selection.kind() + ":" + selection.capability()) {
 			case "item:ordinary" -> ITEM;
 			case "item:storage", "block:storage" -> STORAGE;

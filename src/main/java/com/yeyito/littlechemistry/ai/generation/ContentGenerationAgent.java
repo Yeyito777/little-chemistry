@@ -102,6 +102,7 @@ public final class ContentGenerationAgent {
 			if (request.fixedType() == DynamicContentType.ENTITY) initialReferences += entityReferences;
 			AtomicReference<WorkspaceGenerationVerifier.VerifiedGeneration> staged = new AtomicReference<>();
 			AtomicReference<WorkstationRecipeRejection> rejected = new AtomicReference<>();
+			AtomicReference<ExistingResult> existing = new AtomicReference<>();
 			// Set once the job has failed (time limit, abort): a verify still running then must not stage a result.
 			java.util.concurrent.atomic.AtomicBoolean abandoned = new java.util.concurrent.atomic.AtomicBoolean();
 			ExocortexAgent agent = new ExocortexAgent(new ExocortexAgent.Options(
@@ -116,6 +117,7 @@ public final class ContentGenerationAgent {
 										true);
 							}
 							if (result.verified() != null) {
+								existing.set(null);
 								WorkspaceGenerationVerifier.VerifiedGeneration previous = staged.getAndSet(result.verified());
 								if (previous != null && previous != result.verified()) {
 									GenerationWorkspace.discardPending(previous.content());
@@ -124,12 +126,21 @@ public final class ContentGenerationAgent {
 										"Staged. Your job is complete: end your turn now with one short sentence.");
 							}
 							if (result.rejection() != null) rejected.set(result.rejection());
+							if (result.existing() != null) {
+								// The latest verified choice wins: reusing an item drops content staged earlier.
+								WorkspaceGenerationVerifier.VerifiedGeneration previous = staged.getAndSet(null);
+								if (previous != null) GenerationWorkspace.discardPending(previous.content());
+								existing.set(result.existing());
+								result.output().addProperty("next",
+										"Accepted. Your job is complete: end your turn now with one short sentence.");
+							}
 						}
 						boolean ok = result.output().has("ok") && result.output().get("ok").getAsBoolean();
 						return new ExocortexAgent.ToolOutput(PRETTY.toJson(result.output()), !ok);
 					}).timeLimit(ExocortexAgent.jobTimeLimit());
 			try {
-				java.util.function.BooleanSupplier finished = () -> staged.get() != null || rejected.get() != null;
+				java.util.function.BooleanSupplier finished = () -> staged.get() != null || rejected.get() != null
+						|| existing.get() != null;
 				ExocortexAgent.Result result = agent.run(request.userPrompt(initialReferences), finished, FOLLOW_UP,
 						MAX_FOLLOW_UPS);
 				LOGGER.info("Generation conversation {} finished after {} turn(s)", result.conversationId(), result.turns());
@@ -166,6 +177,7 @@ public final class ContentGenerationAgent {
 				throw failure;
 			}
 			if (rejected.get() != null) throw new RecipeRejectedException(rejected.get());
+			if (existing.get() != null && staged.get() == null) throw new ExistingResultChosenException(existing.get());
 			return staged.get();
 		}
 	}

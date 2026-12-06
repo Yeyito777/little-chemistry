@@ -1,9 +1,6 @@
 package com.yeyito.littlechemistry.crafting;
 
 import com.yeyito.littlechemistry.LittleChemistry;
-import com.yeyito.littlechemistry.content.DynamicContentCatalog;
-import com.yeyito.littlechemistry.content.DynamicContentDefinition;
-import com.yeyito.littlechemistry.content.DynamicContentObjects;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
@@ -94,12 +91,7 @@ public final class AiStationRecipe {
 	}
 
 	public ItemStack outputStack() {
-		DynamicContentDefinition definition = DynamicContentCatalog.find(outputName);
-		if (definition == null) return ItemStack.EMPTY;
-		ItemStack stack = DynamicContentObjects.createStack(definition);
-		if (outputCount > stack.getMaxStackSize()) return ItemStack.EMPTY;
-		stack.setCount(outputCount);
-		return stack;
+		return RecipeOutputs.stack(outputName, outputCount);
 	}
 
 	private static final class Brewing extends BrewingRecipe {
