@@ -100,6 +100,7 @@ public final class ContentPreview {
 						+ "variant from the north+east angle"));
 			}
 		}
+		PlainPreview.write(content, directory, sheets);
 		sheets.addAll(BlockRulesPreview.write(content, directory));
 		TransportPreview.write(content, directory, sheets);
 		if (content.entity() != null && content.entityModel() != null) {

@@ -120,7 +120,7 @@ final class BakedBlockModel extends WrapperBlockStateModel {
 			DynamicBlockTexture texture = DynamicBlockEntityRenderer.textureForState(look.model(), group.textureId(),
 					look.visualState());
 			if (!plan.bakesTexture(texture.hash())) continue;
-			BakedBlockAtlas.Slot slot = BakedBlockAtlas.slot(texture.hash());
+			BakedBlockAtlas.Slot slot = BakedBlockAtlas.slot(look.slotKey(group.textureId(), texture.hash()));
 			if (slot == null) continue;
 			float[] data = group.vertices();
 			for (int quad = 0; quad + DynamicBlockMeshes.STRIDE * 4 <= data.length; quad += DynamicBlockMeshes.STRIDE * 4) {

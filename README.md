@@ -385,6 +385,36 @@ objectives, rewards, and chains. Loot is added when a table rolls, advancements 
 resent, merchants reconcile their offers when opened, and quest progress lives in a saved, synced player attachment, so
 all of it applies at once and a deleted invention's trades, loot, advancements, and quests go away with it. Behavior Java
 drives quests and advancements through `Progression` (`startQuest`, `progress`, `completeQuest`, `award`, `openQuestLog`).
+## Plain blocks
+
+Generated blocks meant to be placed by the thousand (walls, tiles, carpet, ceiling panels, light fixtures) declare
+`.withPlain(...)` (`DynamicPlainBlock`, contract `reference/contracts/plain-blocks.md`) and are placed as plain block
+states with no block entity, chunk-meshed through the same baked path as other generated blocks. A pool of
+`PlainBlocks.SLOTS` (1024; `-Dlittlechemistry.plainSlots=N`, server and client must match) pre-registered carriers
+`little_chemistry:plain_<n>` (properties `variant` 0-7 and `facing`) is bound to definitions at runtime; each invention's slot is saved in the world's catalog (freed ones in
+`plain-slots.txt` beside it), a regenerated invention keeps its slot, a deleted one frees it (reused oldest-first,
+after never-used ones), and placed blocks of a deleted invention turn to air as their chunks load. Up to
+8 named states per block each set light, full-bright look, collision (model, none, full), hardness or unbreakable,
+sound, and cuboids; art per state is the model's `<texture>_<state>`. Light and hardness are written into the carrier's
+cached block-state fields when it binds, so they cost what vanilla light and hardness cost. Emissive states may flicker
+(flicker, buzz, dying, strobe, pulse; phase groups by position or region): the client rewrites a few atlas copies of the
+texture each tick, so any number of placed lights flicker without re-meshing or relighting; real light changes come from
+switching states (`PlainBlocks.set`), rate-limited to 128 light changes per level per tick
+(`-Dlittlechemistry.plainLightChangesPerTick`). Level generators place them as `content:<name>[state=on,facing=east]`
+or through `PlainBlocks.state(definition, Map)`, which is thread-safe and maps back with `PlainBlocks.placed(state)`.
+`/littlechemistry plain stats|fill|level|toggle` print the pool and light queue, fill a box, build a test level of
+rooms (floor, walls with doorways, ceiling with a light every 4 blocks), and switch states over a box.
+The pool's measured cost (Dec 7, whale): registering 1024 carriers takes 50-100 ms and adds 32,768 block states
+(125,403 in the game with them, still under 2^17, so chunk data keeps its 17-bit global palette; 4096 carriers would
+cross to 18 bits), and about 12 MB of server heap (4096: about 40 MB). Every carrier state shares one wrapped model.
+On a 256x256 test level (165k blocks: floor, walls, ceiling, 4096 lights) plain blocks fill as fast as vanilla blocks
+(65k in 310-490 ms against 320-380 ms) and, with ticks frozen, draw as fast (0.84 ms mean frame against 1.08 ms for
+the same level in vanilla blocks); 4096 flickering lights cost 31 atlas copies and about 10 texture rewrites a
+tick, and 800 light switches drain at the budget with the server tick near 8.5 ms.
+Not available to plain blocks: block entities' features (`blockTick`, persistent state, storage, workstation, transport,
+rigs, glow layers, beams, particle emitters, assemblies, comparator output), attach placement rules, fence shape, and
+waterlogging; break particles use the generic texture. Generation suite 11 (`generation_test/11.json`) covers them.
+
 ## Shared traits and redstone parts
 
 Inventions from different generations work together through **traits**: a world-wide vocabulary of properties such as

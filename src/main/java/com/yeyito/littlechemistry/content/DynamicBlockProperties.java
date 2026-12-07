@@ -105,6 +105,17 @@ public record DynamicBlockProperties(
 		return withRules(rules.withMiningTier(value));
 	}
 
+	/**
+	 * Placed as a plain block: no block entity, a block state of a pooled plain carrier, with optional named states
+	 * (on/off/broken...); see {@link DynamicPlainBlock} and {@code reference/contracts/plain-blocks.md}.
+	 */
+	public DynamicBlockProperties withPlain(DynamicPlainBlock value) {
+		return withRules(rules.withPlain(value));
+	}
+
+	/** The plain-block form, or null for a block-entity block. */
+	public DynamicPlainBlock plain() { return rules == null ? null : rules.plain(); }
+
 	public int igniteOdds() { return rules.igniteOdds(); }
 
 	public int burnOdds() { return rules.burnOdds(); }

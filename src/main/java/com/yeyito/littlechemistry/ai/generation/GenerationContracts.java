@@ -297,6 +297,10 @@ final class GenerationContracts {
 			Shared traits other inventions react to, wireless channels, sensors, logic, observers, pulses, and timers:
 			`reference/contracts/traits.md`.
 
+			A building block placed by the thousand (bricks, planks, tiles, carpet, wallpaper, ceiling panels, glass, a light
+			fixture), anything that needs no per-block data, rig, or glow layer, should be a plain block: one line,
+			`withPlain(...)`, and named states (on/off/broken) with their own light and flicker:
+			`reference/contracts/plain-blocks.md`.
 			A block that joins its neighbours (fence, wall, pane, rail, hedge, pipe) reads `reference/contracts/connections.md`;
 			one that generates, stores, carries, or uses energy, fluids, or items reads `reference/contracts/transport.md`.
 			""");
@@ -1307,6 +1311,7 @@ final class GenerationContracts {
 				ABILITIES,
 				SCREENS,
 				WorldgenContract.document(),
+				PlainBlocksContract.document(),
 				TraitsContract.document(),
 				CreaturesContract.document(),
 				DimensionContract.document(),

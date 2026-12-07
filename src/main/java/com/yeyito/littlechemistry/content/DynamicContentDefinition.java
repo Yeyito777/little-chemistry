@@ -569,6 +569,8 @@ public record DynamicContentDefinition(
 		}
 		com.yeyito.littlechemistry.transport.TransportValidation.validateDefinition(type, block, blockModel, storage,
 				workstation, connections, transport, behaviorSource);
+		com.yeyito.littlechemistry.plain.PlainValidation.validateDefinition(type, block, blockModel, item, workstation,
+				storage, connections, transport, renderFx, behaviorSource);
 		if (alchemy != null && alchemy.isEmpty()) alchemy = null;
 		if (alchemy != null && !alchemy.bound()) {
 			throw new IllegalArgumentException("Committed effects and potions need their carrier slots");

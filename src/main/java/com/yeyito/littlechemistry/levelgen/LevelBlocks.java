@@ -6,6 +6,8 @@ import com.yeyito.littlechemistry.content.DynamicContentType;
 import com.yeyito.littlechemistry.content.DynamicTextureSpec;
 import com.yeyito.littlechemistry.content.GeneratedContentSpec;
 import com.yeyito.littlechemistry.fluid.DynamicFluids;
+import com.yeyito.littlechemistry.plain.PlainBlocks;
+import com.yeyito.littlechemistry.plain.PlainCarrierBlock;
 import com.yeyito.littlechemistry.worldgen.WorldgenBlocks;
 import com.yeyito.littlechemistry.worldgen.WorldgenRefs;
 import net.minecraft.core.BlockPos;
@@ -15,9 +17,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Function;
@@ -111,9 +110,10 @@ final class LevelBlocks {
 			throw new IllegalArgumentException(reference + ": " + target.name() + " is a " + target.type().name().toLowerCase()
 					+ ", not a block");
 		}
-		BlockState plain = Plain.state(target, properties);
+		BlockState plain = PlainBlocks.state(target, properties);
 		if (plain != null) {
-			int color = Plain.mapColor(plain);
+			// By name, not by the placed state: a level previewed before its blocks are committed has no binding yet.
+			int color = PlainBlocks.mapColor(target, PlainBlocks.stateNames(target).get(plain.getValue(PlainCarrierBlock.VARIANT)));
 			return new LevelPalette.Resolved(plain, null, color != 0 ? 0xFF000000 | color : average(target.texture()),
 					plain.getLightEmission());
 		}
@@ -134,7 +134,7 @@ final class LevelBlocks {
 				state = state.setValue(DynamicCarrierBlock.FACING, facing);
 			} else {
 				throw new IllegalArgumentException(reference + ": " + target.name() + " has no variant property "
-						+ property.getKey() + Plain.describe(target));
+						+ property.getKey() + describePlain(target));
 			}
 		}
 		if (source instanceof WorldgenBlocks.Carrier) carrier = target.name();
@@ -162,63 +162,8 @@ final class LevelBlocks {
 		return n == 0 ? 0xFF808080 : 0xFF000000 | (int) (r / n) << 16 | (int) (g / n) << 8 | (int) (b / n);
 	}
 
-	/**
-	 * The blocks lane's plain no-block-entity carriers ({@code com.yeyito.littlechemistry.plain.PlainBlocks}), looked up
-	 * by name so this compiles with or without them.
-	 */
-	static final class Plain {
-		private static final @Nullable MethodHandle STATE;
-		private static final @Nullable MethodHandle COLOR;
-		private static final @Nullable MethodHandle NAMES;
-
-		static {
-			MethodHandle state = null, color = null, names = null;
-			try {
-				Class<?> plain = Class.forName("com.yeyito.littlechemistry.plain.PlainBlocks");
-				MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-				state = lookup.findStatic(plain, "state", MethodType.methodType(BlockState.class, DynamicContentDefinition.class, Map.class));
-				color = lookup.findStatic(plain, "mapColor", MethodType.methodType(int.class, BlockState.class));
-				names = lookup.findStatic(plain, "stateNames", MethodType.methodType(java.util.List.class, DynamicContentDefinition.class));
-			} catch (ReflectiveOperationException | LinkageError absent) {
-				// Plain carriers are not in this build: generated blocks use their natural form or carrier.
-			}
-			STATE = state;
-			COLOR = color;
-			NAMES = names;
-		}
-
-		private Plain() {
-		}
-
-		static @Nullable BlockState state(DynamicContentDefinition definition, Map<String, String> properties) {
-			if (STATE == null) return null;
-			try {
-				return (BlockState) STATE.invoke(definition, properties);
-			} catch (IllegalArgumentException invalid) {
-				throw invalid;
-			} catch (Throwable failure) {
-				throw new IllegalArgumentException("Plain carrier lookup failed for " + definition.name() + ": " + failure, failure);
-			}
-		}
-
-		static int mapColor(BlockState state) {
-			if (COLOR == null) return 0;
-			try {
-				return (int) COLOR.invoke(state);
-			} catch (Throwable failure) {
-				return 0;
-			}
-		}
-
-		static String describe(DynamicContentDefinition definition) {
-			if (NAMES == null) return " (it has no variant states)";
-			try {
-				java.util.List<?> names = (java.util.List<?>) NAMES.invoke(definition);
-				return names.isEmpty() ? " (it has no variant states)" : " (its variants: state=" + String.join("|",
-						names.stream().map(String::valueOf).toList()) + ")";
-			} catch (Throwable failure) {
-				return "";
-			}
-		}
+	private static String describePlain(DynamicContentDefinition definition) {
+		java.util.List<String> names = PlainBlocks.stateNames(definition);
+		return names.isEmpty() ? " (it has no variant states)" : " (its variants: state=" + String.join("|", names) + ")";
 	}
 }

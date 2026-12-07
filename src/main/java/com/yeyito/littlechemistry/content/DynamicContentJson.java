@@ -26,7 +26,7 @@ import java.util.UUID;
 
 public final class DynamicContentJson {
 	/** Formats 20 and 21 belonged to an abandoned development schema and must be restored from a format-19 backup. */
-	public static final int CURRENT_FORMAT = 32; // 32: generated realm terrain (levelgen), realm atmosphere, realm rules, arrival, links; 31: workstation recipesFrom (families)
+	public static final int CURRENT_FORMAT = 32; // 32: generated realm terrain (levelgen), realm atmosphere, plain blocks (block.plain), realm rules, arrival, links; 31: workstation recipesFrom (families)
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Gson COMPACT_GSON = new GsonBuilder().create();
 
@@ -191,6 +191,7 @@ public final class DynamicContentJson {
 		DynamicAlchemySlots.validateCatalog(definitions);
 		com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.validateCatalog(definitions);
 		com.yeyito.littlechemistry.worldgen.NaturalSlots.validateCatalog(definitions);
+		com.yeyito.littlechemistry.plain.PlainSlots.validateCatalog(definitions);
 		com.yeyito.littlechemistry.dimension.RealmSlots.validateCatalog(definitions);
 		com.yeyito.littlechemistry.art.DynamicArtSlots.validateCatalog(definitions);
 		return new Decoded(format, serverId, revision, List.copyOf(definitions), Map.copyOf(recoveryDefinitionDigests));
@@ -473,6 +474,7 @@ public final class DynamicContentJson {
 			DynamicAlchemySlots.validateCatalog(result);
 			com.yeyito.littlechemistry.enchantment.DynamicEnchantmentSlots.validateCatalog(result);
 			com.yeyito.littlechemistry.worldgen.NaturalSlots.validateCatalog(result);
+			com.yeyito.littlechemistry.plain.PlainSlots.validateCatalog(result);
 			com.yeyito.littlechemistry.dimension.RealmSlots.validateCatalog(result);
 			com.yeyito.littlechemistry.art.DynamicArtSlots.validateCatalog(result);
 			return List.copyOf(result);
