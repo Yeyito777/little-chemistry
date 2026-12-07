@@ -150,8 +150,9 @@ public final class LevelVerification {
 	/** A hash of what a chunk holds that does not depend on palette id order. */
 	static long hash(LevelCanvas canvas) {
 		LevelPalette palette = canvas.binding().palette;
-		long[] stable = new long[palette.size()];
+		// One snapshot: other threads may grow the palette between two reads (size, then all).
 		LevelBlock[] all = palette.all();
+		long[] stable = new long[all.length];
 		for (int id = 0; id < all.length; id++) stable[id] = id == 0 ? 0 : (all[id].reference + "|" + all[id].state).hashCode() * 0x9E3779B97F4A7C15L + 1;
 		long hash = 17;
 		for (short id : canvas.blocks) hash = hash * 31 + (id < stable.length ? stable[id] : id);
