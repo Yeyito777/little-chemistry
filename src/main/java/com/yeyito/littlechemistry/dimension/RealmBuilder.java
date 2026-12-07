@@ -74,20 +74,39 @@ public final class RealmBuilder {
 
 	// ---- dimension type
 
+	/**
+	 * Lowest y of a realm (the terrain's own range; every carrier can hold any range because its bound dimension type
+	 * is synced to clients in full).
+	 */
+	public static int minY(DynamicDimensionSpec spec) {
+		return MIN_Y;
+	}
+
+	/** Height of a realm (multiple of 16, at most 4064 with {@link #minY}). */
+	public static int height(DynamicDimensionSpec spec) {
+		return HEIGHT;
+	}
+
 	static JsonObject dimensionTypeJson(DynamicDimensionSpec spec, int slot) {
 		DynamicRealmSky sky = spec.sky();
 		JsonObject root = new JsonObject();
 		root.addProperty("ambient_light", sky.ambientLight());
 		JsonObject attributes = new JsonObject();
-		JsonObject never = new JsonObject();
-		never.addProperty("can_set_spawn", "never");
-		never.addProperty("can_sleep", "never");
+		boolean setSpawn = Boolean.TRUE.equals(spec.rules().setSpawn());
+		JsonObject bed = new JsonObject();
+		bed.addProperty("can_set_spawn", setSpawn ? "always" : "never");
+		bed.addProperty("can_sleep", setSpawn ? "when_dark" : "never");
 		JsonObject message = new JsonObject();
 		message.addProperty("translate", "block.minecraft.bed.no_sleep");
-		never.add("error_message", message);
-		attributes.add("minecraft:gameplay/bed_rule", never);
-		attributes.add("minecraft:gameplay/straw_bed_rule", never.deepCopy());
-		attributes.addProperty("minecraft:gameplay/respawn_anchor_works", false);
+		bed.add("error_message", message);
+		JsonObject straw = bed.deepCopy();
+		if (setSpawn) {
+			straw.addProperty("can_set_spawn", "never");
+			straw.addProperty("destroy_on_leave", true);
+		}
+		attributes.add("minecraft:gameplay/bed_rule", bed);
+		attributes.add("minecraft:gameplay/straw_bed_rule", straw);
+		attributes.addProperty("minecraft:gameplay/respawn_anchor_works", setSpawn);
 		attributes.addProperty("minecraft:gameplay/can_start_raid", false);
 		attributes.addProperty("minecraft:gameplay/nether_portal_spawns_piglin", false);
 		root.add("attributes", attributes);
@@ -97,10 +116,10 @@ public final class RealmBuilder {
 		root.addProperty("has_ceiling", !sky.skylight());
 		root.addProperty("has_ender_dragon_fight", false);
 		root.addProperty("has_skylight", sky.skylight());
-		root.addProperty("height", HEIGHT);
+		root.addProperty("height", height(spec));
 		root.addProperty("infiniburn", "#minecraft:infiniburn_overworld");
-		root.addProperty("logical_height", HEIGHT);
-		root.addProperty("min_y", MIN_Y);
+		root.addProperty("logical_height", height(spec));
+		root.addProperty("min_y", minY(spec));
 		root.addProperty("monster_spawn_block_light_limit", 0);
 		JsonObject light = new JsonObject();
 		light.addProperty("type", "minecraft:uniform");

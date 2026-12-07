@@ -13,18 +13,36 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Assigns realms to the fixed pool of carriers: open-sky realms to slots below {@link DynamicDimensionSpec#SKY_SLOTS},
- * enclosed ones above. Portals and loaded clients name only the carrier, so never-used slots are handed out first and
- * freed slots are reused oldest-first ({@code little-chemistry/realm-slots.txt}).
+ * Assigns realms to carrier slots (one pool for every kind of realm, up to {@link DynamicDimensionSpec#SLOTS}).
+ * Portals and loaded clients name only the carrier, so a slot in the pool that was never used is handed out first, then
+ * freed slots oldest-first ({@code little-chemistry/realm-slots.txt}), and only then the pool grows (new carriers are
+ * registered at runtime, see {@link RealmCarrierPool}).
  */
 public final class RealmSlots {
 	public static final String FILE = "realm-slots.txt";
+	/** Slots held by realms outside the content catalog (standalone realms); set by {@link RealmStore}. */
+	private static volatile java.util.function.Supplier<Set<Integer>> extraUsed = Set::of;
+	/** Carrier pool size of the running server (slots below it exist without growing). */
+	private static volatile int poolSize = RealmCarrierPool.DATA_SLOTS;
 
 	private RealmSlots() {
 	}
 
+	static void setExtraUsed(java.util.function.Supplier<Set<Integer>> supplier) {
+		extraUsed = supplier;
+	}
+
+	/** Carriers registered in this process (data-pack ones plus those grown at runtime). */
+	public static int poolSize() {
+		return poolSize;
+	}
+
+	static void setPoolSize(int size) {
+		poolSize = Math.max(RealmCarrierPool.DATA_SLOTS, size);
+	}
+
 	public static Set<Integer> used(Collection<DynamicContentDefinition> definitions) {
-		Set<Integer> used = new HashSet<>();
+		Set<Integer> used = new HashSet<>(extraUsed.get());
 		for (DynamicContentDefinition definition : definitions) {
 			DynamicDimensionSpec spec = RealmDefinitions.spec(definition);
 			if (spec != null && spec.slot() >= 0) used.add(spec.slot());
@@ -32,24 +50,36 @@ public final class RealmSlots {
 		return used;
 	}
 
-	/** The slot for a new realm, or -1 when its pool is full. */
+	/** The slot for a new realm, or -1 when the world holds {@link DynamicDimensionSpec#SLOTS} realms. */
+	public static int choose(Collection<DynamicContentDefinition> definitions, List<Integer> released) {
+		return choose(used(definitions), released, poolSize);
+	}
+
+	/** Compatibility: realms of either sky share the pool. */
 	public static int choose(Collection<DynamicContentDefinition> definitions, boolean openSky, List<Integer> released) {
-		Set<Integer> used = used(definitions);
-		int from = openSky ? 0 : DynamicDimensionSpec.SKY_SLOTS;
-		int to = openSky ? DynamicDimensionSpec.SKY_SLOTS : DynamicDimensionSpec.SLOTS;
-		for (int slot = from; slot < to; slot++) {
+		return choose(definitions, released);
+	}
+
+	static int choose(Set<Integer> used, List<Integer> released, int pool) {
+		int to = Math.min(pool, DynamicDimensionSpec.SLOTS);
+		for (int slot = 0; slot < to; slot++) {
 			if (!used.contains(slot) && !released.contains(slot)) return slot;
 		}
 		for (int slot : released) {
-			if (slot >= from && slot < to && !used.contains(slot)) return slot;
+			if (slot >= 0 && slot < DynamicDimensionSpec.SLOTS && !used.contains(slot)) return slot;
+		}
+		for (int slot = to; slot < DynamicDimensionSpec.SLOTS; slot++) {
+			if (!used.contains(slot)) return slot;
 		}
 		return -1;
 	}
 
+	public static String full() {
+		return "This world already has " + DynamicDimensionSpec.SLOTS + " realms; delete one before making another";
+	}
+
 	public static String full(boolean openSky) {
-		return "This world already has " + (openSky ? DynamicDimensionSpec.SKY_SLOTS
-				: DynamicDimensionSpec.SLOTS - DynamicDimensionSpec.SKY_SLOTS) + (openSky ? " open-sky" : " enclosed")
-				+ " realms; delete one before inventing another";
+		return full();
 	}
 
 	/** Binds a spec to a slot for a commit, consuming released slots oldest-first. */
@@ -57,8 +87,8 @@ public final class RealmSlots {
 			Path file) throws IOException {
 		if (spec == null) return null;
 		List<Integer> released = readReleased(file);
-		int slot = choose(definitions, spec.openSky(), released);
-		if (slot < 0) throw new IllegalArgumentException(full(spec.openSky()));
+		int slot = choose(definitions, released);
+		if (slot < 0) throw new IllegalArgumentException(full());
 		if (released.remove(Integer.valueOf(slot))) writeReleased(file, released);
 		return spec.withSlot(slot);
 	}
@@ -79,7 +109,7 @@ public final class RealmSlots {
 		try {
 			writeReleased(file, released);
 		} catch (IOException error) {
-			com.yeyito.littlechemistry.LittleChemistry.LOGGER.warn("Could not record freed realm carriers", error);
+			RealmFiles.LOGGER.warn("Could not record freed realm carriers", error);
 		}
 	}
 

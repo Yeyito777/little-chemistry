@@ -10,8 +10,8 @@ final class DimensionContract {
 			Any result may open a whole new dimension, a realm, when the concept is a way into another world: a portal
 			frame block, a key or charm, a gate, a seed of a pocket world. Its id is `little_chemistry:<result id>`. It goes
 			live the moment the result is committed (no restart or reload, for every player), is saved with the world, and
-			when the result is deleted everyone inside is sent home and the realm's files are archived. A world holds 24
-			open-sky and 8 enclosed realms. Everything is data: `builder.dimension(DynamicDimensionSpec.realm(...)...)`.
+			when the result is deleted everyone inside is sent home and the realm's files are archived. A world holds up to
+			1024 realms of any kind. Everything is data: `builder.dimension(DynamicDimensionSpec.realm(...)...)`.
 
 			```java
 			builder.dimension(DynamicDimensionSpec.realm(DynamicRealmTerrain.caves()
@@ -63,12 +63,41 @@ final class DimensionContract {
 			  `consumingActivation()`. Entering it leads to the realm, where a return portal of the same frame is built
 			  beside the arrival and leads back to where the traveller left. A portal is optional.
 			- `withPlatform(block)`: what a safe arrival platform is made of when nowhere is standable (void, ocean, solid rock).
+			- `withArrival(DynamicRealmArrival...)`: where travellers land when nothing else says: `safe()` (default, safe
+			  ground near x/z 0), `safe(x, z)`, `point(tag)` (the terrain's own arrival points, else safe ground),
+			  `fixed(x, y, z)`, `random(x, z, radius)`, `spawn()`; then `.withRadius(r)`, `.facing(yaw)`,
+			  `.withSound(id)`, `.withEffect(name)` (an atmosphere transition name, if the realm has one).
+			- `withRules(DynamicRealmRules.VANILLA...)` (all optional, vanilla when unset): `.noBuilding()`,
+			  `.onlyBreak(blocks...)` / `.onlyPlace(blocks...)` (ids, `#tags`, `content:<name>`, `generated`),
+			  `.withGamemode("adventure", restoreOnLeave)`, `.respawnHere(arrival or null)` / `.respawnAtWorldSpawn()` /
+			  `.respawnAt(levelId, arrival)`, `.withWeather("clear"|"rain"|"thunder")`, `.withSetSpawn(false)` (no beds or
+			  anchors), `.withFallDamage(0-10)`, `.withHunger(false)`, `.keepInventory(true)`, `.mobGriefing(false)`,
+			  `.pvp(false)`, `.naturalRegen(false)`, `.withGameRule(id, value)` (any vanilla game rule, only here).
+			  Creative players ignore the building rules.
+			- `withLink(RealmLink.of(id, from, exit, to, arrival)...)` (up to 64): ways in and out besides the portal.
+			  `from`/`to` are `self`, a realm id, or `minecraft:overworld`/`the_nether`/`the_end`; one end is `self`.
+			  Exits (`RealmExit`): `portal(DynamicRealmPortal)` (a frame, as above), `enter(x1,y1,z1, x2,y2,z2)` (walk
+			  into a box: a doorway), `touch(box)` (walk into a solid wall/floor), `use(box)` (right-click a block there:
+			  a door, a bed), `below(y)` (fall through the floor), `above(y)`, `timer(ticks)` (after that long there),
+			  `api()` (only `Realms.travelLink`); `.after(ticks)` makes a box exit need that long inside. Arrivals as
+			  above plus `relative(scale)` (x/z times scale, like the nether's 8) and `returnPoint()` (where they came
+			  from). `.twoWay(backExit, backArrival)` adds the way back, an exit in the destination (null: a portal link
+			  builds its return portal, other links go back only by `Realms.travelLink(entity, id + "#back")`); the back
+			  arrival defaults to `returnPoint()`.
+			  `.when(RealmCondition.ALWAYS.whileSneaking(true).holding(item, consume).withTag(tag).withChance(0-1)
+			  .withCooldown(ticks).forEntities(true))` gates it. Players arrive settled: they do not bounce back
+			  through the exit they arrive in until they step out of it.
 			- Weather (`weather.md`) can be the realm's own: `builder.weather(...)` events
 			  `.in(DynamicBiomeFilter.dimension("little_chemistry:<result id>"))` and sky objects
 			  `.withSkyIn("little_chemistry:<result id>")`. Without them a realm shares the overworld's rain and thunder.
 			- Behaviors travel with `DynamicDimensions.travel(player, context.definition())` (to this realm, or home from
-			  it), `DynamicDimensions.teleport(entity, "<realm result id>")`, `DynamicDimensions.returnHome(entity)`, and
-			  `DynamicDimensions.isRealm(level)` / `realmOf(level)`. Arrivals land on safe ground near x/z 0 or the portal.
+			  it), `Realms.travel(entity, "<realm or level id>")` (by the level's arrival) or `Realms.travel(entity, id,
+			  DynamicRealmArrival...)`, `Realms.travelLink(entity, "<realm id>/<link id>")`, `Realms.returnHome(entity)`,
+			  and `DynamicDimensions.isRealm(level)` / `realmOf(level)`.
+			- Realms without a result: a behavior may make (and delete) standalone realms at run time with
+			  `Realms.create(server, "<new id>", DynamicDimensionSpec.realm(...)...)` / `Realms.delete(server, id)` (a
+			  maze that spawns rooms, a dungeon per player); `Realms.link(server, RealmLink...)` joins any two levels.
+			  They are saved with the world; `self` means nothing in them, name blocks and items directly.
 
 			`verify` resolves every block, fluid, particle, sound, and entity, builds the dimension type and biomes with
 			the game's codecs, and checks that a realm slot is free. `preview` adds `dimension-terrain.png` (a cross-section

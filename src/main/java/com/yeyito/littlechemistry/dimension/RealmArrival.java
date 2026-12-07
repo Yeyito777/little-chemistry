@@ -1,6 +1,5 @@
 package com.yeyito.littlechemistry.dimension;
 
-import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.worldgen.WorldgenBlocks;
 import net.minecraft.core.BlockPos;
@@ -49,19 +48,29 @@ public final class RealmArrival {
 
 	/** Feet position for an arrival near column {@code near} (its y is ignored). */
 	public static Vec3 find(ServerLevel level, DynamicContentDefinition definition, BlockPos near) {
+		return find(level, definition, near, SEARCH_RADIUS);
+	}
+
+	/**
+	 * Feet position of safe ground near column {@code near} within {@code radius} in any level ({@code definition} is
+	 * the level's realm, or null), building a platform when there is none.
+	 */
+	public static Vec3 find(ServerLevel level, @Nullable DynamicContentDefinition definition, BlockPos near, int radius) {
 		long started = System.nanoTime();
-		DynamicDimensionSpec spec = definition.dimension();
+		boolean open = definition != null ? definition.dimension().sky().skylight() : !level.dimensionType().hasCeiling();
+		int seaLevel = definition != null ? definition.dimension().terrain().effectiveSeaLevel() : level.getSeaLevel();
 		BlockPos found = null;
-		for (int ring = 0; ring <= SEARCH_RADIUS && found == null; ring += STEP) {
-			for (int dx = -ring; dx <= ring && found == null; dx += STEP) {
-				for (int dz = -ring; dz <= ring && found == null; dz += STEP) {
+		int step = Math.max(1, Math.min(STEP, radius));
+		for (int ring = 0; ring <= Math.max(0, radius) && found == null; ring += step) {
+			for (int dx = -ring; dx <= ring && found == null; dx += step) {
+				for (int dz = -ring; dz <= ring && found == null; dz += step) {
 					if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
-					found = standable(level, spec, near.getX() + dx, near.getZ() + dz);
+					found = standable(level, open, seaLevel, near.getX() + dx, near.getZ() + dz);
 				}
 			}
 		}
 		if (found == null) {
-			found = platform(level, definition, near.getX(), near.getZ());
+			found = platform(level, definition, open, seaLevel, near.getX(), near.getZ());
 			DynamicDimensions.STATS.platforms++;
 		}
 		DynamicDimensions.STATS.arrivals++;
@@ -71,15 +80,18 @@ public final class RealmArrival {
 
 	/** A spot whose floor is sturdy and dry with two free blocks above, in column (x, z), or null. */
 	static @Nullable BlockPos standable(ServerLevel level, DynamicDimensionSpec spec, int x, int z) {
+		return standable(level, spec.sky().skylight(), spec.terrain().effectiveSeaLevel(), x, z);
+	}
+
+	static @Nullable BlockPos standable(ServerLevel level, boolean open, int seaLevel, int x, int z) {
 		level.getChunk(x >> 4, z >> 4);
-		int seaLevel = spec.terrain().effectiveSeaLevel();
-		if (spec.sky().skylight()) {
+		if (open) {
 			int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
 			BlockPos feet = new BlockPos(x, top, z);
 			return top > level.getMinY() + 2 && top < level.getMaxY() - 3 && fits(level, feet) ? feet : null;
 		}
 		int bottom = Math.max(level.getMinY() + 2, seaLevel + 1);
-		for (int y = bottom; y < Math.min(level.getMaxY() - 3, 120); y++) {
+		for (int y = bottom; y < Math.min(level.getMaxY() - 3, Math.max(bottom + 1, level.getMinY() + level.getHeight() - 3)); y++) {
 			BlockPos feet = new BlockPos(x, y, z);
 			if (fits(level, feet)) return feet;
 		}
@@ -100,25 +112,26 @@ public final class RealmArrival {
 	}
 
 	/** Builds a 5x5 platform with a 5x5x4 room of air above it and returns the feet position at its centre. */
-	static BlockPos platform(ServerLevel level, DynamicContentDefinition definition, int x, int z) {
-		DynamicDimensionSpec spec = definition.dimension();
+	static BlockPos platform(ServerLevel level, @Nullable DynamicContentDefinition definition, boolean open, int seaLevel,
+			int x, int z) {
 		level.getChunk(x >> 4, z >> 4);
-		int seaLevel = spec.terrain().effectiveSeaLevel();
 		int y;
-		if (spec.sky().skylight()) {
+		if (open) {
 			int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-			y = top <= level.getMinY() + 2 ? Math.max(64, seaLevel + 1) : Math.max(top, seaLevel + 1);
+			y = top <= level.getMinY() + 2 ? Math.max(Math.min(64, level.getMaxY() - 8), seaLevel + 1) : Math.max(top, seaLevel + 1);
 		} else {
 			y = Math.max(seaLevel + 8, level.getMinY() + 10);
 		}
-		y = Math.min(y, level.getMaxY() - 6);
-		WorldgenBlocks.Source floor;
-		try {
-			floor = RealmBuilder.placeable(spec.platform(), definition, DynamicDimensions.catalogByName(), "arrival platform");
-		} catch (RuntimeException unresolved) {
-			LittleChemistry.LOGGER.warn("Realm {}: platform block {} unavailable ({}); using stone", definition.name(),
-					spec.platform(), unresolved.getMessage());
-			floor = new WorldgenBlocks.Vanilla(Blocks.STONE.defaultBlockState());
+		y = Math.max(level.getMinY() + 1, Math.min(y, level.getMaxY() - 6));
+		WorldgenBlocks.Source floor = new WorldgenBlocks.Vanilla(Blocks.STONE.defaultBlockState());
+		if (definition != null) {
+			try {
+				floor = RealmBuilder.placeable(definition.dimension().platform(), definition, DynamicDimensions.catalogByName(),
+						"arrival platform");
+			} catch (RuntimeException unresolved) {
+				RealmFiles.LOGGER.warn("Realm {}: platform block {} unavailable ({}); using stone", definition.name(),
+						definition.dimension().platform(), unresolved.getMessage());
+			}
 		}
 		for (int dx = -2; dx <= 2; dx++) {
 			for (int dz = -2; dz <= 2; dz++) {

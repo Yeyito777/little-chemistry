@@ -1,6 +1,5 @@
 package com.yeyito.littlechemistry.dimension;
 
-import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import net.minecraft.core.Holder;
@@ -72,46 +71,59 @@ final class RealmCarriers {
 	}
 
 	synchronized boolean isBound(int slot, DynamicContentDefinition definition) {
-		return !broken[slot] && Objects.equals(boundFrom[slot], key(definition));
+		return slot >= 0 && slot < DynamicDimensionSpec.SLOTS && !broken[slot] && Objects.equals(boundFrom[slot], key(definition));
 	}
 
 	synchronized boolean isBroken(int slot) {
-		return broken[slot];
+		return slot < 0 || slot >= DynamicDimensionSpec.SLOTS || broken[slot];
 	}
 
 	/**
 	 * Binds {@code realms} (definitions with a realm) into {@code access}; slots in {@code locked} (a level of them is
 	 * still loaded) are left as they are. Returns the slots whose values changed.
 	 */
-	synchronized List<Integer> apply(RegistryAccess access, List<DynamicContentDefinition> realms, List<Integer> locked) {
+	synchronized List<Integer> apply(RegistryAccess access, List<DynamicContentDefinition> realms, List<Integer> locked,
+			net.minecraft.server.@Nullable MinecraftServer server) {
 		Registry<DimensionType> currentTypes = access.lookupOrThrow(Registries.DIMENSION_TYPE);
 		Registry<Biome> currentBiomes = access.lookupOrThrow(Registries.BIOME);
 		if (currentTypes != types || currentBiomes != biomes) {
 			reset();
 			types = currentTypes;
 			biomes = currentBiomes;
-			for (int slot = 0; slot < DynamicDimensionSpec.SLOTS; slot++) {
-				originalTypes[slot] = currentTypes.getValue(RealmBuilder.dimensionTypeKey(slot));
-				for (int biome = 0; biome < DynamicDimensionSpec.BIOMES; biome++) {
-					originalBiomes[slot][biome] = currentBiomes.getValue(RealmBuilder.biomeKey(slot, biome));
+			if (!currentTypes.containsKey(RealmBuilder.dimensionTypeKey(0))) {
+				if (!warnedMissing) {
+					warnedMissing = true;
+					RealmFiles.LOGGER.error("The {} registries have no Little Chemistry realm carriers; invented "
+							+ "dimensions are unavailable (is the mod's datapack disabled?)", name);
 				}
+				return List.of();
 			}
-			if (originalTypes[0] == null && !warnedMissing) {
-				warnedMissing = true;
-				LittleChemistry.LOGGER.error("The {} registries have no Little Chemistry realm carriers; invented "
-						+ "dimensions are unavailable (is the mod's datapack disabled?)", name);
+			if (server != null) RealmCarrierPool.syncBoundValues(access);
+		}
+		if (!currentTypes.containsKey(RealmBuilder.dimensionTypeKey(0))) return List.of();
+		int highest = -1;
+		for (DynamicContentDefinition definition : realms) highest = Math.max(highest, definition.dimension().slot());
+		int size = RealmCarrierPool.ensure(access, highest + 1, server);
+		if (server != null) RealmSlots.setPoolSize(size);
+		for (int slot = 0; slot < size; slot++) {
+			if (originalTypes[slot] != null) continue;
+			originalTypes[slot] = currentTypes.getValue(RealmBuilder.dimensionTypeKey(slot));
+			for (int biome = 0; biome < DynamicDimensionSpec.BIOMES; biome++) {
+				originalBiomes[slot][biome] = currentBiomes.getValue(RealmBuilder.biomeKey(slot, biome));
 			}
 		}
-		if (originalTypes[0] == null) return List.of();
-		DynamicContentDefinition[] next = new DynamicContentDefinition[DynamicDimensionSpec.SLOTS];
-		Map<String, DynamicContentDefinition> catalog = new HashMap<>();
+		DynamicContentDefinition[] next = new DynamicContentDefinition[size];
 		for (DynamicContentDefinition definition : realms) {
-			next[definition.dimension().slot()] = definition;
-			catalog.put(definition.name(), definition);
+			int slot = definition.dimension().slot();
+			if (slot >= size) {
+				RealmFiles.LOGGER.error("Realm {} names carrier {} beyond the {} pool ({})", definition.name(), slot, name, size);
+				continue;
+			}
+			next[slot] = definition;
 		}
 		Map<String, DynamicContentDefinition> fullCatalog = DynamicDimensions.catalogByName();
 		List<Integer> changed = new ArrayList<>();
-		for (int slot = 0; slot < DynamicDimensionSpec.SLOTS; slot++) {
+		for (int slot = 0; slot < size; slot++) {
 			Object wanted = next[slot] == null ? null : key(next[slot]);
 			if (Objects.equals(boundFrom[slot], wanted) || locked.contains(slot)) continue;
 			if (next[slot] == null) {
@@ -123,14 +135,14 @@ final class RealmCarriers {
 				} catch (RuntimeException failure) {
 					restore(slot);
 					broken[slot] = true;
-					LittleChemistry.LOGGER.error("Realm {} could not be bound on the {}: {}", next[slot].name(), name,
+					RealmFiles.LOGGER.error("Realm {} could not be bound on the {}: {}", next[slot].name(), name,
 							failure.getMessage());
 				}
 			}
 			boundFrom[slot] = wanted;
 			changed.add(slot);
 		}
-		if (!changed.isEmpty()) LittleChemistry.LOGGER.info("Bound {} realms on the {} ({} carriers changed)", realms.size(), name, changed.size());
+		if (!changed.isEmpty()) RealmFiles.LOGGER.info("Bound {} realms on the {} ({} carriers changed)", realms.size(), name, changed.size());
 		return changed;
 	}
 
@@ -141,7 +153,7 @@ final class RealmCarriers {
 		Biome[] built = new Biome[spec.biomes().size()];
 		for (int index = 0; index < built.length; index++) {
 			built[index] = RealmBuilder.biome(access, spec, spec.biomes().get(index), definition, catalog,
-					originalBiomes[slot][index], client, problem -> LittleChemistry.LOGGER.warn("Realm {}: {}",
+					originalBiomes[slot][index], client, problem -> RealmFiles.LOGGER.warn("Realm {}: {}",
 							definition.name(), problem));
 		}
 		swap(types, types.get(RealmBuilder.dimensionTypeKey(slot)).orElseThrow(), type);
@@ -160,7 +172,7 @@ final class RealmCarriers {
 	}
 
 	private static List<Object> key(DynamicContentDefinition definition) {
-		return List.of(definition.name(), definition.dimension());
+		return List.of(definition.name(), definition.dimension().levelShape());
 	}
 
 	/** Points a carrier holder at a new value and keeps the registry's value-to-key and value-to-id maps right. */

@@ -65,6 +65,8 @@ public final class DynamicDimensions {
 	private static final RealmCarriers SERVER = new RealmCarriers("server", false);
 	private static final RealmCarriers CLIENT = new RealmCarriers("client", true);
 	private static volatile List<DynamicContentDefinition> latest = List.of();
+	/** The content catalog last handed to {@link #rebind} (realms of contents are picked from it). */
+	private static volatile List<DynamicContentDefinition> lastCatalog = List.of();
 	private static volatile @Nullable MinecraftServer server;
 	private static volatile @Nullable ClientTarget client;
 	private static volatile boolean stopping;
@@ -93,12 +95,20 @@ public final class DynamicDimensions {
 	public static void register() {
 		Registry.register(BuiltInRegistries.BIOME_SOURCE, LittleChemistry.id("realm"), RealmBiomeSource.CODEC);
 		RealmPortalBlock.register();
+		RealmStore.register();
 		ServerLifecycleEvents.SERVER_STARTING.register(started -> {
 			server = started;
 			stopping = false;
 			LOADED.clear();
 			SERVER.reset();
 			RealmReturns.load(null);
+			RealmClocks.load(started);
+			RealmStore.load(started);
+			RealmLinks.reset();
+			RealmRulesEngine.reset();
+			RealmRulesEngine.loadHost(started);
+			computeLatest();
+			syncRequested = true;
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(stoppingServer -> stopping = true);
 		ServerLifecycleEvents.SERVER_STOPPED.register(stopped -> {
@@ -106,13 +116,20 @@ public final class DynamicDimensions {
 			LOADED.clear();
 			SERVER.reset();
 			stopping = false;
+			RealmStore.load(null);
+			RealmClocks.load(null);
+			RealmLinks.reset();
+			RealmRulesEngine.reset();
 		});
 		ServerTickEvents.END_SERVER_TICK.register(DynamicDimensions::endTick);
 		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> applyGravity(entity, level));
 		ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, from, to) -> applyGravity(player, to));
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> applyGravity(newPlayer, newPlayer.level()));
 		RealmPortals.register();
+		RealmRulesEngine.register();
+		RealmLinks.register();
 		RealmCommands.register();
+		RealmGraphCommands.register();
 	}
 
 	public static void setClientTarget(@Nullable ClientTarget target) {
@@ -126,6 +143,10 @@ public final class DynamicDimensions {
 
 	public static void clientDisconnected() {
 		CLIENT.reset();
+		RealmStore.clearClient();
+		if (server == null) {
+			latest = List.of();
+		}
 	}
 
 	/** Set by the server tick mixin around the level loop. */
@@ -137,11 +158,30 @@ public final class DynamicDimensions {
 
 	/** Called whenever this process's visible catalog changes (server and client). */
 	public static void rebind(List<DynamicContentDefinition> definitions) {
+		lastCatalog = List.copyOf(definitions);
+		recompute();
+	}
+
+	/** This process's realms: catalog realms plus standalone ones. */
+	private static void computeLatest() {
 		List<DynamicContentDefinition> realms = new ArrayList<>();
-		for (DynamicContentDefinition definition : definitions) {
-			if (definition.dimension() != null && definition.dimension().slot() >= 0) realms.add(definition);
+		Set<String> names = new java.util.HashSet<>();
+		for (DynamicContentDefinition definition : lastCatalog) {
+			if (definition.dimension() != null && definition.dimension().slot() >= 0) {
+				realms.add(definition);
+				names.add(definition.name());
+			}
+		}
+		for (DynamicContentDefinition standalone : RealmStore.definitions(server == null)) {
+			if (names.add(standalone.name())) realms.add(standalone);
 		}
 		latest = List.copyOf(realms);
+		RealmLinks.invalidate();
+	}
+
+	/** Recomputes this process's realms (catalog realms plus standalone ones) and binds them. */
+	static void recompute() {
+		computeLatest();
 		MinecraftServer current = server;
 		if (current != null && !stopping) {
 			syncRequested = true;
@@ -167,7 +207,7 @@ public final class DynamicDimensions {
 		if (current != null && access.lookupOrThrow(Registries.BIOME) == current.registryAccess().lookupOrThrow(Registries.BIOME)) {
 			return;
 		}
-		List<Integer> changed = CLIENT.apply(access, latest, List.of());
+		List<Integer> changed = CLIENT.apply(access, latest, List.of(), null);
 		if (!changed.isEmpty()) target.rebound(changed);
 	}
 
@@ -184,6 +224,14 @@ public final class DynamicDimensions {
 	static synchronized void syncServer(MinecraftServer running) {
 		if (running != server || stopping || !running.isSameThread() || levelsTicking) return;
 		syncRequested = false;
+		Set<String> contents = new java.util.HashSet<>();
+		for (DynamicContentDefinition definition : DynamicContentCatalog.definitions()) contents.add(definition.name());
+		boolean orphaned = false;
+		for (String orphan : RealmStore.orphans(contents)) {
+			RealmFiles.LOGGER.info("Realm {} goes with its deleted owner content", orphan);
+			orphaned |= RealmStore.remove(running, orphan);
+		}
+		if (orphaned) computeLatest();
 		Map<String, DynamicContentDefinition> wanted = new HashMap<>();
 		for (DynamicContentDefinition definition : latest) wanted.put(definition.name(), definition);
 		for (String name : List.copyOf(LOADED.keySet())) {
@@ -193,7 +241,7 @@ public final class DynamicDimensions {
 		}
 		List<Integer> locked = new ArrayList<>();
 		for (ServerLevel level : LOADED.values()) locked.add(slotOf(level));
-		SERVER.apply(running.registryAccess(), latest, locked);
+		SERVER.apply(running.registryAccess(), latest, locked, running);
 		for (DynamicContentDefinition definition : latest) {
 			int slot = definition.dimension().slot();
 			if (SERVER.isBroken(slot) || !SERVER.isBound(slot, definition)) continue;

@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "name": "Realm graphs: rules, arrivals, links, standalone realms",
+  "about": "Recipes that invite realms with their own rules and more than one way in or out (falling through the floor, a doorway, a timer), and a pocket-maze key whose behavior makes standalone realms at run time. Scored by tools/discover/discover.py suite like suites 4 to 8.",
+  "recipes": [
+    {"label": "Sky garden key", "expect": [["dimension"], ["realmgraph"]], "width": 3, "height": 3, "ingredients": ["minecraft:feather", "minecraft:phantom_membrane", "minecraft:feather", "minecraft:azalea", "minecraft:ender_eye", "minecraft:azalea", null, "minecraft:gold_ingot", null]},
+    {"label": "Pilgrim's hourglass", "expect": [["dimension"], ["realmgraph"]], "width": 3, "height": 3, "ingredients": ["minecraft:gold_ingot", "minecraft:gold_ingot", "minecraft:gold_ingot", null, "minecraft:sand", null, "minecraft:gold_ingot", "minecraft:clock", "minecraft:gold_ingot"]},
+    {"label": "Labyrinth seed", "expect": [["realmgraph"]], "width": 3, "height": 3, "ingredients": ["minecraft:stone_bricks", "minecraft:mossy_stone_bricks", "minecraft:stone_bricks", "minecraft:mossy_stone_bricks", "minecraft:ender_pearl", "minecraft:mossy_stone_bricks", "minecraft:stone_bricks", "minecraft:mossy_stone_bricks", "minecraft:stone_bricks"]}
+  ]
+}

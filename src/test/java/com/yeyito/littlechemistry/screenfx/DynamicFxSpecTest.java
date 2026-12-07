@@ -76,7 +76,7 @@ class DynamicFxSpecTest {
 		byte[] encoded = DynamicContentJson.encode(UUID.randomUUID(), 1, List.of(item("lamp", DynamicContentType.ITEM,
 				spec.withEffect(DynamicScreenEffect.of("dizzy").whileEffect("minecraft:nausea").roll(-8)))));
 		DynamicContentJson.Decoded decoded = DynamicContentJson.decode(encoded);
-		assertEquals(31, decoded.format());
+		assertEquals(DynamicContentJson.CURRENT_FORMAT, decoded.format());
 		DynamicFxSpec back = decoded.definitions().getFirst().fx();
 		assertEquals(spec.light(), back.light());
 		assertEquals(3, back.effects().size());

@@ -31,8 +31,20 @@ public final class DimensionValidation {
 
 	public static void validate(GeneratedContentSpec generated, DynamicContentType type,
 			Collection<DynamicContentDefinition> catalog) {
-		DynamicDimensionSpec spec = generated.dimension();
-		if (spec == null) return;
+		if (generated.dimension() == null) return;
+		validate(generated.dimension(), generated, type, catalog, true);
+	}
+
+	/**
+	 * Checks a standalone realm (made by a host, command, or behavior: {@code self} means nothing there); problems are
+	 * reported through {@link ValidationProblems}.
+	 */
+	public static void validateStandalone(DynamicDimensionSpec spec, Collection<DynamicContentDefinition> catalog) {
+		validate(spec, null, null, catalog, false);
+	}
+
+	private static void validate(DynamicDimensionSpec spec, @Nullable GeneratedContentSpec generated,
+			@Nullable DynamicContentType type, Collection<DynamicContentDefinition> catalog, boolean needsSlot) {
 		Map<String, DynamicContentDefinition> byName = new HashMap<>();
 		for (DynamicContentDefinition definition : catalog) byName.put(definition.name(), definition);
 		DynamicRealmTerrain terrain = spec.terrain();
@@ -65,7 +77,8 @@ public final class DimensionValidation {
 		for (DynamicRealmMob mob : spec.mobs()) {
 			if (!mob.generated()) continue;
 			if (mob.entity().equals("self")) {
-				if (type != DynamicContentType.ENTITY) ValidationProblems.report("Realm mob self: this result is not an entity");
+				if (generated == null) ValidationProblems.report("Realm mob self means nothing in a standalone realm");
+				else if (type != DynamicContentType.ENTITY) ValidationProblems.report("Realm mob self: this result is not an entity");
 			} else {
 				DynamicContentDefinition target = byName.get(mob.entity().substring("content:".length()));
 				if (target == null) ValidationProblems.report("Realm mob " + mob.entity() + ": no generated content by that name");
@@ -86,11 +99,34 @@ public final class DimensionValidation {
 			sound(portal.sound(), "Portal sound");
 		}
 
+		for (String problem : RealmRulesEngine.problems(spec.rules())) ValidationProblems.report("Realm rules: " + problem);
+		sound(spec.arrival().sound(), "Realm arrival sound");
+		if (spec.rules().respawnAt() != null) sound(spec.rules().respawnAt().sound(), "Respawn arrival sound");
 		MinecraftServer server = DynamicDimensions.server();
+		for (RealmLink link : spec.links()) {
+			String what = "Realm link " + link.id();
+			for (String level : java.util.List.of(link.from(), link.to())) {
+				if (level.equals("self") || server == null) continue;
+				boolean exists = server.getLevel(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION,
+						Identifier.parse(level))) != null;
+				if (!exists) ValidationProblems.report(what + ": no level " + level + " (link to minecraft:overworld, "
+						+ "minecraft:the_nether, minecraft:the_end, or an existing realm's id)");
+			}
+			for (RealmExit exit : java.util.Arrays.asList(link.exit(), link.backExit())) {
+				if (exit == null || exit.portal() == null) continue;
+				DynamicRealmPortal linkPortal = exit.portal();
+				anyBlock(linkPortal.frame(), what + " portal frame", generated, type, byName);
+				item(linkPortal.activation(), what + " portal activation", byName);
+				particle(linkPortal.particle(), what + " portal particle");
+				sound(linkPortal.sound(), what + " portal sound");
+			}
+			if (link.condition().item() != null) item(link.condition().item(), what + " item", byName);
+			sound(link.arrival().sound(), what + " arrival sound");
+		}
 		if (server != null) {
 			var access = server.registryAccess();
 			try {
-				RealmBuilder.dimensionType(access, spec, spec.openSky() ? 0 : DynamicDimensionSpec.SKY_SLOTS);
+				RealmBuilder.dimensionType(access, spec, 0);
 			} catch (RuntimeException invalid) {
 				ValidationProblems.report("Realm sky/dimension: " + invalid.getMessage());
 			}
@@ -101,13 +137,17 @@ public final class DimensionValidation {
 					ValidationProblems.report("Biome " + biome.id() + ": " + invalid.getMessage());
 				}
 			}
-			if (RealmSlots.choose(catalog, spec.openSky(), List.of()) < 0) ValidationProblems.report(RealmSlots.full(spec.openSky()));
+			if (needsSlot && RealmSlots.choose(catalog, List.of()) < 0) ValidationProblems.report(RealmSlots.full());
 		}
 	}
 
 	/** Terrain blocks are written into chunks: vanilla, or a generated full_cube block with a natural form. */
-	private static void terrainBlock(String reference, String what, GeneratedContentSpec generated, DynamicContentType type,
-			Map<String, DynamicContentDefinition> byName) {
+	private static void terrainBlock(String reference, String what, @Nullable GeneratedContentSpec generated,
+			@Nullable DynamicContentType type, Map<String, DynamicContentDefinition> byName) {
+		if (reference.equals("self") && generated == null) {
+			ValidationProblems.report(what + ": self means nothing in a standalone realm; name a block");
+			return;
+		}
 		if (reference.equals("self")) {
 			boolean ownStorage = generated.workstation() != null || generated.storage() != null;
 			boolean natural = type == DynamicContentType.BLOCK && generated.worldgen() != null
@@ -132,8 +172,12 @@ public final class DimensionValidation {
 		vanilla(reference, what);
 	}
 
-	private static void anyBlock(String reference, String what, GeneratedContentSpec generated, DynamicContentType type,
-			Map<String, DynamicContentDefinition> byName) {
+	private static void anyBlock(String reference, String what, @Nullable GeneratedContentSpec generated,
+			@Nullable DynamicContentType type, Map<String, DynamicContentDefinition> byName) {
+		if (reference.equals("self") && generated == null) {
+			ValidationProblems.report(what + ": self means nothing in a standalone realm; name a block");
+			return;
+		}
 		if (reference.equals("self")) {
 			if (type != DynamicContentType.BLOCK || generated.block() == null) ValidationProblems.report(what + ": self is not a block");
 			else if (generated.block().assembly() != null) ValidationProblems.report(what + ": a multi-block assembly cannot be placed");
@@ -149,8 +193,12 @@ public final class DimensionValidation {
 		vanilla(reference, what);
 	}
 
-	private static void fluid(String reference, GeneratedContentSpec generated, Map<String, DynamicContentDefinition> byName) {
+	private static void fluid(String reference, @Nullable GeneratedContentSpec generated, Map<String, DynamicContentDefinition> byName) {
 		if (reference.equals("minecraft:air")) return;
+		if (reference.equals("self") && generated == null) {
+			ValidationProblems.report("Terrain fluid: self means nothing in a standalone realm");
+			return;
+		}
 		if (reference.equals("self")) {
 			if (generated.fluid() == null) ValidationProblems.report("Terrain fluid self: this result is not a fluid bucket");
 			return;

@@ -46,18 +46,21 @@ public final class DimensionClient {
 				if (minecraft.level != null && minecraft.levelExtractor != null) minecraft.levelExtractor.allChanged();
 			}
 		});
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
+				com.yeyito.littlechemistry.dimension.RealmStore.Payload.TYPE,
+				(payload, context) -> context.client().execute(() -> com.yeyito.littlechemistry.dimension.RealmStore.acceptClient(payload)));
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
 				client.execute(() -> DynamicDimensions.applyClient(currentTarget())));
 		ClientDisconnect.register((net.minecraft.client.Minecraft client) -> DynamicDimensions.clientDisconnected());
 		BlockColorRegistry.register(List.of(new BlockTintSource() {
 			@Override
 			public int color(BlockState state) {
-				return 0xFF000000 | portalColor(state.getValue(RealmPortalBlock.SLOT));
+				return 0xFF000000 | portalColor(RealmPortalBlock.slotOf(state));
 			}
 
 			@Override
 			public Set<Property<?>> relevantProperties() {
-				return Set.of(RealmPortalBlock.SLOT);
+				return Set.of(RealmPortalBlock.SLOT, RealmPortalBlock.HIGH);
 			}
 		}), RealmPortalBlock.block());
 	}

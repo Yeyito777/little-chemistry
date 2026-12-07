@@ -49,13 +49,16 @@ import java.util.Map;
  */
 public final class RealmPortalBlock extends Block implements Portal {
 	public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.HORIZONTAL_AXIS;
-	public static final IntegerProperty SLOT = IntegerProperty.create("realm", 0, DynamicDimensionSpec.SLOTS - 1);
+	/** Low 5 bits of the carrier slot the portal leads to (the property name predates larger pools). */
+	public static final IntegerProperty SLOT = IntegerProperty.create("realm", 0, 31);
+	/** High bits of the carrier slot (slot = HIGH * 32 + SLOT); two small properties keep the state table small. */
+	public static final IntegerProperty HIGH = IntegerProperty.create("realm_high", 0, DynamicDimensionSpec.SLOTS / 32 - 1);
 	private static final Map<Direction.Axis, VoxelShape> SHAPES = Shapes.rotateHorizontalAxis(Block.column(4.0, 16.0, 0.0, 16.0));
 	private static RealmPortalBlock instance;
 
 	public RealmPortalBlock(BlockBehaviour.Properties properties) {
 		super(properties);
-		registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.X).setValue(SLOT, 0));
+		registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.X).setValue(SLOT, 0).setValue(HIGH, 0));
 	}
 
 	static void register() {
@@ -70,12 +73,17 @@ public final class RealmPortalBlock extends Block implements Portal {
 	}
 
 	public static BlockState state(int slot, Direction.Axis axis) {
-		return instance.defaultBlockState().setValue(SLOT, slot).setValue(AXIS, axis);
+		return instance.defaultBlockState().setValue(SLOT, slot & 31).setValue(HIGH, slot >> 5).setValue(AXIS, axis);
+	}
+
+	/** The carrier slot a portal state leads to. */
+	public static int slotOf(BlockState state) {
+		return state.getValue(HIGH) * 32 + state.getValue(SLOT);
 	}
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(AXIS, SLOT);
+		builder.add(AXIS, SLOT, HIGH);
 	}
 
 	@Override
@@ -89,7 +97,7 @@ public final class RealmPortalBlock extends Block implements Portal {
 			Direction direction, BlockPos neighbourPos, BlockState neighbour, RandomSource random) {
 		Direction.Axis axis = state.getValue(AXIS);
 		boolean inPlane = direction.getAxis() == axis || direction.getAxis() == Direction.Axis.Y;
-		if (inPlane && !(neighbour.is(this) && neighbour.getValue(SLOT).equals(state.getValue(SLOT)))
+		if (inPlane && !(neighbour.is(this) && slotOf(neighbour) == slotOf(state))
 				&& (neighbour.isAir() || neighbour.canBeReplaced() || !neighbour.getFluidState().isEmpty())) {
 			return Blocks.AIR.defaultBlockState();
 		}
@@ -107,7 +115,7 @@ public final class RealmPortalBlock extends Block implements Portal {
 		if (!(entity instanceof Player player)) return 0;
 		if (player.getAbilities().invulnerable) return 1;
 		DynamicContentDefinition realm = DynamicDimensions.bySlot(level.getBlockState(entity.blockPosition()).is(this)
-				? level.getBlockState(entity.blockPosition()).getValue(SLOT) : -1);
+				? slotOf(level.getBlockState(entity.blockPosition())) : -1);
 		DynamicRealmPortal portal = realm == null ? null : realm.dimension().portal();
 		return portal == null ? 80 : portal.delayTicks();
 	}
@@ -116,7 +124,7 @@ public final class RealmPortalBlock extends Block implements Portal {
 	public @Nullable TeleportTransition getPortalDestination(ServerLevel current, Entity entity, BlockPos pos) {
 		BlockState state = current.getBlockState(pos);
 		if (!state.is(this)) return null;
-		return RealmPortals.destination(current, entity, pos, state.getValue(SLOT), state.getValue(AXIS));
+		return RealmPortals.destination(current, entity, pos, slotOf(state), state.getValue(AXIS));
 	}
 
 	@Override
@@ -126,7 +134,7 @@ public final class RealmPortalBlock extends Block implements Portal {
 
 	@Override
 	public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-		DynamicContentDefinition realm = DynamicDimensions.bySlot(state.getValue(SLOT));
+		DynamicContentDefinition realm = DynamicDimensions.bySlot(slotOf(state));
 		DynamicRealmPortal portal = realm == null ? null : realm.dimension().portal();
 		if (portal == null) return;
 		SoundEvent sound = sound(portal.sound());

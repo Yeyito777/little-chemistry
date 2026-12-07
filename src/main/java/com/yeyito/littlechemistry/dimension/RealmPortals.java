@@ -67,7 +67,11 @@ public final class RealmPortals {
 	private static final int LINK_RADIUS = 48;
 
 	/** One lit portal: its dimension, lowest interior corner, axis, and interior size. */
-	record Lit(String realm, String dimension, BlockPos corner, Direction.Axis axis, int width, int height) {
+	record Lit(String realm, String dimension, BlockPos corner, Direction.Axis axis, int width, int height, String link) {
+		Lit(String realm, String dimension, BlockPos corner, Direction.Axis axis, int width, int height) {
+			this(realm, dimension, corner, axis, width, height, "");
+		}
+
 		boolean contains(String dimensionId, BlockPos position) {
 			if (!dimension.equals(dimensionId)) return false;
 			int along = axis == Direction.Axis.X ? position.getX() - corner.getX() : position.getZ() - corner.getZ();
@@ -121,7 +125,7 @@ public final class RealmPortals {
 					Lit lit = new Lit(value.get("realm").getAsString(), value.get("dimension").getAsString(),
 							new BlockPos(value.get("x").getAsInt(), value.get("y").getAsInt(), value.get("z").getAsInt()),
 							Direction.Axis.byName(value.get("axis").getAsString()), value.get("width").getAsInt(),
-							value.get("height").getAsInt());
+							value.get("height").getAsInt(), value.has("link") ? value.get("link").getAsString() : "");
 					(list.equals("lit") ? LIT : REMOVING).add(lit);
 				}
 			}
@@ -146,6 +150,7 @@ public final class RealmPortals {
 				value.addProperty("axis", lit.axis().getName());
 				value.addProperty("width", lit.width());
 				value.addProperty("height", lit.height());
+				if (!lit.link().isEmpty()) value.addProperty("link", lit.link());
 				array.add(value);
 			}
 			root.add(list, array);
@@ -199,12 +204,140 @@ public final class RealmPortals {
 			}
 			return InteractionResult.SUCCESS;
 		}
+		if (level instanceof ServerLevel server) {
+			for (RealmLinks.Way way : RealmLinks.portalWays(server)) {
+				DynamicRealmPortal portal = way.exit().portal();
+				if (portal == null || !activates(stack, portal.activation(), null)) continue;
+				if (!isFrame(level, hit.getBlockPos(), portal.frame(), null)) continue;
+				Lit shape = frameShape(level, hit, position -> isFrame(level, position, portal.frame(), null));
+				if (shape == null) continue;
+				lightLink(server, way.link(), way.key(), shape);
+				SoundEvent sound = RealmPortalBlock.sound(portal.sound());
+				if (sound != null) level.playSound(null, shape.corner(), sound, SoundSource.BLOCKS, 1F, 1F);
+				if (!player.getAbilities().instabuild) {
+					if (stack.isDamageableItem() && player instanceof ServerPlayer serverPlayer) {
+						stack.hurtAndBreak(1, serverPlayer, hand.asEquipmentSlot());
+					} else if (portal.consume()) {
+						stack.shrink(1);
+					}
+				}
+				return InteractionResult.SUCCESS;
+			}
+		}
 		return InteractionResult.PASS;
 	}
 
-	static boolean activates(ItemStack stack, String activation, DynamicContentDefinition owner) {
+	/** The lit area of a frame around the clicked block (like flint and steel, or any in-plane neighbour). */
+	private static @Nullable Lit frameShape(Level level, BlockHitResult hit, java.util.function.Predicate<BlockPos> frame) {
+		BlockPos clicked = hit.getBlockPos();
+		BlockPos start = clicked.relative(hit.getDirection());
+		for (Direction.Axis axis : List.of(Direction.Axis.X, Direction.Axis.Z)) {
+			Direction along = axis == Direction.Axis.X ? Direction.EAST : Direction.SOUTH;
+			for (BlockPos candidate : List.of(start, clicked.above(), clicked.below(), clicked.relative(along),
+					clicked.relative(along.getOpposite()))) {
+				Lit shape = shape(level, candidate, axis, frame);
+				if (shape != null) return shape;
+			}
+		}
+		return null;
+	}
+
+	/** The carrier slot whose portal colour a link portal shows: a realm at either end, else 0. */
+	static int tintSlot(RealmLink link) {
+		for (String level : List.of(link.to(), link.from())) {
+			DynamicContentDefinition realm = realmByLevel(level);
+			if (realm != null) return realm.dimension().slot();
+		}
+		return 0;
+	}
+
+	private static @Nullable DynamicContentDefinition realmByLevel(String level) {
+		for (DynamicContentDefinition realm : DynamicDimensions.realms()) {
+			if (RealmDefinitions.levelKey(realm.name()).identifier().toString().equals(level)) return realm;
+		}
+		return null;
+	}
+
+	static void lightLink(ServerLevel level, RealmLink link, String key, Lit shape) {
+		ensureLoaded(level.getServer());
+		DynamicContentDefinition realm = realmByLevel(link.to());
+		Lit lit = new Lit(realm == null ? "" : realm.name(), level.dimension().identifier().toString(), shape.corner(),
+				shape.axis(), shape.width(), shape.height(), key);
+		BlockState portal = RealmPortalBlock.state(tintSlot(link), shape.axis());
+		for (BlockPos cell : lit.cells()) level.setBlock(cell, portal, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+		synchronized (RealmPortals.class) {
+			LIT.removeIf(existing -> existing.dimension().equals(lit.dimension()) && existing.corner().equals(lit.corner()));
+			LIT.add(lit);
+			save();
+		}
+		DynamicDimensions.STATS.portalsLit++;
+	}
+
+	/** The lit portal containing {@code position}, or null. */
+	static synchronized @Nullable Lit litAt(ServerLevel level, BlockPos position) {
+		ensureLoaded(level.getServer());
+		String dimension = level.dimension().identifier().toString();
+		for (Lit lit : LIT) if (lit.contains(dimension, position)) return lit;
+		return null;
+	}
+
+	/** Arrival beside the link's return portal near the transition's spot (built there once if there is none). */
+	static TeleportTransition withReturnPortal(TeleportTransition transition, RealmLink link) {
+		ServerLevel level = transition.newLevel();
+		String key = link.id() + "#back";
+		String dimension = level.dimension().identifier().toString();
+		BlockPos from = BlockPos.containing(transition.position());
+		Lit best = null;
+		double bestDistance = Double.MAX_VALUE;
+		synchronized (RealmPortals.class) {
+			ensureLoaded(level.getServer());
+			for (Lit lit : LIT) {
+				if (!lit.link().equals(key) || !lit.dimension().equals(dimension)) continue;
+				double distance = lit.corner().distToCenterSqr(from.getX(), lit.corner().getY(), from.getZ());
+				if (distance < LINK_RADIUS * LINK_RADIUS && distance < bestDistance) {
+					best = lit;
+					bestDistance = distance;
+				}
+			}
+		}
+		Vec3 feet;
+		if (best != null && level.getBlockState(best.corner()).getBlock() instanceof RealmPortalBlock) {
+			feet = beside(level, best.corner(), best.axis());
+		} else {
+			BlockPos spot = from;
+			WorldgenBlocks.Source frame;
+			try {
+				frame = RealmBuilder.placeable(link.exit().portal().frame(), null, DynamicDimensions.catalogByName(), "portal frame");
+			} catch (RuntimeException unresolved) {
+				frame = new WorldgenBlocks.Vanilla(Blocks.OBSIDIAN.defaultBlockState());
+			}
+			Lit shape = buildFrame(level, frame, spot);
+			lightLink(level, link, key, shape);
+			DynamicDimensions.STATS.portalsBuilt++;
+			feet = Vec3.atBottomCenterOf(spot);
+		}
+		return new TeleportTransition(level, feet, transition.deltaMovement(), transition.yRot(), transition.xRot(),
+				transition.missingRespawnBlock(), transition.asPassenger(), transition.relatives(), transition.postTeleportTransition());
+	}
+
+	/** Builds an empty 2x3 frame just north of {@code feet} and returns its interior. */
+	private static Lit buildFrame(ServerLevel level, WorldgenBlocks.Source frame, BlockPos feet) {
+		int z = feet.getZ() - 1;
+		for (int x = feet.getX() - 1; x <= feet.getX() + 2; x++) {
+			for (int y = feet.getY() - 1; y <= feet.getY() + 3; y++) {
+				BlockPos cell = new BlockPos(x, y, z);
+				boolean edge = x == feet.getX() - 1 || x == feet.getX() + 2 || y == feet.getY() - 1 || y == feet.getY() + 3;
+				if (edge) frame.place(level, cell, level.getBlockState(cell), -1, Rotation.NONE);
+				else level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+			}
+		}
+		return new Lit("", "", new BlockPos(feet.getX(), feet.getY(), z), Direction.Axis.X, 2, 3);
+	}
+
+	static boolean activates(ItemStack stack, String activation, @Nullable DynamicContentDefinition owner) {
 		Identifier content = stack.get(DynamicContentObjects.CONTENT_ID);
 		if (activation.equals("self") || activation.startsWith("content:")) {
+			if (owner == null && activation.equals("self")) return false;
 			String name = activation.equals("self") ? owner.name() : activation.substring("content:".length());
 			return content != null && content.equals(LittleChemistry.id(name));
 		}
@@ -214,9 +347,10 @@ public final class RealmPortals {
 	}
 
 	/** Whether the block at {@code position} is the portal's frame block. */
-	static boolean isFrame(BlockGetter level, BlockPos position, String frame, DynamicContentDefinition owner) {
+	static boolean isFrame(BlockGetter level, BlockPos position, String frame, @Nullable DynamicContentDefinition owner) {
 		BlockState state = level.getBlockState(position);
 		if (frame.equals("self") || frame.startsWith("content:")) {
+			if (owner == null && frame.equals("self")) return false;
 			String name = frame.equals("self") ? owner.name() : frame.substring("content:".length());
 			if (state.getBlock() instanceof NaturalCubeBlock cube) {
 				return cube.definition() != null && cube.definition().name().equals(name);
@@ -300,6 +434,8 @@ public final class RealmPortals {
 	/** Where a realm portal block at {@code position} sends {@code entity}. */
 	static @Nullable TeleportTransition destination(ServerLevel current, Entity entity, BlockPos position, int slot,
 			Direction.Axis axis) {
+		Lit at = litAt(current, position);
+		if (at != null && !at.link().isEmpty()) return RealmLinks.portalDestination(current, entity, at.link(), position, axis);
 		DynamicContentDefinition realm = DynamicDimensions.bySlot(slot);
 		ServerLevel target = realm == null ? null : DynamicDimensions.level(current.getServer(), realm.name());
 		if (realm == null || target == null) return null;
@@ -395,14 +531,19 @@ public final class RealmPortals {
 		ensureLoaded(running);
 		List<Lit> gone = new ArrayList<>();
 		synchronized (RealmPortals.class) {
-			for (Lit lit : LIT) if (!realms.contains(lit.realm())) gone.add(lit);
+			Set<String> links = new HashSet<>();
+			for (RealmLink link : RealmLinks.all(running)) links.add(link.id());
+			for (Lit lit : LIT) {
+				if (lit.link().isEmpty() ? !realms.contains(lit.realm())
+						: !links.contains(lit.link().replace("#back", ""))) gone.add(lit);
+			}
 			if (gone.isEmpty()) return;
 			LIT.removeAll(gone);
 			REMOVING.addAll(gone);
 			for (Lit lit : gone) pend(lit);
 			save();
 		}
-		for (Lit lit : gone) RealmReturns.forgetRealm(lit.realm());
+		for (Lit lit : gone) if (lit.link().isEmpty()) RealmReturns.forgetRealm(lit.realm());
 		LittleChemistry.LOGGER.info("Removing {} portals of deleted realms", gone.size());
 	}
 
