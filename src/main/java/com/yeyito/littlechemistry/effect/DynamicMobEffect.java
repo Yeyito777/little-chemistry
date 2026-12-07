@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.effect;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorCapability;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorRegistry;
 import com.yeyito.littlechemistry.behavior.DynamicEffectContext;
@@ -185,8 +185,8 @@ public final class DynamicMobEffect extends MobEffect {
 	/** Modifier ids are per slot and attribute, so removal works even after the definition changed or was deleted. */
 	public Identifier modifierId(Holder<Attribute> attribute) {
 		Identifier attributeId = attribute.unwrapKey().map(key -> key.identifier())
-				.orElse(LittleChemistry.id("unknown"));
-		return LittleChemistry.id("effect_" + slot + "/" + attributeId.getNamespace() + "/" + attributeId.getPath());
+				.orElse(Engine.id("unknown"));
+		return Engine.id("effect_" + slot + "/" + attributeId.getNamespace() + "/" + attributeId.getPath());
 	}
 
 	@Override

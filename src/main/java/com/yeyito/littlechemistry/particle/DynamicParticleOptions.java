@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.particles.ParticleOptions;
@@ -32,7 +32,7 @@ public record DynamicParticleOptions(
 			DynamicParticleOptions::new);
 
 	public DynamicParticleOptions {
-		if (contentId == null || !LittleChemistry.MOD_ID.equals(contentId.getNamespace())
+		if (contentId == null || !Engine.NAMESPACE.equals(contentId.getNamespace())
 				|| !contentId.getPath().matches("[a-z0-9_]{1,64}")) {
 			throw new IllegalArgumentException("Dynamic particle content ID is invalid");
 		}
@@ -45,7 +45,7 @@ public record DynamicParticleOptions(
 		if (definition == null || definition.customParticle(particleId) == null) {
 			throw new IllegalArgumentException("Undefined custom particle '" + particleId + "'");
 		}
-		return new DynamicParticleOptions(LittleChemistry.id(definition.name()), particleId);
+		return new DynamicParticleOptions(Engine.id(definition.name()), particleId);
 	}
 
 	@Override

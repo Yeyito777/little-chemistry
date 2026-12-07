@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.content;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -97,6 +97,6 @@ public final class DynamicEntityObjects {
 	}
 
 	private static ResourceKey<EntityType<?>> key(String path) {
-		return ResourceKey.create(Registries.ENTITY_TYPE, LittleChemistry.id(path));
+		return ResourceKey.create(Registries.ENTITY_TYPE, Engine.id(path));
 	}
 }

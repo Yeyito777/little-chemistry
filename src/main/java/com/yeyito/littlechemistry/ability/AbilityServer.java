@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.ability;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.behavior.DynamicAbilityContext;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorRegistry;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
@@ -42,7 +42,7 @@ public final class AbilityServer {
 			.persistent(AbilityPlayerState.codec(() -> now))
 			.copyOnDeath()
 			.initializer(AbilityPlayerState::new)
-			.buildAndRegister(LittleChemistry.id("abilities"));
+			.buildAndRegister(Engine.id("abilities"));
 	private static AbilityIndex prunedFor;
 
 	private AbilityServer() {

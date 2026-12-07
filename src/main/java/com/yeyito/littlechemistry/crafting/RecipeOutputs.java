@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.crafting;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
@@ -73,7 +73,7 @@ public final class RecipeOutputs {
 
 	/** The identity used to compare an output with an ingredient: {@code namespace:path} for both kinds. */
 	public static String identity(String output) {
-		return isRegistryOutput(output) ? output : LittleChemistry.MOD_ID + ":" + output;
+		return isRegistryOutput(output) ? output : Engine.NAMESPACE + ":" + output;
 	}
 
 	/** The identity of an ingredient stack: its generated content id when it has one, else its registry id. */
@@ -101,11 +101,11 @@ public final class RecipeOutputs {
 		if (id == null) throw new IllegalArgumentException("Existing result id is not a valid id: " + requested);
 		boolean explicitNamespace = trimmed.indexOf(':') >= 0;
 		String path = id.getPath();
-		if ((!explicitNamespace || LittleChemistry.MOD_ID.equals(id.getNamespace())) && path.matches("[a-z0-9_]{1,64}")
+		if ((!explicitNamespace || Engine.NAMESPACE.equals(id.getNamespace())) && path.matches("[a-z0-9_]{1,64}")
 				&& generated.apply(path) != null) {
 			return path;
 		}
-		if (LittleChemistry.MOD_ID.equals(id.getNamespace())) {
+		if (Engine.NAMESPACE.equals(id.getNamespace())) {
 			Item item = registryItem(id);
 			if (item == null) {
 				throw new IllegalArgumentException("No generated content is named `" + path + "` (names are the "
@@ -133,7 +133,7 @@ public final class RecipeOutputs {
 		Item item = BuiltInRegistries.ITEM.getOptional(id).orElse(null);
 		if (item == null || item == Items.AIR || FORBIDDEN.contains(id.toString())) return null;
 		if (DynamicContentObjects.isCarrierItem(item)) return null;
-		if (LittleChemistry.MOD_ID.equals(id.getNamespace())
+		if (Engine.NAMESPACE.equals(id.getNamespace())
 				&& !id.getPath().equals("crafting_table_on_a_stick")) return null;
 		if (item instanceof BlockItem block && block.getBlock() instanceof net.minecraft.world.level.block.GameMasterBlock) {
 			return null;

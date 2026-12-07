@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.progression;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
@@ -127,7 +127,7 @@ public final class ProgressionIndex {
 	}
 
 	public static Identifier advancementId(String owner, String id) {
-		return Identifier.fromNamespaceAndPath(LittleChemistry.MOD_ID, "invented/" + owner + "/" + id);
+		return Identifier.fromNamespaceAndPath(Engine.NAMESPACE, "invented/" + owner + "/" + id);
 	}
 
 	static @Nullable Identifier parentId(String parent, String owner) {

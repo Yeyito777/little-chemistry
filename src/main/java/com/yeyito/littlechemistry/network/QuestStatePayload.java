@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.network;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -10,7 +10,7 @@ import java.util.List;
 
 /** A player's quest log (started and completed quests with objective counts); {@code open} opens the log screen. */
 public record QuestStatePayload(List<Entry> quests, boolean open, String focus) implements CustomPacketPayload {
-	public static final Type<QuestStatePayload> TYPE = new Type<>(LittleChemistry.id("quest_state"));
+	public static final Type<QuestStatePayload> TYPE = new Type<>(Engine.id("quest_state"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, QuestStatePayload> CODEC =
 			CustomPacketPayload.codec(QuestStatePayload::write, QuestStatePayload::read);
 

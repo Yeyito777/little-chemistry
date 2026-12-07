@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.sound;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import net.minecraft.core.Holder;
@@ -40,11 +40,11 @@ public final class DynamicSoundEvents {
 	}
 
 	public static Identifier id(String content, String sound) {
-		return LittleChemistry.id(PREFIX + content + "/" + sound);
+		return Engine.id(PREFIX + content + "/" + sound);
 	}
 
 	public static boolean isDynamic(@Nullable Identifier id) {
-		return id != null && LittleChemistry.MOD_ID.equals(id.getNamespace()) && id.getPath().startsWith(PREFIX);
+		return id != null && Engine.NAMESPACE.equals(id.getNamespace()) && id.getPath().startsWith(PREFIX);
 	}
 
 	/** The content sound an event identifier names, or null when it is not one or no longer exists. */

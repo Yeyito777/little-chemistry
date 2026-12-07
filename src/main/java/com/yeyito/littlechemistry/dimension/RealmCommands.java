@@ -3,7 +3,7 @@ package com.yeyito.littlechemistry.dimension;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.permission.v1.PermissionNode;
@@ -25,7 +25,7 @@ import static net.minecraft.commands.Commands.literal;
  * new chunk in a realm against the overworld). Operators only.
  */
 final class RealmCommands {
-	private static final PermissionNode<Boolean> PERMISSION = PermissionNode.of(LittleChemistry.id("command.settings"));
+	private static final PermissionNode<Boolean> PERMISSION = PermissionNode.of(Engine.id("command.settings"));
 
 	private RealmCommands() {
 	}
@@ -45,7 +45,7 @@ final class RealmCommands {
 
 	private static void reply(CommandContext<CommandSourceStack> context, String message) {
 		context.getSource().sendSuccess(() -> Component.literal(message), false);
-		LittleChemistry.LOGGER.info(message);
+		Engine.LOGGER.info(message);
 	}
 
 	private static int list(CommandContext<CommandSourceStack> context) {

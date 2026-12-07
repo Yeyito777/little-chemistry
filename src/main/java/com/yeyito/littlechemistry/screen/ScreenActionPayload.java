@@ -1,13 +1,13 @@
 package com.yeyito.littlechemistry.screen;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /** A player acting on widget {@code widget} of their open generated screen (the server validates everything). */
 public record ScreenActionPayload(int containerId, int widget, double number, String text) implements CustomPacketPayload {
-	public static final Type<ScreenActionPayload> TYPE = new Type<>(LittleChemistry.id("screen_action"));
+	public static final Type<ScreenActionPayload> TYPE = new Type<>(Engine.id("screen_action"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, ScreenActionPayload> CODEC =
 			CustomPacketPayload.codec(ScreenActionPayload::write, ScreenActionPayload::read);
 

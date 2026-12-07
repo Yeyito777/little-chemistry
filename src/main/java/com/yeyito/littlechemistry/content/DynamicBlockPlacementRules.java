@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.content;
 
+import com.yeyito.littlechemistry.runtime.Engine;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
@@ -100,6 +102,6 @@ public final class DynamicBlockPlacementRules {
 		if (definition.block().assembly() != null) return false;
 		Identifier held = context.getItemInHand().get(DynamicContentObjects.CONTENT_ID);
 		return context.getItemInHand().isEmpty()
-				|| !Objects.equals(held, com.yeyito.littlechemistry.LittleChemistry.id(definition.name()));
+				|| !Objects.equals(held, Engine.id(definition.name()));
 	}
 }

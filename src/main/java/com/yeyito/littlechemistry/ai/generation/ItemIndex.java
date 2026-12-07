@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.ai.generation;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.crafting.RecipeOutputs;
@@ -33,7 +33,7 @@ final class ItemIndex {
 		text.append(registered());
 		for (DynamicContentDefinition definition : DynamicContentCatalog.definitions()) {
 			String kind = definition.workstation() != null ? "workstation" : definition.type().serializedName();
-			text.append(LittleChemistry.MOD_ID).append(':').append(definition.name()).append('\t')
+			text.append(Engine.NAMESPACE).append(':').append(definition.name()).append('\t')
 					.append(definition.displayName()).append("\tgenerated ").append(kind)
 					.append(" (existing/)\n");
 		}

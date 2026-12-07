@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.creature;
 
+import com.yeyito.littlechemistry.runtime.Engine;
+
 import com.yeyito.littlechemistry.content.ValidationProblems;
 import net.minecraft.resources.Identifier;
 
@@ -25,6 +27,6 @@ public record DynamicMinions(Identifier entity, int count, int everySeconds, int
 	}
 
 	public boolean generated() {
-		return com.yeyito.littlechemistry.LittleChemistry.MOD_ID.equals(entity.getNamespace());
+		return Engine.NAMESPACE.equals(entity.getNamespace());
 	}
 }

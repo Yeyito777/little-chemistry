@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.progression;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicCarrierEntity;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
@@ -62,7 +62,7 @@ public final class ProgressionRefs {
 		String content = contentName(reference, owner);
 		Identifier contentId = DynamicContentObjects.CONTENT_ID == null ? null : stack.get(DynamicContentObjects.CONTENT_ID);
 		if (content != null) {
-			return contentId != null && LittleChemistry.MOD_ID.equals(contentId.getNamespace()) && contentId.getPath().equals(content);
+			return contentId != null && Engine.NAMESPACE.equals(contentId.getNamespace()) && contentId.getPath().equals(content);
 		}
 		if (DynamicContentObjects.isCarrierItem(stack.getItem())) return false;
 		if (reference.startsWith("#")) {

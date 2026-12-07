@@ -2,7 +2,7 @@ package com.yeyito.littlechemistry.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicCarrierEntity;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
@@ -150,7 +150,7 @@ public final class PlayerFormRendering {
 		try {
 			state.setData(FRAME, build(player, state, forms, partialTicks));
 		} catch (RuntimeException failure) {
-			LittleChemistry.LOGGER.warn("Could not draw player forms for {}", player.getPlainTextName(), failure);
+			Engine.LOGGER.warn("Could not draw player forms for {}", player.getPlainTextName(), failure);
 		}
 	}
 
@@ -385,7 +385,7 @@ public final class PlayerFormRendering {
 			frame.shapeState = puppetState;
 		} catch (RuntimeException | LinkageError failure) {
 			BROKEN_SHAPES.add(key);
-			LittleChemistry.LOGGER.warn("Player form shape {} cannot be drawn; showing the player instead", key, failure);
+			Engine.LOGGER.warn("Player form shape {} cannot be drawn; showing the player instead", key, failure);
 		}
 	}
 

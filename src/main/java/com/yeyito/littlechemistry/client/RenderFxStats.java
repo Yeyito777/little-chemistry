@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.client;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -47,7 +47,7 @@ final class RenderFxStats {
 		uploadNanos += nanos;
 		if (++ticks < 100) return;
 		long f = Math.max(1, frames);
-		LittleChemistry.LOGGER.info("[renderfx-stats] fps {} | beams {} trails {} | per frame: setup {} us (max {} us), "
+		Engine.LOGGER.info("[renderfx-stats] fps {} | beams {} trails {} | per frame: setup {} us (max {} us), "
 						+ "vertices {} us, {} quads, {} glow passes {} us | per tick: {} texture uploads {} us",
 				client.getFps(), RenderFxBeams.activeBeams(), RenderFxBeams.activeTrails(), setupNanos / f / 1000, setupMax / 1000,
 				emitNanos / f / 1000, quads / f, String.format(java.util.Locale.ROOT, "%.1f", glowPasses / (double) f),

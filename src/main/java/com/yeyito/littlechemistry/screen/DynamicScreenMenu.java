@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.screen;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
@@ -31,7 +31,7 @@ public final class DynamicScreenMenu extends AbstractContainerMenu implements Wi
 	private final WidgetSync sync;
 
 	public static void register() {
-		TYPE = Registry.register(BuiltInRegistries.MENU, LittleChemistry.id("dynamic_screen"),
+		TYPE = Registry.register(BuiltInRegistries.MENU, Engine.id("dynamic_screen"),
 				new ExtendedMenuType<>(DynamicScreenMenu::new, ScreenOpenData.STREAM_CODEC));
 	}
 

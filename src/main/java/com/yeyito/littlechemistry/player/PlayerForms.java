@@ -4,7 +4,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicPlayerForms;
@@ -27,7 +27,7 @@ import static net.minecraft.commands.Commands.literal;
 
 /** Bootstrap for player forms: the synced player attachment and {@code /littlechemistry form ...}. */
 public final class PlayerForms {
-	private static final PermissionNode<Boolean> FORM_PERMISSION = PermissionNode.of(LittleChemistry.id("command.form"));
+	private static final PermissionNode<Boolean> FORM_PERMISSION = PermissionNode.of(Engine.id("command.form"));
 
 	private PlayerForms() {
 	}

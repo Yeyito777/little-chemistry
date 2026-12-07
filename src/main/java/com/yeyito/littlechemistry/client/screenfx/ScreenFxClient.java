@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.client.screenfx;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
@@ -88,7 +88,7 @@ public final class ScreenFxClient {
 				Minecraft.getInstance().execute(() -> accept(content, effect, intensity, stop)));
 		ClientTickEvents.END_CLIENT_TICK.register(ScreenFxClient::tick);
 		com.yeyito.littlechemistry.client.ClientDisconnect.register(ScreenFxClient::clear);
-		HudElementRegistry.addFirst(LittleChemistry.id("screen_fx"), ScreenFxHud::draw);
+		HudElementRegistry.addFirst(Engine.id("screen_fx"), ScreenFxHud::draw);
 	}
 
 	/**
@@ -247,7 +247,7 @@ public final class ScreenFxClient {
 	private static boolean is(ItemStack stack, String name) {
 		if (stack.isEmpty()) return false;
 		Identifier id = stack.get(DynamicContentObjects.CONTENT_ID);
-		return id != null && LittleChemistry.MOD_ID.equals(id.getNamespace()) && id.getPath().equals(name);
+		return id != null && Engine.NAMESPACE.equals(id.getNamespace()) && id.getPath().equals(name);
 	}
 
 	private static Optional<Holder.Reference<MobEffect>> mobEffect(String id) {

@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.behavior;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicCarrierEntity;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import net.minecraft.ChatFormatting;
@@ -84,12 +84,12 @@ public final class DynamicBehaviorRegistry {
 				DynamicBehaviorCompiler.Compiled compiled = compiled(compiles.get(index));
 				replacement.put(definition.name(), new Loaded(compiled.instantiate(), compiled.classLoader()));
 			} catch (RuntimeException | LinkageError | StackOverflowError error) {
-				LittleChemistry.LOGGER.error("Could not load generated behavior for {}", definition.name(), error);
+				Engine.LOGGER.error("Could not load generated behavior for {}", definition.name(), error);
 				com.yeyito.littlechemistry.live.FeatureFailures.report(definition.name(),
 						"compiling GeneratedBehaviorImpl when the world loaded", error);
 			}
 		}
-		LittleChemistry.LOGGER.info("Compiled {}/{} generated behaviors in {} ms ({} from the class cache)",
+		Engine.LOGGER.info("Compiled {}/{} generated behaviors in {} ms ({} from the class cache)",
 				replacement.size(), ordered.size(), (System.nanoTime() - started) / 1_000_000, fromCache.get());
 		LOADED.clear();
 		LOADED.putAll(replacement);
@@ -755,7 +755,7 @@ public final class DynamicBehaviorRegistry {
 		String key = definition.name() + '|' + capability.getName();
 		if (!reentry.enter(key, maxDepth)) {
 			if (REENTRY_WARNED.add(key)) {
-				LittleChemistry.LOGGER.warn("Generated behavior {} re-entered its own {} more than {} deep; the nested "
+				Engine.LOGGER.warn("Generated behavior {} re-entered its own {} more than {} deep; the nested "
 						+ "call is treated as unhandled", definition.name(), capability.getSimpleName(), maxDepth);
 			}
 			return unhandledResult;
@@ -821,7 +821,7 @@ public final class DynamicBehaviorRegistry {
 		boolean disable = loaded.failures.record(System.nanoTime());
 		int logged = loaded.failures.logged.getAndIncrement();
 		if (logged < LOGGED_FAILURES) {
-			LittleChemistry.LOGGER.error("Generated behavior {} failed in {}", definition.name(),
+			Engine.LOGGER.error("Generated behavior {} failed in {}", definition.name(),
 					capability.getSimpleName(), error);
 		}
 		com.yeyito.littlechemistry.live.FeatureFailures.report(definition.name(), "content callback "
@@ -829,7 +829,7 @@ public final class DynamicBehaviorRegistry {
 				+ "until repaired)" : " (that call failed; the content keeps running)"), error);
 		if (!disable) return;
 		String message = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
-		LittleChemistry.LOGGER.error("Switched off generated behavior for {} after {} failures in {} s",
+		Engine.LOGGER.error("Switched off generated behavior for {} after {} failures in {} s",
 				definition.name(), FAILURE_LIMIT, FAILURE_WINDOW_NANOS / 1_000_000_000L);
 		if (player != null) {
 			player.sendSystemMessage(Component.literal("[Little Chemistry] Switched off broken behavior for " +

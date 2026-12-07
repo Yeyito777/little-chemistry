@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.renderfx;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -11,7 +11,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public record RenderFxPayload(boolean start, int handle, String content, String style, BeamEndpoint from,
 		BeamEndpoint to, int durationTicks, int ageTicks, int seed) implements CustomPacketPayload {
-	public static final Type<RenderFxPayload> TYPE = new Type<>(LittleChemistry.id("render_fx"));
+	public static final Type<RenderFxPayload> TYPE = new Type<>(Engine.id("render_fx"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, RenderFxPayload> CODEC =
 			CustomPacketPayload.codec(RenderFxPayload::write, RenderFxPayload::read);
 	private static final BeamEndpoint NONE = BeamEndpoint.at(0, 0, 0);

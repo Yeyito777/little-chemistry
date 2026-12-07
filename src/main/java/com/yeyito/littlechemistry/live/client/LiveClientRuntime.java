@@ -1,7 +1,9 @@
 package com.yeyito.littlechemistry.live.client;
 
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
 import com.mojang.blaze3d.platform.InputConstants;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.behavior.CompiledBehaviorCache;
 import com.yeyito.littlechemistry.behavior.DynamicBehavior;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorCompiler;
@@ -98,7 +100,7 @@ public final class LiveClientRuntime {
 			}
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(LiveClientRuntime::tick);
-		HudElementRegistry.addLast(LittleChemistry.id("live_features"), LiveClientRuntime::drawHud);
+		HudElementRegistry.addLast(Engine.id("live_features"), LiveClientRuntime::drawHud);
 		ClientPlayNetworking.registerGlobalReceiver(LiveMessagePayload.TYPE, (payload, context) -> {
 			LiveFeatureContext feature = LiveRuntime.context(payload.feature());
 			if (feature != null && clientPart(feature) instanceof Part part) {
@@ -156,7 +158,7 @@ public final class LiveClientRuntime {
 				}
 			});
 			if (!pending.isEmpty()) {
-				LittleChemistry.LOGGER.info("Prepared {} live features on this client in {} ms ({} from the class cache)",
+				Engine.LOGGER.info("Prepared {} live features on this client in {} ms ({} from the class cache)",
 						pending.size(), (System.nanoTime() - started) / 1_000_000, fromDisk[0]);
 			}
 			if (!pruned) {
@@ -176,7 +178,7 @@ public final class LiveClientRuntime {
 				} catch (RuntimeException error) {
 					// Not reported for repair: the server already compiled and verified this exact source, so a
 					// failure here is this client's environment, and "repairing" correct code only churns it.
-					LittleChemistry.LOGGER.error("Could not compile live feature {} on this client", name, error);
+					Engine.LOGGER.error("Could not compile live feature {} on this client", name, error);
 					failed.add(name);
 					if (com.yeyito.littlechemistry.live.LiveFailureTriage.isEnvironmentFault(
 							com.yeyito.littlechemistry.live.LiveFailureTriage.classify(String.valueOf(error.getMessage())))) {
@@ -220,7 +222,7 @@ public final class LiveClientRuntime {
 				cache = diskCache;
 				if (cache == null) {
 					FabricLoader loader = FabricLoader.getInstance();
-					cache = new CompiledBehaviorCache(loader.getGameDir().resolve(".little-chemistry")
+					cache = new CompiledBehaviorCache(RuntimeStorage.gameCacheDir()
 							.resolve("client-behaviors").toAbsolutePath().normalize(), environment(loader));
 					diskCache = cache;
 				}

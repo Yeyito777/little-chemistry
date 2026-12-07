@@ -3,7 +3,7 @@ package com.yeyito.littlechemistry.art.client;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.art.ArtSheets;
 import com.yeyito.littlechemistry.art.DynamicArt;
 import com.yeyito.littlechemistry.art.DynamicBannerPatternSpec;
@@ -65,11 +65,11 @@ public final class ArtClient {
 	}
 
 	public static Identifier bannerSprite(int slot) {
-		return LittleChemistry.id("entity/banner/" + DynamicArt.PATTERN_PREFIX + slot);
+		return Engine.id("entity/banner/" + DynamicArt.PATTERN_PREFIX + slot);
 	}
 
 	public static Identifier shieldSprite(int slot) {
-		return LittleChemistry.id("entity/shield/" + DynamicArt.PATTERN_PREFIX + slot);
+		return Engine.id("entity/shield/" + DynamicArt.PATTERN_PREFIX + slot);
 	}
 
 	/** A rebuilt banner or shield atlas starts from the blank images: every bound pattern is written again. */
@@ -108,7 +108,7 @@ public final class ArtClient {
 		int[] argb = spec.texture().argb();
 		NativeImage image = new NativeImage(NativeImage.Format.RGBA, width, height, false);
 		for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) image.setPixel(x, y, argb[y * width + x]);
-		Identifier id = LittleChemistry.id("art/painting_" + slot + "_" + serial++);
+		Identifier id = Engine.id("art/painting_" + slot + "_" + serial++);
 		client.getTextureManager().register(id, new DynamicTexture(() -> "Little Chemistry painting " + spec.id(), image));
 		PAINTING_TEXTURES[slot] = id;
 	}

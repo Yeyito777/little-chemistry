@@ -1,7 +1,7 @@
 package com.yeyito.littlechemistry.client.ability;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.ability.AbilityClientState;
 import com.yeyito.littlechemistry.ability.AbilityIndex;
 import com.yeyito.littlechemistry.ability.AbilityPlayerState;
@@ -68,7 +68,7 @@ final class ClientHud {
 			try {
 				client.getTextureManager().release(id);
 			} catch (Throwable error) {
-				LittleChemistry.LOGGER.warn("Could not release HUD texture {}", id, error);
+				Engine.LOGGER.warn("Could not release HUD texture {}", id, error);
 			}
 		}
 		TEXTURES.clear();
@@ -162,13 +162,13 @@ final class ClientHud {
 			for (int y = 0; y < texture.height(); y++) {
 				for (int x = 0; x < texture.width(); x++) image.setPixel(x, y, argb[y * texture.width() + x]);
 			}
-			Identifier id = LittleChemistry.id("hud/" + (textureSerial++));
+			Identifier id = Engine.id("hud/" + (textureSerial++));
 			client.getTextureManager().register(id, new DynamicTexture(() -> "Little Chemistry HUD", image));
 			TEXTURES.put(texture, id);
 			return id;
 		} catch (RuntimeException error) {
-			LittleChemistry.LOGGER.warn("Could not upload a HUD texture", error);
-			TEXTURES.put(texture, LittleChemistry.id("hud/missing"));
+			Engine.LOGGER.warn("Could not upload a HUD texture", error);
+			TEXTURES.put(texture, Engine.id("hud/missing"));
 			return null;
 		}
 	}
@@ -419,9 +419,9 @@ final class ClientHud {
 						if (living) return 0xFF55FF55;
 					}
 					default -> {
-						if (filter.startsWith(LittleChemistry.MOD_ID + ":") && entity instanceof DynamicCarrierEntity carrier
+						if (filter.startsWith(Engine.NAMESPACE + ":") && entity instanceof DynamicCarrierEntity carrier
 								&& carrier.contentId() != null
-								&& carrier.contentId().getPath().equals(filter.substring(LittleChemistry.MOD_ID.length() + 1))) {
+								&& carrier.contentId().getPath().equals(filter.substring(Engine.NAMESPACE.length() + 1))) {
 							return 0xFFFFAA00;
 						}
 						if (BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString().equals(filter)) return 0xFFFFAA00;

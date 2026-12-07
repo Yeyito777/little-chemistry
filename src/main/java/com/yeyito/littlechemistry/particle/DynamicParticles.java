@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.particle;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import net.minecraft.server.level.ServerLevel;
 
@@ -73,7 +73,7 @@ public final class DynamicParticles {
 		}
 		String key = (definition == null ? "<missing definition>" : definition.name()) + ":" + particleId;
 		if (warnedMissingParticles.add(key)) {
-			LittleChemistry.LOGGER.warn("Generated behavior tried to emit undefined custom particle {}", key);
+			Engine.LOGGER.warn("Generated behavior tried to emit undefined custom particle {}", key);
 		}
 		return null;
 	}

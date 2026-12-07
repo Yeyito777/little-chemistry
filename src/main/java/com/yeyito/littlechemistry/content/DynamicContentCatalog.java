@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.content;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.resources.Identifier;
 
 import java.util.Comparator;
@@ -49,7 +49,7 @@ public final class DynamicContentCatalog {
 	}
 
 	public static DynamicContentDefinition find(Identifier id) {
-		return id != null && LittleChemistry.MOD_ID.equals(id.getNamespace())
+		return id != null && Engine.NAMESPACE.equals(id.getNamespace())
 				? visible.definitionsByName().get(id.getPath()) : null;
 	}
 

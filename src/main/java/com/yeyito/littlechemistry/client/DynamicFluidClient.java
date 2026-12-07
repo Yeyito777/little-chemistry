@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.client;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicFluidSpec;
 import com.yeyito.littlechemistry.fluid.DynamicFluids;
 import com.yeyito.littlechemistry.mixin.FogRendererAccessor;
@@ -38,7 +38,7 @@ public final class DynamicFluidClient {
 		}
 		ClientTickEvents.END_CLIENT_TICK.register(DynamicFluidTextures::tick);
 		FogRendererAccessor.littleChemistry$environments().addFirst(new Fog());
-		HudElementRegistry.addFirst(LittleChemistry.id("generated_fluid_overlay"), DynamicFluidClient::drawOverlay);
+		HudElementRegistry.addFirst(Engine.id("generated_fluid_overlay"), DynamicFluidClient::drawOverlay);
 	}
 
 	/** The generated fluid the camera is inside (below its surface), or null. */

@@ -2,7 +2,7 @@ package com.yeyito.littlechemistry.effect.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.effect.DynamicEffects;
 import net.minecraft.core.Holder;
 import net.minecraft.core.MappedRegistry;
@@ -23,14 +23,14 @@ import java.util.Optional;
 public abstract class MappedRegistryAliasMixin {
 	@ModifyReturnValue(method = "get(Lnet/minecraft/resources/Identifier;)Ljava/util/Optional;", at = @At("RETURN"))
 	private Optional<?> littleChemistry$aliasById(Optional<?> original, @Local(argsOnly = true) Identifier id) {
-		if (original.isPresent() || id == null || !LittleChemistry.MOD_ID.equals(id.getNamespace())) return original;
+		if (original.isPresent() || id == null || !Engine.NAMESPACE.equals(id.getNamespace())) return original;
 		Holder.Reference<?> alias = alias(id);
 		return alias == null ? original : Optional.of(alias);
 	}
 
 	@ModifyReturnValue(method = "get(Lnet/minecraft/resources/ResourceKey;)Ljava/util/Optional;", at = @At("RETURN"))
 	private Optional<?> littleChemistry$aliasByKey(Optional<?> original, @Local(argsOnly = true) ResourceKey<?> key) {
-		if (original.isPresent() || key == null || !LittleChemistry.MOD_ID.equals(key.identifier().getNamespace())) {
+		if (original.isPresent() || key == null || !Engine.NAMESPACE.equals(key.identifier().getNamespace())) {
 			return original;
 		}
 		Holder.Reference<?> alias = alias(key.identifier());
@@ -39,14 +39,14 @@ public abstract class MappedRegistryAliasMixin {
 
 	@ModifyReturnValue(method = "getValue(Lnet/minecraft/resources/Identifier;)Ljava/lang/Object;", at = @At("RETURN"))
 	private Object littleChemistry$aliasValueById(Object original, @Local(argsOnly = true) Identifier id) {
-		if (original != null || id == null || !LittleChemistry.MOD_ID.equals(id.getNamespace())) return original;
+		if (original != null || id == null || !Engine.NAMESPACE.equals(id.getNamespace())) return original;
 		Holder.Reference<?> alias = alias(id);
 		return alias == null ? null : alias.value();
 	}
 
 	@ModifyReturnValue(method = "getValue(Lnet/minecraft/resources/ResourceKey;)Ljava/lang/Object;", at = @At("RETURN"))
 	private Object littleChemistry$aliasValueByKey(Object original, @Local(argsOnly = true) ResourceKey<?> key) {
-		if (original != null || key == null || !LittleChemistry.MOD_ID.equals(key.identifier().getNamespace())) {
+		if (original != null || key == null || !Engine.NAMESPACE.equals(key.identifier().getNamespace())) {
 			return original;
 		}
 		Holder.Reference<?> alias = alias(key.identifier());

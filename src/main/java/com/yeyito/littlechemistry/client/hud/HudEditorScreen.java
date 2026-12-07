@@ -1,7 +1,7 @@
 package com.yeyito.littlechemistry.client.hud;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.ability.AbilityIndex;
 import com.yeyito.littlechemistry.ability.layout.HudLayoutStore;
 import com.yeyito.littlechemistry.ability.layout.HudPlacement;
@@ -42,7 +42,7 @@ public final class HudEditorScreen extends Screen {
 	private static final Component GRID = Component.translatable("screen.little_chemistry.hud_layout.grid");
 	private static final Component VEHICLE = Component.translatable("screen.little_chemistry.hud_layout.vehicle");
 	private static final Component ABILITY_BAR = Component.translatable("screen.little_chemistry.ability_keys");
-	private static final Identifier ABILITY_ICON = LittleChemistry.id("ability_keys");
+	private static final Identifier ABILITY_ICON = Engine.id("ability_keys");
 	private static final int GRID_SIZE = 8;
 	private static final int HANDLE = 3;
 	private static final int SCREEN_PADDING = 4;

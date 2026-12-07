@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.client;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.client.resources.model.EquipmentClientInfo;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -18,7 +18,7 @@ public final class DynamicArmorAssets {
 
 	public static EquipmentClientInfo find(ResourceKey<EquipmentAsset> assetKey) {
 		Identifier id = assetKey.identifier();
-		if (!LittleChemistry.MOD_ID.equals(id.getNamespace()) || !id.getPath().startsWith(ASSET_PREFIX)) {
+		if (!Engine.NAMESPACE.equals(id.getNamespace()) || !id.getPath().startsWith(ASSET_PREFIX)) {
 			return null;
 		}
 		String hash = id.getPath().substring(ASSET_PREFIX.length());
@@ -29,7 +29,7 @@ public final class DynamicArmorAssets {
 	}
 
 	public static Identifier textureId(String hash) {
-		return LittleChemistry.id(ASSET_PREFIX + hash);
+		return Engine.id(ASSET_PREFIX + hash);
 	}
 
 	public static Identifier textureLocation(String hash, EquipmentClientInfo.LayerType layerType) {

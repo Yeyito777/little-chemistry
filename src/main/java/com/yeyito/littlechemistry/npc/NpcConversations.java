@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.npc;
 
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
 import com.yeyito.littlechemistry.content.DynamicCarrierEntity;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
@@ -134,7 +136,7 @@ public final class NpcConversations {
 		this.model = model;
 		this.configFile = configFile;
 		this.config = NpcConfig.load(configFile);
-		this.memory = new NpcMemoryStore(server.getWorldPath(LevelResource.ROOT).resolve("little-chemistry")
+		this.memory = new NpcMemoryStore(RuntimeStorage.worldRoot(server)
 				.resolve("npc-memory.json"));
 	}
 

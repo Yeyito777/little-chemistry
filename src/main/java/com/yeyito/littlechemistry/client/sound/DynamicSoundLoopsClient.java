@@ -1,6 +1,5 @@
 package com.yeyito.littlechemistry.client.sound;
 
-import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.content.DynamicBlockEntity;
 import com.yeyito.littlechemistry.content.DynamicCarrierEntity;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;

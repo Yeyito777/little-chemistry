@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.progression;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -34,7 +34,7 @@ public final class ProgressionTrades {
 	public static final AttachmentType<MerchantState> STATE = AttachmentRegistry.<MerchantState>builder()
 			.persistent(MerchantState.CODEC)
 			.initializer(MerchantState::new)
-			.buildAndRegister(LittleChemistry.id("merchant_progression"));
+			.buildAndRegister(Engine.id("merchant_progression"));
 
 	private ProgressionTrades() {
 	}

@@ -2,7 +2,7 @@ package com.yeyito.littlechemistry.enchantment;
 
 import com.google.gson.GsonBuilder;
 import com.mojang.serialization.JsonOps;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.RegistryOps;
@@ -15,7 +15,7 @@ import java.nio.file.Path;
 
 /** Writes every vanilla enchantment as its datapack JSON under {@code reference/enchantments/} for the model to read. */
 public final class DynamicEnchantmentReference {
-	private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(com.yeyito.littlechemistry.LittleChemistry.MOD_ID);
+	private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(Engine.NAMESPACE);
 	private DynamicEnchantmentReference() {
 	}
 

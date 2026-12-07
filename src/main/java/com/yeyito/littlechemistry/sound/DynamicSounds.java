@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.sound;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -155,7 +155,7 @@ public final class DynamicSounds {
 		if (!resolved.sound().recipe().loop()) {
 			String key = "loop:" + resolved.definition().name() + "/" + resolved.sound().id();
 			if (WARNED.add(key)) {
-				LittleChemistry.LOGGER.warn("Generated behavior looped {}/{}, which is not a \"loop\": true sound",
+				Engine.LOGGER.warn("Generated behavior looped {}/{}, which is not a \"loop\": true sound",
 						resolved.definition().name(), resolved.sound().id());
 			}
 			return null;
@@ -169,7 +169,7 @@ public final class DynamicSounds {
 
 	private static boolean missing(@Nullable DynamicContentDefinition definition, String sound) {
 		String key = (definition == null ? "<none>" : definition.name()) + ":" + sound;
-		if (WARNED.add(key)) LittleChemistry.LOGGER.warn("Generated behavior played unknown sound {}", key);
+		if (WARNED.add(key)) Engine.LOGGER.warn("Generated behavior played unknown sound {}", key);
 		return false;
 	}
 

@@ -2,7 +2,7 @@ package com.yeyito.littlechemistry.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -25,7 +25,7 @@ abstract class SavedDataSaveGuardMixin {
 		try {
 			original.call(tags, type, ops, data);
 		} catch (RuntimeException unsavable) {
-			LittleChemistry.LOGGER.error("Could not save world data {}; kept its previous copy on disk", type.id(), unsavable);
+			Engine.LOGGER.error("Could not save world data {}; kept its previous copy on disk", type.id(), unsavable);
 		}
 	}
 }

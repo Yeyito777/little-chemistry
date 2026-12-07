@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.trait;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicBlockEntity;
 import com.yeyito.littlechemistry.content.DynamicCarrierEntity;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
@@ -55,7 +55,7 @@ public final class DynamicTraits {
 	}
 
 	public static void register() {
-		COMPONENT = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, LittleChemistry.id("traits"),
+		COMPONENT = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, Engine.id("traits"),
 				DataComponentType.<DynamicTraitSet>builder().persistent(DynamicTraitSet.CODEC)
 						.networkSynchronized(DynamicTraitSet.STREAM_CODEC).build());
 	}

@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.effect;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicAlchemy;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicEffectSpec;
@@ -75,12 +75,12 @@ public final class DynamicEffects {
 		for (int slot = 0; slot < DynamicEffectSpec.SLOTS; slot++) {
 			EFFECTS[slot] = new DynamicMobEffect(slot);
 			EFFECT_HOLDERS[slot] = Registry.registerForHolder(BuiltInRegistries.MOB_EFFECT,
-					LittleChemistry.id("effect_" + slot), (MobEffect) EFFECTS[slot]);
+					Engine.id("effect_" + slot), (MobEffect) EFFECTS[slot]);
 		}
 		for (int slot = 0; slot < DynamicPotionSpec.SLOTS; slot++) {
 			POTIONS[slot] = new DynamicPotion(slot);
 			POTION_HOLDERS[slot] = Registry.registerForHolder(BuiltInRegistries.POTION,
-					LittleChemistry.id("potion_" + slot), (Potion) POTIONS[slot]);
+					Engine.id("potion_" + slot), (Potion) POTIONS[slot]);
 		}
 	}
 
@@ -123,7 +123,7 @@ public final class DynamicEffects {
 	}
 
 	private static @Nullable Holder<MobEffect> resolveEffect(Identifier id, Map<String, EffectBinding> effectsById) {
-		if (LittleChemistry.MOD_ID.equals(id.getNamespace())) {
+		if (Engine.NAMESPACE.equals(id.getNamespace())) {
 			EffectBinding effect = effectsById.get(id.getPath());
 			if (effect != null) return effect.holder();
 		}
@@ -187,10 +187,10 @@ public final class DynamicEffects {
 	public static Optional<Holder<Potion>> potion(String id) {
 		if (id == null || id.isBlank()) return Optional.empty();
 		String value = id.strip();
-		if (!value.contains(":")) value = LittleChemistry.MOD_ID + ":" + value;
+		if (!value.contains(":")) value = Engine.NAMESPACE + ":" + value;
 		Identifier parsed = Identifier.tryParse(value);
 		if (parsed == null) return Optional.empty();
-		if (LittleChemistry.MOD_ID.equals(parsed.getNamespace())) {
+		if (Engine.NAMESPACE.equals(parsed.getNamespace())) {
 			PotionBinding potion = binding.potionsById.get(parsed.getPath());
 			if (potion != null) return Optional.of(potion.holder());
 		}

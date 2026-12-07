@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.network;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -11,7 +11,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public record VehicleControlPayload(int vehicle, float throttle, boolean action1, boolean action2)
 		implements CustomPacketPayload {
-	public static final Type<VehicleControlPayload> TYPE = new Type<>(LittleChemistry.id("vehicle_control"));
+	public static final Type<VehicleControlPayload> TYPE = new Type<>(Engine.id("vehicle_control"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, VehicleControlPayload> CODEC =
 			CustomPacketPayload.codec(VehicleControlPayload::write, VehicleControlPayload::read);
 

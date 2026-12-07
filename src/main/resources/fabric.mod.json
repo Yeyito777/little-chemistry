@@ -25,6 +25,7 @@
   },
   "mixins": [
     "little_chemistry.mixins.json",
+    "little_chemistry.gameplay.mixins.json",
     "little_chemistry.players.mixins.json",
     "little_chemistry.effects.mixins.json",
     "little_chemistry.weather.mixins.json",

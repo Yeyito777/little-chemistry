@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.npc;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentType;
 import com.yeyito.littlechemistry.content.DynamicEntityModel;
 import com.yeyito.littlechemistry.content.DynamicEntityProperties;
@@ -35,7 +35,7 @@ public final class NpcVerification {
 		List<String> problems = new ArrayList<>();
 		if (npc == null) return problems;
 		for (String id : new java.util.LinkedHashSet<>(npc.itemIds())) {
-			if (id.equals(LittleChemistry.MOD_ID + ":" + self)) continue;
+			if (id.equals(Engine.NAMESPACE + ":" + self)) continue;
 			if (!exists.test(id)) {
 				problems.add("NPC item '" + id + "' does not exist: use a vanilla item id (minecraft:...) or "
 						+ "little_chemistry:<name> of existing generated content");

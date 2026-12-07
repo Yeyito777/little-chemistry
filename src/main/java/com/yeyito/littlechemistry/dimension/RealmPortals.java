@@ -1,10 +1,12 @@
 package com.yeyito.littlechemistry.dimension;
 
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicBlockEntity;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
@@ -114,7 +116,7 @@ public final class RealmPortals {
 		LIT.clear();
 		REMOVING.clear();
 		PENDING_REMOVAL.clear();
-		file = running.getWorldPath(LevelResource.ROOT).resolve("little-chemistry").resolve("realm-portals.json");
+		file = RuntimeStorage.worldRoot(running).resolve("realm-portals.json");
 		if (!Files.isRegularFile(file)) return;
 		try {
 			JsonObject root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -131,7 +133,7 @@ public final class RealmPortals {
 			}
 			for (Lit lit : REMOVING) pend(lit);
 		} catch (IOException | RuntimeException failure) {
-			LittleChemistry.LOGGER.warn("Could not read realm portals", failure);
+			Engine.LOGGER.warn("Could not read realm portals", failure);
 		}
 	}
 
@@ -162,7 +164,7 @@ public final class RealmPortals {
 			Files.move(temporary, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
 					java.nio.file.StandardCopyOption.ATOMIC_MOVE);
 		} catch (IOException failure) {
-			LittleChemistry.LOGGER.warn("Could not save realm portals", failure);
+			Engine.LOGGER.warn("Could not save realm portals", failure);
 		}
 	}
 
@@ -339,7 +341,7 @@ public final class RealmPortals {
 		if (activation.equals("self") || activation.startsWith("content:")) {
 			if (owner == null && activation.equals("self")) return false;
 			String name = activation.equals("self") ? owner.name() : activation.substring("content:".length());
-			return content != null && content.equals(LittleChemistry.id(name));
+			return content != null && content.equals(Engine.id(name));
 		}
 		if (content != null) return false;
 		Identifier id = Identifier.tryParse(activation);
@@ -359,7 +361,7 @@ public final class RealmPortals {
 				return plant.definition() != null && plant.definition().name().equals(name);
 			}
 			return level.getBlockEntity(position) instanceof DynamicBlockEntity entity && entity.contentId() != null
-					&& entity.contentId().equals(LittleChemistry.id(name));
+					&& entity.contentId().equals(Engine.id(name));
 		}
 		Identifier id = Identifier.tryParse(frame);
 		return id != null && BuiltInRegistries.BLOCK.getKey(state.getBlock()).equals(id);
@@ -544,7 +546,7 @@ public final class RealmPortals {
 			save();
 		}
 		for (Lit lit : gone) if (lit.link().isEmpty()) RealmReturns.forgetRealm(lit.realm());
-		LittleChemistry.LOGGER.info("Removing {} portals of deleted realms", gone.size());
+		Engine.LOGGER.info("Removing {} portals of deleted realms", gone.size());
 	}
 
 	private static void pend(Lit lit) {

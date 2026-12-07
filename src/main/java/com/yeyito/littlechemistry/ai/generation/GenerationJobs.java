@@ -1,6 +1,7 @@
 package com.yeyito.littlechemistry.ai.generation;
 
-import com.yeyito.littlechemistry.crafting.AiCraftingManager;
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.network.chat.Component;
@@ -29,17 +30,40 @@ public final class GenerationJobs {
 	private record Notice(Component message, BooleanSupplier stillTrue) {
 	}
 
+	/** Resumes the journaled jobs it owns and returns the rest (e.g. a host's recipe jobs). */
+	@FunctionalInterface
+	public interface Resumer {
+		List<GenerationJob> resume(MinecraftServer server, List<GenerationJob> journaled);
+	}
+
+	private static final List<Resumer> RESUMERS = new java.util.concurrent.CopyOnWriteArrayList<>();
+	/** Jobs resume after every manager's own start hook (default phase) and are suspended before any stop hook. */
+	private static final net.minecraft.resources.Identifier RESUME_PHASE =
+			com.yeyito.littlechemistry.runtime.Engine.id("resume_jobs");
+	private static final net.minecraft.resources.Identifier SUSPEND_PHASE =
+			com.yeyito.littlechemistry.runtime.Engine.id("suspend_jobs");
+
 	private GenerationJobs() {
 	}
 
+	/** A host's jobs (kinds the runtime does not own) resume through it, before the runtime's own kinds. */
+	public static void registerResumer(Resumer resumer) {
+		RESUMERS.add(resumer);
+	}
+
 	/**
-	 * Registers the lifecycle hooks. Call after the content and crafting managers' own start hooks, so jobs resume
-	 * against loaded content, and before their stop hooks, so jobs are suspended before anything cancels them.
+	 * Registers the lifecycle hooks. Jobs resume in a phase after every default-phase start hook (the content manager
+	 * and each host's managers), so they resume against loaded content, and are suspended in a phase before every
+	 * default-phase stop hook, so nothing cancels them first.
 	 */
 	public static void register() {
 		unlinkDedicatedServerJobs();
-		ServerLifecycleEvents.SERVER_STARTED.register(GenerationJobs::resume);
-		ServerLifecycleEvents.SERVER_STOPPING.register(server -> GenerationJob.suspendAll());
+		ServerLifecycleEvents.SERVER_STARTED.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE,
+				RESUME_PHASE);
+		ServerLifecycleEvents.SERVER_STARTED.register(RESUME_PHASE, GenerationJobs::resume);
+		ServerLifecycleEvents.SERVER_STOPPING.addPhaseOrdering(SUSPEND_PHASE,
+				net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
+		ServerLifecycleEvents.SERVER_STOPPING.register(SUSPEND_PHASE, server -> GenerationJob.suspendAll());
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> WAITING.clear());
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> deliver(handler.getPlayer()));
 	}
@@ -63,7 +87,7 @@ public final class GenerationJobs {
 			// Minecraft's default world name.
 		}
 		GenerationWorkspace.unlinkJobsBeforeWorldOpens(
-				directory.resolve(level).resolve("little-chemistry").resolve("generation-workspace"));
+				RuntimeStorage.worldRoot(directory.resolve(level)).resolve("generation-workspace"));
 	}
 
 	/** Suspends every running job; the stop hooks of their managers then leave them be. */
@@ -76,8 +100,7 @@ public final class GenerationJobs {
 		if (journaled.isEmpty()) return;
 		LOGGER.info("Resuming {} AI job(s) left running by the last server stop", journaled.size());
 		List<GenerationJob> left = journaled;
-		AiCraftingManager crafting = AiCraftingManager.active();
-		if (crafting != null) left = crafting.resumeJournaledJobs(left);
+		for (Resumer resumer : RESUMERS) left = resumer.resume(server, left);
 		List<GenerationJob> unknown = new ArrayList<>();
 		for (GenerationJob job : left) {
 			try {
@@ -93,8 +116,7 @@ public final class GenerationJobs {
 			}
 		}
 		for (GenerationJob job : unknown) {
-			LOGGER.warn("No manager resumes {} (crafting manager {}); dropping it", job,
-					crafting == null ? "not loaded" : "loaded");
+			LOGGER.warn("No manager resumes {} ({} host resumer(s)); dropping it", job, RESUMERS.size());
 			job.finish();
 		}
 	}

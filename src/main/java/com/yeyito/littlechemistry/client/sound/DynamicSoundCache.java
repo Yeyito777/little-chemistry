@@ -1,7 +1,7 @@
 package com.yeyito.littlechemistry.client.sound;
 
 import com.mojang.blaze3d.audio.SoundBuffer;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.sound.DynamicSound;
 import com.yeyito.littlechemistry.sound.SoundRecipe;
 import com.yeyito.littlechemistry.sound.SoundSynth;
@@ -40,12 +40,12 @@ final class DynamicSoundCache {
 			long started = System.nanoTime();
 			try {
 				byte[] pcm = SoundSynth.renderPcm16(sound.recipe());
-				LittleChemistry.LOGGER.info("Little Chemistry synthesized sound {} ({} s, {}) in {} ms", sound.id(),
+				Engine.LOGGER.info("Little Chemistry synthesized sound {} ({} s, {}) in {} ms", sound.id(),
 						String.format(Locale.ROOT, "%.2f", sound.recipe().duration()), hash.substring(0, 12),
 						(System.nanoTime() - started) / 1_000_000);
 				return pcm;
 			} catch (RuntimeException failure) {
-				LittleChemistry.LOGGER.warn("Little Chemistry could not synthesize sound {}: {}", sound.id(),
+				Engine.LOGGER.warn("Little Chemistry could not synthesize sound {}: {}", sound.id(),
 						failure.getMessage());
 				throw failure;
 			}

@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.network;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -12,7 +12,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * fires. Clients of 6.1.0 and older send {@link AbilityKeyPayload} instead, which the server still accepts.
  */
 public record AbilityInputPayload(int slot, String ability, boolean down) implements CustomPacketPayload {
-	public static final Type<AbilityInputPayload> TYPE = new Type<>(LittleChemistry.id("ability_input"));
+	public static final Type<AbilityInputPayload> TYPE = new Type<>(Engine.id("ability_input"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, AbilityInputPayload> CODEC =
 			CustomPacketPayload.codec(AbilityInputPayload::write, AbilityInputPayload::read);
 	public static final int MAX_ABILITY_LENGTH = 160;

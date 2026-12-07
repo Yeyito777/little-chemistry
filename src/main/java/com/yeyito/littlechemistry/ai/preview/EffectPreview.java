@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.ai.preview;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicAlchemy;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
@@ -190,7 +190,7 @@ public final class EffectPreview {
 	}
 
 	private static Integer effectColor(Identifier id, DynamicAlchemy alchemy) {
-		if (LittleChemistry.MOD_ID.equals(id.getNamespace())) {
+		if (Engine.NAMESPACE.equals(id.getNamespace())) {
 			DynamicEffectSpec own = alchemy.effect(id.getPath());
 			if (own != null) return own.color();
 			for (DynamicContentDefinition definition : DynamicContentCatalog.definitions()) {

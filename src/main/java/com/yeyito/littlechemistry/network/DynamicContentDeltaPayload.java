@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.network;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -15,7 +15,7 @@ import java.util.UUID;
  */
 public record DynamicContentDeltaPayload(UUID serverId, long baseRevision, long revision, byte[] deflated)
 		implements CustomPacketPayload {
-	public static final Type<DynamicContentDeltaPayload> TYPE = new Type<>(LittleChemistry.id("dynamic_content_delta_v1"));
+	public static final Type<DynamicContentDeltaPayload> TYPE = new Type<>(Engine.id("dynamic_content_delta_v1"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, DynamicContentDeltaPayload> CODEC =
 			CustomPacketPayload.codec(DynamicContentDeltaPayload::write, DynamicContentDeltaPayload::read);
 

@@ -1,7 +1,7 @@
 package com.yeyito.littlechemistry.client.screen;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicTextureSpec;
@@ -19,7 +19,7 @@ import java.util.Map;
  */
 public final class ScreenTextures {
 	private static final Map<DynamicTextureSpec, Identifier> TEXTURES = new IdentityHashMap<>();
-	private static final Identifier MISSING = LittleChemistry.id("screen/missing");
+	private static final Identifier MISSING = Engine.id("screen/missing");
 	private static List<DynamicContentDefinition> catalog;
 	private static int serial;
 
@@ -42,12 +42,12 @@ public final class ScreenTextures {
 			for (int y = 0; y < texture.height(); y++) {
 				for (int x = 0; x < texture.width(); x++) image.setPixel(x, y, argb[y * texture.width() + x]);
 			}
-			id = LittleChemistry.id("screen/" + serial++);
+			id = Engine.id("screen/" + serial++);
 			client.getTextureManager().register(id, new DynamicTexture(() -> "Little Chemistry screen", image));
 			TEXTURES.put(texture, id);
 			return id;
 		} catch (RuntimeException error) {
-			LittleChemistry.LOGGER.warn("Could not upload a screen texture", error);
+			Engine.LOGGER.warn("Could not upload a screen texture", error);
 			TEXTURES.put(texture, MISSING);
 			return null;
 		}
@@ -59,7 +59,7 @@ public final class ScreenTextures {
 			try {
 				client.getTextureManager().release(id);
 			} catch (Throwable error) {
-				LittleChemistry.LOGGER.warn("Could not release screen texture {}", id, error);
+				Engine.LOGGER.warn("Could not release screen texture {}", id, error);
 			}
 		}
 		TEXTURES.clear();

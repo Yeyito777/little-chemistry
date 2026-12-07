@@ -2,7 +2,7 @@ package com.yeyito.littlechemistry.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicBlockAssemblyRuntime;
 import com.yeyito.littlechemistry.content.DynamicBlockEntity;
 import com.yeyito.littlechemistry.content.DynamicBlockRig;
@@ -67,7 +67,7 @@ public final class DynamicBlockRigs {
 
 	public static void initialize() {
 		com.yeyito.littlechemistry.mixin.ItemModelsAccessor.littleChemistry$idMapper().put(
-				LittleChemistry.id("block_rig"), DynamicBlockRigItemModel.Unbaked.MAP_CODEC);
+				Engine.id("block_rig"), DynamicBlockRigItemModel.Unbaked.MAP_CODEC);
 		LevelExtractionEvents.END_EXTRACTION.register(context -> {
 			frame++;
 			if (PROFILE) profileFrame();

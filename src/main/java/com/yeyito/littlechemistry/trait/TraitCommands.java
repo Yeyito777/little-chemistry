@@ -3,7 +3,7 @@ package com.yeyito.littlechemistry.trait;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.permission.v1.PermissionNode;
 import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
@@ -26,7 +26,7 @@ import static net.minecraft.commands.Commands.literal;
  * wireless redstone binding. Operators only.
  */
 public final class TraitCommands {
-	private static final PermissionNode<Boolean> PERMISSION = PermissionNode.of(LittleChemistry.id("command.settings"));
+	private static final PermissionNode<Boolean> PERMISSION = PermissionNode.of(Engine.id("command.settings"));
 
 	private TraitCommands() {
 	}
@@ -102,7 +102,7 @@ public final class TraitCommands {
 
 	private static int reply(CommandContext<CommandSourceStack> context, String text) {
 		context.getSource().sendSuccess(() -> Component.literal(text), false);
-		LittleChemistry.LOGGER.info(text);
+		Engine.LOGGER.info(text);
 		return 1;
 	}
 }

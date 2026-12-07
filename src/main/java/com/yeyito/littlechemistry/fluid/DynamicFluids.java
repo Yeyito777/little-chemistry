@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.fluid;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicFluidSpec;
 import net.minecraft.core.BlockPos;
@@ -39,7 +39,7 @@ import java.util.Set;
  */
 public final class DynamicFluids {
 	/** Every carrier fluid; entities accumulate its current like water's. */
-	public static final TagKey<Fluid> TAG = TagKey.create(Registries.FLUID, LittleChemistry.id("generated"));
+	public static final TagKey<Fluid> TAG = TagKey.create(Registries.FLUID, Engine.id("generated"));
 	private static final DynamicFluid.Source[] SOURCES = new DynamicFluid.Source[DynamicFluidSpec.SLOTS];
 	private static final DynamicFluid.Flowing[] FLOWING = new DynamicFluid.Flowing[DynamicFluidSpec.SLOTS];
 	private static final DynamicLiquidBlock[] BLOCKS = new DynamicLiquidBlock[DynamicFluidSpec.SLOTS];
@@ -50,11 +50,11 @@ public final class DynamicFluids {
 
 	public static void register() {
 		for (int slot = 0; slot < DynamicFluidSpec.SLOTS; slot++) {
-			FLOWING[slot] = Registry.register(BuiltInRegistries.FLUID, LittleChemistry.id("fluid_" + slot + "_flowing"),
+			FLOWING[slot] = Registry.register(BuiltInRegistries.FLUID, Engine.id("fluid_" + slot + "_flowing"),
 					new DynamicFluid.Flowing(slot));
-			SOURCES[slot] = Registry.register(BuiltInRegistries.FLUID, LittleChemistry.id("fluid_" + slot),
+			SOURCES[slot] = Registry.register(BuiltInRegistries.FLUID, Engine.id("fluid_" + slot),
 					new DynamicFluid.Source(slot));
-			ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, LittleChemistry.id("fluid_" + slot));
+			ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, Engine.id("fluid_" + slot));
 			BLOCKS[slot] = Registry.register(BuiltInRegistries.BLOCK, key, new DynamicLiquidBlock(slot, SOURCES[slot],
 					BlockBehaviour.Properties.of()
 							.setId(key)

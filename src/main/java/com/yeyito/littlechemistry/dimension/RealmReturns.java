@@ -1,8 +1,10 @@
 package com.yeyito.littlechemistry.dimension;
 
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -44,7 +46,7 @@ final class RealmReturns {
 		POINTS.clear();
 		file = null;
 		if (running == null) return;
-		file = running.getWorldPath(LevelResource.ROOT).resolve("little-chemistry").resolve("realm-returns.json");
+		file = RuntimeStorage.worldRoot(running).resolve("realm-returns.json");
 		if (!Files.isRegularFile(file)) return;
 		try {
 			JsonObject root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -54,7 +56,7 @@ final class RealmReturns {
 						value.get("y").getAsDouble(), value.get("z").getAsDouble(), value.get("yaw").getAsFloat()));
 			}
 		} catch (IOException | RuntimeException failure) {
-			LittleChemistry.LOGGER.warn("Could not read realm return points", failure);
+			Engine.LOGGER.warn("Could not read realm return points", failure);
 		}
 	}
 
@@ -132,7 +134,7 @@ final class RealmReturns {
 			Files.move(temporary, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
 					java.nio.file.StandardCopyOption.ATOMIC_MOVE);
 		} catch (IOException failure) {
-			LittleChemistry.LOGGER.warn("Could not save realm return points", failure);
+			Engine.LOGGER.warn("Could not save realm return points", failure);
 		}
 	}
 

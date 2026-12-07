@@ -1,6 +1,5 @@
 package com.yeyito.littlechemistry.mixin;
 
-import com.yeyito.littlechemistry.crafting.AiCraftingManager;
 import com.yeyito.littlechemistry.content.DynamicBlockEntity;
 import com.yeyito.littlechemistry.content.DynamicBlockAssemblyRuntime;
 import net.minecraft.core.BlockPos;
@@ -28,8 +27,6 @@ public abstract class ServerPlayerGameModeMixin {
 	private void littleChemistry$protectLockedTable(BlockPos pos, CallbackInfoReturnable<Boolean> result) {
 		DynamicBlockEntity root = DynamicBlockAssemblyRuntime.rootEntity(level, pos);
 		if (root != null) pos = root.getBlockPos();
-		AiCraftingManager manager = AiCraftingManager.active();
-		if (manager != null && manager.isLocked(level, pos)) result.setReturnValue(false);
 		if ((root != null ? root : level.getBlockEntity(pos)) instanceof DynamicBlockEntity workstation
 				&& workstation.isWorkstationLocked()) result.setReturnValue(false);
 	}

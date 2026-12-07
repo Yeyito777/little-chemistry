@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.worldgen;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicBlockProperties;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentType;
@@ -101,7 +101,7 @@ public final class NaturalSlots {
 		try {
 			writeReleased(file, released);
 		} catch (IOException error) {
-			LittleChemistry.LOGGER.warn("Could not record freed natural block carriers", error);
+			Engine.LOGGER.warn("Could not record freed natural block carriers", error);
 		}
 	}
 

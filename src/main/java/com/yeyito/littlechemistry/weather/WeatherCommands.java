@@ -5,7 +5,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -30,7 +30,7 @@ import static net.minecraft.commands.Commands.literal;
  * zone around the caller, stop it, and show what it costs. Operators only.
  */
 final class WeatherCommands {
-	private static final PermissionNode<Boolean> PERMISSION = PermissionNode.of(LittleChemistry.id("command.settings"));
+	private static final PermissionNode<Boolean> PERMISSION = PermissionNode.of(Engine.id("command.settings"));
 	private static final SuggestionProvider<CommandSourceStack> CONTENT = (context, builder) ->
 			SharedSuggestionProvider.suggest(DynamicContentCatalog.definitions().stream()
 					.filter(definition -> DynamicWeatherAccess.spec(definition) != null

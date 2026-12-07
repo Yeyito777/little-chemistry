@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.crafting;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicBlockEntity;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
@@ -41,7 +41,7 @@ public final class DynamicWorkstationMenu extends AbstractContainerMenu implemen
 	private final com.yeyito.littlechemistry.screen.WidgetSync widgetSync;
 
 	public static void register() {
-		TYPE = Registry.register(BuiltInRegistries.MENU, LittleChemistry.id("dynamic_workstation"),
+		TYPE = Registry.register(BuiltInRegistries.MENU, Engine.id("dynamic_workstation"),
 				new ExtendedMenuType<>(DynamicWorkstationMenu::new, WorkstationOpenData.STREAM_CODEC));
 	}
 
@@ -137,7 +137,7 @@ public final class DynamicWorkstationMenu extends AbstractContainerMenu implemen
 
 	@Override
 	public boolean littleChemistry$requestRecipe(ServerPlayer player) {
-		AiCraftingManager manager = AiCraftingManager.active();
+		com.yeyito.littlechemistry.crafting.WorkstationRecipeService manager = com.yeyito.littlechemistry.crafting.WorkstationRecipeService.active();
 		DynamicWorkstationButton makeRecipe = specification.ui().buttons().stream()
 				.filter(button -> button.role() == DynamicWorkstationButtonRole.MAKE_RECIPE)
 				.findFirst().orElse(null);

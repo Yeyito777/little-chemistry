@@ -2,7 +2,7 @@ package com.yeyito.littlechemistry.crafting;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.behavior.DynamicWorkstationRuntimeAccess;
 import com.yeyito.littlechemistry.behavior.WorkstationRecipeRequest;
 import com.yeyito.littlechemistry.ai.generation.RecipeVisualReferences;
@@ -132,7 +132,7 @@ public final class WorkstationRecipeSignature {
 	public JsonObject toAiContext(DynamicContentDefinition definition, JsonObject generatedContext) {
 		JsonObject context = new JsonObject();
 		context.addProperty("recipeType", "workstation");
-		context.addProperty("process", LittleChemistry.MOD_ID + ":workstation/" + workstationName + "/" + processId);
+		context.addProperty("process", Engine.NAMESPACE + ":workstation/" + workstationName + "/" + processId);
 		context.addProperty("processId", processId);
 		context.addProperty("visualReferenceDigest", visualReferenceDigest);
 		context.add("workstation", workstationContext(definition));
@@ -161,7 +161,7 @@ public final class WorkstationRecipeSignature {
 			throw new IllegalArgumentException("A workstation definition is required");
 		}
 		JsonObject workstation = new JsonObject();
-		workstation.addProperty("contentId", LittleChemistry.MOD_ID + ":" + definition.name());
+		workstation.addProperty("contentId", Engine.NAMESPACE + ":" + definition.name());
 		workstation.addProperty("displayName", definition.displayName());
 		workstation.addProperty("description", definition.description());
 		workstation.addProperty("processDescription", definition.workstation().processDescription());

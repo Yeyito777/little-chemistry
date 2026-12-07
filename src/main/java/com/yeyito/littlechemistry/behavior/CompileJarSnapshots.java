@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.behavior;
 
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
 import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,7 +37,7 @@ public final class CompileJarSnapshots {
 	public static synchronized void capture() {
 		if (!SNAPSHOTS.isEmpty()) return;
 		FabricLoader loader = FabricLoader.getInstance();
-		Path root = loader.getGameDir().resolve(".little-chemistry").resolve("compile-jars").toAbsolutePath().normalize();
+		Path root = RuntimeStorage.gameCacheDir().resolve("compile-jars").toAbsolutePath().normalize();
 		Path mods = loader.getGameDir().resolve("mods").toAbsolutePath().normalize();
 		try {
 			removeStale(root);

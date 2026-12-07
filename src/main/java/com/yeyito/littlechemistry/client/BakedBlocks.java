@@ -1,7 +1,7 @@
 package com.yeyito.littlechemistry.client;
 
 import com.mojang.brigadier.Command;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicBlockAssemblyRuntime;
 import com.yeyito.littlechemistry.content.DynamicBlockEntity;
 import com.yeyito.littlechemistry.content.DynamicBlockModel;
@@ -122,7 +122,7 @@ public final class BakedBlocks {
 						.then(ClientCommands.literal("off").executes(context -> toggle(context.getSource(), false)))
 						.then(ClientCommands.literal("stats").executes(context -> {
 							for (String line : BakeStats.report()) context.getSource().sendFeedback(Component.literal(line));
-							LittleChemistry.LOGGER.info("lcbake stats: {}", String.join(" | ", BakeStats.report()));
+							Engine.LOGGER.info("lcbake stats: {}", String.join(" | ", BakeStats.report()));
 							return Command.SINGLE_SUCCESS;
 						}))
 						.then(ClientCommands.literal("reset").executes(context -> {
@@ -288,7 +288,7 @@ public final class BakedBlocks {
 		int remeshed = changed.isEmpty() ? 0 : remesh(client, changed);
 		PlainClient.catalogChanged(client, changed);
 		if (!changed.isEmpty()) {
-			LittleChemistry.LOGGER.debug("Baked blocks: {} definitions changed, {} slots moved, {} placed blocks "
+			Engine.LOGGER.debug("Baked blocks: {} definitions changed, {} slots moved, {} placed blocks "
 					+ "re-meshed in {} ms", changed.size(), movedTextures.size(), remeshed,
 					(System.nanoTime() - started) / 1_000_000);
 		}
@@ -308,7 +308,7 @@ public final class BakedBlocks {
 				if (chunk == null) continue;
 				for (BlockEntity blockEntity : chunk.getBlockEntities().values()) {
 					if (!(blockEntity instanceof DynamicBlockEntity dynamic) || dynamic.contentId() == null
-							|| !LittleChemistry.MOD_ID.equals(dynamic.contentId().getNamespace())
+							|| !Engine.NAMESPACE.equals(dynamic.contentId().getNamespace())
 							|| !names.contains(dynamic.contentId().getPath())) {
 						continue;
 					}

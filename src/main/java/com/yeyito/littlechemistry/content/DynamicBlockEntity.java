@@ -2,14 +2,13 @@ package com.yeyito.littlechemistry.content;
 
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorRegistry;
 import com.yeyito.littlechemistry.behavior.DynamicWorkstationContext;
 import com.yeyito.littlechemistry.behavior.DynamicWorkstationRuntimeAccess;
 import com.yeyito.littlechemistry.behavior.WorkstationRecipeRequest;
 import com.yeyito.littlechemistry.behavior.WorkstationRecipeStatus;
 import com.yeyito.littlechemistry.behavior.WorkstationSlotAction;
-import com.yeyito.littlechemistry.crafting.AiCraftingManager;
 import com.yeyito.littlechemistry.crafting.AiWorkstationRecipe;
 import com.yeyito.littlechemistry.crafting.DynamicWorkstationMenu;
 import com.yeyito.littlechemistry.crafting.WorkstationOpenData;
@@ -175,7 +174,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		if (root != null && root != this) return root.isWorkstationLocked();
 		if (!assemblyOffset.equals(BlockPos.ZERO)) return true;
 		if (level instanceof ServerLevel serverLevel) {
-			AiCraftingManager manager = AiCraftingManager.active();
+			com.yeyito.littlechemistry.crafting.WorkstationRecipeService manager = com.yeyito.littlechemistry.crafting.WorkstationRecipeService.active();
 			return manager != null && manager.isWorkstationLocked(serverLevel, worldPosition);
 		}
 		return false;
@@ -264,7 +263,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 
 	/** Re-checks the recipe when any workstation recipe or family changed (a parent invented one, a relink). */
 	private void noteRecipeStamp() {
-		AiCraftingManager manager = AiCraftingManager.active();
+		com.yeyito.littlechemistry.crafting.WorkstationRecipeService manager = com.yeyito.littlechemistry.crafting.WorkstationRecipeService.active();
 		if (manager == null) return;
 		int stamp = manager.workstationRecipeStamp();
 		if (stamp != recipeStamp) {
@@ -293,7 +292,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		try {
 			currentRequest = captureWorkstationRecipe(null);
 			currentSignature = WorkstationRecipeSignature.capture(definition, currentRequest, this);
-			AiCraftingManager manager = AiCraftingManager.active();
+			com.yeyito.littlechemistry.crafting.WorkstationRecipeService manager = com.yeyito.littlechemistry.crafting.WorkstationRecipeService.active();
 			currentRecipe = manager == null ? null : manager.findWorkstationRecipe(currentSignature);
 			recipeStatus = currentRecipe == null ? WorkstationRecipeStatus.NONE
 					: currentRecipe.isRejected() ? WorkstationRecipeStatus.REJECTED : WorkstationRecipeStatus.READY;
@@ -770,7 +769,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		if (root != null && root != this) return root.isSlotLocked(slot);
 		if (!assemblyOffset.equals(BlockPos.ZERO)) return true;
 		if (level instanceof ServerLevel serverLevel) {
-			AiCraftingManager manager = AiCraftingManager.active();
+			com.yeyito.littlechemistry.crafting.WorkstationRecipeService manager = com.yeyito.littlechemistry.crafting.WorkstationRecipeService.active();
 			return manager != null && manager.isWorkstationSlotLocked(serverLevel, worldPosition, slot);
 		}
 		return false;
@@ -783,7 +782,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		long mask = 0L;
 		Set<Integer> slots = Set.of();
 		if (level instanceof ServerLevel serverLevel) {
-			AiCraftingManager manager = AiCraftingManager.active();
+			com.yeyito.littlechemistry.crafting.WorkstationRecipeService manager = com.yeyito.littlechemistry.crafting.WorkstationRecipeService.active();
 			if (manager != null) slots = manager.workstationLockedSlotIndexes(serverLevel, worldPosition);
 		}
 		for (int slot : slots) {
@@ -869,7 +868,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		if (changed) {
 			recipeDirty = true;
 			super.setChanged();
-			com.yeyito.littlechemistry.crafting.display.TableDisplaySync.workstationChanged(this);
+			com.yeyito.littlechemistry.host.RuntimeEvents.WORKSTATION_CHANGED.invoker().changed(this);
 		}
 	}
 
@@ -884,12 +883,12 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		if (changed) {
 			recipeDirty = true;
 			super.setChanged();
-			com.yeyito.littlechemistry.crafting.display.TableDisplaySync.workstationChanged(this);
+			com.yeyito.littlechemistry.host.RuntimeEvents.WORKSTATION_CHANGED.invoker().changed(this);
 		}
 	}
 
 	private static boolean unavailableDynamicId(@Nullable Identifier id) {
-		return id != null && LittleChemistry.MOD_ID.equals(id.getNamespace()) && DynamicContentCatalog.find(id) == null;
+		return id != null && Engine.NAMESPACE.equals(id.getNamespace()) && DynamicContentCatalog.find(id) == null;
 	}
 
 	private @Nullable DynamicBlockEntity inventoryRoot() {
@@ -1129,7 +1128,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 	public WorkstationOpenData getScreenOpeningData(ServerPlayer player) {
 		DynamicContentDefinition definition = workstationDefinition();
 		if (definition == null) throw new IllegalStateException("Cannot open a non-workstation dynamic block");
-		return new WorkstationOpenData(worldPosition, LittleChemistry.id(definition.name()), definition.workstation());
+		return new WorkstationOpenData(worldPosition, Engine.id(definition.name()), definition.workstation());
 	}
 
 	@Override
@@ -1151,7 +1150,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 			for (int slot = 0; slot < blockEntity.workstationItems.size(); slot++) {
 				ItemStack stack = blockEntity.workstationItems.get(slot);
 				Identifier id = stack.get(DynamicContentObjects.CONTENT_ID);
-				if (id != null && LittleChemistry.MOD_ID.equals(id.getNamespace()) && names.contains(id.getPath())) {
+				if (id != null && Engine.NAMESPACE.equals(id.getNamespace()) && names.contains(id.getPath())) {
 					blockEntity.workstationItems.set(slot, ItemStack.EMPTY);
 					removed++;
 					changed = true;
@@ -1172,7 +1171,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 			if (!(blockEntity.level instanceof ServerLevel serverLevel)
 					|| serverLevel.getServer() != server || blockEntity.contentId == null
 					|| !blockEntity.assemblyOffset.equals(BlockPos.ZERO)
-					|| !LittleChemistry.MOD_ID.equals(blockEntity.contentId.getNamespace())
+					|| !Engine.NAMESPACE.equals(blockEntity.contentId.getNamespace())
 					|| !names.contains(blockEntity.contentId.getPath())) continue;
 			if (!blockEntity.isEmpty()) {
 				net.minecraft.world.Containers.dropContents(serverLevel, blockEntity.worldPosition,
@@ -1264,7 +1263,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 	@Override
 	public void setRemoved() {
 		super.setRemoved();
-		com.yeyito.littlechemistry.crafting.display.TableDisplaySync.workstationRemoved(this);
+		com.yeyito.littlechemistry.host.RuntimeEvents.WORKSTATION_REMOVED.invoker().changed(this);
 		if (level != null) com.yeyito.littlechemistry.transport.TransportRuntime.blockChanged(level, worldPosition);
 		synchronized (LIVE) {
 			LIVE.remove(this);
@@ -1427,7 +1426,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		assertRuntimeMutable();
 		recipeDirty = true;
 		super.setChanged();
-		com.yeyito.littlechemistry.crafting.display.TableDisplaySync.workstationChanged(this);
+		com.yeyito.littlechemistry.host.RuntimeEvents.WORKSTATION_CHANGED.invoker().changed(this);
 	}
 
 	private void assertRuntimeMutable() {

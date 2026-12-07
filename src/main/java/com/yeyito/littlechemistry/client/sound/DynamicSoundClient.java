@@ -1,7 +1,7 @@
 package com.yeyito.littlechemistry.client.sound;
 
 import com.mojang.blaze3d.audio.SoundBuffer;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicBlockEntity;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
@@ -109,7 +109,7 @@ public final class DynamicSoundClient {
 			return cached.events();
 		}
 		WeighedSoundEvents events = new WeighedSoundEvents(id, sound.subtitle());
-		events.addSound(new Sound(LittleChemistry.id(PCM_PREFIX + sound.hash()), ConstantFloat.of(1.0F),
+		events.addSound(new Sound(Engine.id(PCM_PREFIX + sound.hash()), ConstantFloat.of(1.0F),
 				ConstantFloat.of(1.0F), 1, Sound.Type.FILE, false, false, Math.max(1, Math.round(sound.range()))));
 		EVENTS.put(id, new Cached(sound.hash(), sound.subtitle(), sound.range(), events));
 		DynamicSoundCache.pcm(sound);
@@ -120,7 +120,7 @@ public final class DynamicSoundClient {
 
 	/** Whether a sound file path is a content sound's {@code little_chemistry:sounds/dynpcm/<hash>.ogg}. */
 	public static boolean isPcmPath(Identifier path) {
-		return LittleChemistry.MOD_ID.equals(path.getNamespace()) && path.getPath().startsWith(PCM_FILE_PREFIX)
+		return Engine.NAMESPACE.equals(path.getNamespace()) && path.getPath().startsWith(PCM_FILE_PREFIX)
 				&& path.getPath().endsWith(".ogg");
 	}
 
@@ -169,7 +169,7 @@ public final class DynamicSoundClient {
 			}
 		}
 		if (queued > 0) {
-			LittleChemistry.LOGGER.info("Little Chemistry is pre-rendering {} of {} content sounds", queued, next.size());
+			Engine.LOGGER.info("Little Chemistry is pre-rendering {} of {} content sounds", queued, next.size());
 		}
 	}
 
@@ -178,7 +178,7 @@ public final class DynamicSoundClient {
 		int count = PLAY_LOGS.merge(id.getPath(), 1, Integer::sum);
 		if (count <= 3 || Integer.bitCount(count) == 1) {
 			DynamicSoundEvents.Resolved resolved = DynamicSoundEvents.resolve(id);
-			LittleChemistry.LOGGER.info("Little Chemistry played sound {} \"{}\" at {} (play #{}{})", id.getPath(),
+			Engine.LOGGER.info("Little Chemistry played sound {} \"{}\" at {} (play #{}{})", id.getPath(),
 					resolved == null ? "?" : resolved.sound().subtitle(),
 					String.format(Locale.ROOT, "%.1f %.1f %.1f", x, y, z), count,
 					resolved != null && DynamicSoundCache.ready(resolved.sound().hash()) ? "" : ", rendering");

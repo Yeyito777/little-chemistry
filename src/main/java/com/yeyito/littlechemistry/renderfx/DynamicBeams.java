@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.renderfx;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicBeamKind;
 import com.yeyito.littlechemistry.content.DynamicBeamStyle;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
@@ -196,7 +196,7 @@ public final class DynamicBeams {
 		DynamicBeamStyle declared = content.renderFx().beam(style);
 		if (declared == null) {
 			String key = content.name() + ":" + style;
-			if (warned.add(key)) LittleChemistry.LOGGER.warn("Generated behavior used undeclared beam style {}", key);
+			if (warned.add(key)) Engine.LOGGER.warn("Generated behavior used undeclared beam style {}", key);
 			throw new IllegalArgumentException("Content '" + content.name() + "' declares no beam style '" + style
 					+ "'; declared: " + content.renderFx().beams().stream().map(DynamicBeamStyle::id).toList());
 		}

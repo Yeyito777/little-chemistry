@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.network;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -11,7 +11,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public record ScreenFxPayload(String content, String effect, float intensity, boolean stop)
 		implements CustomPacketPayload {
-	public static final Type<ScreenFxPayload> TYPE = new Type<>(LittleChemistry.id("screen_fx"));
+	public static final Type<ScreenFxPayload> TYPE = new Type<>(Engine.id("screen_fx"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, ScreenFxPayload> CODEC =
 			CustomPacketPayload.codec(ScreenFxPayload::write, ScreenFxPayload::read);
 

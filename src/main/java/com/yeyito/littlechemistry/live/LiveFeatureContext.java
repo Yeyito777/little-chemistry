@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.live;
 
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.tree.CommandNode;
 import com.yeyito.littlechemistry.content.DynamicBlockEntity;
@@ -446,8 +448,7 @@ public final class LiveFeatureContext implements Live, HookOwner {
 
 	private Path dataFile() {
 		MinecraftServer server = server();
-		return server == null ? null : server.getWorldPath(LevelResource.ROOT)
-				.resolve("little-chemistry").resolve("live-data").resolve(name + ".nbt");
+		return server == null ? null : RuntimeStorage.worldRoot(server).resolve("live-data").resolve(name + ".nbt");
 	}
 
 	// ---- Networking ----

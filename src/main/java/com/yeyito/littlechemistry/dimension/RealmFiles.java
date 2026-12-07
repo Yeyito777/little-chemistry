@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.dimension;
 
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
@@ -23,6 +25,6 @@ public final class RealmFiles {
 
 	/** A realm engine file in the world folder ({@code <world>/little-chemistry/<name>}). */
 	public static Path file(MinecraftServer server, String name) {
-		return server.getWorldPath(LevelResource.ROOT).resolve("little-chemistry").resolve(name);
+		return RuntimeStorage.worldRoot(server).resolve(name);
 	}
 }

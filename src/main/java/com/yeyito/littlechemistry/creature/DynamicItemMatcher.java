@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.creature;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
 import com.yeyito.littlechemistry.content.ValidationProblems;
@@ -48,7 +48,7 @@ public record DynamicItemMatcher(Identifier id, boolean tag) {
 
 	/** Generated content key ({@code little_chemistry:<name>}). */
 	public boolean generated() {
-		return !tag && LittleChemistry.MOD_ID.equals(id.getNamespace());
+		return !tag && Engine.NAMESPACE.equals(id.getNamespace());
 	}
 
 	public boolean matches(ItemStack stack) {

@@ -1,7 +1,9 @@
 package com.yeyito.littlechemistry.client.ability;
 
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
 import com.mojang.blaze3d.platform.InputConstants;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.ability.AbilityClientState;
 import com.yeyito.littlechemistry.ability.AbilityIndex;
 import com.yeyito.littlechemistry.ability.AbilityPlayerState;
@@ -70,7 +72,7 @@ public final class AbilityBinds {
 	}
 
 	private static Path path() {
-		return FabricLoader.getInstance().getConfigDir().resolve("little-chemistry").resolve(FILE);
+		return RuntimeStorage.configDir().resolve(FILE);
 	}
 
 	private static AbilityBindStore load() {
@@ -78,7 +80,7 @@ public final class AbilityBinds {
 		try {
 			if (Files.isRegularFile(path)) return AbilityBindStore.fromJson(Files.readString(path, StandardCharsets.UTF_8));
 		} catch (Exception error) {
-			LittleChemistry.LOGGER.warn("Could not read ability key bindings from {}", path, error);
+			Engine.LOGGER.warn("Could not read ability key bindings from {}", path, error);
 		}
 		return new AbilityBindStore();
 	}
@@ -92,7 +94,7 @@ public final class AbilityBinds {
 			Files.writeString(temporary, store().toJson(), StandardCharsets.UTF_8);
 			Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
 		} catch (IOException error) {
-			LittleChemistry.LOGGER.warn("Could not save ability key bindings to {}", path, error);
+			Engine.LOGGER.warn("Could not save ability key bindings to {}", path, error);
 		}
 	}
 

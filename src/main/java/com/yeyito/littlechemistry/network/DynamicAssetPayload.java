@@ -1,13 +1,13 @@
 package com.yeyito.littlechemistry.network;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicTextureAsset;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 public record DynamicAssetPayload(String hash, byte[] pngBytes) implements CustomPacketPayload {
-	public static final Type<DynamicAssetPayload> TYPE = new Type<>(LittleChemistry.id("asset"));
+	public static final Type<DynamicAssetPayload> TYPE = new Type<>(Engine.id("asset"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, DynamicAssetPayload> CODEC =
 			CustomPacketPayload.codec(DynamicAssetPayload::write, DynamicAssetPayload::read);
 

@@ -13,7 +13,7 @@ import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.FilterMode;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicTextureSpec;
 import com.yeyito.littlechemistry.weather.DynamicPrecipitation;
 import com.yeyito.littlechemistry.worldgen.DynamicBiomeFilter;
@@ -224,7 +224,7 @@ public final class WeatherPrecipitation {
 				pass.drawIndexed(segment.count() * 6, 1, segment.start() * 6, 0, 0);
 			}
 		} catch (RuntimeException failure) {
-			LittleChemistry.LOGGER.error("Invented precipitation failed to draw", failure);
+			Engine.LOGGER.error("Invented precipitation failed to draw", failure);
 			SEGMENTS.clear();
 			indexCount = 0;
 		} finally {

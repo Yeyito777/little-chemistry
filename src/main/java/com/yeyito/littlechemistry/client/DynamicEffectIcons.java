@@ -3,7 +3,7 @@ package com.yeyito.littlechemistry.client;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicEffectSpec;
 import com.yeyito.littlechemistry.effect.DynamicEffects;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -33,7 +33,7 @@ public final class DynamicEffectIcons {
 	}
 
 	public static Identifier sprite(int slot) {
-		return LittleChemistry.id("mob_effect/effect_" + slot);
+		return Engine.id("mob_effect/effect_" + slot);
 	}
 
 	/** The GUI atlas was (re)built from the blank images: every bound icon must be written again. */

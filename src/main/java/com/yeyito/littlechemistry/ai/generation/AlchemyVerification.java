@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.ai.generation;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorCapability;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorSource;
 import com.yeyito.littlechemistry.content.DynamicAlchemy;
@@ -115,7 +115,7 @@ final class AlchemyVerification {
 				}
 				for (DynamicPotionEffect effect : potion.effects()) {
 					Identifier id = effect.effectId();
-					if (LittleChemistry.MOD_ID.equals(id.getNamespace())) {
+					if (Engine.NAMESPACE.equals(id.getNamespace())) {
 						if (!ownEffects.contains(id.getPath()) && !catalogEffects.contains(id.getPath())) {
 							problems.add(subject + "effect " + id + " is neither defined here nor by existing content");
 						}
@@ -125,7 +125,7 @@ final class AlchemyVerification {
 				}
 				for (DynamicBrewingRecipe recipe : potion.recipes()) {
 					Identifier base = recipe.baseId();
-					if (LittleChemistry.MOD_ID.equals(base.getNamespace())) {
+					if (Engine.NAMESPACE.equals(base.getNamespace())) {
 						if (!ownPotions.contains(base.getPath()) && !catalogPotions.contains(base.getPath())) {
 							problems.add(subject + "brewing base " + base + " is neither a potion defined here nor an "
 									+ "existing invented potion");
@@ -135,7 +135,7 @@ final class AlchemyVerification {
 								+ "minecraft:water, minecraft:mundane, minecraft:thick, or any vanilla potion)");
 					}
 					Identifier reagent = recipe.reagentId();
-					if (LittleChemistry.MOD_ID.equals(reagent.getNamespace())) {
+					if (Engine.NAMESPACE.equals(reagent.getNamespace())) {
 						if (!reagent.getPath().equals(identifier) && !catalogContent.contains(reagent.getPath())) {
 							problems.add(subject + "reagent " + reagent + " is neither this content (" + identifier
 									+ ") nor existing generated content");
@@ -166,7 +166,7 @@ final class AlchemyVerification {
 		if (generated.item() != null && generated.item().food() != null) {
 			for (DynamicFoodEffect food : generated.item().food().effects()) {
 				Identifier id = food.effect();
-				if (LittleChemistry.MOD_ID.equals(id.getNamespace()) && !ownEffects.contains(id.getPath())
+				if (Engine.NAMESPACE.equals(id.getNamespace()) && !ownEffects.contains(id.getPath())
 						&& !catalogEffects.contains(id.getPath())) {
 					problems.add("Food effect " + id + " is neither an effect defined here nor an existing invented effect");
 				}
@@ -195,10 +195,10 @@ final class AlchemyVerification {
 		for (DynamicPotionSpec potion : alchemy.potions()) {
 			for (DynamicBrewingRecipe recipe : potion.recipes()) {
 				Identifier base = recipe.baseId();
-				if (LittleChemistry.MOD_ID.equals(base.getNamespace())) continue;
+				if (Engine.NAMESPACE.equals(base.getNamespace())) continue;
 				var baseHolder = BuiltInRegistries.POTION.get(base).orElse(null);
 				Item reagentItem = BuiltInRegistries.ITEM.getValue(recipe.reagentId());
-				if (baseHolder == null || reagentItem == null || LittleChemistry.MOD_ID.equals(recipe.reagentId().getNamespace())) {
+				if (baseHolder == null || reagentItem == null || Engine.NAMESPACE.equals(recipe.reagentId().getNamespace())) {
 					continue;
 				}
 				ItemStack bottle = PotionContents.createItemStack(Items.POTION, baseHolder);

@@ -4,7 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
@@ -63,7 +63,7 @@ import java.util.function.Consumer;
  * tooltips) then sees it. A freed carrier gets its inert datapack value back and leaves every tag.</p>
  */
 public final class DynamicEnchantments {
-	private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(com.yeyito.littlechemistry.LittleChemistry.MOD_ID);
+	private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(Engine.NAMESPACE);
 	public static final String CARRIER_PREFIX = "generated_";
 	private static final List<ResourceKey<Enchantment>> KEYS;
 	private static final Map<ResourceKey<Enchantment>, Integer> SLOT_BY_KEY;
@@ -72,7 +72,7 @@ public final class DynamicEnchantments {
 		List<ResourceKey<Enchantment>> keys = new ArrayList<>();
 		Map<ResourceKey<Enchantment>, Integer> slots = new HashMap<>();
 		for (int slot = 0; slot < DynamicEnchantmentSpec.SLOTS; slot++) {
-			ResourceKey<Enchantment> key = ResourceKey.create(Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath(LittleChemistry.MOD_ID, CARRIER_PREFIX + slot));
+			ResourceKey<Enchantment> key = ResourceKey.create(Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath(Engine.NAMESPACE, CARRIER_PREFIX + slot));
 			keys.add(key);
 			slots.put(key, slot);
 		}
@@ -262,7 +262,7 @@ public final class DynamicEnchantments {
 				var named = registry.get(TagKey.create(Registries.ENCHANTMENT, id));
 				if (named.isEmpty()) problems.accept("Unknown enchantment tag #" + id + " in exclusiveWith");
 				else sets.add(named.get());
-			} else if (id.getNamespace().equals(LittleChemistry.MOD_ID)) {
+			} else if (id.getNamespace().equals(Engine.NAMESPACE)) {
 				Integer slot = slotsByContentName.get(id.getPath());
 				if (slot == null) {
 					problems.accept("exclusiveWith names little_chemistry:" + id.getPath()
@@ -510,9 +510,9 @@ public final class DynamicEnchantments {
 		List<Object> inputs = new ArrayList<>();
 		inputs.add(spec);
 		for (String entry : spec.exclusiveWith()) {
-			if (!entry.startsWith(LittleChemistry.MOD_ID + ":")) continue;
+			if (!entry.startsWith(Engine.NAMESPACE + ":")) continue;
 			inputs.add(entry);
-			inputs.add(Objects.requireNonNullElse(slotsByName.get(entry.substring(LittleChemistry.MOD_ID.length() + 1)), -1));
+			inputs.add(Objects.requireNonNullElse(slotsByName.get(entry.substring(Engine.NAMESPACE.length() + 1)), -1));
 		}
 		return inputs;
 	}

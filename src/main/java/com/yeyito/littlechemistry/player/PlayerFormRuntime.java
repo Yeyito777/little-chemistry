@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.player;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
@@ -199,7 +199,7 @@ public final class PlayerFormRuntime {
 				Optional<Holder.Reference<Attribute>> holder = attributeId == null ? Optional.empty()
 						: BuiltInRegistries.ATTRIBUTE.get(attributeId);
 				if (holder.isEmpty()) {
-					LittleChemistry.LOGGER.warn("Player form {} names unknown attribute {}", form.name(), attribute.attribute());
+					Engine.LOGGER.warn("Player form {} names unknown attribute {}", form.name(), attribute.attribute());
 					continue;
 				}
 				modifier(player, state, holder.get(), id(form, Integer.toString(index)), attribute.amount(),
@@ -210,7 +210,7 @@ public final class PlayerFormRuntime {
 	}
 
 	private static Identifier id(ActiveForm form, String suffix) {
-		return Identifier.fromNamespaceAndPath(LittleChemistry.MOD_ID, MODIFIER_PREFIX + form.name() + "/" + suffix);
+		return Identifier.fromNamespaceAndPath(Engine.NAMESPACE, MODIFIER_PREFIX + form.name() + "/" + suffix);
 	}
 
 	private static void modifier(ServerPlayer player, PlayerFormState state, Holder<Attribute> attribute, Identifier id,

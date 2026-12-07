@@ -1,0 +1,52 @@
+{
+  "required": true,
+  "package": "com.yeyito.littlechemistry.gameplay.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "AbstractCraftingMenuAccessor",
+    "AnvilMenuMixin",
+    "BrewingStandBlockEntityMixin",
+    "BrewingStandMenuMixin",
+    "CartographyTableMenuMixin",
+    "CraftingMenuMixin",
+    "EnchantmentMenuMixin",
+    "FastFurnaceMenuMixin",
+    "FoodDataAccessor",
+    "FurnaceMenuMixin",
+    "GrindstoneMenuMixin",
+    "LoomMenuMixin",
+    "RecipeManagerMixin",
+    "ServerGamePacketListenerMixin",
+    "ServerRecipeBookMixin",
+    "SmithingMenuMixin",
+    "SpaceLightMixin",
+    "SpaceMovementCheckMixin",
+    "SpaceThinAirMixin",
+    "StonecutterMenuMixin",
+    "PortableTableMenuMixin",
+    "LockedTableBlockMixin",
+    "LockedTablePistonMixin",
+    "LockedTableGameModeMixin"
+  ],
+  "client": [
+    "LoomScreenMixin",
+    "AbstractContainerScreenAccessor",
+    "AbstractContainerScreenViewerMixin",
+    "AbstractRecipeBookScreenAccessor",
+    "CraftingScreenMixin",
+    "FurnaceScreenMixin",
+    "RecipeBookComponentAccessor",
+    "RecipeBookPageAccessor",
+    "SpaceEnvironmentProbeMixin",
+    "SpaceHudMixin",
+    "SpaceLevelRendererMixin",
+    "SpaceMusicManagerMixin",
+    "SpaceSkyRendererMixin",
+    "SpaceWeatherMixin",
+    "FoodHudMixin",
+    "ItemTooltipInfoMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

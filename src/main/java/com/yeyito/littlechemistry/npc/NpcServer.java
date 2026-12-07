@@ -1,8 +1,10 @@
 package com.yeyito.littlechemistry.npc;
 
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.network.NpcChatActionPayload;
 import com.yeyito.littlechemistry.network.NpcChatPayload;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -36,7 +38,7 @@ import static net.minecraft.commands.Commands.literal;
  * {@code list}, {@code forget} and {@code reload}.
  */
 public final class NpcServer {
-	private static final PermissionNode<Boolean> ADMIN = PermissionNode.of(LittleChemistry.id("command.npc"));
+	private static final PermissionNode<Boolean> ADMIN = PermissionNode.of(Engine.id("command.npc"));
 	private static volatile NpcConversations active;
 	private static volatile ExocortexNpcModel model;
 
@@ -50,8 +52,7 @@ public final class NpcServer {
 	public static void register() {
 		PayloadTypeRegistry.clientboundPlay().register(NpcChatPayload.TYPE, NpcChatPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(NpcChatActionPayload.TYPE, NpcChatActionPayload.CODEC);
-		com.yeyito.littlechemistry.villager.VillagerTalk.register();
-		Path config = FabricLoader.getInstance().getConfigDir().resolve("little-chemistry").resolve("npcs.json");
+		Path config = RuntimeStorage.configDir().resolve("npcs.json");
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			ExocortexNpcModel exocortex = new ExocortexNpcModel(() -> {
 				NpcConversations current = active;

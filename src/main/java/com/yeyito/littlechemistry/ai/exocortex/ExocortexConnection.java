@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.ai.exocortex;
 
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -282,7 +284,7 @@ public final class ExocortexConnection implements AutoCloseable {
 		}
 
 		private static Path rememberFile() {
-			return Path.of(System.getProperty("user.home"), ".config", "little-chemistry", "exocortex-socket.txt");
+			return RuntimeStorage.userConfigDir().resolve("exocortex-socket.txt");
 		}
 
 		private static Path rememberedSocket() {

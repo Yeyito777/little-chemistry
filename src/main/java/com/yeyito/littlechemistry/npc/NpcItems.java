@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.npc;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
@@ -29,7 +29,7 @@ public final class NpcItems {
 		Identifier identifier = Identifier.tryParse(id);
 		if (identifier == null) return ItemStack.EMPTY;
 		ItemStack stack;
-		if (LittleChemistry.MOD_ID.equals(identifier.getNamespace())) {
+		if (Engine.NAMESPACE.equals(identifier.getNamespace())) {
 			DynamicContentDefinition definition = DynamicContentCatalog.find(identifier);
 			stack = definition == null ? ItemStack.EMPTY : DynamicContentObjects.createStack(definition);
 		} else {
@@ -47,7 +47,7 @@ public final class NpcItems {
 		if (stack.isEmpty()) return false;
 		Identifier identifier = Identifier.tryParse(id);
 		if (identifier == null) return false;
-		if (LittleChemistry.MOD_ID.equals(identifier.getNamespace())) {
+		if (Engine.NAMESPACE.equals(identifier.getNamespace())) {
 			DynamicContentDefinition definition = DynamicContentObjects.definition(stack);
 			return definition != null && definition.name().equals(identifier.getPath());
 		}

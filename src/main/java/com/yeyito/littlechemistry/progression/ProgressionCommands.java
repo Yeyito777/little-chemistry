@@ -3,7 +3,7 @@ package com.yeyito.littlechemistry.progression;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -28,7 +28,7 @@ import static net.minecraft.commands.Commands.literal;
  * start|complete|reset <target> <key>} drives a quest by hand.
  */
 final class ProgressionCommands {
-	private static final PermissionNode<Boolean> PERMISSION = PermissionNode.of(LittleChemistry.id("command.progression"));
+	private static final PermissionNode<Boolean> PERMISSION = PermissionNode.of(Engine.id("command.progression"));
 
 	private ProgressionCommands() {
 	}

@@ -3,7 +3,7 @@ package com.yeyito.littlechemistry.client;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec;
 import com.yeyito.littlechemistry.worldgen.NaturalArt;
@@ -74,11 +74,11 @@ public final class NaturalBlockTextures {
 		try {
 			faces = NaturalArt.cube(definition);
 		} catch (RuntimeException failure) {
-			LittleChemistry.LOGGER.warn("Could not draw natural ore {}", definition.name(), failure);
+			Engine.LOGGER.warn("Could not draw natural ore {}", definition.name(), failure);
 			return;
 		}
 		for (int face = 0; face < CUBE_FACES.length; face++) {
-			upload(atlas, texture, LittleChemistry.id("natural/cube_" + slot + "_" + CUBE_FACES[face]), faces[face], true);
+			upload(atlas, texture, Engine.id("natural/cube_" + slot + "_" + CUBE_FACES[face]), faces[face], true);
 		}
 	}
 
@@ -87,11 +87,11 @@ public final class NaturalBlockTextures {
 		try {
 			stages = NaturalArt.plant(definition);
 		} catch (RuntimeException failure) {
-			LittleChemistry.LOGGER.warn("Could not draw natural plant {}", definition.name(), failure);
+			Engine.LOGGER.warn("Could not draw natural plant {}", definition.name(), failure);
 			return;
 		}
 		for (int stage = 0; stage < NaturalPlantBlock.STAGES; stage++) {
-			upload(atlas, texture, LittleChemistry.id("natural/plant_" + slot + "_" + stage), stages[stage], false);
+			upload(atlas, texture, Engine.id("natural/plant_" + slot + "_" + stage), stages[stage], false);
 		}
 	}
 
@@ -100,12 +100,12 @@ public final class NaturalBlockTextures {
 		try {
 			stages = NaturalArt.leaves(definition.worldgen());
 		} catch (RuntimeException failure) {
-			LittleChemistry.LOGGER.warn("Could not draw the leaves of {}", definition.name(), failure);
+			Engine.LOGGER.warn("Could not draw the leaves of {}", definition.name(), failure);
 			return;
 		}
 		if (stages == null) return;
 		for (int stage = 0; stage < stages.length; stage++) {
-			upload(atlas, texture, LittleChemistry.id("natural/leaves_" + slot + "_" + stage), stages[stage], true);
+			upload(atlas, texture, Engine.id("natural/leaves_" + slot + "_" + stage), stages[stage], true);
 		}
 	}
 

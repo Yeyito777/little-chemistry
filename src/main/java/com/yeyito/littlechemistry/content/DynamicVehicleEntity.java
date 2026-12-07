@@ -1,12 +1,10 @@
 package com.yeyito.littlechemistry.content;
 
-import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorCapability;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorRegistry;
 import com.yeyito.littlechemistry.behavior.DynamicVehicleContext;
 import com.yeyito.littlechemistry.behavior.VehicleInput;
 import com.yeyito.littlechemistry.network.VehicleImpulsePayload;
-import com.yeyito.littlechemistry.space.SpaceAltitude;
 import com.yeyito.littlechemistry.vehicle.VehiclePhysics;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -323,9 +321,10 @@ public final class DynamicVehicleEntity extends DynamicCarrierEntity {
 
 	private VehiclePhysics.Environment environment() {
 		double y = getY();
-		double limit = y > SpaceAltitude.ATMOSPHERE_START_Y ? VehiclePhysics.MAX_STEP : HORIZONTAL_LIMIT;
+		com.yeyito.littlechemistry.runtime.SkyAltitude altitude = com.yeyito.littlechemistry.runtime.SkyAltitude.current();
+		double limit = altitude.thinAir(y) ? VehiclePhysics.MAX_STEP : HORIZONTAL_LIMIT;
 		return new VehiclePhysics.Environment(onGround(), Math.max(0.0, getFluidHeight(FluidTags.WATER)),
-				getBbHeight(), SpaceAltitude.airDensity(y), limit);
+				getBbHeight(), altitude.airDensity(y), limit);
 	}
 
 	private void updateRoll(DynamicVehicleSpec spec) {

@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.worldgen;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentType;
@@ -87,13 +87,13 @@ public record WorldgenIndex(List<Ore> ores, List<Patch> surfacePatches, List<Pat
 						(template.placement() == DynamicStructurePlacement.UNDERGROUND ? undergroundStructures : surfaceStructures)
 								.add(compiled);
 					} catch (RuntimeException unresolved) {
-						LittleChemistry.LOGGER.warn("Natural structure {} of {} is not placed: {}", template.id(),
+						Engine.LOGGER.warn("Natural structure {} of {} is not placed: {}", template.id(),
 								definition.name(), unresolved.getMessage());
 					}
 				}
 				for (DynamicMobSpawn rule : spec.spawns()) spawns.add(new Spawn(definition, rule, BiomeMatcher.of(rule.where())));
 			} catch (RuntimeException unresolved) {
-				LittleChemistry.LOGGER.warn("Natural occurrence of {} is not placed: {}", definition.name(), unresolved.getMessage());
+				Engine.LOGGER.warn("Natural occurrence of {} is not placed: {}", definition.name(), unresolved.getMessage());
 			}
 		}
 		com.yeyito.littlechemistry.dimension.RealmWorldgen.add(definitions, byName, ores, surface, underground, spawns);

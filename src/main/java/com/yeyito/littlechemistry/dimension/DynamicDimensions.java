@@ -1,7 +1,9 @@
 package com.yeyito.littlechemistry.dimension;
 
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
 import com.google.common.collect.ImmutableList;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.dimension.mixin.RealmServerAccessor;
@@ -61,7 +63,7 @@ import java.util.Set;
  * <p>Behavior code travels with {@link #teleport}, {@link #returnHome}, and {@link #travel}.</p>
  */
 public final class DynamicDimensions {
-	public static final Identifier GRAVITY_MODIFIER = LittleChemistry.id("realm_gravity");
+	public static final Identifier GRAVITY_MODIFIER = Engine.id("realm_gravity");
 	private static final RealmCarriers SERVER = new RealmCarriers("server", false);
 	private static final RealmCarriers CLIENT = new RealmCarriers("client", true);
 	private static volatile List<DynamicContentDefinition> latest = List.of();
@@ -93,7 +95,7 @@ public final class DynamicDimensions {
 	}
 
 	public static void register() {
-		Registry.register(BuiltInRegistries.BIOME_SOURCE, LittleChemistry.id("realm"), RealmBiomeSource.CODEC);
+		Registry.register(BuiltInRegistries.BIOME_SOURCE, Engine.id("realm"), RealmBiomeSource.CODEC);
 		RealmPortalBlock.register();
 		RealmStore.register();
 		ServerLifecycleEvents.SERVER_STARTING.register(started -> {
@@ -253,7 +255,7 @@ public final class DynamicDimensions {
 					if (fresh) startMorning(running, definition);
 					create(running, definition);
 				} catch (RuntimeException failure) {
-					LittleChemistry.LOGGER.error("Could not create realm {}", definition.name(), failure);
+					Engine.LOGGER.error("Could not create realm {}", definition.name(), failure);
 				}
 			}
 		}
@@ -318,7 +320,7 @@ public final class DynamicDimensions {
 		accessor.littlechemistry$levels().put(key, level);
 		LOADED.put(definition.name(), level);
 		ServerLevelEvents.LOAD.invoker().onLevelLoad(running, level);
-		LittleChemistry.LOGGER.info("Realm {} is live ({} terrain, carrier {}) in {} ms", definition.name(),
+		Engine.LOGGER.info("Realm {} is live ({} terrain, carrier {}) in {} ms", definition.name(),
 				spec.terrain().style(), spec.slot(), (System.nanoTime() - started) / 1_000_000);
 	}
 
@@ -331,7 +333,7 @@ public final class DynamicDimensions {
 			try {
 				player.teleport(RealmReturns.homeTransition(player, level));
 			} catch (RuntimeException failure) {
-				LittleChemistry.LOGGER.warn("Could not send {} home from realm {}", player.getScoreboardName(), name, failure);
+				Engine.LOGGER.warn("Could not send {} home from realm {}", player.getScoreboardName(), name, failure);
 			}
 			if (player.level() == level) {
 				player.teleport(TeleportTransition.createDefault(player, TeleportTransition.DO_NOTHING));
@@ -342,16 +344,16 @@ public final class DynamicDimensions {
 		try {
 			level.save(null, true, false);
 		} catch (RuntimeException failure) {
-			LittleChemistry.LOGGER.warn("Could not save realm {} before unloading", name, failure);
+			Engine.LOGGER.warn("Could not save realm {} before unloading", name, failure);
 		}
 		accessor.littlechemistry$levels().remove(level.dimension());
 		ServerLevelEvents.UNLOAD.invoker().onLevelUnload(running, level);
 		try {
 			level.close();
 		} catch (IOException | RuntimeException failure) {
-			LittleChemistry.LOGGER.warn("Could not close realm {}", name, failure);
+			Engine.LOGGER.warn("Could not close realm {}", name, failure);
 		}
-		LittleChemistry.LOGGER.info("Realm {} unloaded{}", name, deleted ? " (deleted)" : "");
+		Engine.LOGGER.info("Realm {} unloaded{}", name, deleted ? " (deleted)" : "");
 		if (deleted) archive(running, level.dimension());
 	}
 
@@ -359,15 +361,14 @@ public final class DynamicDimensions {
 		RealmServerAccessor accessor = (RealmServerAccessor) running;
 		Path folder = accessor.littlechemistry$storageSource().getDimensionPath(key);
 		if (!Files.isDirectory(folder)) return;
-		Path target = running.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
-				.resolve("little-chemistry").resolve("archived-realms")
+		Path target = RuntimeStorage.worldRoot(running).resolve("archived-realms")
 				.resolve(key.identifier().getPath() + "-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")));
 		try {
 			Files.createDirectories(target.getParent());
 			Files.move(folder, target);
-			LittleChemistry.LOGGER.info("Archived the region files of realm {} to {}", key.identifier(), target);
+			Engine.LOGGER.info("Archived the region files of realm {} to {}", key.identifier(), target);
 		} catch (IOException failure) {
-			LittleChemistry.LOGGER.warn("Could not archive realm {} (its files stay in {})", key.identifier(), folder, failure);
+			Engine.LOGGER.warn("Could not archive realm {} (its files stay in {})", key.identifier(), folder, failure);
 		}
 	}
 
@@ -417,7 +418,7 @@ public final class DynamicDimensions {
 
 	private static String strip(String name) {
 		return name.startsWith("content:") ? name.substring("content:".length())
-				: name.startsWith(LittleChemistry.MOD_ID + ":") ? name.substring(LittleChemistry.MOD_ID.length() + 1) : name;
+				: name.startsWith(Engine.NAMESPACE + ":") ? name.substring(Engine.NAMESPACE.length() + 1) : name;
 	}
 
 	// ---- travel API

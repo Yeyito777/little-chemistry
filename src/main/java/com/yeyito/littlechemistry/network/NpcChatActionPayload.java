@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.network;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -16,7 +16,7 @@ public record NpcChatActionPayload(int kind, int entityId, String text) implemen
 	public static final int TRADE = 2;
 	public static final int CLOSE = 3;
 	public static final int MAX_TEXT = 500;
-	public static final Type<NpcChatActionPayload> TYPE = new Type<>(LittleChemistry.id("npc_chat_action"));
+	public static final Type<NpcChatActionPayload> TYPE = new Type<>(Engine.id("npc_chat_action"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, NpcChatActionPayload> CODEC =
 			CustomPacketPayload.codec(NpcChatActionPayload::write, NpcChatActionPayload::read);
 

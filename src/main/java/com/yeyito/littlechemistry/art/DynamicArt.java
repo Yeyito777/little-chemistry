@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.art;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
@@ -64,7 +64,7 @@ import java.util.Optional;
  * happens oldest-first.</p>
  */
 public final class DynamicArt {
-	private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(LittleChemistry.MOD_ID);
+	private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(Engine.NAMESPACE);
 	public static final String PAINTING_PREFIX = "art_";
 	public static final String PATTERN_PREFIX = "pattern_";
 	private static final List<ResourceKey<PaintingVariant>> PAINTING_KEYS;
@@ -105,7 +105,7 @@ public final class DynamicArt {
 
 	/** {@code little_chemistry:<path>} without loading the mod class (unit tests run without its bootstrap). */
 	private static Identifier id(String path) {
-		return Identifier.fromNamespaceAndPath(LittleChemistry.MOD_ID, path);
+		return Identifier.fromNamespaceAndPath(Engine.NAMESPACE, path);
 	}
 
 	public static void register() {
@@ -205,7 +205,7 @@ public final class DynamicArt {
 	}
 
 	static int carrierSlot(Identifier assetId, String prefix, int slots) {
-		if (assetId == null || !LittleChemistry.MOD_ID.equals(assetId.getNamespace())) return -1;
+		if (assetId == null || !Engine.NAMESPACE.equals(assetId.getNamespace())) return -1;
 		String path = assetId.getPath();
 		if (!path.startsWith(prefix) || path.length() == prefix.length() || path.length() > prefix.length() + 3) return -1;
 		int slot = 0;
@@ -342,7 +342,7 @@ public final class DynamicArt {
 
 	/** {@link #layerName} from the loom screen's translation key {@code <translation_key>.<color>}. */
 	public static @Nullable MutableComponent layerNameFromKey(String key) {
-		String prefix = "block." + LittleChemistry.MOD_ID + ".banner." + PATTERN_PREFIX;
+		String prefix = "block." + Engine.NAMESPACE + ".banner." + PATTERN_PREFIX;
 		if (!key.startsWith(prefix)) return null;
 		int dot = key.indexOf('.', prefix.length());
 		if (dot < 0) return null;

@@ -2,7 +2,7 @@ package com.yeyito.littlechemistry.progression;
 
 import com.google.common.collect.ImmutableSet;
 import com.mojang.serialization.Codec;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicBlockEntity;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -40,14 +40,14 @@ import java.util.UUID;
  */
 public final class InventedProfessions {
 	public static final ResourceKey<VillagerProfession> KEY = ResourceKey.create(Registries.VILLAGER_PROFESSION,
-			LittleChemistry.id("invented"));
+			Engine.id("invented"));
 	public static final AttachmentType<String> OWNER = AttachmentRegistry.<String>builder()
 			.persistent(Codec.STRING)
 			.syncWith(ByteBufCodecs.STRING_UTF8, AttachmentSyncPredicate.all())
-			.buildAndRegister(LittleChemistry.id("invented_profession"));
+			.buildAndRegister(Engine.id("invented_profession"));
 	public static final AttachmentType<BlockPos> JOB_SITE = AttachmentRegistry.<BlockPos>builder()
 			.persistent(BlockPos.CODEC)
-			.buildAndRegister(LittleChemistry.id("invented_job_site"));
+			.buildAndRegister(Engine.id("invented_job_site"));
 	static final int CHECK_TICKS = 100;
 	private static final double RANGE = 16;
 	private static final Map<GlobalPos, Claim> CLAIMS = new HashMap<>();

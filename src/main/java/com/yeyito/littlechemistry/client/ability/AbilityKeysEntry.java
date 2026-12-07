@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.client.ability;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -29,7 +29,7 @@ final class AbilityKeysEntry {
 				if (statistics == null) return;
 				SpriteIconButton button = SpriteIconButton.builder(AbilityKeysScreen.TITLE, pressed -> AbilityKeysScreen.open(), true)
 						.width(20)
-						.sprite(LittleChemistry.id("ability_keys"), 13, 13)
+						.sprite(Engine.id("ability_keys"), 13, 13)
 						.withTootip()
 						.build();
 				button.setPosition(statistics.getRight() + 28, statistics.getY());

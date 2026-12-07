@@ -3,7 +3,7 @@ package com.yeyito.littlechemistry.client;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicFluidSpec;
 import com.yeyito.littlechemistry.fluid.DynamicFluids;
@@ -32,11 +32,11 @@ public final class DynamicFluidTextures {
 	}
 
 	public static Identifier stillSprite(int slot) {
-		return LittleChemistry.id("fluid_slot/" + slot + "_still");
+		return Engine.id("fluid_slot/" + slot + "_still");
 	}
 
 	public static Identifier flowSprite(int slot) {
-		return LittleChemistry.id("fluid_slot/" + slot + "_flow");
+		return Engine.id("fluid_slot/" + slot + "_flow");
 	}
 
 	/** The block atlas was (re)built: every bound slot's pixels must be written again. */

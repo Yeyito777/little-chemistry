@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.content;
 
+import com.yeyito.littlechemistry.runtime.Engine;
+
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
@@ -47,14 +49,14 @@ public record DynamicVehicleFuel(double capacity, double burnPerSecond, Map<Iden
 
 	/** Whether a fuel key names generated content rather than a registered item. */
 	public static boolean generated(Identifier item) {
-		return com.yeyito.littlechemistry.LittleChemistry.MOD_ID.equals(item.getNamespace());
+		return Engine.NAMESPACE.equals(item.getNamespace());
 	}
 
 	/** Energy one item of {@code stack} adds, or null when it is not this vehicle's fuel. */
 	public Double energyFor(ItemStack stack) {
 		if (stack.isEmpty()) return null;
 		DynamicContentDefinition content = DynamicContentObjects.definition(stack);
-		if (content != null) return items.get(com.yeyito.littlechemistry.LittleChemistry.id(content.name()));
+		if (content != null) return items.get(Engine.id(content.name()));
 		Identifier registered = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
 		if (generated(registered)) return null;
 		Double exact = items.get(registered);

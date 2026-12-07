@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.enchantment;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicEnchantmentSpec;
 
@@ -21,7 +21,7 @@ import java.util.Set;
  * {@code little-chemistry/enchantment-slots.txt}.
  */
 public final class DynamicEnchantmentSlots {
-	private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(com.yeyito.littlechemistry.LittleChemistry.MOD_ID);
+	private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(Engine.NAMESPACE);
 	public static final String FILE = "enchantment-slots.txt";
 
 	private DynamicEnchantmentSlots() {

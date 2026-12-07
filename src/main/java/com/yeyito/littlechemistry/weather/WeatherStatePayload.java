@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.weather;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -11,7 +11,7 @@ import java.util.List;
 /** Every running weather event on the server (all dimensions); sent on join and whenever one starts, stops, or moves. */
 public record WeatherStatePayload(List<ActiveWeather> active) implements CustomPacketPayload {
 	public static final int MAX = 256;
-	public static final Type<WeatherStatePayload> TYPE = new Type<>(LittleChemistry.id("weather_state"));
+	public static final Type<WeatherStatePayload> TYPE = new Type<>(Engine.id("weather_state"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, WeatherStatePayload> CODEC =
 			CustomPacketPayload.codec(WeatherStatePayload::write, WeatherStatePayload::read);
 

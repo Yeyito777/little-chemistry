@@ -2,7 +2,7 @@ package com.yeyito.littlechemistry.crafting;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.ai.generation.DynamicContentAiDescription;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
@@ -18,10 +18,18 @@ import java.util.Set;
 
 /** Exact-stack recipe ingredient helpers shared by crafting and smelting. */
 public final class RecipeIngredient {
-	private static final Identifier PORTABLE_CRAFTING_TABLE_ID =
-			Identifier.fromNamespaceAndPath(LittleChemistry.MOD_ID, "crafting_table_on_a_stick");
+	private static final java.util.List<java.util.function.Consumer<ItemStack>> IDENTITY_STRIPPERS =
+			new java.util.concurrent.CopyOnWriteArrayList<>();
 
 	private RecipeIngredient() {
+	}
+
+	/**
+	 * Lets a host remove its own per-stack bookkeeping from ingredient identity (e.g. which portable table a stack is),
+	 * so it never makes a different recipe. Runs on a one-item copy.
+	 */
+	public static void addIdentityStripper(java.util.function.Consumer<ItemStack> strip) {
+		IDENTITY_STRIPPERS.add(strip);
 	}
 
 	public static ItemStack normalize(ItemStack stack) {
@@ -29,11 +37,7 @@ public final class RecipeIngredient {
 		// Player-written names, lore, and book text never make a different ingredient.
 		ItemStack normalized = ItemIdentity.withoutPlayerText(stack.copyWithCount(1));
 		if (normalized.has(DataComponents.DAMAGE)) normalized.setDamageValue(0);
-		if (PORTABLE_CRAFTING_TABLE_ID.equals(BuiltInRegistries.ITEM.getKey(normalized.getItem()))) {
-			normalized.remove(PortableCraftingComponents.TABLE_ID);
-			normalized.remove(PortableCraftingComponents.STATE);
-			normalized.remove(DataComponents.CONTAINER);
-		}
+		for (java.util.function.Consumer<ItemStack> strip : IDENTITY_STRIPPERS) strip.accept(normalized);
 		if (com.yeyito.littlechemistry.content.DynamicContentObjects.STORAGE_ID != null) {
 			normalized.remove(com.yeyito.littlechemistry.content.DynamicContentObjects.STORAGE_ID);
 		}
@@ -73,13 +77,13 @@ public final class RecipeIngredient {
 
 	static boolean referencesDynamicContent(ItemStack stack, Set<String> names) {
 		var contentId = stack.get(DynamicContentObjects.CONTENT_ID);
-		return contentId != null && LittleChemistry.MOD_ID.equals(contentId.getNamespace())
+		return contentId != null && Engine.NAMESPACE.equals(contentId.getNamespace())
 				&& names.contains(contentId.getPath());
 	}
 
 	static boolean referencesUnavailableDynamicContent(ItemStack stack) {
 		var contentId = stack.get(DynamicContentObjects.CONTENT_ID);
-		return contentId != null && LittleChemistry.MOD_ID.equals(contentId.getNamespace())
+		return contentId != null && Engine.NAMESPACE.equals(contentId.getNamespace())
 				&& DynamicContentCatalog.find(contentId.getPath()) == null;
 	}
 

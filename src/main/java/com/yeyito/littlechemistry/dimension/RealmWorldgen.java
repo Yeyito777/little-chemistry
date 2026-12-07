@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.dimension;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentType;
 import com.yeyito.littlechemistry.worldgen.DynamicBiomeFilter;
@@ -61,7 +61,7 @@ public final class RealmWorldgen {
 								? surface : underground).add(compiled);
 					}
 				} catch (RuntimeException unresolved) {
-					LittleChemistry.LOGGER.warn("Realm {} feature {} is not placed: {}", definition.name(), feature.block(),
+					Engine.LOGGER.warn("Realm {} feature {} is not placed: {}", definition.name(), feature.block(),
 							unresolved.getMessage());
 				}
 			}
@@ -70,7 +70,7 @@ public final class RealmWorldgen {
 				DynamicContentDefinition target = mob.entity().equals("self") ? definition
 						: byName.get(mob.entity().substring("content:".length()));
 				if (target == null || target.type() != DynamicContentType.ENTITY) {
-					LittleChemistry.LOGGER.warn("Realm {} mob {} is not a generated entity", definition.name(), mob.entity());
+					Engine.LOGGER.warn("Realm {} mob {} is not a generated entity", definition.name(), mob.entity());
 					continue;
 				}
 				spawns.add(new WorldgenIndex.Spawn(target, spawnRule(spec, mob, definition.name()), where));

@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.content;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorRegistry;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorCapability;
 import com.yeyito.littlechemistry.behavior.DynamicBehavior;
@@ -256,7 +256,7 @@ public class DynamicCarrierEntity extends TamableAnimal {
 
 	public @Nullable Identifier contentId() {
 		String name = contentName();
-		return name.isEmpty() ? null : LittleChemistry.id(name);
+		return name.isEmpty() ? null : Engine.id(name);
 	}
 
 	public @Nullable DynamicContentDefinition definition() {
@@ -967,7 +967,7 @@ public class DynamicCarrierEntity extends TamableAnimal {
 		try {
 			dynamicState.decode(state);
 		} catch (RuntimeException corrupt) {
-			LittleChemistry.LOGGER.warn("Ignored corrupt generated-entity state on an item", corrupt);
+			Engine.LOGGER.warn("Ignored corrupt generated-entity state on an item", corrupt);
 		}
 	}
 
@@ -996,7 +996,7 @@ public class DynamicCarrierEntity extends TamableAnimal {
 		try {
 			dynamicState.decode(input.getStringOr(SAVE_STATE, ""));
 		} catch (RuntimeException corrupt) {
-			LittleChemistry.LOGGER.warn("Discarded corrupt generated-entity state for '{}'", name, corrupt);
+			Engine.LOGGER.warn("Discarded corrupt generated-entity state for '{}'", name, corrupt);
 			dynamicState.decode("");
 		}
 		behaviorInitialized = input.getBooleanOr(SAVE_INITIALIZED, !name.isEmpty());
@@ -1030,14 +1030,14 @@ public class DynamicCarrierEntity extends TamableAnimal {
 		DynamicContentDefinition definition = definition();
 		if (definition == null) return null;
 		if (!level().isClientSide() && definitionSeed != 0L && definitionSeed != definition.textureSeed()) {
-			LittleChemistry.LOGGER.warn("Discarding stale generated entity '{}' after its definition name was reused",
+			Engine.LOGGER.warn("Discarding stale generated entity '{}' after its definition name was reused",
 					definition.name());
 			discard();
 			return null;
 		}
 		if (!DynamicEntityObjects.matches(this, definition.entity())) {
 			if (!level().isClientSide()) {
-				LittleChemistry.LOGGER.error("Discarding generated entity '{}' bound to an incompatible carrier type",
+				Engine.LOGGER.error("Discarding generated entity '{}' bound to an incompatible carrier type",
 						definition.name());
 				discard();
 			}

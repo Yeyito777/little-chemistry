@@ -3,7 +3,7 @@ package com.yeyito.littlechemistry.worldgen;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.StringRepresentable;
@@ -65,7 +65,7 @@ public record InventedFeature(Phase phase) implements Feature {
 			};
 		} catch (RuntimeException failure) {
 			// Never fail chunk generation over an invention.
-			LittleChemistry.LOGGER.warn("Natural generation ({}) failed in chunk {}", phase.getSerializedName(), chunk, failure);
+			Engine.LOGGER.warn("Natural generation ({}) failed in chunk {}", phase.getSerializedName(), chunk, failure);
 			return false;
 		}
 		NaturalWorldgen.STATS.chunk(phase, System.nanoTime() - started);

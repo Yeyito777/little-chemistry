@@ -73,7 +73,7 @@ final class DynamicItemStorageMenu extends ChestMenu {
 	}
 
 	/** ChestMenu otherwise uses plain slots whose mayPlace does not consult Container.canPlaceItem. */
-	static final class GuardedStorageSlot extends Slot implements com.yeyito.littlechemistry.inventory.InventorySorting.SortableSlot {
+	static final class GuardedStorageSlot extends Slot implements com.yeyito.littlechemistry.inventory.SortableSlot {
 		GuardedStorageSlot(Container storage, int index, int x, int y) {
 			super(storage, index, x, y);
 		}

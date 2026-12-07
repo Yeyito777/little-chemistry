@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.worldgen;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
@@ -87,7 +87,7 @@ public final class TreeGrower {
 			}
 			return new WorldgenBlocks.Vanilla(WorldgenRefs.state(reference));
 		} catch (RuntimeException invalid) {
-			LittleChemistry.LOGGER.warn("Tree trunk {} cannot be placed: {}", reference, invalid.getMessage());
+			Engine.LOGGER.warn("Tree trunk {} cannot be placed: {}", reference, invalid.getMessage());
 			return null;
 		}
 	}

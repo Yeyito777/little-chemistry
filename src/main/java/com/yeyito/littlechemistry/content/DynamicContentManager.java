@@ -1,11 +1,12 @@
 package com.yeyito.littlechemistry.content;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.behavior.DynamicBehavior;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorCompiler;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorRegistry;
 import com.yeyito.littlechemistry.ai.generation.GenerationWorkspace;
-import com.yeyito.littlechemistry.crafting.AiCraftingManager;
 import com.yeyito.littlechemistry.network.DynamicAssetPayload;
 import com.yeyito.littlechemistry.network.DynamicContentResyncPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -81,8 +82,7 @@ public final class DynamicContentManager {
 	}
 
 	public static void start(MinecraftServer server) {
-		Path dataFile = server.getWorldPath(LevelResource.ROOT)
-				.resolve("little-chemistry")
+		Path dataFile = RuntimeStorage.worldRoot(server)
 				.resolve("dynamic-content.json");
 		DynamicContentJournal journal = new DynamicContentJournal(dataFile.resolveSibling("dynamic-content.journal"));
 		try {
@@ -129,7 +129,7 @@ public final class DynamicContentManager {
 				if (!recoveryDefinitionDigests.isEmpty()) {
 					throw new IOException("Could not recover generated source before catalog migration", sourceFailure);
 				}
-				LittleChemistry.LOGGER.warn("Could not initialize this world's generation source workspace", sourceFailure);
+				Engine.LOGGER.warn("Could not initialize this world's generation source workspace", sourceFailure);
 			}
 			long assetsNanos = System.nanoTime();
 			if (unchangedOnDisk) {
@@ -147,7 +147,7 @@ public final class DynamicContentManager {
 			active = manager;
 			DynamicContentCatalog.replace(manager.definitions);
 			DynamicBehaviorRegistry.replace(manager.definitions);
-			LittleChemistry.LOGGER.info("Loaded {} dynamic Little Chemistry entries", manager.definitions.size());
+			Engine.LOGGER.info("Loaded {} dynamic Little Chemistry entries", manager.definitions.size());
 		} catch (Exception error) {
 			throw new IllegalStateException("Could not load Little Chemistry dynamic content", error);
 		}
@@ -342,7 +342,7 @@ public final class DynamicContentManager {
 		try {
 			GenerationWorkspace.commitPending(generated, committed);
 		} catch (IOException sourceFailure) {
-			LittleChemistry.LOGGER.warn("Could not publish verified world source for {}", committed.name(), sourceFailure);
+			Engine.LOGGER.warn("Could not publish verified world source for {}", committed.name(), sourceFailure);
 		}
 		return committed;
 	}
@@ -484,7 +484,7 @@ public final class DynamicContentManager {
 		try {
 			GenerationWorkspace.exportDefinition(generationWorkspaceRoot(), definition);
 		} catch (IOException sourceFailure) {
-			LittleChemistry.LOGGER.warn("Could not update world generation source for {}", definition.name(), sourceFailure);
+			Engine.LOGGER.warn("Could not update world generation source for {}", definition.name(), sourceFailure);
 		}
 		return definition;
 	}
@@ -514,7 +514,7 @@ public final class DynamicContentManager {
 		try {
 			GenerationWorkspace.exportDefinition(generationWorkspaceRoot(), updated);
 		} catch (IOException sourceFailure) {
-			LittleChemistry.LOGGER.warn("Could not update world generation source for {}", name, sourceFailure);
+			Engine.LOGGER.warn("Could not update world generation source for {}", name, sourceFailure);
 		}
 		return updated;
 	}
@@ -546,7 +546,7 @@ public final class DynamicContentManager {
 		try {
 			GenerationWorkspace.exportDefinition(generationWorkspaceRoot(), updated);
 		} catch (IOException sourceFailure) {
-			LittleChemistry.LOGGER.warn("Could not update world generation source for {}", name, sourceFailure);
+			Engine.LOGGER.warn("Could not update world generation source for {}", name, sourceFailure);
 		}
 		return updated;
 	}
@@ -565,7 +565,7 @@ public final class DynamicContentManager {
 	}
 
 	public DynamicContentDefinition findDefinition(Identifier id) {
-		if (id == null || !LittleChemistry.MOD_ID.equals(id.getNamespace())) return null;
+		if (id == null || !Engine.NAMESPACE.equals(id.getNamespace())) return null;
 		return definitions.stream()
 				.filter(definition -> definition.name().equals(id.getPath()))
 				.findFirst()
@@ -616,7 +616,7 @@ public final class DynamicContentManager {
 							DynamicAlchemySlots.writeReleased(file, DynamicAlchemySlots.release(
 									DynamicAlchemySlots.readReleased(file, pool), DynamicAlchemySlots.slots(definition, pool)));
 						} catch (IOException error) {
-							LittleChemistry.LOGGER.warn("Could not record freed {} carriers", pool, error);
+							Engine.LOGGER.warn("Could not record freed {} carriers", pool, error);
 						}
 					}
 				}
@@ -632,7 +632,7 @@ public final class DynamicContentManager {
 				DynamicFluidSlots.writeReleased(fluidSlotsFile(), DynamicFluidSlots.release(
 						DynamicFluidSlots.readReleased(fluidSlotsFile()), freedFluidSlots));
 			} catch (IOException error) {
-				LittleChemistry.LOGGER.warn("Could not record freed fluid carriers", error);
+				Engine.LOGGER.warn("Could not record freed fluid carriers", error);
 			}
 		}
 		com.yeyito.littlechemistry.worldgen.NaturalSlots.release(dataFile.resolveSibling("natural-slots.txt"), definitions, removed);
@@ -645,8 +645,7 @@ public final class DynamicContentManager {
 		persist(delta, updatedDefinitions);
 		DynamicContentCatalog.replace(definitions);
 		DynamicBehaviorRegistry.remove(names);
-		AiCraftingManager craftingManager = AiCraftingManager.active();
-		if (craftingManager != null) craftingManager.removeRecipesFor(names);
+		com.yeyito.littlechemistry.host.RuntimeEvents.CONTENT_DELETED.invoker().deleted(server, names);
 		purgeLoadedReferences(names);
 		if (!freedFluidSlots.isEmpty()) com.yeyito.littlechemistry.fluid.DynamicFluids.removeLoaded(server, freedFluidSlots);
 		if (freedAlchemy) com.yeyito.littlechemistry.effect.DynamicEffects.purgeUnbound(server);
@@ -666,7 +665,7 @@ public final class DynamicContentManager {
 				try {
 					GenerationWorkspace.exportDefinition(generationWorkspaceRoot(), relinked);
 				} catch (IOException sourceFailure) {
-					LittleChemistry.LOGGER.warn("Could not update world generation source for {}", relinked.name(),
+					Engine.LOGGER.warn("Could not update world generation source for {}", relinked.name(),
 							sourceFailure);
 				}
 			}
@@ -709,7 +708,7 @@ public final class DynamicContentManager {
 
 	private static boolean matchesDeleted(ItemStack stack, Set<String> names) {
 		var contentId = stack.get(DynamicContentObjects.CONTENT_ID);
-		return contentId != null && LittleChemistry.MOD_ID.equals(contentId.getNamespace()) && names.contains(contentId.getPath());
+		return contentId != null && Engine.NAMESPACE.equals(contentId.getNamespace()) && names.contains(contentId.getPath());
 	}
 
 	private void removeUnusedAssets() {
@@ -730,7 +729,7 @@ public final class DynamicContentManager {
 			try {
 				Files.deleteIfExists(entry.getValue());
 			} catch (IOException error) {
-				LittleChemistry.LOGGER.warn("Could not delete unused Little Chemistry asset {}", entry.getKey(), error);
+				Engine.LOGGER.warn("Could not delete unused Little Chemistry asset {}", entry.getKey(), error);
 			}
 		}
 	}
@@ -766,7 +765,7 @@ public final class DynamicContentManager {
 						payloads.add(new DynamicAssetPayload(entry.getKey(), bytes));
 					}
 				} catch (IOException error) {
-					LittleChemistry.LOGGER.error("Could not read Little Chemistry asset {}", entry.getKey(), error);
+					Engine.LOGGER.error("Could not read Little Chemistry asset {}", entry.getKey(), error);
 				}
 			}
 			return payloads;
@@ -913,7 +912,7 @@ public final class DynamicContentManager {
 		Path backup = dataFile.resolveSibling("dynamic-content.format-" + format + ".backup.json");
 		if (!Files.exists(backup)) {
 			Files.copy(dataFile, backup);
-			LittleChemistry.LOGGER.info("Backed up legacy Little Chemistry catalog to {} before format migration", backup);
+			Engine.LOGGER.info("Backed up legacy Little Chemistry catalog to {} before format migration", backup);
 		}
 	}
 

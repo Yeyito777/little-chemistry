@@ -1,7 +1,7 @@
 package com.yeyito.littlechemistry.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicGlowLayer;
@@ -103,7 +103,7 @@ public final class RenderFxClient {
 			try {
 				next.put(definition.name(), new Entry(client, definition));
 			} catch (RuntimeException error) {
-				LittleChemistry.LOGGER.warn("Could not prepare render effects of {}", definition.name(), error);
+				Engine.LOGGER.warn("Could not prepare render effects of {}", definition.name(), error);
 			}
 		}
 		for (Entry removed : ENTRIES.values()) removed.close(client, true);
@@ -216,7 +216,7 @@ public final class RenderFxClient {
 			this.fx = definition.renderFx();
 			Map<String, DynamicTexture> glowTextures = new HashMap<>();
 			for (DynamicGlowLayer layer : fx.glows()) {
-				Identifier id = LittleChemistry.id("renderfx/glow_" + nextTextureId++);
+				Identifier id = Engine.id("renderfx/glow_" + nextTextureId++);
 				DynamicTexture texture = new DynamicTexture(() -> "Little Chemistry glow " + definition.name(),
 						image(layer.texture()));
 				client.getTextureManager().register(id, texture);

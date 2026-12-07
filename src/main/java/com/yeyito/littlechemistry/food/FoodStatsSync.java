@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.food;
 
-import com.yeyito.littlechemistry.mixin.FoodDataAccessor;
+import com.yeyito.littlechemistry.gameplay.mixin.FoodDataAccessor;
 import com.yeyito.littlechemistry.network.FoodStatsPayload;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;

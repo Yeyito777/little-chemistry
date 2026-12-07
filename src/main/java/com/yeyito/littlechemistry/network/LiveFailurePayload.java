@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.network;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -11,7 +11,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public record LiveFailurePayload(String name, String report, String sourceHash) implements CustomPacketPayload {
 	public static final int MAX_REPORT = 16_000;
-	public static final Type<LiveFailurePayload> TYPE = new Type<>(LittleChemistry.id("live_failure"));
+	public static final Type<LiveFailurePayload> TYPE = new Type<>(Engine.id("live_failure"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, LiveFailurePayload> CODEC =
 			CustomPacketPayload.codec(LiveFailurePayload::write, LiveFailurePayload::read);
 

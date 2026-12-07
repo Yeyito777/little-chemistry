@@ -1,7 +1,9 @@
 package com.yeyito.littlechemistry.client;
 
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
 import com.mojang.blaze3d.platform.NativeImage;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicArmorDisplayTextureSpec;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentType;
@@ -149,7 +151,7 @@ public final class RuntimeTextureStore {
 				DecodedTexture decoded = entry.getValue();
 				if (decoded.image() != null && target.itemHashes().contains(hash)
 						&& !loadedTextures.containsKey(hash)) {
-					Identifier textureId = LittleChemistry.id("runtime/" + hash);
+					Identifier textureId = Engine.id("runtime/" + hash);
 					NativeImage image = decoded.takeImage();
 					DynamicTranslucency.scan(hash, image);
 					register(client, textureId, "Little Chemistry " + hash, image, registered);
@@ -214,7 +216,7 @@ public final class RuntimeTextureStore {
 				Files.deleteIfExists(cached);
 			}
 		} catch (IOException error) {
-			LittleChemistry.LOGGER.warn("Could not read cached Little Chemistry texture {}", hash, error);
+			Engine.LOGGER.warn("Could not read cached Little Chemistry texture {}", hash, error);
 		}
 		try {
 			byte[] reconstructed = reconstruct(definitions, hash);
@@ -222,12 +224,12 @@ public final class RuntimeTextureStore {
 				try {
 					cache(assetDirectory, hash, reconstructed);
 				} catch (IOException error) {
-					LittleChemistry.LOGGER.warn("Could not cache reconstructed Little Chemistry texture {}", hash, error);
+					Engine.LOGGER.warn("Could not cache reconstructed Little Chemistry texture {}", hash, error);
 				}
 				return reconstructed;
 			}
 		} catch (IOException error) {
-			LittleChemistry.LOGGER.warn("Could not reconstruct Little Chemistry texture {} from its definition", hash, error);
+			Engine.LOGGER.warn("Could not reconstruct Little Chemistry texture {} from its definition", hash, error);
 		}
 		return null;
 	}
@@ -327,7 +329,7 @@ public final class RuntimeTextureStore {
 		try {
 			client.getTextureManager().release(texture);
 		} catch (Throwable error) {
-			LittleChemistry.LOGGER.warn("Could not release Little Chemistry runtime texture {}", texture, error);
+			Engine.LOGGER.warn("Could not release Little Chemistry runtime texture {}", texture, error);
 		}
 	}
 
@@ -348,7 +350,7 @@ public final class RuntimeTextureStore {
 			}
 		}, DECODER).whenComplete((ignored, error) -> client.execute(() -> {
 			if (error != null) {
-				LittleChemistry.LOGGER.warn("Could not cache Little Chemistry texture {} on disk", hash, error);
+				Engine.LOGGER.warn("Could not cache Little Chemistry texture {} on disk", hash, error);
 			}
 		}));
 	}
@@ -473,7 +475,7 @@ public final class RuntimeTextureStore {
 		}, DECODER).whenComplete((decoded, error) -> client.execute(() -> {
 			loadingTextures.remove(hash, loaded);
 				if (error != null) {
-					LittleChemistry.LOGGER.error("Could not decode Little Chemistry texture {}", hash, error);
+					Engine.LOGGER.error("Could not decode Little Chemistry texture {}", hash, error);
 					loaded.completeExceptionally(error);
 				return;
 			}
@@ -498,7 +500,7 @@ public final class RuntimeTextureStore {
 				Identifier itemId = null;
 				List<Identifier> armorIds = null;
 				if (decoded.image() != null && !loadedTextures.containsKey(hash)) {
-					itemId = LittleChemistry.id("runtime/" + hash);
+					itemId = Engine.id("runtime/" + hash);
 					NativeImage image = decoded.takeImage();
 					DynamicTranslucency.scan(hash, image);
 					register(client, itemId, "Little Chemistry " + hash, image, registered);
@@ -523,7 +525,7 @@ public final class RuntimeTextureStore {
 			} catch (Throwable registrationError) {
 				for (Identifier texture : registered) safeRelease(client, texture);
 				decoded.close();
-				LittleChemistry.LOGGER.error("Could not register Little Chemistry texture {}", hash, registrationError);
+				Engine.LOGGER.error("Could not register Little Chemistry texture {}", hash, registrationError);
 				loaded.completeExceptionally(registrationError);
 			}
 		}));
@@ -704,8 +706,7 @@ public final class RuntimeTextureStore {
 	}
 
 	private static Path assetDirectory(UUID serverId) {
-		return FabricLoader.getInstance().getConfigDir()
-				.resolve("little-chemistry")
+		return RuntimeStorage.configDir()
 				.resolve("cache")
 				.resolve(serverId.toString())
 				.resolve("assets");

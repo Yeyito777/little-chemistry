@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.worldgen;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicBlockEntity;
 import com.yeyito.littlechemistry.content.DynamicCarrierBlock;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
@@ -74,7 +74,7 @@ public final class WorldgenBlocks {
 			BlockState rotated = definition.block().directional() ? state.rotate(rotation) : state;
 			if (!level.setBlock(position, rotated, Block.UPDATE_CLIENTS)) return false;
 			if (level.getBlockEntity(position) instanceof DynamicBlockEntity blockEntity) {
-				DynamicWorldgenAccess.initializeBlock(blockEntity, LittleChemistry.id(definition.name()));
+				DynamicWorldgenAccess.initializeBlock(blockEntity, Engine.id(definition.name()));
 				return true;
 			}
 			return false;

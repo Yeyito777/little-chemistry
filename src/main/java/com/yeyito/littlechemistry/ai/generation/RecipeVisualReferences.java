@@ -6,7 +6,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicArmorDisplayTextureSpec;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
@@ -85,7 +85,7 @@ public final class RecipeVisualReferences {
 			if (stack == null || stack.isEmpty()) continue;
 			Identifier itemId = stack.getItem().builtInRegistryHolder().unwrapKey()
 					.map(key -> key.identifier()).orElseGet(() -> Identifier.fromNamespaceAndPath(
-							LittleChemistry.MOD_ID, "unregistered_" + Integer.toUnsignedString(
+							Engine.NAMESPACE, "unregistered_" + Integer.toUnsignedString(
 									System.identityHashCode(stack.getItem()), 16)));
 			Identifier dynamicId = DynamicContentObjects.CONTENT_ID == null
 					? null : stack.get(DynamicContentObjects.CONTENT_ID);
@@ -187,7 +187,7 @@ public final class RecipeVisualReferences {
 		}
 		if (ingredient.itemModelId() != null) output.addProperty("itemModelId", ingredient.itemModelId().toString());
 		JsonArray references = new JsonArray();
-		if (ingredient.dynamicId() != null && LittleChemistry.MOD_ID.equals(ingredient.dynamicId().getNamespace())) {
+		if (ingredient.dynamicId() != null && Engine.NAMESPACE.equals(ingredient.dynamicId().getNamespace())) {
 			DynamicContentDefinition definition = DynamicContentCatalog.find(ingredient.dynamicId().getPath());
 			if (definition != null) appendDynamicReferences(references, definition);
 		}

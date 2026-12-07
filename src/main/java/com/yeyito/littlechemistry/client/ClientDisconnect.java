@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.client;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 
@@ -15,7 +15,7 @@ public final class ClientDisconnect {
 	static {
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			if (!client.isSameThread()) {
-				LittleChemistry.LOGGER.info("Left the server; clean-up moves from {} to the render thread",
+				Engine.LOGGER.info("Left the server; clean-up moves from {} to the render thread",
 						Thread.currentThread().getName());
 			}
 		});

@@ -1,7 +1,7 @@
 package com.yeyito.littlechemistry.client.screenfx;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicTextureSpec;
@@ -20,7 +20,7 @@ import java.util.Map;
 
 /** Draws the frame's tints/flashes, coloured vignettes and overlay pictures under the HUD. */
 final class ScreenFxHud {
-	private static final Identifier VIGNETTE = LittleChemistry.id("screen_fx/vignette");
+	private static final Identifier VIGNETTE = Engine.id("screen_fx/vignette");
 	private static final int VIGNETTE_SIZE = 128;
 	private static final Map<DynamicTextureSpec, Identifier> overlayTextures = new IdentityHashMap<>();
 	private static boolean vignetteReady;
@@ -68,7 +68,7 @@ final class ScreenFxHud {
 		for (int y = 0; y < spec.height(); y++) {
 			for (int x = 0; x < spec.width(); x++) image.setPixel(x, y, argb[y * spec.width() + x]);
 		}
-		Identifier id = LittleChemistry.id("screen_fx/overlay_" + nextOverlay++);
+		Identifier id = Engine.id("screen_fx/overlay_" + nextOverlay++);
 		client.getTextureManager().register(id, new DynamicTexture(() -> "Little Chemistry overlay " + content, image));
 		overlayTextures.put(spec, id);
 		return id;

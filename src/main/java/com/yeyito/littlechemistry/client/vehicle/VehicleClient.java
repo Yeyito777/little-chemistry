@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.client.vehicle;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.behavior.VehicleInput;
 import com.yeyito.littlechemistry.content.DynamicVehicleEntity;
 import com.yeyito.littlechemistry.content.DynamicVehicleMode;
@@ -23,7 +23,7 @@ import java.util.List;
 
 /** The pilot's side of native vehicles: local keys for the physics, extra controls to the server, and the HUD line. */
 public final class VehicleClient {
-	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(LittleChemistry.id("vehicles"));
+	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Engine.id("vehicles"));
 	public static final KeyMapping ACTION_1 = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 			"key.little_chemistry.vehicle_action_1", com.yeyito.littlechemistry.client.LittleChemistryKeys.VEHICLE_ACTION_1, CATEGORY));
 	public static final KeyMapping ACTION_2 = KeyMappingHelper.registerKeyMapping(new KeyMapping(
@@ -47,7 +47,7 @@ public final class VehicleClient {
 				vehicle.receiveImpulse(new Vec3(payload.x(), payload.y(), payload.z()));
 			}
 		});
-		HudElementRegistry.addLast(LittleChemistry.id("vehicle"), VehicleClient::drawHud);
+		HudElementRegistry.addLast(Engine.id("vehicle"), VehicleClient::drawHud);
 	}
 
 	/** Sends the action keys and throttle when they change, and once a second so a lost update heals. */

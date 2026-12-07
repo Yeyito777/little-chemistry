@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.progression;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentManager;
 import com.yeyito.littlechemistry.network.QuestStatePayload;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
@@ -53,7 +53,7 @@ public final class ProgressionPlayers {
 			.persistent(PlayerProgress.CODEC)
 			.copyOnDeath()
 			.initializer(PlayerProgress::new)
-			.buildAndRegister(LittleChemistry.id("progression"));
+			.buildAndRegister(Engine.id("progression"));
 	private static final Set<ServerPlayer> INVENTORY_DIRTY = new LinkedHashSet<>();
 	private static volatile MinecraftServer server;
 

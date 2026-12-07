@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.network;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -9,7 +9,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 /** A live feature's own message between its client and server halves, in either direction. */
 public record LiveMessagePayload(String feature, String channel, CompoundTag message) implements CustomPacketPayload {
 	public static final int MAX_BYTES = 1024 * 1024;
-	public static final Type<LiveMessagePayload> TYPE = new Type<>(LittleChemistry.id("live_message"));
+	public static final Type<LiveMessagePayload> TYPE = new Type<>(Engine.id("live_message"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, LiveMessagePayload> CODEC =
 			CustomPacketPayload.codec(LiveMessagePayload::write, LiveMessagePayload::read);
 

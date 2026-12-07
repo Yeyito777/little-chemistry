@@ -1,11 +1,13 @@
 package com.yeyito.littlechemistry.weather;
 
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorRegistry;
 import com.yeyito.littlechemistry.behavior.DynamicWeatherContext;
 import com.yeyito.littlechemistry.behavior.WeatherExposureBehavior;
@@ -525,7 +527,7 @@ public final class DynamicWeather {
 
 	private static void load(MinecraftServer current) {
 		server = current;
-		file = current.getWorldPath(LevelResource.ROOT).resolve("little-chemistry").resolve("weather.json");
+		file = RuntimeStorage.worldRoot(current).resolve("weather.json");
 		catalog = List.of();
 		naturals = null;
 		synchronized (ACTIVE) {
@@ -542,11 +544,11 @@ public final class DynamicWeather {
 						ACTIVE.add(weather);
 						nextUid = Math.max(nextUid, weather.uid() + 1);
 					} catch (RuntimeException bad) {
-						LittleChemistry.LOGGER.warn("Skipping an unreadable weather entry {}", element, bad);
+						Engine.LOGGER.warn("Skipping an unreadable weather entry {}", element, bad);
 					}
 				}
 			} catch (IOException | RuntimeException failure) {
-				LittleChemistry.LOGGER.warn("Could not read {}; starting without invented weather", file, failure);
+				Engine.LOGGER.warn("Could not read {}; starting without invented weather", file, failure);
 			}
 		}
 		changed = true;
@@ -566,7 +568,7 @@ public final class DynamicWeather {
 			Files.writeString(temporary, GSON.toJson(root));
 			Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 		} catch (IOException failure) {
-			LittleChemistry.LOGGER.warn("Could not save {}", target, failure);
+			Engine.LOGGER.warn("Could not save {}", target, failure);
 		}
 	}
 

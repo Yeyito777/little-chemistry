@@ -2,7 +2,7 @@ package com.yeyito.littlechemistry.ai.generation;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorCapability;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorSource;
 import com.yeyito.littlechemistry.content.DynamicArmorProperties;
@@ -43,7 +43,7 @@ public final class DynamicContentAiDescription {
 	/** Returns searchable gameplay and capability data without embedding the potentially large Java source. */
 	public static JsonObject summarize(DynamicContentDefinition definition) {
 		JsonObject result = new JsonObject();
-		result.addProperty("contentId", LittleChemistry.MOD_ID + ":" + definition.name());
+		result.addProperty("contentId", Engine.NAMESPACE + ":" + definition.name());
 		result.addProperty("type", definition.type().serializedName());
 		result.addProperty("name", definition.name());
 		result.addProperty("displayName", definition.displayName());

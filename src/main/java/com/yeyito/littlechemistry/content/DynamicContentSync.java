@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.content;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.network.CatalogCompression;
 import com.yeyito.littlechemistry.network.DynamicContentDeflatedPayload;
 import com.yeyito.littlechemistry.network.DynamicContentDeltaPayload;
@@ -225,12 +225,12 @@ final class DynamicContentSync {
 				ServerPlayNetworking.send(player, snapshot.plain());
 				return true;
 			}
-			LittleChemistry.LOGGER.warn("Player {} runs an older Little Chemistry client that cannot receive this world's "
+			Engine.LOGGER.warn("Player {} runs an older Little Chemistry client that cannot receive this world's "
 					+ "{}-byte catalog; it needs the current mod version", player.getGameProfile().name(),
 					snapshot.compactBytes());
 			return false;
 		}
-		LittleChemistry.LOGGER.warn("Player {} cannot receive Little Chemistry dynamic content; is the client mod installed?",
+		Engine.LOGGER.warn("Player {} cannot receive Little Chemistry dynamic content; is the client mod installed?",
 				player.getGameProfile().name());
 		return false;
 	}

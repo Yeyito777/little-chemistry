@@ -1,7 +1,7 @@
 package com.yeyito.littlechemistry.client.screenfx;
 
 import com.mojang.blaze3d.buffers.Std140Builder;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.screenfx.ScreenFxMixer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.resources.Identifier;
@@ -14,7 +14,7 @@ import java.nio.ByteBuffer;
  * block (Grade = saturation, contrast, brightness, aberration; Wobble = distortion, speed, time, blur radius).
  */
 public final class ScreenFxPost {
-	public static final Identifier ID = LittleChemistry.id("screen_fx");
+	public static final Identifier ID = Engine.id("screen_fx");
 	public static final String UNIFORM_BLOCK = "LcScreenFx";
 	public static final int UNIFORM_SIZE = 32;
 	private static volatile ScreenFxMixer.Frame written = ScreenFxMixer.Frame.NEUTRAL;

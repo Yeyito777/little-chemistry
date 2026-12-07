@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.live;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -44,13 +44,13 @@ public final class ChunkThreadGuard {
 		String key = siteKey(kind, thread.getName(), trace.getStackTrace());
 		if (REPORTED.size() < MAX_REPORTED_SITES && REPORTED.add(key)) {
 			StackTraceElement own = callerFrame(trace.getStackTrace());
-			LittleChemistry.LOGGER.error("{} ({}): {} at {} on thread '{}'. Caller: {}",
+			Engine.LOGGER.error("{} ({}): {} at {} on thread '{}'. Caller: {}",
 					kind, REPORTED.size(), what, chunkPos, thread.getName(), own == null ? "no Little Chemistry frame" : own,
 					trace);
 		} else {
 			long suppressed = SUPPRESSED.incrementAndGet();
 			if (Long.bitCount(suppressed) == 1 && suppressed >= 64) {
-				LittleChemistry.LOGGER.error("{} repeated: {} more events from already reported call sites", kind, suppressed);
+				Engine.LOGGER.error("{} repeated: {} more events from already reported call sites", kind, suppressed);
 			}
 		}
 	}

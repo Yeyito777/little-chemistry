@@ -3,7 +3,7 @@ package com.yeyito.littlechemistry.transport;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicBlockEntity;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
@@ -25,7 +25,7 @@ import static net.minecraft.commands.Commands.literal;
 
 /** {@code /littlechemistry-transport}: inspect a block's buffers and measure network cost. Administrators only. */
 public final class TransportCommands {
-	private static final PermissionNode<Boolean> PERMISSION = PermissionNode.of(LittleChemistry.id("command.transport"));
+	private static final PermissionNode<Boolean> PERMISSION = PermissionNode.of(Engine.id("command.transport"));
 
 	private TransportCommands() {
 	}

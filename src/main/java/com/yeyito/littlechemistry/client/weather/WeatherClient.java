@@ -1,11 +1,10 @@
 package com.yeyito.littlechemistry.client.weather;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicParticleType;
 import com.yeyito.littlechemistry.particle.DynamicParticleOptions;
-import com.yeyito.littlechemistry.space.SpaceAltitude;
 import com.yeyito.littlechemistry.weather.ActiveWeather;
 import com.yeyito.littlechemistry.weather.DynamicPrecipitation;
 import com.yeyito.littlechemistry.weather.DynamicSkyObject;
@@ -115,7 +114,7 @@ public final class WeatherClient {
 		}
 		String dimension = level.dimension().identifier().toString();
 		Vec3 camera = minecraft.gameRenderer.mainCamera().position();
-		double spaceFade = 1 - smoothstep(0, 0.08, SpaceAltitude.progress(camera.y));
+		double spaceFade = 1 - smoothstep(0, 0.08, com.yeyito.littlechemistry.runtime.SkyAltitude.current().spaceProgress(camera.y));
 		long time = level.getGameTime();
 		List<Layer> layers = new ArrayList<>();
 		Set<Long> seen = new HashSet<>();
@@ -322,7 +321,7 @@ public final class WeatherClient {
 			return PARTICLES.computeIfAbsent(reference, DynamicParticleType::vanilla);
 		} catch (RuntimeException missing) {
 			if (PARTICLES.putIfAbsent("!" + definition.name() + reference, ParticleTypesHolder.NONE) == null) {
-				LittleChemistry.LOGGER.warn("Weather of {} uses unknown particle {}", definition.name(), reference);
+				Engine.LOGGER.warn("Weather of {} uses unknown particle {}", definition.name(), reference);
 			}
 			return null;
 		}

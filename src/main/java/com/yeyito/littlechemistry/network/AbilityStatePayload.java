@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.network;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -16,7 +16,7 @@ import java.util.Map;
  */
 public record AbilityStatePayload(List<Meter> meters, List<Timed> cooldowns, List<Timed> grants,
 		Map<String, Double> values, Map<String, String> texts, List<Timed> timers) implements CustomPacketPayload {
-	public static final Type<AbilityStatePayload> TYPE = new Type<>(LittleChemistry.id("ability_state"));
+	public static final Type<AbilityStatePayload> TYPE = new Type<>(Engine.id("ability_state"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, AbilityStatePayload> CODEC =
 			CustomPacketPayload.codec(AbilityStatePayload::write, AbilityStatePayload::read);
 	private static final int MAX_ENTRIES = 4096;

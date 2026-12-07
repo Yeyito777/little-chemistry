@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.content;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
@@ -23,7 +23,7 @@ public record DynamicEntityDrop(Identifier item, int minimum, int maximum, doubl
 
 	/** Whether this drop names generated content rather than a registered item. */
 	public boolean generated() {
-		return LittleChemistry.MOD_ID.equals(item.getNamespace());
+		return Engine.NAMESPACE.equals(item.getNamespace());
 	}
 
 	/**

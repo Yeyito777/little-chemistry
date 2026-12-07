@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.content;
 
+import com.yeyito.littlechemistry.runtime.Engine;
+
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -17,7 +19,7 @@ public record DynamicFoodEffect(
 ) {
 	public DynamicFoodEffect {
 		// Invented effects (little_chemistry:<id>) may be defined by the same content, so they resolve when applied.
-		if (effect == null || !com.yeyito.littlechemistry.LittleChemistry.MOD_ID.equals(effect.getNamespace())
+		if (effect == null || !Engine.NAMESPACE.equals(effect.getNamespace())
 				&& BuiltInRegistries.MOB_EFFECT.get(effect).isEmpty()) {
 			throw new IllegalArgumentException("Unknown Minecraft status effect: " + effect);
 		}
@@ -35,7 +37,7 @@ public record DynamicFoodEffect(
 		Holder<MobEffect> holder = BuiltInRegistries.MOB_EFFECT.get(effect).map(found -> (Holder<MobEffect>) found)
 				.orElse(null);
 		if (holder == null) {
-			if (com.yeyito.littlechemistry.LittleChemistry.MOD_ID.equals(effect.getNamespace())) return null;
+			if (Engine.NAMESPACE.equals(effect.getNamespace())) return null;
 			throw new IllegalStateException("Status effect disappeared from the registry: " + effect);
 		}
 		int ticks = Math.max(1, Math.round(durationSeconds * 20.0F));

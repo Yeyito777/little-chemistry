@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.dimension;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -18,12 +18,12 @@ public final class RealmDefinitions {
 
 	/** The level key of a realm: {@code little_chemistry:<content id>}. */
 	public static ResourceKey<Level> levelKey(String contentName) {
-		return ResourceKey.create(Registries.DIMENSION, LittleChemistry.id(contentName));
+		return ResourceKey.create(Registries.DIMENSION, Engine.id(contentName));
 	}
 
 	/** The content id of a realm level key, or null for any other level. */
 	public static @Nullable String contentName(ResourceKey<Level> key) {
-		return key.identifier().getNamespace().equals(LittleChemistry.MOD_ID) ? key.identifier().getPath() : null;
+		return key.identifier().getNamespace().equals(Engine.NAMESPACE) ? key.identifier().getPath() : null;
 	}
 
 	/** Whether {@code dimensionId} is the level id of a realm in this process's catalog (for worldgen filters). */

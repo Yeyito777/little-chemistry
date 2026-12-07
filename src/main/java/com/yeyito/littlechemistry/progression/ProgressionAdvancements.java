@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.progression;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.progression.mixin.AdvancementNodeAccessor;
 import com.yeyito.littlechemistry.progression.mixin.ServerAdvancementManagerAccessor;
 import net.minecraft.advancements.Advancement;
@@ -73,7 +73,7 @@ public final class ProgressionAdvancements {
 		List<AdvancementHolder> added = new ArrayList<>();
 		for (ProgressionIndex.AdvancementEntry entry : ordered(index)) {
 			if (entry.parent() != null && !all.containsKey(entry.parent())) {
-				LittleChemistry.LOGGER.warn("Invented advancement {} skipped: parent {} does not exist", entry.id(), entry.parent());
+				Engine.LOGGER.warn("Invented advancement {} skipped: parent {} does not exist", entry.id(), entry.parent());
 				desired.remove(entry.id());
 				continue;
 			}
@@ -100,7 +100,7 @@ public final class ProgressionAdvancements {
 	}
 
 	static boolean invented(Identifier id) {
-		return id.getNamespace().equals(LittleChemistry.MOD_ID) && id.getPath().startsWith("invented/");
+		return id.getNamespace().equals(Engine.NAMESPACE) && id.getPath().startsWith("invented/");
 	}
 
 	/** Parents (within the invented set) before children. */
@@ -123,7 +123,7 @@ public final class ProgressionAdvancements {
 			}
 		}
 		for (ProgressionIndex.AdvancementEntry orphan : pending) {
-			LittleChemistry.LOGGER.warn("Invented advancement {} skipped: parent {} is not available", orphan.id(), orphan.parent());
+			Engine.LOGGER.warn("Invented advancement {} skipped: parent {} is not available", orphan.id(), orphan.parent());
 		}
 		return result;
 	}

@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.particle;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.ParticleType;
@@ -10,7 +10,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 public final class DynamicParticleRegistry {
 	public static final ParticleType<DynamicParticleOptions> TYPE = Registry.register(
 			BuiltInRegistries.PARTICLE_TYPE,
-			LittleChemistry.id("dynamic"),
+			Engine.id("dynamic"),
 			FabricParticleTypes.complex(false,
 					DynamicParticleOptions.MAP_CODEC, DynamicParticleOptions.STREAM_CODEC));
 

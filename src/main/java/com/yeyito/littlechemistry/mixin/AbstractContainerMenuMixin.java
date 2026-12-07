@@ -1,6 +1,5 @@
 package com.yeyito.littlechemistry.mixin;
 
-import com.yeyito.littlechemistry.crafting.AiCraftingManager;
 import com.yeyito.littlechemistry.crafting.AiRecipeMenuAccess;
 import com.yeyito.littlechemistry.crafting.QuickMoveAware;
 import net.minecraft.world.item.ItemStack;
@@ -45,17 +44,6 @@ public abstract class AbstractContainerMenuMixin implements QuickMoveAware {
 				&& access.littleChemistry$isLockedRecipeSlot(slotIndex))) {
 			callback.cancel();
 		}
-	}
-
-	@Inject(method = "clicked", at = @At("TAIL"))
-	private void littleChemistry$reattachMovedPortableTables(int slotIndex, int buttonNum, ContainerInput input,
-			Player player, CallbackInfo callback) {
-		if (!(player instanceof ServerPlayer serverPlayer)) return;
-		AiCraftingManager manager = AiCraftingManager.active();
-		if (manager == null || !manager.belongsTo(serverPlayer.level())) return;
-		AbstractContainerMenu menu = (AbstractContainerMenu)(Object)this;
-		for (var slot : menu.slots) manager.reconcilePortableStack(slot.getItem(), serverPlayer.level());
-		manager.reconcilePortableStack(menu.getCarried(), serverPlayer.level());
 	}
 
 	@Inject(method = "clickMenuButton", at = @At("HEAD"), cancellable = true)

@@ -157,8 +157,8 @@ final class GeneralistGenerationTools {
 	private void addAlternates(JsonObject output, com.yeyito.littlechemistry.crafting.RecipeAlternates alternates,
 			String existingOutput) {
 		if (alternates.isEmpty() && alternates.notes().isEmpty()) return;
-		com.yeyito.littlechemistry.crafting.AiCraftingManager manager =
-				com.yeyito.littlechemistry.crafting.AiCraftingManager.active();
+		com.yeyito.littlechemistry.crafting.WorkstationRecipeService manager =
+				com.yeyito.littlechemistry.crafting.WorkstationRecipeService.active();
 		JsonObject summary;
 		if (manager == null || request.recipeContext() == null) {
 			summary = new JsonObject();

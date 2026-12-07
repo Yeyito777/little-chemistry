@@ -1,7 +1,7 @@
 package com.yeyito.littlechemistry.progression.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.progression.DynamicProfession;
 import com.yeyito.littlechemistry.progression.ProgressionIndex;
 import net.minecraft.client.Minecraft;
@@ -31,7 +31,7 @@ public final class InventedProfessionTextures {
 		long key = (long) profession.robeColor() << 24 | profession.trimColor();
 		Identifier id = REGISTERED.get(key);
 		if (id != null) return id;
-		id = LittleChemistry.id("textures/entity/villager/profession/invented_" + Long.toHexString(key) + ".png");
+		id = Engine.id("textures/entity/villager/profession/invented_" + Long.toHexString(key) + ".png");
 		NativeImage image = new NativeImage(NativeImage.Format.RGBA, 64, 64, true);
 		int[] pixels = com.yeyito.littlechemistry.progression.ProgressionRobe.paint(profession.robeColor(), profession.trimColor());
 		for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) image.setPixel(x, y, pixels[y * 64 + x]);

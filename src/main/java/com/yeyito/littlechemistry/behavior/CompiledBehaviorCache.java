@@ -1,5 +1,9 @@
 package com.yeyito.littlechemistry.behavior;
 
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
+import com.yeyito.littlechemistry.runtime.Engine;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -114,16 +118,14 @@ public final class CompiledBehaviorCache {
 			lines.add(mod.getMetadata().getId() + "@" + mod.getMetadata().getVersion().getFriendlyString());
 		}
 		java.util.Collections.sort(lines);
-		loader.getModContainer(com.yeyito.littlechemistry.LittleChemistry.MOD_ID).ifPresent(own -> {
-			for (java.nio.file.Path origin : own.getOrigin().getPaths()) {
-				try {
-					lines.add("origin " + origin.getFileName() + " " + java.nio.file.Files.size(origin) + " "
-							+ java.nio.file.Files.getLastModifiedTime(origin).toMillis());
-				} catch (java.io.IOException | RuntimeException unknown) {
-					lines.add("origin " + origin);
-				}
+		for (java.nio.file.Path origin : com.yeyito.littlechemistry.runtime.RuntimeJars.ownerOrigins(loader)) {
+			try {
+				lines.add("origin " + origin.getFileName() + " " + java.nio.file.Files.size(origin) + " "
+						+ java.nio.file.Files.getLastModifiedTime(origin).toMillis());
+			} catch (java.io.IOException | RuntimeException unknown) {
+				lines.add("origin " + origin);
 			}
-		});
+		}
 		lines.add("java " + Runtime.version().feature());
 		return String.join("\n", lines);
 	}
@@ -141,11 +143,9 @@ public final class CompiledBehaviorCache {
 				net.fabricmc.loader.api.FabricLoader loader = net.fabricmc.loader.api.FabricLoader.getInstance();
 				// A development run loads the mod from class directories whose size and time do not change with
 				// every rebuild, so cached classes could link against an older API; compile fresh there.
-				boolean fromJar = loader.getModContainer(com.yeyito.littlechemistry.LittleChemistry.MOD_ID)
-						.map(own -> own.getOrigin().getPaths().stream().allMatch(java.nio.file.Files::isRegularFile))
-						.orElse(false);
+				boolean fromJar = com.yeyito.littlechemistry.runtime.RuntimeJars.fromJars(loader);
 				if (!fromJar) return null;
-				serverCache = new CompiledBehaviorCache(loader.getGameDir().resolve(".little-chemistry")
+				serverCache = new CompiledBehaviorCache(RuntimeStorage.gameCacheDir()
 						.resolve("server-behaviors").toAbsolutePath().normalize(), environment(loader));
 				serverCache.prune(java.time.Duration.ofDays(30));
 			}

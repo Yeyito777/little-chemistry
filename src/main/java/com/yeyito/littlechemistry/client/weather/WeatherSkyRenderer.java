@@ -13,7 +13,7 @@ import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.weather.DynamicSkyObject;
 import com.yeyito.littlechemistry.weather.SkyGeometry;
 import net.minecraft.client.Minecraft;
@@ -34,9 +34,9 @@ import java.util.OptionalDouble;
  */
 public final class WeatherSkyRenderer {
 	public static final RenderPipeline PIPELINE = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
-			.withLocation(LittleChemistry.id("pipeline/weather_sky"))
-			.withVertexShader(LittleChemistry.id("core/weather_sky"))
-			.withFragmentShader(LittleChemistry.id("core/weather_sky"))
+			.withLocation(Engine.id("pipeline/weather_sky"))
+			.withVertexShader(Engine.id("core/weather_sky"))
+			.withFragmentShader(Engine.id("core/weather_sky"))
 			.withVertexBinding(0, DefaultVertexFormat.POSITION)
 			.withPrimitiveTopology(PrimitiveTopology.QUADS)
 			.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA))
@@ -59,7 +59,7 @@ public final class WeatherSkyRenderer {
 			draws = draw(state, frame);
 		} catch (RuntimeException failure) {
 			disabled = true;
-			LittleChemistry.LOGGER.error("Disabling invented sky objects after a rendering failure", failure);
+			Engine.LOGGER.error("Disabling invented sky objects after a rendering failure", failure);
 		}
 		WeatherClient.STATS.sky(System.nanoTime() - started, draws);
 	}
@@ -70,7 +70,7 @@ public final class WeatherSkyRenderer {
 		CompiledRenderPipeline compiled = RenderSystem.getCompiledPipelineNullable(PIPELINE);
 		if (compiled == null) {
 			disabled = true;
-			LittleChemistry.LOGGER.error("The weather sky shader did not compile; invented sky objects are off");
+			Engine.LOGGER.error("The weather sky shader did not compile; invented sky objects are off");
 			return 0;
 		}
 		long gameTime = minecraft.level.getGameTime();

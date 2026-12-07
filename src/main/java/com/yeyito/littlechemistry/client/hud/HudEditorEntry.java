@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.client.hud;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -26,7 +26,7 @@ public final class HudEditorEntry {
 			if (statistics == null) return;
 			SpriteIconButton button = SpriteIconButton.builder(HudEditorScreen.TITLE, pressed -> HudEditorScreen.open(), true)
 					.width(20)
-					.sprite(LittleChemistry.id("hud_layout"), 13, 13)
+					.sprite(Engine.id("hud_layout"), 13, 13)
 					.withTootip()
 					.build();
 			button.setPosition(statistics.getRight() + 52, statistics.getY());

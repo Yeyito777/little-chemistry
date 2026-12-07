@@ -3,7 +3,7 @@ package com.yeyito.littlechemistry.ai.generation;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.ai.exocortex.ExocortexAgent;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorCompiler;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
@@ -105,7 +105,7 @@ public final class LiveRepairService {
 		String name = request.get("name").getAsString();
 		DynamicContentManager manager = DynamicContentManager.active();
 		if (service == null || service.server != server || manager == null
-				|| manager.findDefinition(LittleChemistry.id(name)) == null || !service.running.add(name)) {
+				|| manager.findDefinition(Engine.id(name)) == null || !service.running.add(name)) {
 			LOGGER.info("Not resuming {} for {}: the content is gone or already being repaired", journal, name);
 			journal.finish();
 			return;
@@ -257,7 +257,7 @@ public final class LiveRepairService {
 	private boolean repair(String name, String report, Attempt attempt, GenerationJob journal) throws Exception {
 		DynamicContentManager manager = DynamicContentManager.active();
 		if (manager == null) return false;
-		DynamicContentDefinition definition = manager.findDefinition(LittleChemistry.id(name));
+		DynamicContentDefinition definition = manager.findDefinition(Engine.id(name));
 		if (definition == null) return false;
 		notifyPlayers(Component.literal("[Little Chemistry] ").withStyle(ChatFormatting.AQUA)
 				.append(Component.literal(definition.displayName() + " failed (" + firstLine(report) + "). "
@@ -468,7 +468,7 @@ public final class LiveRepairService {
 			throws Exception {
 		DynamicContentManager manager = DynamicContentManager.active();
 		if (manager == null) throw new IOException("Dynamic content is not loaded");
-		DynamicContentDefinition definition = manager.findDefinition(LittleChemistry.id(name));
+		DynamicContentDefinition definition = manager.findDefinition(Engine.id(name));
 		if (definition == null) throw new IOException("No generated content named " + name);
 		DynamicBehaviorCompiler.Compiled compiled = checkReplacement(definition, DynamicBehaviorCompiler.compile(source));
 		if (compiled.source().equals(definition.behaviorSource())) return definition;

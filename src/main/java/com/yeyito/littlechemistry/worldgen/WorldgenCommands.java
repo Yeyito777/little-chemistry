@@ -2,7 +2,7 @@ package com.yeyito.littlechemistry.worldgen;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.permission.v1.PermissionNode;
@@ -29,7 +29,7 @@ import static net.minecraft.commands.Commands.literal;
  * count of natural blocks around the caller. Operators only.
  */
 final class WorldgenCommands {
-	private static final PermissionNode<Boolean> PERMISSION = PermissionNode.of(LittleChemistry.id("command.settings"));
+	private static final PermissionNode<Boolean> PERMISSION = PermissionNode.of(Engine.id("command.settings"));
 
 	private WorldgenCommands() {
 	}
@@ -59,7 +59,7 @@ final class WorldgenCommands {
 		stats.placed().forEach((key, value) -> text.append("\n ").append(key).append(": ").append(value));
 		String message = text.toString();
 		context.getSource().sendSuccess(() -> Component.literal(message), false);
-		LittleChemistry.LOGGER.info(message);
+		Engine.LOGGER.info(message);
 		return 1;
 	}
 
@@ -71,7 +71,7 @@ final class WorldgenCommands {
 		}
 		String message = text.toString();
 		context.getSource().sendSuccess(() -> Component.literal(message), false);
-		LittleChemistry.LOGGER.info(message);
+		Engine.LOGGER.info(message);
 		return 1;
 	}
 
@@ -113,7 +113,7 @@ final class WorldgenCommands {
 				name, value, loaded == 0 ? 0.0 : value / (double) loaded, nearest.get(name).toShortString().replace(", ", ","))));
 		String message = text.toString();
 		source.sendSuccess(() -> Component.literal(message), false);
-		LittleChemistry.LOGGER.info(message);
+		Engine.LOGGER.info(message);
 		return counts.values().stream().mapToInt(Integer::intValue).sum();
 	}
 

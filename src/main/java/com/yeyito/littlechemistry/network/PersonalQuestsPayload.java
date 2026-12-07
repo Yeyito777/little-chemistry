@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.network;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -16,7 +16,7 @@ import java.util.List;
 public record PersonalQuestsPayload(List<Entry> quests) implements CustomPacketPayload {
 	public static final int MAX_QUESTS = 64;
 	public static final int MAX_JSON = 8192;
-	public static final Type<PersonalQuestsPayload> TYPE = new Type<>(LittleChemistry.id("personal_quests"));
+	public static final Type<PersonalQuestsPayload> TYPE = new Type<>(Engine.id("personal_quests"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, PersonalQuestsPayload> CODEC =
 			CustomPacketPayload.codec(PersonalQuestsPayload::write, PersonalQuestsPayload::read);
 

@@ -1,6 +1,8 @@
 package com.yeyito.littlechemistry.client;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorCapability;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorSource;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
@@ -145,7 +147,7 @@ public final class ClientCatalogSync {
 			client.execute(() -> install(client, prepared));
 			writeCache(serverId, json);
 		} catch (Exception error) {
-			LittleChemistry.LOGGER.error("Could not apply synchronized Little Chemistry content", error);
+			Engine.LOGGER.error("Could not apply synchronized Little Chemistry content", error);
 			client.execute(() -> {
 				if (client.player != null && epoch == connection) {
 					client.player.sendSystemMessage(Component.literal(
@@ -176,7 +178,7 @@ public final class ClientCatalogSync {
 			updated = delta.applyTo(workerDefinitions);
 		} catch (Exception error) {
 			// Asking for the same delta again would fail the same way; the whole catalog replaces this client's copy.
-			LittleChemistry.LOGGER.error("Could not apply a Little Chemistry content delta; requesting the whole catalog",
+			Engine.LOGGER.error("Could not apply a Little Chemistry content delta; requesting the whole catalog",
 					error);
 			requestResync(client, epoch, true);
 			return;
@@ -247,13 +249,13 @@ public final class ClientCatalogSync {
 							return;
 						}
 						if (error != null) {
-							LittleChemistry.LOGGER.error("Could not prepare the Little Chemistry asset cache", error);
+							Engine.LOGGER.error("Could not prepare the Little Chemistry asset cache", error);
 							return;
 						}
 						commit(client, prepared, preparation);
 					}));
 		} catch (Exception error) {
-			LittleChemistry.LOGGER.error("Could not prepare the Little Chemistry asset cache", error);
+			Engine.LOGGER.error("Could not prepare the Little Chemistry asset cache", error);
 		}
 		LOGGER.debug("Started installing Little Chemistry revision {} in {} ms on the render thread",
 				prepared.revision(), TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
@@ -268,7 +270,7 @@ public final class ClientCatalogSync {
 				if (!client.hasSingleplayerServer()) DynamicContentCatalog.replace(prepared.definitions());
 			});
 		} catch (Throwable commitError) {
-			LittleChemistry.LOGGER.error("Could not commit the Little Chemistry catalog and textures", commitError);
+			Engine.LOGGER.error("Could not commit the Little Chemistry catalog and textures", commitError);
 			return;
 		}
 		LOGGER.debug("Committed Little Chemistry revision {} textures and catalog in {} ms", prepared.revision(),
@@ -296,7 +298,7 @@ public final class ClientCatalogSync {
 				int end = Math.min(missing.size(), start + DynamicAssetRequestPayload.MAX_HASHES);
 				ClientPlayNetworking.send(new DynamicAssetRequestPayload(missing.subList(start, end)));
 			}
-			LittleChemistry.LOGGER.info("Applied Little Chemistry {} revision {} with {} entries; requesting {} assets",
+			Engine.LOGGER.info("Applied Little Chemistry {} revision {} with {} entries; requesting {} assets",
 					prepared.kind(), prepared.revision(), prepared.definitions().size(), missing.size());
 		});
 	}
@@ -319,7 +321,7 @@ public final class ClientCatalogSync {
 			try {
 				step.work().run();
 			} catch (Throwable error) {
-				LittleChemistry.LOGGER.error("Could not refresh Little Chemistry {} after a catalog change", step.name(), error);
+				Engine.LOGGER.error("Could not refresh Little Chemistry {} after a catalog change", step.name(), error);
 			}
 			LOGGER.debug("Refreshed {} for Little Chemistry revision {} in {} ms", step.name(),
 					step.prepared().revision(), TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
@@ -337,8 +339,7 @@ public final class ClientCatalogSync {
 
 	private static void writeCache(UUID serverId, byte[] json) {
 		try {
-			Path directory = FabricLoader.getInstance().getConfigDir()
-					.resolve("little-chemistry")
+			Path directory = RuntimeStorage.configDir()
 					.resolve("cache")
 					.resolve(serverId.toString());
 			Files.createDirectories(directory);
@@ -347,7 +348,7 @@ public final class ClientCatalogSync {
 			Files.write(temporary, json);
 			Files.move(temporary, definitions, StandardCopyOption.REPLACE_EXISTING);
 		} catch (IOException error) {
-			LittleChemistry.LOGGER.warn("Could not cache the Little Chemistry catalog", error);
+			Engine.LOGGER.warn("Could not cache the Little Chemistry catalog", error);
 		}
 	}
 

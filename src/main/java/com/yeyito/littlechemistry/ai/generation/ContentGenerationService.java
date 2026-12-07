@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.ai.generation;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentManager;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
@@ -89,7 +89,7 @@ public final class ContentGenerationService {
 			return GenerationJob.create(GenerationJob.directory(server), "content", request, null,
 					java.util.List.of(playerId));
 		} catch (java.io.IOException | RuntimeException error) {
-			LittleChemistry.LOGGER.warn("Could not journal a content generation job; it will not survive a restart", error);
+			Engine.LOGGER.warn("Could not journal a content generation job; it will not survive a restart", error);
 			return null;
 		}
 	}
@@ -106,7 +106,7 @@ public final class ContentGenerationService {
 		DynamicContentManager manager = DynamicContentManager.active();
 		UUID playerId = journal.requesters().stream().findFirst().orElse(new UUID(0, 0));
 		if (manager != null && manager.containsName(displayName)) {
-			LittleChemistry.LOGGER.info("{} already created {}; nothing to resume", journal, contentName);
+			Engine.LOGGER.info("{} already created {}; nothing to resume", journal, contentName);
 			journal.finish();
 			return;
 		}
@@ -122,7 +122,7 @@ public final class ContentGenerationService {
 					+ "' after the server restarted."));
 			return;
 		}
-		LittleChemistry.LOGGER.info("Resumed {} ({})", journal, displayName);
+		Engine.LOGGER.info("Resumed {} ({})", journal, displayName);
 		GenerationJobs.tell(server, journal.requesters(), Component.literal("[Little Chemistry] The server restarted; "
 				+ model.displayName() + " is still creating '" + displayName + "'.").withStyle(ChatFormatting.GRAY),
 				() -> ACTIVE.get(generationKey) == job);
@@ -154,7 +154,7 @@ public final class ContentGenerationService {
 		} catch (Throwable submissionFailure) {
 			ACTIVE.remove(generationKey, job);
 			if (job.journal != null) job.journal.finish();
-			LittleChemistry.LOGGER.error("Could not submit a Little Chemistry generation job", submissionFailure);
+			Engine.LOGGER.error("Could not submit a Little Chemistry generation job", submissionFailure);
 			return false;
 		}
 
@@ -209,7 +209,7 @@ public final class ContentGenerationService {
 			if (recipient != null) {
 				recipient.send(error(generationModel.displayName() + " could not create the content: " + message));
 			}
-			LittleChemistry.LOGGER.warn("Content generation for {} failed: {}", playerId, message);
+			Engine.LOGGER.warn("Content generation for {} failed: {}", playerId, message);
 			return;
 		}
 		DynamicContentManager activeManager = DynamicContentManager.active();
@@ -221,7 +221,8 @@ public final class ContentGenerationService {
 			DynamicContentDefinition definition = requestedArmorSlot == null
 					? activeManager.createGenerated(type, displayName, generated)
 					: activeManager.createGenerated(type, requestedArmorSlot, displayName, generated);
-			com.yeyito.littlechemistry.space.InventionCredits.record(server, definition, java.util.Set.of(playerId));
+			com.yeyito.littlechemistry.host.RuntimeEvents.CONTENT_COMMITTED.invoker().committed(server,
+					com.yeyito.littlechemistry.runtime.Engine.NAMESPACE, definition, java.util.Set.of(playerId));
 			if (recipient != null) {
 				String createdKind = type == DynamicContentType.ARMOR
 						? definition.armor().slot().serializedName() + " armor" : type.serializedName();
@@ -233,7 +234,7 @@ public final class ContentGenerationService {
 			}
 		} catch (Exception error) {
 			if (recipient != null) recipient.send(ContentGenerationService.error(safeMessage(error)));
-			LittleChemistry.LOGGER.error("Could not commit generated Little Chemistry content", error);
+			Engine.LOGGER.error("Could not commit generated Little Chemistry content", error);
 		} finally {
 			if (generated != null) GenerationWorkspace.discardPending(generated);
 		}

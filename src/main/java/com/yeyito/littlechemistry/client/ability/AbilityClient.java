@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.client.ability;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.ability.AbilityClientState;
 import com.yeyito.littlechemistry.ability.AbilityHudModel;
 import com.yeyito.littlechemistry.ability.AbilityIndex;
@@ -27,7 +27,7 @@ import java.util.List;
  * {@link AbilityBinds}), the synced state, and the HUD layer. Visible pieces and ability slots are worked out once per tick; a frame only draws.
  */
 public final class AbilityClient {
-	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(LittleChemistry.id("abilities"));
+	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Engine.id("abilities"));
 	public static final KeyMapping[] KEYS = {
 			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.ability_1", com.yeyito.littlechemistry.client.LittleChemistryKeys.ABILITIES[0], CATEGORY)),
 			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.ability_2", com.yeyito.littlechemistry.client.LittleChemistryKeys.ABILITIES[1], CATEGORY)),
@@ -54,7 +54,7 @@ public final class AbilityClient {
 		ClientTickEvents.END_CLIENT_TICK.register(AbilityClient::tick);
 		AbilityKeysEntry.initialize();
 		com.yeyito.littlechemistry.client.hud.HudEditorEntry.initialize();
-		HudElementRegistry.addLast(LittleChemistry.id("abilities"), AbilityClient::draw);
+		HudElementRegistry.addLast(Engine.id("abilities"), AbilityClient::draw);
 	}
 
 	private static void tick(Minecraft client) {

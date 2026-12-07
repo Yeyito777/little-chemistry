@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.screenfx;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.network.ScreenFxPayload;
@@ -114,7 +114,7 @@ public final class DynamicScreenFx {
 		if (effect != null && !effect.trigger().sustained()) return true;
 		String key = (definition == null ? "<missing definition>" : definition.name()) + ":" + effectId;
 		if (warned.add(key)) {
-			LittleChemistry.LOGGER.warn(effect == null
+			Engine.LOGGER.warn(effect == null
 					? "Generated behavior played undefined screen effect {}"
 					: "Generated behavior played screen effect {}, which runs from its state trigger, not play()", key);
 		}

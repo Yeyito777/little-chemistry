@@ -3,7 +3,7 @@ package com.yeyito.littlechemistry.client;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicBlockTexture;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicTextureAnimation;
@@ -70,7 +70,7 @@ public final class BakedBlockAtlas {
 	}
 
 	public static Identifier pageSprite(int page) {
-		return LittleChemistry.id("bake/page_" + page);
+		return Engine.id("bake/page_" + page);
 	}
 
 	static @Nullable DynamicTextureSpec pixels(String hash) {
@@ -108,7 +108,7 @@ public final class BakedBlockAtlas {
 			TextureAtlasSprite sprite = atlas.getSprite(pageSprite(page));
 			if (sprite == atlas.missingSprite() || sprite.contents().width() != PAGE_SIZE
 					|| sprite.contents().height() != PAGE_SIZE) {
-				LittleChemistry.LOGGER.warn("Block atlas has no {}x{} page {}: generated blocks keep their block-entity "
+				Engine.LOGGER.warn("Block atlas has no {}x{} page {}: generated blocks keep their block-entity "
 						+ "renderer", PAGE_SIZE, PAGE_SIZE, pageSprite(page));
 				pages = null;
 				return;
@@ -197,7 +197,7 @@ public final class BakedBlockAtlas {
 			changed.add(entry.getKey());
 		}
 		if (failed > 0 && failed != failedAllocations) {
-			LittleChemistry.LOGGER.warn("Baked block atlas pages are full: {} generated block textures keep the "
+			Engine.LOGGER.warn("Baked block atlas pages are full: {} generated block textures keep the "
 					+ "block-entity renderer", failed);
 		}
 		failedAllocations = failed;

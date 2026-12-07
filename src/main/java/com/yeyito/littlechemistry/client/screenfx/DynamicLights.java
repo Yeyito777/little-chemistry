@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.client.screenfx;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicCarrierEntity;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
@@ -217,7 +217,7 @@ public final class DynamicLights {
 		statsMaxNanos = Math.max(statsMaxNanos, lastTickNanos);
 		statsDirty += flushed;
 		if (++statsTicks < 100) return;
-		LittleChemistry.LOGGER.info("[lightStats] sources={} tick avg={}us max={}us remeshed={} sections/5s fps={}",
+		Engine.LOGGER.info("[lightStats] sources={} tick avg={}us max={}us remeshed={} sections/5s fps={}",
 				sources, statsNanos / statsTicks / 1000, statsMaxNanos / 1000, statsDirty, client.getFps());
 		statsNanos = statsMaxNanos = statsDirty = 0;
 		statsTicks = 0;

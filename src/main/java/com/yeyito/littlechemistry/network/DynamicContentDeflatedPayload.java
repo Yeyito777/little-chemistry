@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.network;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -17,7 +17,7 @@ public record DynamicContentDeflatedPayload(UUID serverId, long revision, byte[]
 	/** No size cap on the catalog: the only bound left is what a Java byte array can hold. */
 	public static final int MAX_DEFLATED_BYTES = Integer.MAX_VALUE;
 	public static final int MAX_INFLATED_BYTES = Integer.MAX_VALUE;
-	public static final Type<DynamicContentDeflatedPayload> TYPE = new Type<>(LittleChemistry.id("dynamic_content_v9"));
+	public static final Type<DynamicContentDeflatedPayload> TYPE = new Type<>(Engine.id("dynamic_content_v9"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, DynamicContentDeflatedPayload> CODEC =
 			CustomPacketPayload.codec(DynamicContentDeflatedPayload::write, DynamicContentDeflatedPayload::read);
 

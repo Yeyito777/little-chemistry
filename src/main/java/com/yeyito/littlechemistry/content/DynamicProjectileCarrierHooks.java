@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.content;
 
+import com.yeyito.littlechemistry.runtime.Engine;
+
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorCapability;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorRegistry;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorSource;
@@ -226,7 +228,7 @@ public final class DynamicProjectileCarrierHooks {
 		for (String tag : projectile.entityTags()) {
 			if (!tag.startsWith(WEAPON_TAG_PREFIX)) continue;
 			DynamicContentDefinition definition = DynamicContentCatalog.find(
-					com.yeyito.littlechemistry.LittleChemistry.id(tag.substring(WEAPON_TAG_PREFIX.length())));
+					Engine.id(tag.substring(WEAPON_TAG_PREFIX.length())));
 			if (definition == null) return;
 			DynamicBehaviorRegistry.projectileImpact(definition, level, projectile, hit);
 			return;

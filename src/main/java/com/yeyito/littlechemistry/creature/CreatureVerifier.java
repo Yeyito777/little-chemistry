@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.creature;
 
+import com.yeyito.littlechemistry.runtime.Engine;
+
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentType;
 import com.yeyito.littlechemistry.content.DynamicEntityMovement;
@@ -99,7 +101,7 @@ public final class CreatureVerifier {
 	}
 
 	private static void minion(Identifier id, String ownName, List<String> problems) {
-		if (com.yeyito.littlechemistry.LittleChemistry.MOD_ID.equals(id.getNamespace())) {
+		if (Engine.NAMESPACE.equals(id.getNamespace())) {
 			if (id.getPath().equals(ownName)) {
 				problems.add("A boss cannot summon itself as a minion");
 				return;

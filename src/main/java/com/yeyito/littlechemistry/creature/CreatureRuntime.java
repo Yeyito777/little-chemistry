@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.creature;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.behavior.DynamicCreatureEvent;
 import com.yeyito.littlechemistry.content.DynamicCarrierEntity;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
@@ -171,8 +171,8 @@ public final class CreatureRuntime {
 		}
 	}
 
-	private static final Identifier SPEED_MODIFIER = LittleChemistry.id("boss_phase_speed");
-	private static final Identifier DAMAGE_MODIFIER = LittleChemistry.id("boss_phase_damage");
+	private static final Identifier SPEED_MODIFIER = Engine.id("boss_phase_speed");
+	private static final Identifier DAMAGE_MODIFIER = Engine.id("boss_phase_damage");
 
 	private void applyPhaseStats(DynamicBossPhase current) {
 		setMultiplier(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED, SPEED_MODIFIER,
@@ -233,7 +233,7 @@ public final class CreatureRuntime {
 			double reach = entity.getBbWidth() * 0.5 + 1.5 + entity.getRandom().nextDouble() * 2.0;
 			Vec3 at = new Vec3(entity.getX() + Math.cos(angle) * reach, entity.getY(),
 					entity.getZ() + Math.sin(angle) * reach);
-			if (LittleChemistry.MOD_ID.equals(id.getNamespace())) {
+			if (Engine.NAMESPACE.equals(id.getNamespace())) {
 				DynamicContentDefinition definition = DynamicContentCatalog.find(id.getPath());
 				if (definition == null || definition.type() != DynamicContentType.ENTITY) return null;
 				if (definition.entity().creature() != null && definition.entity().creature().boss() != null) return null;

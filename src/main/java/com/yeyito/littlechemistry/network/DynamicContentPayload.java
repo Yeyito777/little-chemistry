@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.network;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -13,7 +13,7 @@ public record DynamicContentPayload(
 		byte[] definitionsJson
 ) implements CustomPacketPayload {
 	public static final int MAX_DEFINITIONS_BYTES = 8 * 1024 * 1024;
-	public static final Type<DynamicContentPayload> TYPE = new Type<>(LittleChemistry.id("dynamic_content_v8"));
+	public static final Type<DynamicContentPayload> TYPE = new Type<>(Engine.id("dynamic_content_v8"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, DynamicContentPayload> CODEC =
 			CustomPacketPayload.codec(DynamicContentPayload::write, DynamicContentPayload::read);
 

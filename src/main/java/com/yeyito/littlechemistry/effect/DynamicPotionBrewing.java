@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.effect;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicBrewingRecipe;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
@@ -37,7 +37,7 @@ import java.util.Optional;
  */
 public final class DynamicPotionBrewing {
 	private static final ResourceKey<Recipe<?>> KEY = ResourceKey.create(Registries.RECIPE,
-			LittleChemistry.id("invented_potion_brewing"));
+			Engine.id("invented_potion_brewing"));
 	private static final RecipeHolder<BrewingRecipe> HOLDER = new RecipeHolder<>(KEY, new Brewing());
 	/** Recipes by reagent key: an item id, or {@code little_chemistry:<content>} for generated content. */
 	private static volatile Map<String, List<Entry>> byReagent = Map.of();
@@ -99,12 +99,12 @@ public final class DynamicPotionBrewing {
 
 	private static String reagentKey(ItemStack stack) {
 		DynamicContentDefinition definition = DynamicContentObjects.definition(stack);
-		if (definition != null) return LittleChemistry.MOD_ID + ":" + definition.name();
+		if (definition != null) return Engine.NAMESPACE + ":" + definition.name();
 		return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
 	}
 
 	private static boolean matchesBase(Identifier id, Holder<Potion> base) {
-		if (LittleChemistry.MOD_ID.equals(id.getNamespace())) {
+		if (Engine.NAMESPACE.equals(id.getNamespace())) {
 			DynamicEffects.PotionBinding potion = DynamicEffects.potionBinding(id.getPath());
 			if (potion != null) return potion.holder().value() == base.value();
 		}

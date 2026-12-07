@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.ai.generation;
 
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -70,7 +72,7 @@ public final class GenerationJob {
 
 	/** The journal directory of a server's world. */
 	public static Path directory(MinecraftServer server) {
-		return server.getWorldPath(LevelResource.ROOT).resolve("little-chemistry").resolve(DIRECTORY);
+		return RuntimeStorage.worldRoot(server).resolve(DIRECTORY);
 	}
 
 	/** The journal directory beside a world's generation workspace root ({@code little-chemistry/generation-workspace}). */

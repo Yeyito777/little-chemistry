@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.mixin;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicCarrierBlockItem;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
 import com.yeyito.littlechemistry.content.DynamicItemCarrier;
@@ -30,7 +30,7 @@ public abstract class ItemCooldownsMixin {
 		if (useCooldown != null && useCooldown.cooldownGroup().isPresent()) return;
 
 		Identifier contentId = stack.get(DynamicContentObjects.CONTENT_ID);
-		if (contentId == null || !LittleChemistry.MOD_ID.equals(contentId.getNamespace())) return;
-		callback.setReturnValue(LittleChemistry.id("dynamic_content/" + contentId.getPath()));
+		if (contentId == null || !Engine.NAMESPACE.equals(contentId.getNamespace())) return;
+		callback.setReturnValue(Engine.id("dynamic_content/" + contentId.getPath()));
 	}
 }

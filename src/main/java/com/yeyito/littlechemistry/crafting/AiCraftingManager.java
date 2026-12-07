@@ -82,7 +82,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 /** Owns physical and portable crafting grids, persistent AI recipes, and active recipe jobs. */
-public final class AiCraftingManager {
+public final class AiCraftingManager implements WorkstationRecipeService {
 	private static final int TABLES_FORMAT = 2;
 	private static final int RECIPES_FORMAT = 7;
 	/** Written instead of {@link #RECIPES_FORMAT} only while a recipe gives an existing registered item. */

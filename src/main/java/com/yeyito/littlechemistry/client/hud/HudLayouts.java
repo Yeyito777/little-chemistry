@@ -1,6 +1,8 @@
 package com.yeyito.littlechemistry.client.hud;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.ability.AbilityIndex;
 import com.yeyito.littlechemistry.ability.DynamicAbilitySpec;
 import com.yeyito.littlechemistry.ability.DynamicHudElement;
@@ -59,7 +61,7 @@ public final class HudLayouts {
 	}
 
 	private static Path path() {
-		return FabricLoader.getInstance().getConfigDir().resolve("little-chemistry").resolve(FILE);
+		return RuntimeStorage.configDir().resolve(FILE);
 	}
 
 	private static HudLayoutStore load() {
@@ -67,7 +69,7 @@ public final class HudLayouts {
 		try {
 			if (Files.isRegularFile(path)) return HudLayoutStore.fromJson(Files.readString(path, StandardCharsets.UTF_8));
 		} catch (Exception error) {
-			LittleChemistry.LOGGER.warn("Could not read the HUD layout from {}", path, error);
+			Engine.LOGGER.warn("Could not read the HUD layout from {}", path, error);
 		}
 		return new HudLayoutStore();
 	}
@@ -80,7 +82,7 @@ public final class HudLayouts {
 			Files.writeString(temporary, store().toJson(), StandardCharsets.UTF_8);
 			Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
 		} catch (IOException error) {
-			LittleChemistry.LOGGER.warn("Could not save the HUD layout to {}", path, error);
+			Engine.LOGGER.warn("Could not save the HUD layout to {}", path, error);
 		}
 	}
 

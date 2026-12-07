@@ -2,7 +2,7 @@ package com.yeyito.littlechemistry.content;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorCapability;
 import com.yeyito.littlechemistry.behavior.DynamicBehaviorRegistry;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -84,7 +84,7 @@ public final class KeptBlockContents {
 	}
 
 	static void register() {
-		STATE = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, LittleChemistry.id("kept_block_state"),
+		STATE = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, Engine.id("kept_block_state"),
 				DataComponentType.<State>builder().persistent(State.CODEC).networkSynchronized(State.STREAM_CODEC).build());
 		ServerTickEvents.END_SERVER_TICK.register(server -> spillUnclaimed());
 	}

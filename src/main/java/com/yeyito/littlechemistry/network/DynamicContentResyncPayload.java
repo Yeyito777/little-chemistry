@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.network;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -13,7 +13,7 @@ import java.util.UUID;
  */
 public record DynamicContentResyncPayload(UUID serverId, long revision) implements CustomPacketPayload {
 	public static final UUID NONE = new UUID(0, 0);
-	public static final Type<DynamicContentResyncPayload> TYPE = new Type<>(LittleChemistry.id("dynamic_content_resync"));
+	public static final Type<DynamicContentResyncPayload> TYPE = new Type<>(Engine.id("dynamic_content_resync"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, DynamicContentResyncPayload> CODEC =
 			CustomPacketPayload.codec(DynamicContentResyncPayload::write, DynamicContentResyncPayload::read);
 

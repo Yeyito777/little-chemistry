@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.live;
 
+import com.yeyito.littlechemistry.runtime.Engine;
+
 import com.yeyito.littlechemistry.behavior.DynamicBehavior;
 import com.yeyito.littlechemistry.behavior.LiveFeature;
 import com.yeyito.littlechemistry.network.LiveMessagePayload;
@@ -112,7 +114,7 @@ public final class LiveRuntime {
 		if (sourceHash == null || sourceHash.isEmpty()) return true;
 		var manager = com.yeyito.littlechemistry.content.DynamicContentManager.active();
 		var definition = manager == null ? null
-				: manager.findDefinition(com.yeyito.littlechemistry.LittleChemistry.id(name));
+				: manager.findDefinition(Engine.id(name));
 		return definition != null && sourceHash.equals(
 				com.yeyito.littlechemistry.behavior.DynamicBehaviorSource.sourceHash(definition.behaviorSource()));
 	}

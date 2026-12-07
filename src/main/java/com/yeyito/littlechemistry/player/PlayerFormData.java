@@ -2,7 +2,7 @@ package com.yeyito.littlechemistry.player;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -54,7 +54,7 @@ public record PlayerFormData(List<Grant> grants, Map<String, Double> states, boo
 	}
 
 	public static void register() {
-		TYPE = AttachmentRegistry.create(Identifier.fromNamespaceAndPath(LittleChemistry.MOD_ID, "player_forms"),
+		TYPE = AttachmentRegistry.create(Identifier.fromNamespaceAndPath(Engine.NAMESPACE, "player_forms"),
 				builder -> builder.persistent(CODEC)
 						.syncWith(ByteBufCodecs.fromCodecWithRegistries(CODEC), AttachmentSyncPredicate.all()));
 	}

@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.behavior;
 
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.api.EnvType;
@@ -49,7 +51,7 @@ public final class ClientCompileClassPath {
 		String version = FabricLoader.getInstance().getModContainer("minecraft")
 				.map(container -> container.getMetadata().getVersion().getFriendlyString()).orElse(null);
 		if (version == null) return null;
-		Path jar = FabricLoader.getInstance().getGameDir().resolve(".little-chemistry")
+		Path jar = RuntimeStorage.gameCacheDir()
 				.resolve("client-classes").resolve(version + ".jar");
 		try {
 			if (!Files.isRegularFile(jar)) download(version, jar);

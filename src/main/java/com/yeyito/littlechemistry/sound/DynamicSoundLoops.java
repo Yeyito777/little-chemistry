@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.sound;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -92,7 +92,7 @@ public final class DynamicSoundLoops {
 		if (countIn(level) >= MAX_LOOPS_PER_LEVEL) {
 			if (now - warnedFullAt > 1200) {
 				warnedFullAt = now;
-				LittleChemistry.LOGGER.warn("Little Chemistry: {} sound loops are playing in {}; ignoring more",
+				Engine.LOGGER.warn("Little Chemistry: {} sound loops are playing in {}; ignoring more",
 						MAX_LOOPS_PER_LEVEL, level.dimension().identifier());
 			}
 			return;
@@ -117,7 +117,7 @@ public final class DynamicSoundLoops {
 		Loop loop = new Loop(key, resolved, false, null, 1.0F, 1.0F, level.getGameTime());
 		LOOPS.put(key, loop);
 		updateListeners(loop, true);
-		LittleChemistry.LOGGER.info("Little Chemistry jukebox at {} plays {}/{} ({} s) for {} players",
+		Engine.LOGGER.info("Little Chemistry jukebox at {} plays {}/{} ({} s) for {} players",
 				pos.toShortString(), resolved.definition().name(), resolved.sound().id(),
 				String.format(java.util.Locale.ROOT, "%.1f", resolved.sound().recipe().duration()), loop.listeners.size());
 	}

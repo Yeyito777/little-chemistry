@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.worldgen;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
@@ -82,16 +82,16 @@ public final class NaturalWorldgen {
 
 	public static void register() {
 		for (int slot = 0; slot < DynamicWorldgenSpec.SLOTS; slot++) {
-			ResourceKey<Block> cubeKey = ResourceKey.create(Registries.BLOCK, LittleChemistry.id("natural_cube_" + slot));
+			ResourceKey<Block> cubeKey = ResourceKey.create(Registries.BLOCK, Engine.id("natural_cube_" + slot));
 			CUBES[slot] = Registry.register(BuiltInRegistries.BLOCK, cubeKey, new NaturalCubeBlock(slot,
 					BlockBehaviour.Properties.of().setId(cubeKey).mapColor(MapColor.STONE).strength(3.0F, 3.0F)
 							.noLootTable().sound(SoundType.STONE)));
-			ResourceKey<Block> plantKey = ResourceKey.create(Registries.BLOCK, LittleChemistry.id("natural_plant_" + slot));
+			ResourceKey<Block> plantKey = ResourceKey.create(Registries.BLOCK, Engine.id("natural_plant_" + slot));
 			PLANTS[slot] = Registry.register(BuiltInRegistries.BLOCK, plantKey, new NaturalPlantBlock(slot,
 					BlockBehaviour.Properties.of().setId(plantKey).mapColor(MapColor.PLANT).noCollision().noOcclusion()
 							.instabreak().randomTicks().noLootTable().sound(SoundType.GRASS)
 							.pushReaction(PushReaction.POPPED)));
-			ResourceKey<Block> leavesKey = ResourceKey.create(Registries.BLOCK, LittleChemistry.id("natural_leaves_" + slot));
+			ResourceKey<Block> leavesKey = ResourceKey.create(Registries.BLOCK, Engine.id("natural_leaves_" + slot));
 			LEAVES[slot] = Registry.register(BuiltInRegistries.BLOCK, leavesKey, new NaturalLeavesBlock(slot,
 					BlockBehaviour.Properties.of().setId(leavesKey).mapColor(MapColor.PLANT).strength(0.2F).randomTicks()
 							.sound(SoundType.GRASS).noOcclusion().noLootTable()
@@ -101,7 +101,7 @@ public final class NaturalWorldgen {
 							.ignitedByLava().pushReaction(PushReaction.POPPED)
 							.isRedstoneConductor((state, level, position) -> false)));
 		}
-		Registry.register(BuiltInRegistries.FEATURE_TYPE, LittleChemistry.id("invented"), InventedFeature.CODEC);
+		Registry.register(BuiltInRegistries.FEATURE_TYPE, Engine.id("invented"), InventedFeature.CODEC);
 		addFeature("invented_underground_structures", GenerationStep.Decoration.UNDERGROUND_STRUCTURES);
 		addFeature("invented_surface_structures", GenerationStep.Decoration.SURFACE_STRUCTURES);
 		addFeature("invented_ores", GenerationStep.Decoration.UNDERGROUND_ORES);
@@ -134,7 +134,7 @@ public final class NaturalWorldgen {
 
 	private static void addFeature(String name, GenerationStep.Decoration step) {
 		BiomeModifications.addFeature(BiomeSelectors.all(), step,
-				ResourceKey.create(Registries.PLACED_FEATURE, LittleChemistry.id(name)));
+				ResourceKey.create(Registries.PLACED_FEATURE, Engine.id(name)));
 	}
 
 	// ---- binding
@@ -298,7 +298,7 @@ public final class NaturalWorldgen {
 		sweepTicks++;
 		if (sweepQueue.isEmpty()) {
 			if (sweepReverted > 0) {
-				LittleChemistry.LOGGER.info("Reverted {} natural blocks of deleted inventions in {} chunks ({} ms over {} ticks)",
+				Engine.LOGGER.info("Reverted {} natural blocks of deleted inventions in {} chunks ({} ms over {} ticks)",
 						sweepReverted, sweepChunks, sweepNanos / 1_000_000, sweepTicks);
 			}
 			sweepReverted = 0;

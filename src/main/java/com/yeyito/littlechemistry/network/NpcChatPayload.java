@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.network;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -16,7 +16,7 @@ import java.util.List;
 public record NpcChatPayload(int entityId, String name, String role, List<Line> lines, boolean typing,
 		List<Offer> offers, boolean closed, String note) implements CustomPacketPayload {
 	public static final int MAX_LINES = 60;
-	public static final Type<NpcChatPayload> TYPE = new Type<>(LittleChemistry.id("npc_chat"));
+	public static final Type<NpcChatPayload> TYPE = new Type<>(Engine.id("npc_chat"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, NpcChatPayload> CODEC =
 			CustomPacketPayload.codec(NpcChatPayload::write, NpcChatPayload::read);
 

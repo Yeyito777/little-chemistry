@@ -4,7 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -344,7 +344,7 @@ public record RecipeAlternates(List<Alternate> entries, List<String> notes) {
 		private static String stored(JsonObject ingredient) {
 			if (ingredient.has("dynamicContentId")) {
 				String id = ingredient.get("dynamicContentId").getAsString();
-				String prefix = LittleChemistry.MOD_ID + ":";
+				String prefix = Engine.NAMESPACE + ":";
 				return id.startsWith(prefix) ? id.substring(prefix.length()) : id;
 			}
 			return ingredient.has("itemId") ? ingredient.get("itemId").getAsString() : "";

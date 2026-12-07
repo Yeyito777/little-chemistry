@@ -6,7 +6,7 @@ import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.fluid.DynamicFluids;
 import com.yeyito.littlechemistry.worldgen.NaturalPool;
@@ -61,15 +61,15 @@ public final class RealmBuilder {
 	// ---- keys
 
 	public static ResourceKey<DimensionType> dimensionTypeKey(int slot) {
-		return ResourceKey.create(Registries.DIMENSION_TYPE, LittleChemistry.id("realm_" + slot));
+		return ResourceKey.create(Registries.DIMENSION_TYPE, Engine.id("realm_" + slot));
 	}
 
 	public static ResourceKey<Biome> biomeKey(int slot, int biome) {
-		return ResourceKey.create(Registries.BIOME, LittleChemistry.id("realm_" + slot + "_" + biome));
+		return ResourceKey.create(Registries.BIOME, Engine.id("realm_" + slot + "_" + biome));
 	}
 
 	public static ResourceKey<net.minecraft.world.clock.WorldClock> clockKey(int slot) {
-		return ResourceKey.create(Registries.WORLD_CLOCK, LittleChemistry.id("realm_" + slot));
+		return ResourceKey.create(Registries.WORLD_CLOCK, Engine.id("realm_" + slot));
 	}
 
 	// ---- dimension type
@@ -112,7 +112,7 @@ public final class RealmBuilder {
 		root.add("attributes", attributes);
 		root.addProperty("cardinal_light", sky.skylight() ? "default" : "nether");
 		root.addProperty("coordinate_scale", 1.0);
-		root.addProperty("default_clock", LittleChemistry.id("realm_" + slot).toString());
+		root.addProperty("default_clock", Engine.id("realm_" + slot).toString());
 		root.addProperty("has_ceiling", !sky.skylight());
 		root.addProperty("has_ender_dragon_fight", false);
 		root.addProperty("has_skylight", sky.skylight());
@@ -128,8 +128,8 @@ public final class RealmBuilder {
 		root.add("monster_spawn_light_level", light);
 		root.addProperty("skybox", sky.skybox().serialized());
 		JsonArray timelines = new JsonArray();
-		timelines.add(LittleChemistry.id("realm_" + slot + "_day").toString());
-		timelines.add(LittleChemistry.id("realm_" + slot + "_moon").toString());
+		timelines.add(Engine.id("realm_" + slot + "_day").toString());
+		timelines.add(Engine.id("realm_" + slot + "_moon").toString());
 		root.add("timelines", timelines);
 		return root;
 	}
@@ -329,7 +329,7 @@ public final class RealmBuilder {
 			trueBelow.addProperty("absolute", 0);
 			gradient.add("false_at_and_above", falseAbove);
 			gradient.add("true_at_and_below", trueBelow);
-			gradient.addProperty("random_name", LittleChemistry.id("realm_deep").toString());
+			gradient.addProperty("random_name", Engine.id("realm_deep").toString());
 			sequence.add(condition(gradient, block(stateJson(terrainState(terrain.deep(), owner, catalog, "terrain deep rock")))));
 		}
 		JsonObject root = new JsonObject();

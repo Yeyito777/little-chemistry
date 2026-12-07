@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.dimension;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -62,7 +62,7 @@ public final class RealmPortalBlock extends Block implements Portal {
 	}
 
 	static void register() {
-		ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, LittleChemistry.id("realm_portal"));
+		ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, Engine.id("realm_portal"));
 		instance = Registry.register(BuiltInRegistries.BLOCK, key, new RealmPortalBlock(BlockBehaviour.Properties.of()
 				.setId(key).noCollision().strength(-1.0F).sound(SoundType.GLASS).lightLevel(state -> 11)
 				.pushReaction(PushReaction.IMMOVEABLE).noLootTable()));

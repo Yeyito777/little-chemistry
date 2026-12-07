@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.network;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -10,7 +10,7 @@ import java.util.List;
 
 public record DynamicAssetRequestPayload(List<String> hashes) implements CustomPacketPayload {
 	public static final int MAX_HASHES = 512;
-	public static final Type<DynamicAssetRequestPayload> TYPE = new Type<>(LittleChemistry.id("asset_request"));
+	public static final Type<DynamicAssetRequestPayload> TYPE = new Type<>(Engine.id("asset_request"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, DynamicAssetRequestPayload> CODEC =
 			CustomPacketPayload.codec(DynamicAssetRequestPayload::write, DynamicAssetRequestPayload::read);
 

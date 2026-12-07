@@ -1,6 +1,6 @@
 package com.yeyito.littlechemistry.progression.client;
 
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.network.QuestStatePayload;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -11,7 +11,7 @@ import net.minecraft.client.Minecraft;
 
 /** Client side of progression: the synced quest log, its key (default Y; U is the recipe viewer), and invented-profession robes. */
 public final class ProgressionClient {
-	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(LittleChemistry.id("progression"));
+	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Engine.id("progression"));
 	public static final KeyMapping QUEST_LOG = KeyMappingHelper.registerKeyMapping(
 			new KeyMapping("key.little_chemistry.quest_log", com.yeyito.littlechemistry.client.LittleChemistryKeys.QUEST_LOG, CATEGORY));
 

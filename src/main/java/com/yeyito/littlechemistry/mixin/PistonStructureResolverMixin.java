@@ -1,6 +1,5 @@
 package com.yeyito.littlechemistry.mixin;
 
-import com.yeyito.littlechemistry.crafting.AiCraftingManager;
 import com.yeyito.littlechemistry.content.DynamicBlockEntity;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import net.minecraft.core.BlockPos;
@@ -24,10 +23,6 @@ public abstract class PistonStructureResolverMixin {
 	@Inject(method = "resolve", at = @At("RETURN"), cancellable = true)
 	private void littleChemistry$doNotMoveLockedTables(CallbackInfoReturnable<Boolean> result) {
 		if (!result.getReturnValue() || !(level instanceof ServerLevel serverLevel)) return;
-		AiCraftingManager manager = AiCraftingManager.active();
-		if (manager != null && toPush.stream().anyMatch(pos -> manager.isLocked(serverLevel, pos))) {
-			result.setReturnValue(false);
-		}
 		if (toPush.stream().anyMatch(pos -> serverLevel.getBlockEntity(pos) instanceof DynamicBlockEntity workstation
 				&& (workstation.isWorkstation() || isAssembly(workstation)))) {
 			result.setReturnValue(false);

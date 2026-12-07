@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.redstone;
 
+import com.yeyito.littlechemistry.runtime.RuntimeStorage;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -87,8 +89,7 @@ public final class RedstoneNetwork {
 
 	public static void register() {
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
-			RedstoneNetwork network = new RedstoneNetwork(server, server.getWorldPath(LevelResource.ROOT)
-					.resolve("little-chemistry").resolve("redstone-parts.json"));
+			RedstoneNetwork network = new RedstoneNetwork(server, RuntimeStorage.worldRoot(server).resolve("redstone-parts.json"));
 			network.load();
 			active = network;
 		});

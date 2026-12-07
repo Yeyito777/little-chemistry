@@ -3,7 +3,7 @@ package com.yeyito.littlechemistry.client;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.yeyito.littlechemistry.LittleChemistry;
+import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicBeamKind;
 import com.yeyito.littlechemistry.content.DynamicBeamStyle;
 import com.yeyito.littlechemistry.content.DynamicCarrierEntity;
@@ -457,7 +457,7 @@ public final class RenderFxBeams {
 					int alpha = (int) Math.round(255 * Math.pow(Math.max(0, 1 - across), 1.4));
 					for (int x = 0; x < 4; x++) image.setPixel(x, y, alpha << 24 | 0xFFFFFF);
 				}
-				softTexture = LittleChemistry.id("renderfx/soft_beam");
+				softTexture = Engine.id("renderfx/soft_beam");
 				client.getTextureManager().register(softTexture, new DynamicTexture(() -> "Little Chemistry beam", image));
 			}
 			return softTexture;
@@ -469,7 +469,7 @@ public final class RenderFxBeams {
 		int[] pixels = spec.argb();
 		NativeImage image = new NativeImage(NativeImage.Format.RGBA, width, height, false);
 		for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) image.setPixel(x, y, pixels[y * width + x]);
-		Identifier id = LittleChemistry.id("renderfx/beam_" + TEXTURES.size() + "_" + Integer.toHexString(spec.hashCode()));
+		Identifier id = Engine.id("renderfx/beam_" + TEXTURES.size() + "_" + Integer.toHexString(spec.hashCode()));
 		client.getTextureManager().register(id, new DynamicTexture(() -> "Little Chemistry beam texture", image));
 		TEXTURES.put(spec, id);
 		return id;
