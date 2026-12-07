@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  * @param tag        a scoreboard tag the traveller must have ({@code /tag}), or null
  * @param chance     0-1 chance per attempt (1 = always)
  * @param cooldown   ticks before the same traveller may use this link again (0-72000)
- * @param entities   other entities (mobs, items, vehicles) travel too, not only players
+ * @param entities   other entities (mobs, items, vehicles) travel too, through enter/touch exits (API calls take any)
  * @param check      name of a host-registered condition ({@code RealmLinks.registerCondition}), or null
  */
 public record RealmCondition(@Nullable Boolean sneaking, @Nullable String item, boolean consume, @Nullable String tag,

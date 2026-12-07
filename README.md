@@ -475,7 +475,7 @@ them back where they came from.
 
 Links (`RealmLink`) join any two levels: exits are a portal frame, walking into a box, touching a solid surface, using a
 block, falling below / rising above a y, a timer, or only code (`Realms.travelLink`); each is one-way or two-way, with
-conditions (sneaking, held item consumed or not, scoreboard tag, chance, cooldown, mobs too, a host-registered check).
+conditions (sneaking, held item consumed or not, scoreboard tag, chance, cooldown, mobs too through box exits, a host-registered check).
 Arrivals (`DynamicRealmArrival`) are generator arrival points, safe ground, fixed, relative (scaled x/z), random in a
 radius, the way back, or spawn, with a sound and an effect name passed to `RealmTravelEvents.ARRIVED`. A realm's own
 links (`spec.links`, one end `self`) come and go with it; world links (`Realms.link`) are kept in

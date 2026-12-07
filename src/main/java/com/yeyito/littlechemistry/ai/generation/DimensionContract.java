@@ -86,7 +86,8 @@ final class DimensionContract {
 			  builds its return portal, other links go back only by `Realms.travelLink(entity, id + "#back")`); the back
 			  arrival defaults to `returnPoint()`.
 			  `.when(RealmCondition.ALWAYS.whileSneaking(true).holding(item, consume).withTag(tag).withChance(0-1)
-			  .withCooldown(ticks).forEntities(true))` gates it. Players arrive settled: they do not bounce back
+			  .withCooldown(ticks).forEntities(true))` gates it (`forEntities`: mobs and items use enter/touch exits too; other
+			  exits are for players). Players arrive settled: they do not bounce back
 			  through the exit they arrive in until they step out of it.
 			- Weather (`weather.md`) can be the realm's own: `builder.weather(...)` events
 			  `.in(DynamicBiomeFilter.dimension("little_chemistry:<result id>"))` and sky objects
