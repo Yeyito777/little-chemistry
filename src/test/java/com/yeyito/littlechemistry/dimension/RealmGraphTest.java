@@ -124,6 +124,16 @@ class RealmGraphTest {
 	}
 
 	@Test
+	void commandPresetsAreValidRealms() {
+		for (String style : List.of("normal", "amplified", "floating_islands", "caves", "caverns", "ocean", "void_islands",
+				"void", "flat")) {
+			DynamicDimensionSpec spec = RealmGraphCommands.preset(style, -1F, -1);
+			assertEquals(1, spec.biomes().size(), style);
+			assertFalse(RealmGraphCommands.preset(style, 0.3F, 6000).openSky(), style);
+		}
+	}
+
+	@Test
 	void specCarriesRulesArrivalAndLinks() {
 		DynamicDimensionSpec spec = DynamicDimensionSpec.realm(DynamicRealmTerrain.floatingIslands())
 				.withBiome(DynamicRealmBiome.of("sky")).withRules(everyRule()).withArrival(DynamicRealmArrival.point("dock"))

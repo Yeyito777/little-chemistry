@@ -131,7 +131,7 @@ final class RealmGraphCommands {
 			case "ocean" -> DynamicRealmTerrain.ocean();
 			case "void_islands" -> DynamicRealmTerrain.voidIslands();
 			case "void" -> DynamicRealmTerrain.voidWorld();
-			case "flat" -> DynamicRealmTerrain.flat("minecraft:bedrock", "3*minecraft:dirt", "minecraft:grass_block");
+			case "flat" -> DynamicRealmTerrain.flat("minecraft:bedrock", "minecraft:dirt*3", "minecraft:grass_block");
 			default -> throw new IllegalArgumentException("Style must be one of " + String.join(", ", STYLES));
 		};
 		boolean enclosed = terrain.style().enclosed() || light >= 0;
