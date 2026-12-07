@@ -46,6 +46,11 @@ final class CapabilityMapTest {
 			String name = contract.path().substring("reference/contracts/".length(), contract.path().length() - 3);
 			if (kinds.contains(name)) continue;
 			assertTrue(mapped.contains(contract.path()), contract.path() + " is missing from CapabilityMap");
+			if (CapabilityMap.unindexed(name + ".md")) {
+				assertTrue(GenerationContracts.documents().stream().anyMatch(other -> other.content()
+						.contains("`" + name + ".md`")), name + " is unindexed but no contract points to it");
+				continue;
+			}
 			assertTrue(GenerationContracts.API_INDEX.contains("- `" + name + ".md`: "), name);
 		}
 		for (String path : mapped) {
@@ -60,6 +65,7 @@ final class CapabilityMapTest {
 		assertMatches("Radio That Plays Music", "sounds.md");
 		assertMatches("Pet Baby Dragon", "creatures.md");
 		assertMatches("Portal To A Crystal World", "dimension.md");
+		assertMatches("Portal To An Eerie Humming Void", "dimension.md", "atmosphere.md");
 		assertMatches("Glowing Mushroom That Grows In Caves", "worldgen.md", "renderfx.md");
 		assertMatches("Reactor Control Panel", "screens.md");
 		assertMatches("Copper Pipes", "transport.md", "connections.md");

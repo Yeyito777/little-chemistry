@@ -1,5 +1,6 @@
 package com.yeyito.littlechemistry.dimension;
 
+import com.yeyito.littlechemistry.ambience.DynamicAtmosphere;
 import com.yeyito.littlechemistry.content.ValidationProblems;
 import org.jspecify.annotations.Nullable;
 
@@ -23,10 +24,11 @@ import java.util.Set;
  * @param portal   a portal frame that leads here, or null (travel by behavior code with {@link DynamicDimensions})
  * @param platform block of the platform built where a traveller would otherwise arrive over void, fluid, or inside
  *                 rock
+ * @param atmosphere sound bed, stingers, look, music, and transitions ({@code atmosphere.md}); NONE is vanilla
  */
 public record DynamicDimensionSpec(int slot, DynamicRealmTerrain terrain, List<DynamicRealmBiome> biomes,
 		DynamicRealmSky sky, float gravity, List<DynamicRealmMob> mobs, List<DynamicRealmFeature> features,
-		@Nullable DynamicRealmPortal portal, String platform) {
+		@Nullable DynamicRealmPortal portal, String platform, DynamicAtmosphere atmosphere) {
 	/** Realm carriers in the world: {@link #SKY_SLOTS} open ones then enclosed ones. */
 	public static final int SLOTS = 32;
 	public static final int SKY_SLOTS = 24;
@@ -38,6 +40,7 @@ public record DynamicDimensionSpec(int slot, DynamicRealmTerrain terrain, List<D
 			ValidationProblems.report("A realm needs a terrain");
 			terrain = DynamicRealmTerrain.normal();
 		}
+		if (atmosphere == null) atmosphere = DynamicAtmosphere.NONE;
 		if (sky == null) sky = terrain.style().enclosed() ? DynamicRealmSky.enclosed(0.1F) : DynamicRealmSky.open();
 		biomes = List.copyOf(biomes == null ? List.of() : biomes);
 		mobs = List.copyOf(mobs == null ? List.of() : mobs);
@@ -61,40 +64,45 @@ public record DynamicDimensionSpec(int slot, DynamicRealmTerrain terrain, List<D
 
 	/** A realm of this terrain; add 1-4 biomes, sky, mobs, features, portal with the {@code with...} methods. */
 	public static DynamicDimensionSpec realm(DynamicRealmTerrain terrain) {
-		return new DynamicDimensionSpec(-1, terrain, List.of(), null, 1F, List.of(), List.of(), null, null);
+		return new DynamicDimensionSpec(-1, terrain, List.of(), null, 1F, List.of(), List.of(), null, null, null);
 	}
 
 	/** Adds biomes (a realm needs 1-4). */
 	public DynamicDimensionSpec withBiome(DynamicRealmBiome... value) {
-		return new DynamicDimensionSpec(slot, terrain, append(biomes, value), sky, gravity, mobs, features, portal, platform);
+		return new DynamicDimensionSpec(slot, terrain, append(biomes, value), sky, gravity, mobs, features, portal, platform, atmosphere);
 	}
 
 	public DynamicDimensionSpec withSky(DynamicRealmSky value) {
-		return new DynamicDimensionSpec(slot, terrain, biomes, value, gravity, mobs, features, portal, platform);
+		return new DynamicDimensionSpec(slot, terrain, biomes, value, gravity, mobs, features, portal, platform, atmosphere);
 	}
 
 	public DynamicDimensionSpec withGravity(float value) {
-		return new DynamicDimensionSpec(slot, terrain, biomes, sky, value, mobs, features, portal, platform);
+		return new DynamicDimensionSpec(slot, terrain, biomes, sky, value, mobs, features, portal, platform, atmosphere);
 	}
 
 	public DynamicDimensionSpec withMob(DynamicRealmMob... value) {
-		return new DynamicDimensionSpec(slot, terrain, biomes, sky, gravity, append(mobs, value), features, portal, platform);
+		return new DynamicDimensionSpec(slot, terrain, biomes, sky, gravity, append(mobs, value), features, portal, platform, atmosphere);
 	}
 
 	public DynamicDimensionSpec withFeature(DynamicRealmFeature... value) {
-		return new DynamicDimensionSpec(slot, terrain, biomes, sky, gravity, mobs, append(features, value), portal, platform);
+		return new DynamicDimensionSpec(slot, terrain, biomes, sky, gravity, mobs, append(features, value), portal, platform, atmosphere);
 	}
 
 	public DynamicDimensionSpec withPortal(DynamicRealmPortal value) {
-		return new DynamicDimensionSpec(slot, terrain, biomes, sky, gravity, mobs, features, value, platform);
+		return new DynamicDimensionSpec(slot, terrain, biomes, sky, gravity, mobs, features, value, platform, atmosphere);
 	}
 
 	public DynamicDimensionSpec withPlatform(String block) {
-		return new DynamicDimensionSpec(slot, terrain, biomes, sky, gravity, mobs, features, portal, block);
+		return new DynamicDimensionSpec(slot, terrain, biomes, sky, gravity, mobs, features, portal, block, atmosphere);
 	}
 
 	public DynamicDimensionSpec withSlot(int value) {
-		return new DynamicDimensionSpec(value, terrain, biomes, sky, gravity, mobs, features, portal, platform);
+		return new DynamicDimensionSpec(value, terrain, biomes, sky, gravity, mobs, features, portal, platform, atmosphere);
+	}
+
+	/** The realm's atmosphere: sound bed, stingers, fog/light/screen look, music, transitions (atmosphere.md). */
+	public DynamicDimensionSpec withAtmosphere(DynamicAtmosphere value) {
+		return new DynamicDimensionSpec(slot, terrain, biomes, sky, gravity, mobs, features, portal, platform, value);
 	}
 
 	/** Checks what only a finished realm must have (the builder chain starts without biomes). */

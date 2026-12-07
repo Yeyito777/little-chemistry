@@ -33,7 +33,8 @@
     "little_chemistry.dimensions.mixins.json",
     "little_chemistry.art.mixins.json",
     "little_chemistry.abilitybinds.mixins.json",
-    "little_chemistry.tabledisplay.mixins.json"
+    "little_chemistry.tabledisplay.mixins.json",
+    "little_chemistry.ambience.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.20.1",
