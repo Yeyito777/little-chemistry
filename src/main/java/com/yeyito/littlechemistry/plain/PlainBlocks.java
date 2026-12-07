@@ -53,12 +53,12 @@ import java.util.WeakHashMap;
  */
 public final class PlainBlocks {
 	private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("little_chemistry/plain");
-	/**
-	 * Carriers in the pool. Each adds 32 block states (8 named states x 4 facings); measured cost per 1024 carriers is
-	 * in the plain-blocks contract and README (registry/startup, client model memory, network registry sync).
-	 */
 	/** Namespace of the carriers (kept so placed blocks in existing worlds load). */
 	public static final String NAMESPACE = "little_chemistry";
+	/**
+	 * Carriers in the pool. Each adds 32 block states (8 named states x 4 facings); measured cost per 1024 carriers is
+	 * in the README (registry/startup, server and client memory, network registry sync).
+	 */
 	public static final int SLOTS = Integer.getInteger("littlechemistry.plainSlots", 1024);
 	/** Light-level-changing state switches applied per level per tick; the rest wait their turn (latest wins). */
 	public static final int LIGHT_CHANGES_PER_TICK = Integer.getInteger("littlechemistry.plainLightChangesPerTick", 128);
@@ -79,12 +79,15 @@ public final class PlainBlocks {
 	}
 
 	public static void register() {
+		long registerStart = System.nanoTime();
 		for (int slot = 0; slot < SLOTS; slot++) {
 			ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, net.minecraft.resources.Identifier.fromNamespaceAndPath(NAMESPACE, "plain_" + slot));
 			CARRIERS[slot] = Registry.register(BuiltInRegistries.BLOCK, key, new PlainCarrierBlock(slot,
 					BlockBehaviour.Properties.of().setId(key).mapColor(MapColor.STONE).strength(1.5F, 6.0F)
 							.dynamicShape().noLootTable().sound(SoundType.STONE)));
 		}
+		LOGGER.info("Registered {} plain block carriers ({} block states) in {} ms", SLOTS,
+				SLOTS * 32, (System.nanoTime() - registerStart) / 1_000_000);
 		ServerLifecycleEvents.SERVER_STARTING.register(started -> {
 			server = started;
 			catalogReady = false;
@@ -140,7 +143,7 @@ public final class PlainBlocks {
 
 	/** Rebinds slots after every catalog change, on whichever side owns the catalog, and refreshes state caches. */
 	public static void rebind(List<DynamicContentDefinition> definitions) {
-		if (CARRIERS[0] == null) return;
+		if (SLOTS == 0 || CARRIERS[0] == null) return;
 		DynamicContentDefinition[] previous = bound;
 		DynamicContentDefinition[] next = new DynamicContentDefinition[SLOTS];
 		for (DynamicContentDefinition definition : definitions) {
@@ -353,7 +356,8 @@ public final class PlainBlocks {
 			for (LightQueue queue : LIGHT_QUEUES.values()) pending += queue.pending.size();
 		}
 		return String.format(Locale.ROOT, "plain carriers: %d bound of %d; light switches applied %d, deferred %d, "
-				+ "waiting %d (budget %d/tick/level)", used, SLOTS, lightApplied, lightDeferred, pending, LIGHT_CHANGES_PER_TICK);
+				+ "waiting %d (budget %d/tick/level); %d block states in the game", used, SLOTS, lightApplied, lightDeferred, pending,
+				LIGHT_CHANGES_PER_TICK, Block.BLOCK_STATE_REGISTRY.size());
 	}
 
 	// ---- server tick: light queue and cleanup
