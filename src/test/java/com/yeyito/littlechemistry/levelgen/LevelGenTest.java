@@ -309,4 +309,25 @@ class LevelGenTest {
 		}
 		assertTrue(rendered.report().contains("walking floor y 1"), rendered.report());
 	}
+
+	@Test
+	void realmPreviewOfAGeneratedLevelShowsTheLevelInsteadOfTerrain(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception {
+		var texture = new com.yeyito.littlechemistry.content.DynamicTextureSpec(java.util.List.of("00000000", "E0C080FF"),
+				java.util.Collections.nCopies(16, "1111111111111111"));
+		var item = new com.yeyito.littlechemistry.content.DynamicItemProperties(
+				com.yeyito.littlechemistry.content.DynamicItemType.ITEM, com.yeyito.littlechemistry.content.DynamicHeldType.REGULAR,
+				1, net.minecraft.world.item.Rarity.COMMON, false, 0, 0.0, com.yeyito.littlechemistry.content.DynamicTool.NONE,
+				com.yeyito.littlechemistry.content.DynamicBreakingPower.NONE, 1.0F, 0.0, 4.0, 0, 0, 0, null, null);
+		var realm = com.yeyito.littlechemistry.dimension.DynamicDimensionSpec.realm(
+						com.yeyito.littlechemistry.dimension.DynamicRealmTerrain.generated("Office").withHeight(0, 16))
+				.withBiome(com.yeyito.littlechemistry.dimension.DynamicRealmBiome.of("office"));
+		var spec = new com.yeyito.littlechemistry.content.GeneratedContentSpec(texture, null, item, null, null, OFFICE, null,
+				com.yeyito.littlechemistry.content.DynamicRarity.COMMON, "A keycard.", java.util.List.of(), null, null, null,
+				null, null, null, null, null, null, java.util.List.of(), null, null, null, null, null, null, null, null, null,
+				null, null, realm, null, null);
+		var sheets = com.yeyito.littlechemistry.ai.preview.DimensionPreview.write(spec, directory);
+		java.util.List<String> files = sheets.stream().map(sheet -> sheet.file()).toList();
+		assertTrue(files.contains("level-map.png"), files.toString());
+		assertFalse(files.contains("dimension-terrain.png") || files.contains("dimension-map.png"), files.toString());
+	}
 }
