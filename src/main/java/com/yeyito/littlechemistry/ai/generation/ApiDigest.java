@@ -157,6 +157,19 @@ final class ApiDigest {
 				"com.yeyito.littlechemistry.dimension.DynamicDimensions")));
 	}
 
+	/** Realm atmospheres (sound beds, stingers, look, music, transitions), appended to atmosphere.md. */
+	static String atmosphere() {
+		return CACHE.computeIfAbsent("atmosphere", ignored -> digest("Atmosphere API signatures", List.of(
+				"com.yeyito.littlechemistry.ambience.DynamicAtmosphere",
+				"com.yeyito.littlechemistry.ambience.AmbienceLayer",
+				"com.yeyito.littlechemistry.ambience.AmbienceStinger",
+				"com.yeyito.littlechemistry.ambience.AmbienceCondition",
+				"com.yeyito.littlechemistry.ambience.AtmosphereLook",
+				"com.yeyito.littlechemistry.ambience.AtmosphereMusic",
+				"com.yeyito.littlechemistry.ambience.AtmosphereTransition",
+				"com.yeyito.littlechemistry.ambience.Atmospheres")));
+	}
+
 	/** Generated-level API (generators, canvas, pieces, layout helpers), appended to levelgen.md. */
 	static String levelgen() {
 		return CACHE.computeIfAbsent("levelgen", ignored -> digest("Level generation API signatures", List.of(

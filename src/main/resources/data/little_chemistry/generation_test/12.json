@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "name": "Realm atmospheres",
+  "about": "Realm-opening recipes whose names ask for a mood (a humming void, a dripping drowned cave, a silent white waste): the realm should carry an atmosphere (sound bed, rare stingers, look). Scored by tools/discover/discover.py suite like suites 4 and 5.",
+  "recipes": [
+    {"label": "Portal to an eerie humming void", "expect": [["dimension"], ["atmosphere"]], "width": 3, "height": 3, "ingredients": ["minecraft:obsidian", "minecraft:echo_shard", "minecraft:obsidian", "minecraft:sculk", "minecraft:ender_eye", "minecraft:sculk", "minecraft:obsidian", "minecraft:echo_shard", "minecraft:obsidian"]},
+    {"label": "Key to the drowned dripping caves", "expect": [["dimension"], ["atmosphere"]], "width": 3, "height": 3, "ingredients": [null, "minecraft:pointed_dripstone", null, "minecraft:prismarine_shard", "minecraft:trial_key", "minecraft:prismarine_shard", null, "minecraft:water_bucket", null]},
+    {"label": "Snow globe of the silent white waste", "expect": [["dimension"], ["atmosphere"]], "width": 3, "height": 3, "ingredients": ["minecraft:glass", "minecraft:glass", "minecraft:glass", "minecraft:glass", "minecraft:powder_snow_bucket", "minecraft:glass", "minecraft:quartz_slab", "minecraft:ender_pearl", "minecraft:quartz_slab"]}
+  ]
+}

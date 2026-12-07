@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "com.yeyito.littlechemistry.client.ambience.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "AtmosphereEnvironmentProbeMixin",
+    "AtmosphereLightmapMixin",
+    "AtmosphereSkyRendererMixin",
+    "AtmosphereBiomeAmbienceMixin",
+    "AtmosphereGuiBlitInvoker"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

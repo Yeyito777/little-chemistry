@@ -68,6 +68,7 @@ public final class DimensionPreview {
 		sheets.add(new ContentPreview.Sheet("dimension-map.png", "top-down map of 1024x1024 blocks (4 blocks per pixel) "
 				+ "coloured by biome top block with the biome marks of the terrain sheet, the share of each biome measured "
 				+ "over it, and the portal (frame block around the tinted portal) if the realm has one"));
+		sheets.addAll(AtmospherePreview.write(content, directory));
 		return sheets;
 	}
 

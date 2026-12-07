@@ -79,6 +79,10 @@ final class CapabilityMap {
 			of("dimension.md", "a way into another world: portal, gate, key, rift, pocket realm",
 					"portal realm dimension gate gateway rift otherworld",
 					"DynamicDimensionSpec", ""),
+			of("atmosphere.md", "how a realm sounds and looks as a whole: drones, distant noises, fog, darkness, silence",
+					"eerie haunted haunting creepy ominous liminal dread hum humming drone whisper whispers foggy misty "
+							+ "gloomy abyss nightmare ambience atmosphere soundscape",
+					"DynamicAtmosphere|withAtmosphere", ""),
 			of("levelgen.md", "a realm your code builds: endless rooms, mazes, game levels", "maze labyrinth backroom backrooms catacomb catacombs corridor hallway liminal poolroom "
 							+ "poolrooms dungeon megastructure endless infinite", "LevelGenerator\\b|DynamicRealmTerrain\\.generated",
 					""),
@@ -119,6 +123,8 @@ final class CapabilityMap {
 					"gravity", "LiveFeature\\b", ""));
 
 	private static final Pattern WORD = Pattern.compile("[a-z]+");
+	/** Contracts another contract already points to (atmosphere.md from dimension.md): routed by words, no index line. */
+	private static final Set<String> UNINDEXED = Set.of("atmosphere.md");
 
 	private CapabilityMap() {
 	}
@@ -126,6 +132,11 @@ final class CapabilityMap {
 	private static Capability of(String contract, String when, String triggers, String used, String kinds) {
 		return new Capability(contract, when, Set.of(triggers.split(" ")), Pattern.compile(used),
 				kinds.isEmpty() ? Set.of() : Set.of(kinds.split(" ")));
+	}
+
+	/** Whether a contract ({@code atmosphere.md}) is reached from another contract instead of the index. */
+	static boolean unindexed(String contract) {
+		return UNINDEXED.contains(contract);
 	}
 
 	static List<Capability> capabilities() {
@@ -136,6 +147,7 @@ final class CapabilityMap {
 	static String indexLines() {
 		StringBuilder lines = new StringBuilder();
 		for (Capability capability : CAPABILITIES) {
+			if (UNINDEXED.contains(capability.contract())) continue;
 			lines.append("- `").append(capability.contract()).append("`: ").append(capability.when()).append('\n');
 		}
 		return lines.toString();

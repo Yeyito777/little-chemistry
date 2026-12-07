@@ -37,6 +37,7 @@ MARKERS = {
                  r"|\.with(Taming|Breeding|Mount|Boss|Minions)\(",
     "vehicle": r"DynamicVehicleSpec",
     "dimension": r"DynamicDimensionSpec",
+    "atmosphere": r"DynamicAtmosphere\b|\.withAtmosphere\(",
     "levelgen": r"LevelGenerator\b|DynamicRealmTerrain\.generated",
     "npc": r"DynamicNpcSpec|\.npc\(",
     "worldgen": r"DynamicWorldgenSpec",
