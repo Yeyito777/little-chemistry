@@ -149,6 +149,14 @@ public final class AtmosphereClient {
 		lastTickTime = now;
 		if (current != level) arrive(client, current);
 		else if (DynamicContentCatalog.definitions() != catalogSeen) refresh();
+		AmbienceEngine running = engine;
+		if (running == null && look.isVanilla() && targetLook.isVanilla()) {
+			// Vanilla dimension: nothing to mix or draw.
+			tickNanos += System.nanoTime() - started;
+			ticks++;
+			if (STATS) stats(now);
+			return;
+		}
 		probe.update(client, current, player, now);
 		if (targetLook != look) {
 			lookWeight = Math.max(0, lookWeight - dt);
@@ -156,7 +164,6 @@ public final class AtmosphereClient {
 		} else if (!look.isVanilla()) {
 			lookWeight = look.fade() <= 0 ? 1 : Math.min(1, lookWeight + dt / look.fade());
 		}
-		AmbienceEngine running = engine;
 		if (running != null && !client.isPaused()) {
 			running.tick(dt, probe, AtmosphereClient::play);
 			updateVoices(running, player, dt);

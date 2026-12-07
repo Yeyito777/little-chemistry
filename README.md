@@ -303,7 +303,7 @@ Generation test suites can replay a recorded batch of crafting inventions throug
 /littlechemistry test 1
 ```
 
-Suite `1` contains the ten-recipe V4 manual run (phantom boat, wildflower crown, door barricade, both custom crossbows, lapis crafting table, twin and magma furnaces, and gilded nautilus armor) plus a backpack regression grid with a chest in the center, string above it, and leather in the other seven surrounding slots. The command requires a player with creation permission and a clear eleven-block row four blocks ahead. It places and preloads all eleven shared crafting tables, then submits each unknown grid through the same ordinary `AiCraftingManager.requestRecipe` path as player crafts, with no test-only logging behavior. Recipes already known in the current world remain populated but are not regenerated; run the suite in a fresh test world for a full eleven-job replay. Additional suites are data files under `data/little_chemistry/generation_test/`. Suite `6` mixes grids that plainly make an existing item (a snow or clay block alone) with clearly inventive ones, suite `7` holds a fire-fed pick whose light follows its own state and fruit-tree saplings, and suite `8` holds tool-like grids whose material players would expect to vary, for recipe alternates.
+Suite `1` contains the ten-recipe V4 manual run (phantom boat, wildflower crown, door barricade, both custom crossbows, lapis crafting table, twin and magma furnaces, and gilded nautilus armor) plus a backpack regression grid with a chest in the center, string above it, and leather in the other seven surrounding slots. The command requires a player with creation permission and a clear eleven-block row four blocks ahead. It places and preloads all eleven shared crafting tables, then submits each unknown grid through the same ordinary `AiCraftingManager.requestRecipe` path as player crafts, with no test-only logging behavior. Recipes already known in the current world remain populated but are not regenerated; run the suite in a fresh test world for a full eleven-job replay. Additional suites are data files under `data/little_chemistry/generation_test/`. Suite `6` mixes grids that plainly make an existing item (a snow or clay block alone) with clearly inventive ones, suite `7` holds a fire-fed pick whose light follows its own state and fruit-tree saplings, suite `8` holds tool-like grids whose material players would expect to vary, for recipe alternates, and suite `12` holds realm-opening grids named for a mood, whose realms should carry an atmosphere.
 
 Capability discovery is benchmarked by `tools/discover/discover.py`: it sends short plain requests (`battery.json`, plus a held-out `holdout.json` never used for tuning) as real generations on a test server and scores which optional capabilities each result used. `discover.py suite 4` (and `5`) does the same for player-style crafting grids from generation test suites 4 and 5, where the model names the result itself; suite 5's plain controls (an ingot, a crate) count any optional capability bolted on. The model finds those capabilities through `CapabilityMap`: one line per optional contract in `reference/API.md` saying when it applies, pointers in each kind's contract, the `contract` tool naming the contracts the request's words and ingredient names point to, and `preview` pointing out what the result's own name and description name but its source lacks, plus a sound for a weapon, power, machine, or creature heard only through vanilla sounds and carried light for a hot or glowing item that lights nothing.
 
@@ -448,6 +448,18 @@ build a small platform; portals build a return portal on the realm side and reme
 unloads the level, removes its portals, and moves its region files to `little-chemistry/archived-realms/`.
 `/littlechemistry dimension list|tp <realm>|home|stats|bench <realm> <chunks>` (operators); `bench` times new-chunk
 generation in a realm against the overworld.
+
+A realm may also carry an atmosphere (`DynamicAtmosphere`, contract `reference/contracts/atmosphere.md`, package
+`ambience`): up to 8 looping sound-bed layers (synthesized or vanilla, spread over panning emitters, faded in and out by
+conditions), up to 16 stingers (random intervals, chance, placement around/behind/above/below the player or at a nearby
+block, conditions on light, height, being alone, moving or still, time in the realm, biome, nearby blocks, sky, day
+time and per-player values; cooldowns, never-repeat, ducking, echoes), a look (nearer fog, hidden or recoloured sky, no
+clouds, sky/block light scales, an ambient floor and crush, a clamp on the Brightness slider, tint, vignette, grain,
+grade), music (replaced, quieter or silent), muted vanilla biome ambience, and entry/exit transitions (a fade from a
+colour, a sound, a screen effect). It all runs on each client and is vanilla when absent. `Atmospheres.setValue`,
+`stinger` and `transition` drive it from behaviors; `/littlechemistry atmosphere value <key> <v>|stinger <id>|transition
+[id]` (operators) tests it on yourself. `preview` renders 40 s of the mix to `atmosphere.wav` with a stinger timeline and
+draws the look. `-Dlittlechemistry.ambienceStats=true` logs the client mixer state and its cost every 10 s.
 
 ## Talking characters
 
