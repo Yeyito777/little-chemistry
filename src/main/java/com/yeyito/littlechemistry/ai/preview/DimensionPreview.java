@@ -45,7 +45,12 @@ public final class DimensionPreview {
 		List<ContentPreview.Sheet> sheets = new ArrayList<>();
 		if (spec == null) return sheets;
 		Palette palette = new Palette(content);
-		PreviewImage terrain = terrain(spec, palette);
+		if (spec.terrain().generatedLevel()) {
+			for (String[] sheet : com.yeyito.littlechemistry.levelgen.LevelVerification.preview(content, directory)) {
+				sheets.add(new ContentPreview.Sheet(sheet[0] == null ? "level-map.png" : sheet[0], sheet[1]));
+			}
+		}
+		PreviewImage terrain = spec.terrain().generatedLevel() ? null : terrain(spec, palette);
 		if (terrain != null) {
 			terrain.writePng(directory.resolve("dimension-terrain.png"));
 			sheets.add(new ContentPreview.Sheet("dimension-terrain.png", "a " + WIDTH + "-block-wide vertical slice of the "
@@ -58,6 +63,7 @@ public final class DimensionPreview {
 		sheets.add(new ContentPreview.Sheet("dimension-sky.png", "each biome: the sky from zenith to horizon fog at noon "
 				+ "and (with a day cycle) at night, the fog colour, water and underwater fog, grass and leaf tint, clouds, "
 				+ "and its ambience; enclosed realms show the cave air instead of a sky"));
+		if (spec.terrain().generatedLevel()) return sheets; // level-map.png is its map.
 		map(spec, palette).writePng(directory.resolve("dimension-map.png"));
 		sheets.add(new ContentPreview.Sheet("dimension-map.png", "top-down map of 1024x1024 blocks (4 blocks per pixel) "
 				+ "coloured by biome top block with the biome marks of the terrain sheet, the share of each biome measured "

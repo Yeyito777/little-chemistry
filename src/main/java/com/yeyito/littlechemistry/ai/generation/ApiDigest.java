@@ -157,6 +157,18 @@ final class ApiDigest {
 				"com.yeyito.littlechemistry.dimension.DynamicDimensions")));
 	}
 
+	/** Generated-level API (generators, canvas, pieces, layout helpers), appended to levelgen.md. */
+	static String levelgen() {
+		return CACHE.computeIfAbsent("levelgen", ignored -> digest("Level generation API signatures", List.of(
+				"com.yeyito.littlechemistry.levelgen.LevelGenerator", "com.yeyito.littlechemistry.levelgen.LevelCanvas",
+				"com.yeyito.littlechemistry.levelgen.LevelBlock", "com.yeyito.littlechemistry.levelgen.LevelSetup",
+				"com.yeyito.littlechemistry.levelgen.LevelPiece", "com.yeyito.littlechemistry.levelgen.LevelLoot",
+				"com.yeyito.littlechemistry.levelgen.LevelMarker", "com.yeyito.littlechemistry.levelgen.LevelMarkers",
+				"com.yeyito.littlechemistry.levelgen.LevelNoise", "com.yeyito.littlechemistry.levelgen.LevelGrid",
+				"com.yeyito.littlechemistry.levelgen.LevelRooms", "com.yeyito.littlechemistry.levelgen.LevelMaze",
+				"com.yeyito.littlechemistry.levelgen.LevelMemo", "com.yeyito.littlechemistry.dimension.DynamicRealmTerrain")));
+	}
+
 	/** The progression API (trades, professions, loot, advancements, quests), appended to progression.md. */
 	static String progression() {
 		return CACHE.computeIfAbsent("progression", ignored -> digest("Progression API signatures", List.of(
