@@ -26,7 +26,7 @@ import java.util.UUID;
 
 public final class DynamicContentJson {
 	/** Formats 20 and 21 belonged to an abandoned development schema and must be restored from a format-19 backup. */
-	public static final int CURRENT_FORMAT = 31; // 31: workstation recipesFrom (families)
+	public static final int CURRENT_FORMAT = 32; // 32: realm atmosphere; 31: workstation recipesFrom (families)
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Gson COMPACT_GSON = new GsonBuilder().create();
 

@@ -3,6 +3,7 @@ package com.yeyito.littlechemistry.dimension;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.yeyito.littlechemistry.ambience.AtmosphereJson;
 import com.yeyito.littlechemistry.worldgen.DynamicWorldgenJson;
 import com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec;
 
@@ -96,6 +97,7 @@ public final class RealmJson {
 			root.add("portal", value);
 		}
 		root.addProperty("platform", spec.platform());
+		if (!spec.atmosphere().isNone()) root.add("atmosphere", AtmosphereJson.encode(spec.atmosphere()));
 		return root;
 	}
 
@@ -147,7 +149,8 @@ public final class RealmJson {
 					value.has("sound") ? value.get("sound").getAsString() : null, value.get("delayTicks").getAsInt());
 		}
 		return new DynamicDimensionSpec(root.get("slot").getAsInt(), terrain, biomes, sky, root.get("gravity").getAsFloat(),
-				mobs, features, portal, root.get("platform").getAsString());
+				mobs, features, portal, root.get("platform").getAsString(),
+				root.has("atmosphere") ? AtmosphereJson.decode(root.getAsJsonObject("atmosphere")) : null);
 	}
 
 	private static JsonArray strings(List<String> values) {
