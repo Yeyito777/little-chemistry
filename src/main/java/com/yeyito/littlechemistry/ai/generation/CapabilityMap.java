@@ -79,6 +79,9 @@ final class CapabilityMap {
 			of("dimension.md", "a way into another world: portal, gate, key, rift, pocket realm",
 					"portal realm dimension gate gateway rift otherworld",
 					"DynamicDimensionSpec", ""),
+			of("levelgen.md", "a realm your code builds: endless rooms, mazes, game levels", "maze labyrinth backroom backrooms catacomb catacombs corridor hallway liminal poolroom "
+							+ "poolrooms dungeon megastructure endless infinite", "LevelGenerator\\b|DynamicRealmTerrain\\.generated",
+					""),
 			of("weather.md", "weather or the sky: rain, storms, snow, meteors, aurora, moons, eclipses",
 					"weather rain storm snow blizzard thunder cloud meteor comet aurora moon eclipse sky tornado hail "
 							+ "sandstorm",
@@ -94,7 +97,7 @@ final class CapabilityMap {
 			of("transport.md", "energy, fluids, or items moving between blocks: cables, pipes, pumps, generators, batteries",
 					"pipe pump cable conveyor generator battery dynamo solar duct tube turbine",
 					"DynamicTransportSpec|\\.transport\\(", ""),
-			of("plain-blocks.md", "blocks placed by the thousand (walls, tiles, lights), on/off states, flicker",
+			of("plain-blocks.md", "walls, tiles, lights placed by the thousand; flicker",
 					"wall wallpaper carpet tile tiling ceiling floor flooring brick plank panel drywall plaster concrete "
 							+ "fluorescent fixture linoleum terrazzo parquet masonry cobble paving pavement flicker flickering",
 					"withPlain|DynamicPlainBlock", "block"),

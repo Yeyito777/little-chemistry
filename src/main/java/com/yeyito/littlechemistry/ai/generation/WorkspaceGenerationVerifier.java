@@ -160,6 +160,10 @@ final class WorkspaceGenerationVerifier {
 					problems.add("Generated factory returned null");
 				}
 				generated = built.value();
+				if (compiledBehavior != null && com.yeyito.littlechemistry.levelgen.LevelVerification.applies(generated)) {
+					com.yeyito.littlechemistry.levelgen.LevelGenerators.remember(compiledBehavior.source(),
+							compiledBehavior.classFiles());
+				}
 			}
 			if (generated != null && validate) {
 				GeneratedContentSpec content = generated;
@@ -179,6 +183,11 @@ final class WorkspaceGenerationVerifier {
 					} catch (IllegalArgumentException invalid) {
 						problems.add(invalid.getMessage());
 					}
+				}
+				if (compiledBehavior != null && checked.failure() == null
+						&& com.yeyito.littlechemistry.levelgen.LevelVerification.applies(content)) {
+					problems.addAll(com.yeyito.littlechemistry.levelgen.LevelVerification.validate(content,
+							compiledBehavior.classFiles()));
 				}
 			}
 			compileProblems.addAll(problems);

@@ -34,7 +34,8 @@ final class DimensionContract {
 			  open sky, nothing below), `caves()` (rock with winding caves under a rock ceiling), `caverns()` (huge open
 			  halls over a fluid sea, nether-like), `ocean()` (sea level 118 drowns all but peaks), `voidIslands()` (End-like
 			  islands in a void), `voidWorld()` (nothing: travellers arrive on a platform), `flat("minecraft:bedrock",
-			  "minecraft:stone*40", "minecraft:grass_block")` (layers bottom to top). Then `withStone(block)` (the bulk rock),
+			  "minecraft:stone*40", "minecraft:grass_block")` (layers bottom to top), `generated("ClassName")` (every chunk
+			  from your own Java generator: rooms, halls, mazes, whole game levels; read `levelgen.md`). Then `withStone(block)` (the bulk rock),
 			  `withDeep(block)` (rock below y 0), `withFluid(block)` (`minecraft:water`, `minecraft:lava`, `minecraft:air`
 			  for none, or a generated fluid's `content:<bucket>`/`self`), `withSeaLevel(-64..300)`, `withBedrock(floor,
 			  roof)`. Heights are y -64..320 for every style. `caves()` and `caverns()` need `DynamicRealmSky.enclosed(...)`.
