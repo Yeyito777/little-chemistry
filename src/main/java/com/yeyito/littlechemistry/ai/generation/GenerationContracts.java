@@ -1311,6 +1311,7 @@ final class GenerationContracts {
 				CreaturesContract.document(),
 				DimensionContract.document(),
 				AtmosphereContract.document(),
+				LevelgenContract.document(),
 				NpcContract.document(),
 				RENDER_FX,
 				ProgressionContract.document(),

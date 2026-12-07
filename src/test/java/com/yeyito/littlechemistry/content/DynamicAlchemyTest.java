@@ -65,7 +65,7 @@ public class DynamicAlchemyTest {
 		DynamicAlchemy alchemy = bound(5, 9);
 		byte[] encoded = DynamicContentJson.encode(UUID.randomUUID(), 1, List.of(item("clockwork_dust", alchemy)));
 		DynamicContentJson.Decoded decoded = DynamicContentJson.decode(encoded);
-		assertEquals(32, decoded.format());
+		assertEquals(33, decoded.format());
 		DynamicAlchemy back = decoded.definitions().getFirst().alchemy();
 		DynamicEffectSpec effect = back.effects().getFirst();
 		DynamicEffectSpec original = alchemy.effects().getFirst();

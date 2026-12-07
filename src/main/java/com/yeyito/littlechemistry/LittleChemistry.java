@@ -105,6 +105,7 @@ public final class LittleChemistry implements ModInitializer {
 		com.yeyito.littlechemistry.progression.ProgressionServer.register();
 		com.yeyito.littlechemistry.weather.DynamicWeather.register();
 		com.yeyito.littlechemistry.dimension.DynamicDimensions.register();
+		com.yeyito.littlechemistry.levelgen.LevelGenerators.register();
 		DynamicEntityObjects.register();
 		com.yeyito.littlechemistry.vehicle.VehicleNetworking.register();
 		com.yeyito.littlechemistry.live.LocalTime.register();

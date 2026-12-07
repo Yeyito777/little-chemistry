@@ -22,7 +22,9 @@ public enum DynamicTerrainStyle {
 	/** Flat layers (superflat). */
 	FLAT(null),
 	/** Empty void; travellers arrive on a platform. */
-	VOID(null);
+	VOID(null),
+	/** Every chunk comes from the content's own level generator code (see {@code levelgen.md}). */
+	GENERATED(null);
 
 	private final String preset;
 
@@ -45,7 +47,7 @@ public enum DynamicTerrainStyle {
 			case NORMAL, AMPLIFIED -> 63;
 			case OCEAN -> 118;
 			case CAVES, CAVERNS -> 32;
-			case FLOATING_ISLANDS, VOID_ISLANDS, FLAT, VOID -> -64;
+			case FLOATING_ISLANDS, VOID_ISLANDS, FLAT, VOID, GENERATED -> -64;
 		};
 	}
 

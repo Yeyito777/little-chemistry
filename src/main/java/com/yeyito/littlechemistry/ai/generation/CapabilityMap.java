@@ -83,6 +83,9 @@ final class CapabilityMap {
 					"eerie haunted haunting creepy ominous liminal dread hum humming drone whisper whispers foggy misty "
 							+ "gloomy abyss nightmare ambience atmosphere soundscape",
 					"DynamicAtmosphere|withAtmosphere", ""),
+			of("levelgen.md", "a realm your code builds: endless rooms, mazes, game levels", "maze labyrinth backroom backrooms catacomb catacombs corridor hallway liminal poolroom "
+							+ "poolrooms dungeon megastructure endless infinite", "LevelGenerator\\b|DynamicRealmTerrain\\.generated",
+					""),
 			of("weather.md", "weather or the sky: rain, storms, snow, meteors, aurora, moons, eclipses",
 					"weather rain storm snow blizzard thunder cloud meteor comet aurora moon eclipse sky tornado hail "
 							+ "sandstorm",

@@ -38,6 +38,7 @@ MARKERS = {
     "vehicle": r"DynamicVehicleSpec",
     "dimension": r"DynamicDimensionSpec",
     "atmosphere": r"DynamicAtmosphere\b|\.withAtmosphere\(",
+    "levelgen": r"LevelGenerator\b|DynamicRealmTerrain\.generated",
     "npc": r"DynamicNpcSpec|\.npc\(",
     "worldgen": r"DynamicWorldgenSpec",
     "players": r"DynamicPlayerForms?\b|\.playerForm\(",

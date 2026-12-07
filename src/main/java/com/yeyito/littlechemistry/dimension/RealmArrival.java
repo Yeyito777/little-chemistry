@@ -24,7 +24,27 @@ public final class RealmArrival {
 	private static final int SEARCH_RADIUS = 24;
 	private static final int STEP = 6;
 
+	private static final java.util.List<java.util.function.Function<ServerLevel, @Nullable RealmArrivalPoints>> POINTS =
+			new java.util.concurrent.CopyOnWriteArrayList<>();
+
 	private RealmArrival() {
+	}
+
+	/**
+	 * Registers a source of generator-provided arrival points: for a level, return its points, or null when the
+	 * provider does not handle that level. Providers are asked in registration order.
+	 */
+	public static void registerPoints(java.util.function.Function<ServerLevel, @Nullable RealmArrivalPoints> provider) {
+		POINTS.add(java.util.Objects.requireNonNull(provider));
+	}
+
+	/** The arrival points a registered provider offers for {@code level}, or null. */
+	public static @Nullable RealmArrivalPoints pointsFor(ServerLevel level) {
+		for (var provider : POINTS) {
+			RealmArrivalPoints points = provider.apply(level);
+			if (points != null) return points;
+		}
+		return null;
 	}
 
 	/** Feet position for an arrival near column {@code near} (its y is ignored). */

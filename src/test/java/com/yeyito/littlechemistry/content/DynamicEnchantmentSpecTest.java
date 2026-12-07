@@ -84,7 +84,7 @@ public class DynamicEnchantmentSpecTest {
 				.withTags("minecraft:prevents_ice_melting").withBookLevel(2).withAvailability(false, true, false);
 		byte[] encoded = DynamicContentJson.encode(UUID.randomUUID(), 1, List.of(tome("tome_of_magnetism", spec)));
 		DynamicContentJson.Decoded decoded = DynamicContentJson.decode(encoded);
-		assertEquals(32, decoded.format());
+		assertEquals(33, decoded.format());
 		assertEquals(spec, decoded.definitions().getFirst().enchantment());
 	}
 
