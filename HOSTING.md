@@ -1,0 +1,114 @@
+# Hosting the Little Chemistry runtime in another mod
+
+The engine behind Little Chemistry is its own Fabric mod, `little_chemistry_runtime` (subproject `runtime/`). Any mod
+can host it: the AI then invents content for that mod with its own prompts, contracts, Exocortex app and data folder,
+and the content appears live with no restart. Little Chemistry is one host; several hosts can run in one game.
+
+## Gradle
+
+Publish the runtime from this repo (jar, sources jar and POM; Minecraft is not in the POM):
+
+```
+./gradlew :runtime:publishToMavenLocal      # com.yeyito:little-chemistry-runtime:<runtime_version>
+```
+
+In the host mod (Loom 1.19+, MC 26.3 is unobfuscated, so plain `implementation` works):
+
+```groovy
+repositories { mavenLocal() }
+
+dependencies {
+	implementation "com.yeyito:little-chemistry-runtime:1.0.0"   // pin the exact version
+	include "com.yeyito:little-chemistry-runtime:1.0.0"          // nest it in your jar
+}
+```
+
+`fabric.mod.json`:
+
+```json
+"depends": { "little_chemistry_runtime": ">=1.0.0 <2" },
+"custom": { "fabric:mod_protocol_v1": { "version": "1", "require": "1" } }
+```
+
+The runtime needs Fabric API `>=0.168.0`. When several mods nest the runtime, Fabric loads one copy, the newest, so
+within a major version the runtime only adds things. Never drop the runtime jar into `mods/` loose beside a
+`little-chemistry-*.jar`: deploy scripts delete that glob.
+
+## Register a host
+
+Call `LcRuntime.register` from your `ModInitializer.onInitialize` (registries freeze afterwards). It initializes the
+runtime first, so entrypoint order across mods does not matter. Client init is automatic (the runtime has its own
+client entrypoint); `LcRuntimeClient.ensureInitialized()` is there if your client code runs earlier.
+
+```java
+RuntimeHost host = LcRuntime.register(HostSpec.builder("rtprobe")      // your namespace: content ids are rtprobe:<name>
+		.displayName("Runtime Probe")                                  // chat prefix defaults to [Runtime Probe]
+		.dataFolder("rtprobe-data")                                    // <world>/rtprobe-data, for your own files
+		.capabilities(Capability.BLOCK, Capability.PLAIN_BLOCK)        // what the AI may make for you (default: all)
+		.generation(GenerationProfile.builder()
+				.systemPrompt("...")                                   // default: a neutral engine prompt
+				.contract("specimens.md", "how specimens look", "# ...")  // extra docs under reference/contracts/
+				.requestNote("Read reference/contracts/specimens.md first.")  // appended to every request
+				.build())
+		.exocortexApp("rtprobe")                                       // default: namespace with _ -> -
+		.exocortex("rtprobe", "claude-opus-5-5", "high")               // or set app, model and effort together
+		.commandRoot("rtprobe")                                        // engine admin commands under /rtprobe
+		.build());
+```
+
+Registration refuses a namespace or Exocortex app that another host already uses, and a host contract whose file
+name is an engine contract.
+
+## What the AI can make
+
+A job asks for one of `DynamicContentType.ITEM`, `BLOCK`, `ARMOR` (with a slot) or `ENTITY`. The `Capability` set
+decides which result kinds and contract docs the model sees and which results `verify` accepts:
+
+- results: `ITEM`, `BLOCK`, `STORAGE`, `PROJECTILE_WEAPON`, `FLUID`, `ENCHANTMENT`, `WORKSTATION`, `ARMOR`, `ENTITY`,
+  `REUSE_EXISTING` (answer with existing content instead);
+- add-ons that content can carry: `LIVE` (hook any game method), `SOUNDS`, `EFFECTS`, `PLAYERS`, `SCREENS`,
+  `SCREEN_FX`, `RENDER_FX`, `CREATURES`, `NPC`, `WORLDGEN`, `REALM` (a dimension), `AMBIENCE`, `LEVEL_GENERATOR` (a
+  realm whose chunks come from generated Java), `WEATHER`, `PROGRESSION`, `TRAITS`, `TRANSPORT`, `PLAIN_BLOCK`,
+  `CONNECTIONS`, `BLOCK_RIG`, `ART`, `HELD_MODEL`, `PARTICLES`, `ABILITIES`.
+
+A whole level is content too: for example a block or item whose definition carries a realm (`REALM`) built by a
+generated `LevelGenerator` (`LEVEL_GENERATOR`), with its `AMBIENCE`.
+
+## Triggers
+
+Your own code decides when to generate (a command, a hook, a tool):
+
+```java
+RuntimeGeneration.create(host, DynamicContentType.BLOCK, "Humming Fluorescent Panel")
+		.brief("a ceiling light that buzzes and sometimes flickers out")   // shown to the model, up to 4000 chars
+		.requester(player.getUUID())        // optional: hears progress and the result
+		.feedback(message -> source.sendSuccess(() -> message, false))  // optional: refusal or "is creating"
+		.onCommitted(definition -> ...)     // server thread; not after a restart (use the event)
+		.onFailed(reason -> ...)
+		.start(server);                     // false when refused
+```
+
+Jobs are journaled and resume after a restart under the same host. With `generateCommand` on (the default) the
+runtime also adds `/<root> generate item|block|entity|armor <slot> "<name>" [brief]`; every command root also gets
+the engine's admin commands (`give`, `spawn`, `live`, `dimension`, `weather`, `worldgen`, ...).
+
+Read and react:
+
+- `RuntimeCatalog.definitions(host)`, `find(Identifier)` (your namespace or `little_chemistry:`), `stackOf(def, n)`;
+- `RuntimeEvents.CONTENT_COMMITTED` (with the owning host), `CONTENT_DELETED`, `WORKSTATION_CHANGED`;
+- `host.dataRoot(server)` for your files; `host.message(text, style)` for prefixed chat.
+
+## Sharing a game with other hosts
+
+- One runtime and one catalog per world (`<world>/little-chemistry/`, which also holds the job workspaces); each
+  definition records its host. Names are unique across hosts: a name another host already used is refused.
+- Content is bound to shared pre-registered carriers under `little_chemistry:`, so pool capacity is shared.
+- Each host's jobs run under its own Exocortex app (`apps/<app>/` in the sidebar).
+- Content whose host is not installed keeps loading and working; only that host's prompts and triggers are gone.
+
+## Mod protocol
+
+Both mods declare `fabric:mod_protocol_v1`; a client whose protocol differs gets Fabric's "Required mod versions are
+mismatched" screen instead of a network error. `gradle.properties` holds `runtime_protocol` and `mod_protocol`; bump
+the runtime's on any change to registry entries, carrier pools, payloads, data components or the catalog sync format,
+and give your host its own protocol for its own registry entries and payloads.

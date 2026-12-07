@@ -124,6 +124,8 @@ public final class RuntimeCommands {
 			DynamicArmorSlot slot, String brief) {
 		CommandSourceStack source = context.getSource();
 		ServerPlayer player = source.getPlayer();
+		// A refusal already reached feedback; onFailed then only reports jobs that started and failed later.
+		java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean();
 		boolean started = RuntimeGeneration.create(host, type, StringArgumentType.getString(context, "name"))
 				.armorSlot(slot)
 				.brief(brief)
@@ -131,8 +133,11 @@ public final class RuntimeCommands {
 				.feedback(message -> source.sendSuccess(() -> message, true))
 				.onCommitted(player != null ? null : definition -> source.sendSuccess(() -> host.message(
 						"Created " + definition.hostId() + ".", ChatFormatting.GREEN), true))
-				.onFailed(player != null ? null : reason -> source.sendFailure(host.message(reason, ChatFormatting.RED)))
+				.onFailed(player != null ? null : reason -> {
+					if (running.get()) source.sendFailure(host.message(reason, ChatFormatting.RED));
+				})
 				.start(source.getServer());
+		running.set(started);
 		return started ? 1 : 0;
 	}
 
