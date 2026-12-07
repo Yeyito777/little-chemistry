@@ -1,10 +1,70 @@
 {
   "format": 1,
-  "name": "Realm graphs: rules, arrivals, links, standalone realms",
-  "about": "Recipes that invite realms with their own rules and more than one way in or out (falling through the floor, a doorway, a timer), and a pocket-maze key whose behavior makes standalone realms at run time. Scored by tools/discover/discover.py suite like suites 4 to 8.",
+  "name": "Generated levels",
+  "about": "Grids whose natural result opens a whole level built by code (a realm with GENERATED terrain): endless offices, a labyrinth, catacombs. Scored by tools/discover/discover.py suite like suites 4 and 5; expect levelgen (LevelGenerator).",
   "recipes": [
-    {"label": "Sky garden key", "expect": [["dimension"], ["realmgraph"]], "width": 3, "height": 3, "ingredients": ["minecraft:feather", "minecraft:phantom_membrane", "minecraft:feather", "minecraft:azalea", "minecraft:ender_eye", "minecraft:azalea", null, "minecraft:gold_ingot", null]},
-    {"label": "Pilgrim's hourglass", "expect": [["dimension"], ["realmgraph"]], "width": 3, "height": 3, "ingredients": ["minecraft:gold_ingot", "minecraft:gold_ingot", "minecraft:gold_ingot", null, "minecraft:sand", null, "minecraft:gold_ingot", "minecraft:clock", "minecraft:gold_ingot"]},
-    {"label": "Labyrinth seed", "expect": [["realmgraph"]], "width": 3, "height": 3, "ingredients": ["minecraft:stone_bricks", "minecraft:mossy_stone_bricks", "minecraft:stone_bricks", "minecraft:mossy_stone_bricks", "minecraft:ender_pearl", "minecraft:mossy_stone_bricks", "minecraft:stone_bricks", "minecraft:mossy_stone_bricks", "minecraft:stone_bricks"]}
+    {
+      "label": "Endless office keycard",
+      "expect": [
+        [
+          "levelgen"
+        ]
+      ],
+      "width": 3,
+      "height": 3,
+      "ingredients": [
+        "minecraft:yellow_carpet",
+        "minecraft:paper",
+        "minecraft:yellow_carpet",
+        "minecraft:redstone_lamp",
+        "minecraft:ender_eye",
+        "minecraft:redstone_lamp",
+        "minecraft:yellow_carpet",
+        "minecraft:iron_door",
+        "minecraft:yellow_carpet"
+      ]
+    },
+    {
+      "label": "Labyrinth compass",
+      "expect": [
+        [
+          "levelgen"
+        ]
+      ],
+      "width": 3,
+      "height": 3,
+      "ingredients": [
+        "minecraft:stone_bricks",
+        "minecraft:mossy_stone_bricks",
+        "minecraft:stone_bricks",
+        "minecraft:mossy_stone_bricks",
+        "minecraft:compass",
+        "minecraft:mossy_stone_bricks",
+        "minecraft:stone_bricks",
+        "minecraft:ender_pearl",
+        "minecraft:stone_bricks"
+      ]
+    },
+    {
+      "label": "Catacomb lantern",
+      "expect": [
+        [
+          "levelgen"
+        ]
+      ],
+      "width": 3,
+      "height": 3,
+      "ingredients": [
+        "minecraft:bone_block",
+        "minecraft:skeleton_skull",
+        "minecraft:bone_block",
+        "minecraft:cobweb",
+        "minecraft:soul_lantern",
+        "minecraft:cobweb",
+        "minecraft:bone_block",
+        "minecraft:ender_eye",
+        "minecraft:bone_block"
+      ]
+    }
   ]
 }

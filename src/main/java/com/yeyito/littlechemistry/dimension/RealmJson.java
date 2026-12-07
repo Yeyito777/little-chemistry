@@ -28,6 +28,11 @@ public final class RealmJson {
 		land.addProperty("bedrockFloor", terrain.bedrockFloor());
 		land.addProperty("bedrockRoof", terrain.bedrockRoof());
 		land.add("flatLayers", strings(terrain.flatLayers()));
+		if (terrain.generator() != null) {
+			land.addProperty("generator", terrain.generator());
+			land.addProperty("minY", terrain.minY());
+			land.addProperty("height", terrain.height());
+		}
 		root.add("terrain", land);
 		JsonArray biomes = new JsonArray();
 		for (DynamicRealmBiome biome : spec.biomes()) {
@@ -280,7 +285,10 @@ public final class RealmJson {
 				DynamicTerrainStyle.valueOf(land.get("style").getAsString().toUpperCase(Locale.ROOT)),
 				land.get("stone").getAsString(), land.get("fluid").getAsString(), land.get("seaLevel").getAsInt(),
 				land.has("deep") ? land.get("deep").getAsString() : null, land.get("bedrockFloor").getAsBoolean(),
-				land.get("bedrockRoof").getAsBoolean(), stringList(land.getAsJsonArray("flatLayers")));
+				land.get("bedrockRoof").getAsBoolean(), stringList(land.getAsJsonArray("flatLayers")),
+				land.has("generator") ? land.get("generator").getAsString() : null,
+				land.has("minY") ? land.get("minY").getAsInt() : DynamicRealmTerrain.VANILLA_MIN_Y,
+				land.has("height") ? land.get("height").getAsInt() : DynamicRealmTerrain.VANILLA_HEIGHT);
 		List<DynamicRealmBiome> biomes = new ArrayList<>();
 		for (JsonElement element : root.getAsJsonArray("biomes")) {
 			JsonObject value = element.getAsJsonObject();

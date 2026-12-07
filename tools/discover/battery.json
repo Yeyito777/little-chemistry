@@ -2,6 +2,7 @@
   "about": "Short plain player requests that each clearly call for an optional capability. `expect` is a list of groups; a group is satisfied when the result uses any capability in it. Capability names are the keys of MARKERS in discover.py.",
   "cases": [
     {"type": "item", "name": "Mana Staff That Shoots Fireballs", "expect": [["abilities"]]},
+    {"type": "item", "name": "Keycard To An Endless Office Maze", "expect": [["levelgen"]]},
     {"type": "block", "name": "Radio That Plays Music", "expect": [["sounds"]]},
     {"type": "item", "name": "Frostbite Potion", "expect": [["effects"]]},
     {"type": "entity", "name": "Pet Baby Dragon", "expect": [["creatures"]]},

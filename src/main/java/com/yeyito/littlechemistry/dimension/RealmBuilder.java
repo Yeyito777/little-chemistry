@@ -79,12 +79,12 @@ public final class RealmBuilder {
 	 * is synced to clients in full).
 	 */
 	public static int minY(DynamicDimensionSpec spec) {
-		return MIN_Y;
+		return spec.terrain().minY();
 	}
 
 	/** Height of a realm (multiple of 16, at most 4064 with {@link #minY}). */
 	public static int height(DynamicDimensionSpec spec) {
-		return HEIGHT;
+		return spec.terrain().height();
 	}
 
 	static JsonObject dimensionTypeJson(DynamicDimensionSpec spec, int slot) {
@@ -390,6 +390,10 @@ public final class RealmBuilder {
 			weights.add(spec.biomes().get(index).weight());
 		}
 		DynamicRealmTerrain terrain = spec.terrain();
+		if (terrain.generatedLevel()) {
+			return com.yeyito.littlechemistry.levelgen.LevelChunkGenerator.create(owner == null ? "" : owner.name(), holders,
+					weights, seed, terrain.minY(), terrain.height(), spec.platform());
+		}
 		if (!terrain.style().noise()) {
 			FlatLevelGeneratorSettings flat = new FlatLevelGeneratorSettings(Optional.empty(), holders.getFirst(), List.of());
 			List<FlatLayerInfo> layers = new ArrayList<>();
