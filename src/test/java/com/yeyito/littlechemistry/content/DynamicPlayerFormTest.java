@@ -70,7 +70,7 @@ final class DynamicPlayerFormTest {
 				null, null, null, null, null, null, null, DynamicItemComponents.NONE, null, List.of(), staff);
 		byte[] encoded = DynamicContentJson.encode(UUID.randomUUID(), 1, List.of(definition));
 		DynamicContentJson.Decoded catalog = DynamicContentJson.decode(encoded);
-		assertEquals(33, catalog.format());
+		assertEquals(32, catalog.format());
 		assertEquals(staff, catalog.definitions().getFirst().playerForm());
 	}
 

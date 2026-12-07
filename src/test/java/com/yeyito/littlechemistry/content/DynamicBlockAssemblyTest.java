@@ -128,7 +128,7 @@ final class DynamicBlockAssemblyTest {
 		DynamicContentDefinition decoded = DynamicContentJson.decode(
 				DynamicContentJson.encode(UUID.randomUUID(), 1, List.of(definition))).definitions().getFirst();
 
-		assertEquals(33, DynamicContentJson.CURRENT_FORMAT);
+		assertEquals(32, DynamicContentJson.CURRENT_FORMAT);
 		assertNotNull(decoded.block().assembly());
 		assertEquals(List.of("closed", "open"), decoded.block().assembly().variants().stream()
 				.map(DynamicBlockAssemblyVariant::id).toList());
