@@ -102,6 +102,11 @@ public final class DimensionValidation {
 		for (String problem : RealmRulesEngine.problems(spec.rules())) ValidationProblems.report("Realm rules: " + problem);
 		sound(spec.arrival().sound(), "Realm arrival sound");
 		if (spec.rules().respawnAt() != null) sound(spec.rules().respawnAt().sound(), "Respawn arrival sound");
+		java.util.Set<String> biomeIds = new java.util.HashSet<>();
+		for (DynamicRealmBiome biome : spec.biomes()) biomeIds.add(biome.id());
+		com.yeyito.littlechemistry.ambience.AtmosphereValidation.validate(spec.atmosphere(), generated == null ? java.util.List.of() : generated.sounds(),
+				generated == null ? null : generated.fx(), biomeIds, byName);
+
 		MinecraftServer server = DynamicDimensions.server();
 		for (RealmLink link : spec.links()) {
 			String what = "Realm link " + link.id();

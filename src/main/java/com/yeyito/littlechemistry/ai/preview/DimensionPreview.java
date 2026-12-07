@@ -69,6 +69,7 @@ public final class DimensionPreview {
 				+ "coloured by biome top block with the biome marks of the terrain sheet, the share of each biome measured "
 				+ "over it, and the portal (frame block around the tinted portal) if the realm has one"
 				+ travelReport(spec)));
+		sheets.addAll(AtmospherePreview.write(content, directory));
 		return sheets;
 	}
 

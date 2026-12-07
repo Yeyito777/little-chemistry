@@ -51,6 +51,8 @@ public final class ScreenFxClient {
 	private static volatile ScreenFxMixer.Frame frame = ScreenFxMixer.Frame.NEUTRAL;
 	private static double lastFrameTime = -1;
 	private static long seeds = 1;
+	private static final List<java.util.function.Supplier<ScreenFxMixer.Layer>> extraLayers =
+			new java.util.concurrent.CopyOnWriteArrayList<>();
 
 	private ScreenFxClient() {
 	}
@@ -89,6 +91,14 @@ public final class ScreenFxClient {
 		HudElementRegistry.addFirst(LittleChemistry.id("screen_fx"), ScreenFxHud::draw);
 	}
 
+	/**
+	 * Adds a source of one more layer per frame (null when idle), mixed like any running effect: a dimension's
+	 * atmosphere look uses it for its tint, vignette, and grade.
+	 */
+	public static void addLayerSource(java.util.function.Supplier<ScreenFxMixer.Layer> source) {
+		extraLayers.add(source);
+	}
+
 	/** The mixed effects for the frame being rendered. */
 	public static ScreenFxMixer.Frame frame() {
 		return frame;
@@ -124,11 +134,24 @@ public final class ScreenFxClient {
 		double now = now();
 		float seconds = lastFrameTime < 0 ? 0 : (float) Math.min(0.25, Math.max(0, now - lastFrameTime));
 		lastFrameTime = now;
-		if (played.isEmpty() && sustained.isEmpty()) {
+		ScreenFxMixer.Layer extra = null;
+		List<ScreenFxMixer.Layer> extras = null;
+		for (java.util.function.Supplier<ScreenFxMixer.Layer> source : extraLayers) {
+			ScreenFxMixer.Layer layer = source.get();
+			if (layer == null) continue;
+			if (extra == null) extra = layer;
+			else {
+				if (extras == null) extras = new ArrayList<>(2);
+				extras.add(layer);
+			}
+		}
+		if (played.isEmpty() && sustained.isEmpty() && extra == null) {
 			frame = ScreenFxMixer.Frame.NEUTRAL;
 			return;
 		}
-		List<ScreenFxMixer.Layer> layers = new ArrayList<>(played.size() + sustained.size());
+		List<ScreenFxMixer.Layer> layers = new ArrayList<>(played.size() + sustained.size() + 1);
+		if (extra != null) layers.add(extra);
+		if (extras != null) layers.addAll(extras);
 		Iterator<Running> iterator = played.iterator();
 		while (iterator.hasNext()) {
 			Running running = iterator.next();

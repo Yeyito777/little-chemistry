@@ -91,6 +91,8 @@ final class DimensionContract {
 			- Weather (`weather.md`) can be the realm's own: `builder.weather(...)` events
 			  `.in(DynamicBiomeFilter.dimension("little_chemistry:<result id>"))` and sky objects
 			  `.withSkyIn("little_chemistry:<result id>")`. Without them a realm shares the overworld's rain and thunder.
+			- `withAtmosphere(DynamicAtmosphere...)`: what the realm sounds and looks like as a whole (looping sound beds,
+			  rare distant noises, fog/darkness/screen look, music or silence, arrival fade): `atmosphere.md`.
 			- Behaviors travel with `DynamicDimensions.travel(player, context.definition())` (to this realm, or home from
 			  it), `Realms.travel(entity, "<realm or level id>")` (by the level's arrival) or `Realms.travel(entity, id,
 			  DynamicRealmArrival...)`, `Realms.travelLink(entity, "<realm id>/<link id>")`, `Realms.returnHome(entity)`,
