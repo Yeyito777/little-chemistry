@@ -48,6 +48,7 @@ public final class Atmospheres {
 
 	public static void register() {
 		PayloadTypeRegistry.clientboundPlay().register(AtmospherePayload.TYPE, AtmospherePayload.CODEC);
+		AtmosphereCommands.register();
 		RealmTravelEvents.ARRIVED.register((player, from, to, effect) -> {
 			Resolved resolved = forDimension(to);
 			if (resolved == null) return;

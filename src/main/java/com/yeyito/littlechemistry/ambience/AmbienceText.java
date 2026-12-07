@@ -87,6 +87,7 @@ final class AmbienceText {
 	}
 
 	static String fmt(float value) {
-		return value == Math.rint(value) ? Integer.toString((int) value) : String.format(Locale.ROOT, "%.3g", value);
+		if (value == Math.rint(value)) return Integer.toString((int) value);
+		return new java.math.BigDecimal(String.format(Locale.ROOT, "%.3g", value)).stripTrailingZeros().toPlainString();
 	}
 }

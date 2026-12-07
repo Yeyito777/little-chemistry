@@ -86,6 +86,11 @@ public final class DimensionValidation {
 			sound(portal.sound(), "Portal sound");
 		}
 
+		java.util.Set<String> biomeIds = new java.util.HashSet<>();
+		for (DynamicRealmBiome biome : spec.biomes()) biomeIds.add(biome.id());
+		com.yeyito.littlechemistry.ambience.AtmosphereValidation.validate(spec.atmosphere(), generated.sounds(),
+				generated.fx(), biomeIds, byName);
+
 		MinecraftServer server = DynamicDimensions.server();
 		if (server != null) {
 			var access = server.registryAccess();
