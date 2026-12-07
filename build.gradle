@@ -3,6 +3,9 @@ plugins {
 	id 'maven-publish'
 }
 
+// The loom mods block below reads the runtime's source sets.
+evaluationDependsOn(':runtime')
+
 version = project.mod_version
 group = project.maven_group
 
@@ -10,18 +13,13 @@ base {
 	archivesName = 'little-chemistry'
 }
 
-sourceSets {
-	agent {
-		java.srcDir 'src/agent/java'
-	}
-}
-
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-	include implementation("org.eclipse.jdt:ecj:3.46.0")
-	include implementation("org.vineflower:vineflower:1.12.0")
+	// The runtime ships nested inside the LC jar (META-INF/jars/little-chemistry-runtime-<runtime_version>.jar).
+	implementation project(':runtime')
+	include project(':runtime')
 	testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
 }
@@ -32,40 +30,18 @@ test {
 	if (project.hasProperty('testJava')) executable = project.property('testJava')
 }
 
-// The live agent is attached into the running game JVM, so it ships as its own tiny JAR inside the mod.
-def agentJar = tasks.register('liveAgentJar', Jar) {
-	archiveFileName = 'live-agent.jar'
-	destinationDirectory = layout.buildDirectory.dir('live-agent')
-	from sourceSets.agent.output
-	manifest {
-		attributes(
-				'Agent-Class': 'com.yeyito.littlechemistry.agent.LiveAgent',
-				'Premain-Class': 'com.yeyito.littlechemistry.agent.LiveAgent',
-				'Main-Class': 'com.yeyito.littlechemistry.agent.Attacher',
-				'Can-Retransform-Classes': 'true',
-				'Can-Redefine-Classes': 'true'
-		)
-	}
-}
-
 processResources {
 	inputs.property 'version', project.version
-	from(agentJar) {
-		into 'littlechemistry'
-	}
+	inputs.property 'runtime_version', project.runtime_version
+	inputs.property 'mod_protocol', project.mod_protocol
 
 	filesMatching('fabric.mod.json') {
-		expand version: project.version
+		expand version: project.version, runtime_version: project.runtime_version, mod_protocol: project.mod_protocol
 	}
 }
 
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = 25
-}
-
-// The attach helper may run on another installed Java (17+) when the game's runtime lacks jdk.attach.
-tasks.named('compileAgentJava', JavaCompile) {
-	options.release = 17
 }
 
 java {
@@ -124,6 +100,15 @@ publishing {
 }
 
 loom {
+	// Dev runs see two mods, as a real install does.
+	mods {
+		little_chemistry {
+			sourceSet sourceSets.main
+		}
+		little_chemistry_runtime {
+			sourceSet project(':runtime').sourceSets.main
+		}
+	}
 	runs {
 		client {
 			runDir 'run/client'

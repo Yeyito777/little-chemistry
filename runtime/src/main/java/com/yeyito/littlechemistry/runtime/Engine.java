@@ -11,7 +11,7 @@ import org.slf4j.LoggerFactory;
 public final class Engine {
 	public static final String NAMESPACE = "little_chemistry";
 	/** The Fabric mod id the runtime's classes are loaded as. */
-	public static final String MOD_ID = "little_chemistry";
+	public static final String MOD_ID = "little_chemistry_runtime";
 	public static final Logger LOGGER = LoggerFactory.getLogger(NAMESPACE);
 
 	private Engine() {

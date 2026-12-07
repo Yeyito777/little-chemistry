@@ -20,13 +20,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Layering of the runtime (the engine any mod can host) against Little Chemistry's own gameplay code, which lives in
- * the same packages for now: the runtime never names a host class, core engine code reaches the AI layer only
- * through the allowlisted seams, and only client packages or client mixins touch client classes.
+ * Layering of the runtime (subproject {@code :runtime}, the engine any mod can host) against Little Chemistry's own
+ * gameplay code (the root project), which share packages: every file sits in its own module, the runtime never names
+ * a host class, core engine code reaches the AI layer only through the allowlisted seams, only client packages or
+ * client mixins touch client classes, and no resource path ships in both jars.
  */
 class ArchitectureTest {
-	private static final Path ROOT = Path.of("src/main/java/com/yeyito/littlechemistry");
-	private static final Path RESOURCES = Path.of("src/main/resources");
+	private static final Path HOST_ROOT = Path.of("src/main/java/com/yeyito/littlechemistry");
+	private static final Path RUNTIME_ROOT = Path.of("runtime/src/main/java/com/yeyito/littlechemistry");
+	private static final Path HOST_RESOURCES = Path.of("src/main/resources");
+	private static final Path RUNTIME_RESOURCES = Path.of("runtime/src/main/resources");
+	/** Files both jars carry: each jar's own metadata, and lang files the game merges across packs. */
+	private static final Set<String> MERGED_RESOURCES = Set.of("fabric.mod.json", "assets/little_chemistry/lang/en_us.json");
 	private static final Set<String> RUNTIME_CRAFTING = Set.of("ItemIdentity", "GeneratedIngredientMatching",
 			"RecipeIngredient", "IngredientRemainders", "WorkstationFamilies", "DynamicWorkstationMenu",
 			"WorkstationOpenData", "WorkstationSlot", "WorkstationRecipeSignature", "AiRecipeMenuAccess", "QuickMoveAware",
@@ -61,16 +66,28 @@ class ArchitectureTest {
 		return false;
 	}
 
-	private static List<String> sources() throws IOException {
-		try (Stream<Path> files = Files.walk(ROOT)) {
+	private static List<String> sources(Path root) throws IOException {
+		try (Stream<Path> files = Files.walk(root)) {
 			return files.filter(path -> path.toString().endsWith(".java"))
-					.map(path -> ROOT.relativize(path).toString().replace('\\', '/')).sorted().toList();
+					.map(path -> root.relativize(path).toString().replace('\\', '/')).sorted().toList();
 		}
+	}
+
+	/** Every main source file of both modules. */
+	private static List<String> sources() throws IOException {
+		List<String> all = new ArrayList<>(sources(HOST_ROOT));
+		all.addAll(sources(RUNTIME_ROOT));
+		return all.stream().sorted().toList();
+	}
+
+	private static Path file(String relative) {
+		Path runtime = RUNTIME_ROOT.resolve(relative);
+		return Files.exists(runtime) ? runtime : HOST_ROOT.resolve(relative);
 	}
 
 	/** Source without comments, string and char literals (text blocks included). */
 	static String code(String relative) throws IOException {
-		String source = Files.readString(ROOT.resolve(relative));
+		String source = Files.readString(file(relative));
 		StringBuilder code = new StringBuilder(source.length());
 		int index = 0;
 		while (index < source.length()) {
@@ -97,6 +114,48 @@ class ArchitectureTest {
 			}
 		}
 		return code.toString();
+	}
+
+	@Test
+	void everyFileSitsInItsOwnModule() throws IOException {
+		List<String> misplaced = new ArrayList<>();
+		for (String file : sources(RUNTIME_ROOT)) if (isHost(file)) misplaced.add("runtime has host file " + file);
+		for (String file : sources(HOST_ROOT)) if (!isHost(file)) misplaced.add("host has runtime file " + file);
+		assertEquals(List.of(), misplaced);
+	}
+
+	@Test
+	void noResourceShipsInBothJars() throws IOException {
+		Set<String> host = resources(HOST_RESOURCES);
+		List<String> duplicated = new ArrayList<>();
+		for (String path : resources(RUNTIME_RESOURCES)) {
+			if (host.contains(path) && !MERGED_RESOURCES.contains(path)) duplicated.add(path);
+		}
+		assertEquals(List.of(), duplicated);
+	}
+
+	@Test
+	void eachModListsExactlyItsOwnMixinConfigs() throws IOException {
+		for (Path resources : List.of(HOST_RESOURCES, RUNTIME_RESOURCES)) {
+			Set<String> listed = new HashSet<>();
+			JsonObject mod = JsonParser.parseString(Files.readString(resources.resolve("fabric.mod.json"))).getAsJsonObject();
+			for (JsonElement config : mod.getAsJsonArray("mixins")) listed.add(config.getAsString());
+			Set<String> present = new HashSet<>();
+			try (Stream<Path> configs = Files.list(resources)) {
+				configs.filter(path -> path.toString().endsWith(".mixins.json"))
+						.forEach(path -> present.add(path.getFileName().toString()));
+			}
+			assertEquals(present, listed, resources.toString());
+			String prefix = resources == RUNTIME_RESOURCES ? "little_chemistry_runtime." : "little_chemistry.";
+			for (String config : present) assertTrue(config.startsWith(prefix), config);
+		}
+	}
+
+	private static Set<String> resources(Path root) throws IOException {
+		try (Stream<Path> files = Files.walk(root)) {
+			return new HashSet<>(files.filter(Files::isRegularFile)
+					.map(path -> root.relativize(path).toString().replace('\\', '/')).toList());
+		}
 	}
 
 	@Test
@@ -137,7 +196,7 @@ class ArchitectureTest {
 	@Test
 	void onlyClientCodeImportsClientClasses() throws IOException {
 		Set<String> clientMixins = new HashSet<>();
-		try (Stream<Path> configs = Files.list(RESOURCES)) {
+		for (Path resources : List.of(HOST_RESOURCES, RUNTIME_RESOURCES)) try (Stream<Path> configs = Files.list(resources)) {
 			for (Path config : configs.filter(path -> path.toString().endsWith(".mixins.json")).toList()) {
 				JsonObject root = JsonParser.parseString(Files.readString(config)).getAsJsonObject();
 				String prefix = root.get("package").getAsString().replace("com.yeyito.littlechemistry.", "")
@@ -152,15 +211,21 @@ class ArchitectureTest {
 		List<String> violations = new ArrayList<>();
 		for (String file : sources()) {
 			if (List.of(file.split("/")).contains("client") || clientMixins.contains(file)) continue;
-			if (CLIENT_IMPORT.matcher(Files.readString(ROOT.resolve(file))).find()) violations.add(file);
+			if (CLIENT_IMPORT.matcher(Files.readString(file(file))).find()) violations.add(file);
 		}
 		assertEquals(List.of(), violations);
 	}
 
 	@Test
 	void hostAndRuntimeMixinsAreSeparate() throws IOException {
-		JsonObject host = JsonParser.parseString(Files.readString(RESOURCES.resolve("little_chemistry.gameplay.mixins.json")))
-				.getAsJsonObject();
-		assertTrue(host.get("package").getAsString().startsWith("com.yeyito.littlechemistry.gameplay"));
+		for (Path resources : List.of(HOST_RESOURCES, RUNTIME_RESOURCES)) {
+			try (Stream<Path> configs = Files.list(resources)) {
+				for (Path config : configs.filter(path -> path.toString().endsWith(".mixins.json")).toList()) {
+					String pkg = JsonParser.parseString(Files.readString(config)).getAsJsonObject().get("package")
+							.getAsString().replace("com.yeyito.littlechemistry.", "").replace('.', '/') + "/X.java";
+					assertEquals(resources == HOST_RESOURCES, isHost(pkg), config.toString());
+				}
+			}
+		}
 	}
 }
