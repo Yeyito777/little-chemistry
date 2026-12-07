@@ -176,6 +176,8 @@ public final class DynamicCarrierBlockItem extends BlockItem {
 		DynamicContentDefinition definition = DynamicContentObjects.definition(context.getItemInHand());
 		BlockState planted = com.yeyito.littlechemistry.worldgen.NaturalWorldgen.plantingState(definition, context);
 		if (planted != null) return planted;
+		BlockState plain = com.yeyito.littlechemistry.plain.PlainBlocks.placementState(definition, context);
+		if (plain != null) return plain;
 		BlockState state = super.getPlacementState(context);
 		if (state == null || definition == null || definition.block() == null) {
 			return state;

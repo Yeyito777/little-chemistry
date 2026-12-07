@@ -373,6 +373,12 @@ public final class DynamicContentManager {
 	private GeneratedDefinitions.Slots commitSlots() {
 		return new GeneratedDefinitions.Slots() {
 			@Override
+			public DynamicBlockProperties block(String name, DynamicBlockProperties block) throws IOException {
+				return com.yeyito.littlechemistry.plain.PlainSlots.assign(name, block, definitions,
+						dataFile.resolveSibling(com.yeyito.littlechemistry.plain.PlainSlots.FILE));
+			}
+
+			@Override
 			public DynamicFluidSpec fluid(DynamicFluidSpec fluid) throws IOException {
 				return assignFluidSlot(fluid);
 			}
@@ -630,6 +636,8 @@ public final class DynamicContentManager {
 			}
 		}
 		com.yeyito.littlechemistry.worldgen.NaturalSlots.release(dataFile.resolveSibling("natural-slots.txt"), definitions, removed);
+		com.yeyito.littlechemistry.plain.PlainSlots.release(
+				dataFile.resolveSibling(com.yeyito.littlechemistry.plain.PlainSlots.FILE), definitions, removed);
 		com.yeyito.littlechemistry.dimension.RealmSlots.release(
 				dataFile.resolveSibling(com.yeyito.littlechemistry.dimension.RealmSlots.FILE), definitions, removed);
 		DynamicContentSync.Delta delta = sync.prepare(revision + 1,

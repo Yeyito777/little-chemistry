@@ -85,7 +85,23 @@ public final class BakedBlocks {
 
 	/** What one placed cell draws: its mesh in model space, turned by {@code orientation} about the cell's centre. */
 	record Look(DynamicContentDefinition definition, DynamicBlockModel model, DynamicBlockMeshes.Mesh mesh,
-			com.mojang.math.OctahedralGroup orientation, @Nullable String visualState, boolean emissive) {
+			com.mojang.math.OctahedralGroup orientation, @Nullable String visualState, boolean emissive,
+			@Nullable SlotKeys slotKeys) {
+		Look(DynamicContentDefinition definition, DynamicBlockModel model, DynamicBlockMeshes.Mesh mesh,
+				com.mojang.math.OctahedralGroup orientation, @Nullable String visualState, boolean emissive) {
+			this(definition, model, mesh, orientation, visualState, emissive, null);
+		}
+
+		/** The atlas slot key of a face texture: its hash, or a flicker phase copy of it (plain blocks). */
+		String slotKey(String baseTextureId, String hash) {
+			return slotKeys == null ? hash : slotKeys.key(baseTextureId, hash);
+		}
+	}
+
+	/** Maps a face's texture to another atlas slot holding a copy (plain-block flicker phases). */
+	@FunctionalInterface
+	interface SlotKeys {
+		String key(String baseTextureId, String hash);
 	}
 
 	public static void initialize() {
@@ -270,6 +286,7 @@ public final class BakedBlocks {
 		seenByName = byName;
 		PLANS.clear();
 		int remeshed = changed.isEmpty() ? 0 : remesh(client, changed);
+		PlainClient.catalogChanged(client, changed);
 		if (!changed.isEmpty()) {
 			LittleChemistry.LOGGER.debug("Baked blocks: {} definitions changed, {} slots moved, {} placed blocks "
 					+ "re-meshed in {} ms", changed.size(), movedTextures.size(), remeshed,

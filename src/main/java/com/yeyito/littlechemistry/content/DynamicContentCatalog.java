@@ -38,6 +38,7 @@ public final class DynamicContentCatalog {
 		com.yeyito.littlechemistry.effect.DynamicEffects.rebind(ordered);
 		com.yeyito.littlechemistry.enchantment.DynamicEnchantments.rebind(ordered);
 		com.yeyito.littlechemistry.worldgen.NaturalWorldgen.rebind(ordered);
+		com.yeyito.littlechemistry.plain.PlainBlocks.rebind(ordered);
 		com.yeyito.littlechemistry.progression.ProgressionIndex.rebind(ordered);
 		com.yeyito.littlechemistry.dimension.DynamicDimensions.rebind(ordered);
 		com.yeyito.littlechemistry.art.DynamicArt.rebind(ordered);
@@ -58,6 +59,7 @@ public final class DynamicContentCatalog {
 		com.yeyito.littlechemistry.effect.DynamicEffects.rebind(java.util.List.of());
 		com.yeyito.littlechemistry.enchantment.DynamicEnchantments.rebind(java.util.List.of());
 		com.yeyito.littlechemistry.worldgen.NaturalWorldgen.clear();
+		com.yeyito.littlechemistry.plain.PlainBlocks.clear();
 		com.yeyito.littlechemistry.progression.ProgressionIndex.rebind(java.util.List.of());
 		com.yeyito.littlechemistry.dimension.DynamicDimensions.rebind(java.util.List.of());
 		com.yeyito.littlechemistry.art.DynamicArt.rebind(java.util.List.of());
