@@ -53,9 +53,18 @@ public final class RealmArrival {
 
 	/**
 	 * Feet position of safe ground near column {@code near} within {@code radius} in any level ({@code definition} is
-	 * the level's realm, or null), building a platform when there is none.
+	 * the level's realm, or null): the level generator's arrival point near it when one is registered
+	 * ({@link #registerPoints}), else searched ground, else a platform.
 	 */
 	public static Vec3 find(ServerLevel level, @Nullable DynamicContentDefinition definition, BlockPos near, int radius) {
+		// A generator that knows its level's arrival points (a maze's open cells) answers first.
+		try {
+			RealmArrivalPoints points = pointsFor(level);
+			BlockPos point = points == null ? null : points.arrivalNear(level, near, null);
+			if (point != null) return Vec3.atBottomCenterOf(point);
+		} catch (RuntimeException failure) {
+			RealmFiles.LOGGER.warn("Arrival points of {} failed; searching for ground", level.dimension().identifier(), failure);
+		}
 		long started = System.nanoTime();
 		boolean open = definition != null ? definition.dimension().sky().skylight() : !level.dimensionType().hasCeiling();
 		int seaLevel = definition != null ? definition.dimension().terrain().effectiveSeaLevel() : level.getSeaLevel();

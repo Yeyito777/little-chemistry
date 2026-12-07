@@ -218,17 +218,18 @@ public final class RealmLinks {
 
 	/**
 	 * Sends {@code entity} through link {@code id} (its forward way when it stands in the link's source level, its way
-	 * back when in the destination of a two-way link), checking the link's condition. API entry for behaviors and
-	 * hosts; works for every exit kind.
+	 * back when in the destination of a two-way link; {@code id#back} only the way back), checking the link's
+	 * condition. API entry for behaviors and hosts; works for every exit kind.
 	 */
 	public static boolean travel(Entity entity, String id) {
 		if (!(entity.level() instanceof ServerLevel level)) return false;
 		Index current = index(level.getServer());
-		RealmLink link = current.byId().get(id);
+		boolean backOnly = id.endsWith("#back");
+		RealmLink link = current.byId().get(backOnly ? id.substring(0, id.length() - "#back".length()) : id);
 		if (link == null) return false;
 		String here = level.dimension().identifier().toString();
 		Way way = null;
-		if (link.from().equals(here)) way = new Way(link, link.exit(), link.from(), link.to(), link.arrival(), false);
+		if (!backOnly && link.from().equals(here)) way = new Way(link, link.exit(), link.from(), link.to(), link.arrival(), false);
 		else if (link.twoWay() && link.to().equals(here)) {
 			way = new Way(link, link.backExit() == null ? RealmExit.api() : link.backExit(), link.to(), link.from(),
 					link.backArrival() == null ? DynamicRealmArrival.returnPoint() : link.backArrival(), true);
