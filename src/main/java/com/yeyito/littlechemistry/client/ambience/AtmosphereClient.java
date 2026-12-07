@@ -90,6 +90,8 @@ public final class AtmosphereClient {
 
 	// Cost accounting (nanoseconds), reported with -Dlittlechemistry.ambienceStats=true.
 	private static long tickNanos, ticks, frameNanos, frames, firings;
+	/** Per-tick costs of the current stats window (stats only), for a median that preemption on a busy machine can't skew. */
+	private static final long[] tickSamples = new long[512];
 	private static double statsSince = -1;
 
 	private record Pending(String transition, double at) {
@@ -152,8 +154,7 @@ public final class AtmosphereClient {
 		AmbienceEngine running = engine;
 		if (running == null && look.isVanilla() && targetLook.isVanilla()) {
 			// Vanilla dimension: nothing to mix or draw.
-			tickNanos += System.nanoTime() - started;
-			ticks++;
+			countTick(System.nanoTime() - started);
 			if (STATS) stats(now);
 			return;
 		}
@@ -172,8 +173,7 @@ public final class AtmosphereClient {
 				engine = null;
 			}
 		}
-		tickNanos += System.nanoTime() - started;
-		ticks++;
+		countTick(System.nanoTime() - started);
 		if (STATS) stats(now);
 	}
 
@@ -621,6 +621,20 @@ public final class AtmosphereClient {
 
 	// ---- housekeeping ----
 
+	private static double tickPercentile(double fraction) {
+		int count = (int) Math.min(ticks, tickSamples.length);
+		if (count == 0) return 0;
+		long[] sorted = java.util.Arrays.copyOf(tickSamples, count);
+		java.util.Arrays.sort(sorted);
+		return sorted[Math.min(count - 1, (int) (fraction * count))] / 1000.0;
+	}
+
+	private static void countTick(long nanos) {
+		if (ticks < tickSamples.length) tickSamples[(int) ticks] = nanos;
+		tickNanos += nanos;
+		ticks++;
+	}
+
 	private static void stats(double now) {
 		if (statsSince < 0) statsSince = now;
 		if (now - statsSince < 10) return;
@@ -635,10 +649,11 @@ public final class AtmosphereClient {
 						? "(" + voices[index].sounds.length + " voices)" : "(off)");
 			}
 		}
-		LOGGER.info(String.format(Locale.ROOT, "Atmosphere stats %s: tick %.1f us avg over %d, frame %.2f us avg over %d,"
+		LOGGER.info(String.format(Locale.ROOT, "Atmosphere stats %s: tick %.1f us avg (median %.1f, p95 %.1f) over %d, frame %.2f us avg over %d,"
 						+ " %d stingers; master %.2f duck %.2f look %.2f light %d; layers [%s]; scans %d (%d sections, %d blocks,"
 						+ " %.1f us avg)", dimension == null ? "-" : dimension.identifier(),
-				ticks == 0 ? 0 : tickNanos / 1000.0 / ticks, ticks, frames == 0 ? 0 : frameNanos / 1000.0 / frames, frames,
+				ticks == 0 ? 0 : tickNanos / 1000.0 / ticks, tickPercentile(0.5), tickPercentile(0.95), ticks,
+				frames == 0 ? 0 : frameNanos / 1000.0 / frames, frames,
 				firings, running == null ? 0 : running.master(), running == null ? 0 : running.duck(), lookWeight(),
 				probe.light, layers, AtmosphereBlocks.scans, AtmosphereBlocks.sectionsRead, AtmosphereBlocks.blocksRead,
 				AtmosphereBlocks.scans == 0 ? 0 : AtmosphereBlocks.scanNanos / 1000.0 / AtmosphereBlocks.scans));
