@@ -77,7 +77,7 @@ final class DimensionContract {
 			  Creative players ignore the building rules.
 			- `withLink(RealmLink.of(id, from, exit, to, arrival)...)` (up to 64): ways in and out besides the portal.
 			  `from`/`to` are `self`, a realm id, or `minecraft:overworld`/`the_nether`/`the_end`; one end is `self`.
-			  Exits (`RealmExit`): `portal(DynamicRealmPortal)` (a frame, as above), `enter(x1,y1,z1, x2,y2,z2)` (walk
+			  Exits (`RealmExit`): `portal(DynamicRealmPortal)` (a frame, as above; tinted like the realm's own portal), `enter(x1,y1,z1, x2,y2,z2)` (walk
 			  into a box: a doorway), `touch(box)` (walk into a solid wall/floor), `use(box)` (right-click a block there:
 			  a door, a bed), `below(y)` (fall through the floor), `above(y)`, `timer(ticks)` (after that long there),
 			  `api()` (only `Realms.travelLink`); `.after(ticks)` makes a box exit need that long inside. Arrivals as

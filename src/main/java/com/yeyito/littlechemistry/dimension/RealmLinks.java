@@ -453,9 +453,12 @@ public final class RealmLinks {
 		if (to == null) return null;
 		Way way = new Way(link, back ? RealmExit.api() : link.exit(), back ? link.to() : link.from(), target, arrival, back);
 		if (!allowed(entity, way, current.getServer().getTickCount(), false)) return null;
-		RealmReturns.remember(entity, current, RealmReturns.levelName(to.dimension()), RealmPortals.beside(current, position, axis));
 		TeleportTransition transition = RealmTravel.transition(entity, current, to, arrival,
 				arrival.kind() == DynamicRealmArrival.Kind.SAFE && arrival.x() == 0 && arrival.z() == 0 ? position : null);
+		// After the transition (which remembers where the entity stands): come back beside the portal, not inside it.
+		if (transition != null && arrival.kind() != DynamicRealmArrival.Kind.RETURN) {
+			RealmReturns.remember(entity, current, RealmReturns.levelName(to.dimension()), RealmPortals.beside(current, position, axis));
+		}
 		if (transition == null || back || !link.twoWay() || link.backExit() != null || link.exit().portal() == null) {
 			return transition;
 		}

@@ -52,12 +52,10 @@ public final class RealmTravel {
 				return withEffects(home, from.dimension(), arrival, home.yRot());
 			}
 			case SPAWN -> {
-				if (entity instanceof ServerPlayer player) {
-					return withEffects(TeleportTransition.createDefault(player, TeleportTransition.DO_NOTHING), from.dimension(),
-							arrival, yaw);
-				}
-				BlockPos spawn = to.getRespawnData().pos();
-				position = Vec3.atBottomCenterOf(to.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn));
+				// The destination's spawn: the world spawn in the level that holds it, x/z 0 anywhere else.
+				var respawn = to.getServer().getRespawnData();
+				BlockPos spawn = respawn.globalPos().dimension() == to.dimension() ? respawn.globalPos().pos() : BlockPos.ZERO;
+				position = safe(to, realm, spawn, 16);
 			}
 			case FIXED -> position = new Vec3(arrival.x(), arrival.y(), arrival.z());
 			case RELATIVE -> {

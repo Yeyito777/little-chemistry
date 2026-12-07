@@ -46,6 +46,10 @@ public final class DimensionClient {
 				if (minecraft.level != null && minecraft.levelExtractor != null) minecraft.levelExtractor.allChanged();
 			}
 		});
+		com.yeyito.littlechemistry.dimension.RealmStore.clientPoolGrowth = DimensionClient::growPool;
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
+				com.yeyito.littlechemistry.dimension.RealmStore.Pool.TYPE, (payload, context) -> {
+				});
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
 				com.yeyito.littlechemistry.dimension.RealmStore.Payload.TYPE,
 				(payload, context) -> context.client().execute(() -> com.yeyito.littlechemistry.dimension.RealmStore.acceptClient(payload)));
@@ -63,6 +67,28 @@ public final class DimensionClient {
 				return Set.of(RealmPortalBlock.SLOT, RealmPortalBlock.HIGH);
 			}
 		}), RealmPortalBlock.block());
+	}
+
+	/** Network thread, while decoding the server's pool size: grows this client's carriers on the client thread first. */
+	private static void growPool(int size) {
+		Minecraft minecraft = Minecraft.getInstance();
+		Runnable grow = () -> {
+			var connection = minecraft.getConnection();
+			if (connection != null) {
+				com.yeyito.littlechemistry.dimension.RealmCarrierPool.ensure(connection.registryAccess(), size, null);
+			}
+		};
+		if (minecraft.isSameThread()) {
+			grow.run();
+			return;
+		}
+		try {
+			minecraft.submit(grow).get(30, java.util.concurrent.TimeUnit.SECONDS);
+		} catch (InterruptedException interrupted) {
+			Thread.currentThread().interrupt();
+		} catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException failure) {
+			throw new IllegalStateException("Could not grow the realm carriers to " + size, failure);
+		}
 	}
 
 	private static DynamicDimensions.ClientTarget currentTarget() {

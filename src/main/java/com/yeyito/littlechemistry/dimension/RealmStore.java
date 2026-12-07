@@ -64,6 +64,7 @@ public final class RealmStore {
 
 	static void register() {
 		PayloadTypeRegistry.clientboundPlay().registerLarge(Payload.TYPE, Payload.CODEC, 4 * 1024 * 1024);
+		PayloadTypeRegistry.clientboundPlay().register(Pool.TYPE, Pool.CODEC);
 		RealmSlots.setExtraUsed(RealmStore::usedSlots);
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sendAll(handler.player));
 	}
@@ -302,6 +303,40 @@ public final class RealmStore {
 		synchronized (RealmStore.class) {
 			CLIENT.clear();
 			clientDefinitions = List.of();
+		}
+	}
+
+	/** Server: tells every client the carrier pool grew (before any packet can name a new carrier). */
+	static void broadcastPool(MinecraftServer server, int size) {
+		Pool payload = new Pool(size);
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) ServerPlayNetworking.send(player, payload);
+	}
+
+	/** Client side of {@link Pool}: grows this client's carriers; set by the client entrypoint. */
+	public static volatile java.util.function.@Nullable IntConsumer clientPoolGrowth;
+
+	/**
+	 * The server's carrier pool size. Packets are decoded on the network thread in order, and later ones (clock time,
+	 * chunks) may name the new carriers, so the client grows its registries while decoding this one, before reading on.
+	 */
+	public record Pool(int size) implements CustomPacketPayload {
+		public static final Type<Pool> TYPE = new Type<>(RealmFiles.id("realm_pool"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, Pool> CODEC = CustomPacketPayload.codec(Pool::write, Pool::read);
+
+		private static Pool read(RegistryFriendlyByteBuf buffer) {
+			Pool pool = new Pool(buffer.readVarInt());
+			java.util.function.IntConsumer growth = clientPoolGrowth;
+			if (growth != null) growth.accept(Math.min(pool.size(), DynamicDimensionSpec.SLOTS));
+			return pool;
+		}
+
+		private void write(RegistryFriendlyByteBuf buffer) {
+			buffer.writeVarInt(size);
+		}
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
 		}
 	}
 

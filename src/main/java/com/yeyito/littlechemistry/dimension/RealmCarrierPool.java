@@ -86,7 +86,7 @@ public final class RealmCarrierPool {
 
 	/**
 	 * Makes sure {@code access} holds carriers for every slot below {@code slots} (rounded up to {@link #GROW_STEP} on
-	 * the server; a client mirrors exactly what it is told). Registers missing slots in order. Returns the new size.
+	 * the server, which then tells every client the new size; a client mirrors exactly what it is told). Registers missing slots in order. Returns the new size.
 	 */
 	public static synchronized int ensure(RegistryAccess access, int slots, @Nullable MinecraftServer server) {
 		int size = size(access);
@@ -100,6 +100,7 @@ public final class RealmCarrierPool {
 		for (int slot = size; slot < wanted; slot++) register(access, slot, server);
 		RealmFiles.LOGGER.info("Realm carriers {} -> {} on the {} in {} ms", size, wanted,
 				server != null ? "server" : "client", (System.nanoTime() - started) / 1_000_000);
+		if (server != null) RealmStore.broadcastPool(server, wanted);
 		return wanted;
 	}
 
