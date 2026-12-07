@@ -17,9 +17,16 @@ public record DynamicBlockRules(
 		int burnOdds,
 		boolean lavaIgnites,
 		DynamicBlockPlacement placement,
-		DynamicBreakingPower miningTier
+		DynamicBreakingPower miningTier,
+		DynamicPlainBlock plain
 ) {
 	public static final DynamicBlockRules DEFAULT = new DynamicBlockRules(0, 0, false, null, DynamicBreakingPower.NONE);
+
+	/** Compatibility constructor for rules created before plain blocks. */
+	public DynamicBlockRules(int igniteOdds, int burnOdds, boolean lavaIgnites, DynamicBlockPlacement placement,
+			DynamicBreakingPower miningTier) {
+		this(igniteOdds, burnOdds, lavaIgnites, placement, miningTier, null);
+	}
 	public static final int MAX_ODDS = 100;
 
 	public DynamicBlockRules {
@@ -38,15 +45,19 @@ public record DynamicBlockRules(
 	}
 
 	DynamicBlockRules withFlammability(int ignite, int burn, boolean lava) {
-		return new DynamicBlockRules(ignite, burn, lava, placement, miningTier);
+		return new DynamicBlockRules(ignite, burn, lava, placement, miningTier, plain);
 	}
 
 	DynamicBlockRules withPlacement(DynamicBlockPlacement value) {
-		return new DynamicBlockRules(igniteOdds, burnOdds, lavaIgnites, value, miningTier);
+		return new DynamicBlockRules(igniteOdds, burnOdds, lavaIgnites, value, miningTier, plain);
 	}
 
 	DynamicBlockRules withMiningTier(DynamicBreakingPower value) {
-		return new DynamicBlockRules(igniteOdds, burnOdds, lavaIgnites, placement, value);
+		return new DynamicBlockRules(igniteOdds, burnOdds, lavaIgnites, placement, value, plain);
+	}
+
+	DynamicBlockRules withPlain(DynamicPlainBlock value) {
+		return new DynamicBlockRules(igniteOdds, burnOdds, lavaIgnites, placement, miningTier, value);
 	}
 
 	/** Mining tiers by strength; gold mines like wood and copper like stone, as in vanilla. */
@@ -84,6 +95,7 @@ public record DynamicBlockRules(
 			block.add("placement", placement);
 		}
 		if (rules.miningTier != DynamicBreakingPower.NONE) block.addProperty("miningTier", rules.miningTier.serializedName());
+		if (rules.plain != null) block.add("plain", rules.plain.encode());
 	}
 
 	static DynamicBlockRules decode(JsonObject block) {
@@ -107,7 +119,10 @@ public record DynamicBlockRules(
 		}
 		DynamicBreakingPower tier = block.has("miningTier")
 				? DynamicBreakingPower.parse(block.get("miningTier").getAsString()) : DynamicBreakingPower.NONE;
-		if (ignite == 0 && burn == 0 && !lava && placement == null && tier == DynamicBreakingPower.NONE) return DEFAULT;
-		return new DynamicBlockRules(ignite, burn, lava, placement, tier);
+		DynamicPlainBlock plain = block.get("plain") instanceof JsonObject encoded ? DynamicPlainBlock.decode(encoded) : null;
+		if (ignite == 0 && burn == 0 && !lava && placement == null && tier == DynamicBreakingPower.NONE && plain == null) {
+			return DEFAULT;
+		}
+		return new DynamicBlockRules(ignite, burn, lava, placement, tier, plain);
 	}
 }

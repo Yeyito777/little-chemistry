@@ -63,7 +63,7 @@ public final class BakedBlockAtlas {
 		for (int page = 0; page < PAGES; page++) ALLOCATORS[page] = new Buddy(PAGE_SIZE, MIN_SLOT);
 	}
 
-	private record Pages(int[] x, int[] y, int atlasWidth, int atlasHeight) {
+	record Pages(int[] x, int[] y, int atlasWidth, int atlasHeight) {
 	}
 
 	private BakedBlockAtlas() {
@@ -71,6 +71,10 @@ public final class BakedBlockAtlas {
 
 	public static Identifier pageSprite(int page) {
 		return LittleChemistry.id("bake/page_" + page);
+	}
+
+	static @Nullable DynamicTextureSpec pixels(String hash) {
+		return PIXELS.get(hash);
 	}
 
 	/** The slot of a texture hash, or null when it has none (not a block texture of the catalog, or pages full). */
@@ -147,6 +151,7 @@ public final class BakedBlockAtlas {
 				frames.put(animation.target(), animation.frames());
 			}
 		}
+		PlainFlickerTextures.collect(catalog, wanted, frames);
 		return sync(wanted, frames, animations);
 	}
 
@@ -247,8 +252,10 @@ public final class BakedBlockAtlas {
 			Animated animated = ANIMATED.get(hash);
 			int[] argb = animated == null ? spec.argb() : animated.pixels(time);
 			write(texture, current, slot, argb, spec.width(), spec.height());
+			PlainFlickerTextures.forget(hash);
 			uploadsLastTick++;
 		}
+		uploadsLastTick += PlainFlickerTextures.tick(client, texture, current);
 		for (var entry : ANIMATED.entrySet()) {
 			Slot slot = SLOTS.get(entry.getKey());
 			DynamicTextureSpec spec = PIXELS.get(entry.getKey());
@@ -332,7 +339,7 @@ public final class BakedBlockAtlas {
 		return result;
 	}
 
-	private static void write(GpuTexture texture, Pages current, Slot slot, int[] argb, int width, int height) {
+	static void write(GpuTexture texture, Pages current, Slot slot, int[] argb, int width, int height) {
 		int[] level = slotPixels(slot, argb, width, height);
 		int size = slot.size;
 		int originX = current.x[slot.page] + slot.x;

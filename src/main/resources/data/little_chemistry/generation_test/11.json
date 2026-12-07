@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "name": "Building blocks at scale (plain blocks, states, flicker)",
+  "recipes": [
+    {"label": "Fluorescent ceiling light", "width": 3, "height": 2,
+     "ingredients": ["minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:iron_ingot",
+                     "minecraft:glass_pane", "minecraft:glowstone_dust", "minecraft:glass_pane"]},
+    {"label": "Yellow wallpaper", "width": 3, "height": 2,
+     "ingredients": ["minecraft:paper", "minecraft:yellow_dye", "minecraft:paper",
+                     "minecraft:paper", "minecraft:yellow_dye", "minecraft:paper"]},
+    {"label": "Damp carpet", "width": 2, "height": 2,
+     "ingredients": ["minecraft:yellow_carpet", "minecraft:yellow_carpet",
+                     "minecraft:brown_dye", "minecraft:kelp"]},
+    {"label": "Acoustic ceiling tile", "width": 2, "height": 2,
+     "ingredients": ["minecraft:paper", "minecraft:white_wool",
+                     "minecraft:white_wool", "minecraft:bone_meal"]}
+  ]
+}

@@ -101,6 +101,10 @@ final class CapabilityMap {
 			of("transport.md", "energy, fluids, or items moving between blocks: cables, pipes, pumps, generators, batteries",
 					"pipe pump cable conveyor generator battery dynamo solar duct tube turbine",
 					"DynamicTransportSpec|\\.transport\\(", ""),
+			of("plain-blocks.md", "walls, tiles, lights placed by the thousand; flicker",
+					"wall wallpaper carpet tile tiling ceiling floor flooring brick plank panel drywall plaster concrete "
+							+ "fluorescent fixture linoleum terrazzo parquet masonry cobble paving pavement flicker flickering",
+					"withPlain|DynamicPlainBlock", "block"),
 			of("connections.md", "a block joining its neighbours: pipes, fences, railings, walls, cables",
 					"pipe fence railing rail wall hedge cable tube duct conveyor",
 					"DynamicBlockConnections|\\.connections\\(", ""),
@@ -250,7 +254,26 @@ final class CapabilityMap {
 						+ "through, if that fits.");
 			}
 		}
+		if (content.block() != null && content.block().plain() == null && plainEligible(content, sources)) {
+			hints.add("Nothing in it needs a block entity: `.withPlain(DynamicPlainBlock.single())` (or named states) on its "
+					+ "DynamicBlockProperties places it as a plain block that fills worlds like a vanilla block "
+					+ "(`reference/contracts/plain-blocks.md`); keep it ordinary only if it will gain per-block data.");
+		}
 		return hints.isEmpty() ? null : String.join(" ", hints);
+	}
+
+	/** Whether the result would pass as a plain block as it stands (preview's hint toward {@code withPlain}). */
+	static boolean plainEligible(GeneratedContentSpec content, String sources) {
+		var block = content.block();
+		var plain = block.withPlain(com.yeyito.littlechemistry.content.DynamicPlainBlock.single());
+		var outcome = com.yeyito.littlechemistry.content.ValidationProblems.collect(() -> {
+			com.yeyito.littlechemistry.plain.PlainValidation.validateDefinition(
+					com.yeyito.littlechemistry.content.DynamicContentType.BLOCK, plain, content.blockModel(),
+					content.item(), content.workstation(), content.storage(), content.connections(), content.transport(),
+					content.renderFx(), content.behaviorSource());
+			return Boolean.TRUE;
+		});
+		return outcome.failure() == null && outcome.problems().isEmpty();
 	}
 
 	/** What a result does that players hear: null for things whose sound is just a material's. */

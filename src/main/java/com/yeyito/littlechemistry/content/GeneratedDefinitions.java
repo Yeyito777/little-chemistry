@@ -45,6 +45,9 @@ public final class GeneratedDefinitions {
 
 		com.yeyito.littlechemistry.art.DynamicArtSpec art(com.yeyito.littlechemistry.art.DynamicArtSpec art)
 				throws IOException;
+
+		/** Binds a plain block ({@code withPlain}) to a free plain carrier; its own carrier when regenerated. */
+		DynamicBlockProperties block(String name, DynamicBlockProperties block) throws IOException;
 	}
 
 	/** Rendered texture assets of a generated spec, checked against their declared hashes. */
@@ -175,7 +178,7 @@ public final class GeneratedDefinitions {
 				generated.texture(),
 				assets.armorDisplayTextureHash(),
 				generated.armorDisplayTexture(),
-				generated.block(),
+				slots.block(name, generated.block()),
 				generated.item(),
 				generated.armor(),
 				behaviorSource,
@@ -238,6 +241,11 @@ public final class GeneratedDefinitions {
 	public static Slots dryRun(Collection<DynamicContentDefinition> existing) {
 		List<DynamicContentDefinition> catalog = List.copyOf(existing);
 		return new Slots() {
+			@Override
+			public DynamicBlockProperties block(String name, DynamicBlockProperties block) throws IOException {
+				return com.yeyito.littlechemistry.plain.PlainSlots.assign(name, block, catalog, null);
+			}
+
 			@Override
 			public DynamicFluidSpec fluid(DynamicFluidSpec fluid) {
 				if (fluid == null) return null;

@@ -377,7 +377,7 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 		return customShape(elements, collisionOnly, DynamicBlockOrientation.yaw(facing));
 	}
 
-	static VoxelShape customShape(List<DynamicBlockModelElement> elements, boolean collisionOnly,
+	public static VoxelShape customShape(List<DynamicBlockModelElement> elements, boolean collisionOnly,
 			OctahedralGroup orientation) {
 		ShapeKey key = new ShapeKey(new IdentityList(elements), collisionOnly, orientation);
 		VoxelShape cached = SHAPES.get(key);
