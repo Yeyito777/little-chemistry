@@ -3,7 +3,7 @@ package com.yeyito.littlechemistry.client;
 import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.crafting.AiRecipeMenuAccess;
 import com.yeyito.littlechemistry.crafting.StationMenuAccess;
-import com.yeyito.littlechemistry.mixin.AbstractContainerScreenAccessor;
+import com.yeyito.littlechemistry.gameplay.mixin.AbstractContainerScreenAccessor;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.gui.components.ImageButton;

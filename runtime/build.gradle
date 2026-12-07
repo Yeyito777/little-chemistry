@@ -1,0 +1,89 @@
+plugins {
+	id 'net.fabricmc.fabric-loom'
+	id 'maven-publish'
+}
+
+// The runtime: the engine every host mod nests (jar-in-jar). Published as com.yeyito:little-chemistry-runtime.
+version = project.runtime_version
+group = project.maven_group
+
+base {
+	archivesName = 'little-chemistry-runtime'
+}
+
+sourceSets {
+	agent {
+		java.srcDir 'src/agent/java'
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	include implementation("org.eclipse.jdt:ecj:3.46.0")
+	include implementation("org.vineflower:vineflower:1.12.0")
+	testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+	testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
+}
+
+test {
+	useJUnitPlatform()
+	// -PtestJava=/path/to/bin/java runs the suite on another runtime, e.g. Mojang's bundled JRE.
+	if (project.hasProperty('testJava')) executable = project.property('testJava')
+}
+
+// The live agent is attached into the running game JVM, so it ships as its own tiny JAR inside the runtime.
+def agentJar = tasks.register('liveAgentJar', Jar) {
+	archiveFileName = 'live-agent.jar'
+	destinationDirectory = layout.buildDirectory.dir('live-agent')
+	from sourceSets.agent.output
+	manifest {
+		attributes(
+				'Agent-Class': 'com.yeyito.littlechemistry.agent.LiveAgent',
+				'Premain-Class': 'com.yeyito.littlechemistry.agent.LiveAgent',
+				'Main-Class': 'com.yeyito.littlechemistry.agent.Attacher',
+				'Can-Retransform-Classes': 'true',
+				'Can-Redefine-Classes': 'true'
+		)
+	}
+}
+
+processResources {
+	inputs.property 'version', project.version
+	inputs.property 'runtime_protocol', project.runtime_protocol
+	from(agentJar) {
+		into 'littlechemistry'
+	}
+
+	filesMatching('fabric.mod.json') {
+		expand version: project.version, runtime_protocol: project.runtime_protocol
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+// The attach helper may run on another installed Java (17+) when the game's runtime lacks jdk.attach.
+tasks.named('compileAgentJava', JavaCompile) {
+	options.release = 17
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+publishing {
+	publications {
+		create('mavenJava', MavenPublication) {
+			artifactId = 'little-chemistry-runtime'
+			from components.java
+		}
+	}
+}
+
+// Dev runs belong to the host project (`./gradlew runClient` would otherwise also start a runtime-only game).
+tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach { enabled = false }

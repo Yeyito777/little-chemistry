@@ -51,9 +51,6 @@ public final class LittleChemistryCommands {
 	private static final PermissionNode<Boolean> CREATE_PERMISSION = PermissionNode.of(
 			LittleChemistry.id("command.create")
 	);
-	private static final PermissionNode<Boolean> SETTINGS_PERMISSION = PermissionNode.of(
-			LittleChemistry.id("command.settings")
-	);
 	private static final Predicate<CommandSourceStack> CREATE_PREDICATE =
 			PermissionPredicates.require(CREATE_PERMISSION, PermissionLevel.ADMINS);
 	private static final ExecutorService AI_EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
@@ -71,20 +68,6 @@ public final class LittleChemistryCommands {
 						.then(literal("llm")
 								.then(argument("question", StringArgumentType.greedyString())
 										.executes(LittleChemistryCommands::askLlm)))
-						.then(literal("give")
-								.requires(CREATE_PREDICATE)
-								.then(argument("targets", net.minecraft.commands.arguments.EntityArgument.players())
-										.then(argument("name", StringArgumentType.word())
-												.executes(context -> giveDynamicContent(context, 1))
-												.then(argument("count", IntegerArgumentType.integer(1, 64))
-														.executes(context -> giveDynamicContent(context,
-																IntegerArgumentType.getInteger(context, "count")))))))
-						.then(literal("live")
-								.requires(PermissionPredicates.require(SETTINGS_PERMISSION, PermissionLevel.ADMINS))
-								.executes(LittleChemistryCommands::showLiveFeatures)
-								.then(literal("check").executes(LittleChemistryCommands::checkBehaviors))
-								.then(literal("restore").then(argument("name", StringArgumentType.word())
-										.executes(LittleChemistryCommands::restoreBehaviors))))
 							.then(literal("item")
 									.requires(CREATE_PREDICATE)
 								.then(literal("create")
@@ -102,7 +85,7 @@ public final class LittleChemistryCommands {
 													.executes(context -> createDynamicContent(context, DynamicContentType.ENTITY, null))))
 									.then(literal("spawn")
 											.then(argument("name", StringArgumentType.word())
-													.executes(LittleChemistryCommands::spawnDynamicEntity))))
+													.executes(com.yeyito.littlechemistry.host.RuntimeCommands::spawnEntity))))
 						.then(literal("armor")
 									.requires(CREATE_PREDICATE)
 									.then(literal("head").then(literal("create")
@@ -144,6 +127,11 @@ public final class LittleChemistryCommands {
 			player.sendSystemMessage(error("Dynamic content is not available yet."));
 			return;
 		}
+		// The wand deletes Little Chemistry's own content only; other hosts manage theirs.
+		names = names.stream().filter(name -> {
+			DynamicContentDefinition definition = manager.findDefinition(LittleChemistry.id(name));
+			return definition == null || definition.host().equals(LittleChemistry.MOD_ID);
+		}).toList();
 		try {
 			int deleted = manager.delete(names);
 			player.sendSystemMessage(Component.literal("Deleted " + deleted + " Little Chemistry " +
@@ -173,57 +161,7 @@ public final class LittleChemistryCommands {
 		return ContentGenerationService.request(player, type, armorSlot, name) ? 1 : 0;
 	}
 
-	private static int giveDynamicContent(CommandContext<CommandSourceStack> context, int count)
-			throws CommandSyntaxException {
-		DynamicContentManager manager = DynamicContentManager.active();
-		if (manager == null) {
-			context.getSource().sendFailure(error("Dynamic content is not available yet."));
-			return 0;
-		}
-		String name = DynamicContentManager.normalizeIdentifier(StringArgumentType.getString(context, "name"));
-		var definition = manager.findDefinition(LittleChemistry.id(name));
-		if (definition == null) {
-			context.getSource().sendFailure(error("No generated content named '" + name + "' exists."));
-			return 0;
-		}
-		int given = 0;
-		for (ServerPlayer target : net.minecraft.commands.arguments.EntityArgument.getPlayers(context, "targets")) {
-			var stack = com.yeyito.littlechemistry.content.DynamicContentObjects.createStack(definition);
-			stack.setCount(Math.min(count, stack.getMaxStackSize()));
-			if (!target.getInventory().add(stack)) target.drop(stack, false, net.minecraft.util.Prediction.SERVER_ONLY);
-			given++;
-		}
-		int players = given;
-		context.getSource().sendSuccess(() -> Component.literal("Gave " + definition.displayName() + " to " + players
-				+ " player(s)").withStyle(ChatFormatting.GREEN), false);
-		return given;
-	}
 
-	private static int spawnDynamicEntity(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-		ServerPlayer player = context.getSource().getPlayerOrException();
-		DynamicContentManager manager = DynamicContentManager.active();
-		if (manager == null) {
-			context.getSource().sendFailure(error("Dynamic content is not available yet."));
-			return 0;
-		}
-		String name = DynamicContentManager.normalizeIdentifier(StringArgumentType.getString(context, "name"));
-		var definition = manager.findDefinition(LittleChemistry.id(name));
-		if (definition == null || definition.type() != DynamicContentType.ENTITY) {
-			context.getSource().sendFailure(error("No generated entity named '" + name + "' exists."));
-			return 0;
-		}
-		var position = Vec3.atBottomCenterOf(
-				player.blockPosition().relative(player.getDirection()));
-		var spawned = DynamicEntitySpawner.spawn(
-				player.level(), definition, position, player.getYRot(), player, EntitySpawnReason.COMMAND);
-		if (spawned == null) {
-			context.getSource().sendFailure(error("The entity cannot be spawned at that position."));
-			return 0;
-		}
-		context.getSource().sendSuccess(() -> Component.literal("Spawned ")
-				.append(spawned.getDisplayName()).withStyle(ChatFormatting.GREEN), false);
-		return 1;
-	}
 
 	private static int runGenerationTest(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		ServerPlayer player = context.getSource().getPlayerOrException();
@@ -295,109 +233,8 @@ public final class LittleChemistryCommands {
 		return 1;
 	}
 
-	/** Recompiles every generated behavior with this runtime, off the server thread, and reports failures. */
-	private static int checkBehaviors(CommandContext<CommandSourceStack> context) {
-		DynamicContentManager manager = DynamicContentManager.active();
-		if (manager == null) return 0;
-		List<DynamicContentDefinition> definitions = manager.definitions().stream()
-				.filter(definition -> definition.behaviorSource() != null && !definition.behaviorSource().isBlank())
-				.toList();
-		CommandSourceStack source = context.getSource();
-		MinecraftServer server = source.getServer();
-		Thread.ofVirtual().name("Little Chemistry behavior check").start(() -> {
-			List<String> failures = new ArrayList<>();
-			for (DynamicContentDefinition definition : definitions) {
-				try {
-					com.yeyito.littlechemistry.behavior.DynamicBehaviorCompiler.compile(definition.behaviorSource());
-				} catch (RuntimeException | LinkageError error) {
-					String message = error.getMessage() == null ? error.toString() : error.getMessage();
-					String[] lines = message.strip().split("\n");
-					failures.add(definition.name() + ": " + (lines.length > 1 ? lines[1] : lines[0]).strip());
-					LittleChemistry.LOGGER.warn("Behavior check: {} does not compile: {}", definition.name(), message);
-				}
-			}
-			LittleChemistry.LOGGER.info("Behavior check: {} compiled, {} failed", definitions.size(), failures.size());
-			server.execute(() -> {
-				source.sendSuccess(() -> Component.literal("Compiled " + definitions.size() + " behaviors; "
-						+ failures.size() + " failed").withStyle(failures.isEmpty() ? ChatFormatting.GREEN
-						: ChatFormatting.RED), false);
-				failures.stream().limit(10).forEach(line -> source.sendSuccess(
-						() -> Component.literal("  " + line).withStyle(ChatFormatting.GRAY), false));
-			});
-		});
-		return definitions.size();
-	}
 
-	/**
-	 * Republishes behavior from {@code <world>/little-chemistry/restore/<name>.java} (or every file there for
-	 * {@code all}) through the repair publish path: compiled, validated, and applied live on the server and every
-	 * client. Used to put back features that a bad repair removed. Results go to the caller and the server log.
-	 */
-	private static int restoreBehaviors(CommandContext<CommandSourceStack> context) {
-		DynamicContentManager manager = DynamicContentManager.active();
-		if (manager == null) {
-			context.getSource().sendFailure(error("Dynamic content is not loaded"));
-			return 0;
-		}
-		String requested = StringArgumentType.getString(context, "name");
-		java.nio.file.Path directory = manager.generationWorkspaceRoot().toAbsolutePath().normalize()
-				.getParent().resolve("restore");
-		List<java.nio.file.Path> files = new ArrayList<>();
-		try {
-			if (requested.equals("all")) {
-				try (var listing = java.nio.file.Files.list(directory)) {
-					listing.filter(path -> path.getFileName().toString().endsWith(".java")).sorted().forEach(files::add);
-				}
-			} else {
-				files.add(directory.resolve(requested + ".java"));
-			}
-		} catch (IOException failure) {
-			context.getSource().sendFailure(error("Cannot read " + directory + ": " + failure.getMessage()));
-			return 0;
-		}
-		CommandSourceStack source = context.getSource();
-		MinecraftServer server = source.getServer();
-		Thread.ofVirtual().name("Little Chemistry behavior restore").start(() -> {
-			for (java.nio.file.Path file : files) {
-				String name = file.getFileName().toString().replaceFirst("\\.java$", "");
-				String line;
-				boolean ok = false;
-				try {
-					String before = manager.findDefinition(LittleChemistry.id(name)) == null ? null
-							: manager.findDefinition(LittleChemistry.id(name)).behaviorSource();
-					DynamicContentDefinition restored = com.yeyito.littlechemistry.ai.generation.LiveRepairService
-							.republish(server, name, java.nio.file.Files.readString(file));
-					ok = true;
-					line = restored.behaviorSource().equals(before) ? name + ": already this source"
-							: name + ": restored (" + restored.behaviorSource().length() + " chars, live now)";
-				} catch (Exception | LinkageError failure) {
-					Throwable cause = failure instanceof java.util.concurrent.ExecutionException && failure.getCause() != null
-							? failure.getCause() : failure;
-					String message = cause.getMessage() == null ? cause.toString() : cause.getMessage();
-					line = name + ": NOT restored: " + message.strip().replace('\n', ' ');
-				}
-				LittleChemistry.LOGGER.info("Behavior restore: {}", line);
-				String text = line;
-				boolean success = ok;
-				server.execute(() -> source.sendSuccess(() -> Component.literal(text.length() > 400
-						? text.substring(0, 399) + "…" : text)
-						.withStyle(success ? ChatFormatting.GREEN : ChatFormatting.RED), true));
-			}
-		});
-		return files.size();
-	}
 
-	private static int showLiveFeatures(CommandContext<CommandSourceStack> context) {
-		java.util.Map<String, String> status = com.yeyito.littlechemistry.live.LiveRuntime.status();
-		boolean attached = com.yeyito.littlechemistry.live.LiveInstrumentation.available();
-		context.getSource().sendSuccess(() -> Component.literal("Live hooks " + (attached ? "attached" : "UNAVAILABLE")
-				+ "; " + status.size() + " live feature(s)").withStyle(attached ? ChatFormatting.GREEN : ChatFormatting.RED),
-				false);
-		status.entrySet().stream().sorted(java.util.Map.Entry.comparingByKey()).forEach(entry ->
-				context.getSource().sendSuccess(() -> Component.literal("  " + entry.getKey() + ": " + entry.getValue())
-						.withStyle(entry.getValue().equals("failed") ? ChatFormatting.RED : ChatFormatting.GRAY), false));
-		return status.size();
-	}
 
 	private static void sendPrivateResponse(ServerPlayer player, String response) {
 		String normalized = response.length() <= MAX_RESPONSE_LENGTH

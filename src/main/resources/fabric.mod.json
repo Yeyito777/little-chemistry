@@ -24,23 +24,20 @@
     ]
   },
   "mixins": [
-    "little_chemistry.mixins.json",
-    "little_chemistry.players.mixins.json",
-    "little_chemistry.effects.mixins.json",
-    "little_chemistry.weather.mixins.json",
-    "little_chemistry.progression.mixins.json",
-    "little_chemistry.bake.mixins.json",
-    "little_chemistry.dimensions.mixins.json",
-    "little_chemistry.art.mixins.json",
-    "little_chemistry.abilitybinds.mixins.json",
-    "little_chemistry.tabledisplay.mixins.json",
-    "little_chemistry.plain.mixins.json",
-    "little_chemistry.ambience.mixins.json"
+    "little_chemistry.gameplay.mixins.json",
+    "little_chemistry.tabledisplay.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "~26.3",
     "java": ">=25",
-    "fabric-api": "*"
+    "fabric-api": "*",
+    "little_chemistry_runtime": ">=${runtime_version} <2"
+  },
+  "custom": {
+    "fabric:mod_protocol_v1": {
+      "version": "${mod_protocol}",
+      "require": "${mod_protocol}"
+    }
   }
 }

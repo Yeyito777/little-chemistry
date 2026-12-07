@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "id": "little_chemistry_runtime",
+  "version": "${version}",
+  "name": "Little Chemistry Runtime",
+  "description": "The engine behind Little Chemistry: AI-authored items, blocks, entities, realms, level generators and live game features, added to a running game. Mods host it through com.yeyito.littlechemistry.host.LcRuntime.",
+  "authors": [
+    "yeyito"
+  ],
+  "contact": {
+    "homepage": "https://github.com/Yeyito777/little-chemistry",
+    "sources": "https://github.com/Yeyito777/little-chemistry",
+    "issues": "https://github.com/Yeyito777/little-chemistry/issues"
+  },
+  "license": "MIT",
+  "icon": "assets/little_chemistry_runtime/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.yeyito.littlechemistry.runtime.RuntimeEntrypoint"
+    ],
+    "client": [
+      "com.yeyito.littlechemistry.client.RuntimeClientEntrypoint"
+    ]
+  },
+  "mixins": [
+    "little_chemistry_runtime.mixins.json",
+    "little_chemistry_runtime.players.mixins.json",
+    "little_chemistry_runtime.effects.mixins.json",
+    "little_chemistry_runtime.weather.mixins.json",
+    "little_chemistry_runtime.progression.mixins.json",
+    "little_chemistry_runtime.bake.mixins.json",
+    "little_chemistry_runtime.dimensions.mixins.json",
+    "little_chemistry_runtime.art.mixins.json",
+    "little_chemistry_runtime.abilitybinds.mixins.json",
+    "little_chemistry_runtime.plain.mixins.json",
+    "little_chemistry_runtime.ambience.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": ">=0.168.0"
+  },
+  "custom": {
+    "fabric:mod_protocol_v1": {
+      "version": "${runtime_protocol}",
+      "require": "${runtime_protocol}"
+    }
+  }
+}

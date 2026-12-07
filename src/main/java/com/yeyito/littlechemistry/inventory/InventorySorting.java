@@ -22,10 +22,6 @@ import java.util.List;
  * inventory without the hotbar). The client uses the same section rule to place its buttons; the server sorts.
  */
 public final class InventorySorting {
-	/** Marks a mod slot that behaves like plain storage and may be sorted. */
-	public interface SortableSlot {
-	}
-
 	private static final int MIN_SECTION_SLOTS = 9;
 	private static final Comparator<ItemStack> ORDER = Comparator
 			.comparingInt((ItemStack stack) -> BuiltInRegistries.ITEM.getId(stack.getItem()))

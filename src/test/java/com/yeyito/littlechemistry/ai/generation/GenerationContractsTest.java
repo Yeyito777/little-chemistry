@@ -30,7 +30,7 @@ final class GenerationContractsTest {
 		assertTrue(block.contains("same face-connected footprint"));
 		assertTrue(block.contains("collision"));
 
-		String initial = ContentGenerationAgent.SYSTEM_PROMPT + GenerationRequest.fixed(
+		String initial = com.yeyito.littlechemistry.LittleChemistryHost.SYSTEM_PROMPT + GenerationRequest.fixed(
 				DynamicContentType.BLOCK, null, "Wide Gate", 1, null).userPrompt();
 		assertFalse(initial.contains("DynamicBlockAssembly"));
 		assertFalse(initial.contains("face-connected footprint"));
@@ -43,7 +43,7 @@ final class GenerationContractsTest {
 		assertTrue(workstation.contains("remain extractable"));
 		assertTrue(workstation.contains("full boolean constructor"));
 		assertTrue(workstation.contains("intentional permanent slot rule"));
-		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("allowPlayerExtract"));
+		assertFalse(com.yeyito.littlechemistry.LittleChemistryHost.SYSTEM_PROMPT.contains("allowPlayerExtract"));
 	}
 
 	@Test
@@ -55,7 +55,7 @@ final class GenerationContractsTest {
 		String workstation = contract("reference/contracts/workstation.md");
 		assertTrue(workstation.contains("WorkstationAutomationBehavior"));
 		assertTrue(workstation.contains("never let a hopper below drain inputs or fuel"));
-		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("sameItem"));
+		assertFalse(com.yeyito.littlechemistry.LittleChemistryHost.SYSTEM_PROMPT.contains("sameItem"));
 	}
 
 	@Test
@@ -65,7 +65,7 @@ final class GenerationContractsTest {
 				"{\"kind\":\"item\",\"capability\":\"fluid\"}").path());
 		String fluid = contract("reference/contracts/fluid.md");
 		assertTrue(fluid.contains("DynamicFluidSpec"));
-		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("DynamicFluidSpec"));
+		assertFalse(com.yeyito.littlechemistry.LittleChemistryHost.SYSTEM_PROMPT.contains("DynamicFluidSpec"));
 	}
 
 	@Test
@@ -76,7 +76,7 @@ final class GenerationContractsTest {
 		String enchantment = contract("reference/contracts/enchantment.md");
 		assertTrue(enchantment.contains("DynamicEnchantmentSpec"));
 		assertTrue(enchantment.contains("EnchantmentTickBehavior"));
-		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("DynamicEnchantmentSpec"));
+		assertFalse(com.yeyito.littlechemistry.LittleChemistryHost.SYSTEM_PROMPT.contains("DynamicEnchantmentSpec"));
 	}
 
 	@Test
@@ -85,7 +85,7 @@ final class GenerationContractsTest {
 		assertTrue(players.contains("DynamicPlayerForms.grant"));
 		assertTrue(players.contains("withAddOns"));
 		assertTrue(GenerationContracts.API_INDEX.contains("players.md"));
-		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains("DynamicPlayerForm"));
+		assertFalse(com.yeyito.littlechemistry.LittleChemistryHost.SYSTEM_PROMPT.contains("DynamicPlayerForm"));
 		String digest = ApiDigest.players();
 		assertTrue(digest.contains("DynamicPlayerPose"), digest);
 		assertTrue(digest.contains("grant("), digest);

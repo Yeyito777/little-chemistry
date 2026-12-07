@@ -2,7 +2,7 @@ package com.yeyito.littlechemistry.client.viewer;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.yeyito.littlechemistry.LittleChemistry;
-import com.yeyito.littlechemistry.mixin.AbstractContainerScreenAccessor;
+import com.yeyito.littlechemistry.gameplay.mixin.AbstractContainerScreenAccessor;
 import com.yeyito.littlechemistry.network.RecipeViewerPayload;
 import com.yeyito.littlechemistry.viewer.ViewerSnapshot;
 import com.yeyito.littlechemistry.viewer.ViewerSnapshotCodec;
@@ -193,11 +193,11 @@ public final class RecipeViewerClient {
 		Slot slot = ((AbstractContainerScreenAccessor) screen).littleChemistry$hoveredSlot();
 		if (slot != null && slot.hasItem()) return slot.getItem();
 		if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen<?> book) {
-			var component = ((com.yeyito.littlechemistry.mixin.AbstractRecipeBookScreenAccessor) book)
+			var component = ((com.yeyito.littlechemistry.gameplay.mixin.AbstractRecipeBookScreenAccessor) book)
 					.littleChemistry$recipeBookComponent();
 			if (component != null && component.isVisible()) {
-				var page = ((com.yeyito.littlechemistry.mixin.RecipeBookComponentAccessor) component).littleChemistry$recipeBookPage();
-				var button = page == null ? null : ((com.yeyito.littlechemistry.mixin.RecipeBookPageAccessor) page)
+				var page = ((com.yeyito.littlechemistry.gameplay.mixin.RecipeBookComponentAccessor) component).littleChemistry$recipeBookPage();
+				var button = page == null ? null : ((com.yeyito.littlechemistry.gameplay.mixin.RecipeBookPageAccessor) page)
 						.littleChemistry$hoveredButton();
 				if (button != null) return button.getDisplayStack();
 			}
@@ -208,10 +208,10 @@ public final class RecipeViewerClient {
 	private static boolean otherTextFieldFocused(Screen screen) {
 		if (screen.getFocused() instanceof EditBox box && box.canConsumeInput()) return true;
 		if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen<?> book) {
-			var component = ((com.yeyito.littlechemistry.mixin.AbstractRecipeBookScreenAccessor) book)
+			var component = ((com.yeyito.littlechemistry.gameplay.mixin.AbstractRecipeBookScreenAccessor) book)
 					.littleChemistry$recipeBookComponent();
 			if (component != null && component.isVisible()) {
-				EditBox search = ((com.yeyito.littlechemistry.mixin.RecipeBookComponentAccessor) component).littleChemistry$searchBox();
+				EditBox search = ((com.yeyito.littlechemistry.gameplay.mixin.RecipeBookComponentAccessor) component).littleChemistry$searchBox();
 				if (search != null && search.canConsumeInput()) return true;
 			}
 		}

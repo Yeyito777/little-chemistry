@@ -2,7 +2,7 @@ package com.yeyito.littlechemistry.client;
 
 import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.inventory.InventorySorting;
-import com.yeyito.littlechemistry.mixin.AbstractContainerScreenAccessor;
+import com.yeyito.littlechemistry.gameplay.mixin.AbstractContainerScreenAccessor;
 import com.yeyito.littlechemistry.network.SortInventoryPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
