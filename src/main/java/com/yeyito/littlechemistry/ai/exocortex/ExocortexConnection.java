@@ -60,6 +60,16 @@ public final class ExocortexConnection implements AutoCloseable {
 	 */
 	public static ExocortexConnection open(String session, Consumer<JsonObject> events, Consumer<Throwable> closed)
 			throws IOException {
+		return open(APP_NAME, session, events, closed);
+	}
+
+	/**
+	 * As above, declared as app {@code app}: each runtime host talks to Exocortex under its own app name, so its
+	 * sessions, conversation folder and jobs stay apart from other hosts'. A session resumes only under its own app.
+	 */
+	public static ExocortexConnection open(String app, String session, Consumer<JsonObject> events,
+			Consumer<Throwable> closed) throws IOException {
+		if (app == null || !app.matches("[a-z0-9][a-z0-9_-]{0,63}")) throw new IOException("Invalid Exocortex app name " + app);
 		Path socket = ExocortexLocator.socket();
 		SocketChannel channel = SocketChannel.open(StandardProtocolFamily.UNIX);
 		try {
@@ -72,14 +82,14 @@ public final class ExocortexConnection implements AutoCloseable {
 		connection.reader.start();
 		JsonObject hello = new JsonObject();
 		hello.addProperty("type", "client_capabilities");
-		JsonObject app = new JsonObject();
-		app.addProperty("name", APP_NAME);
-		app.addProperty("version", "5");
+		JsonObject declared = new JsonObject();
+		declared.addProperty("name", app);
+		declared.addProperty("version", "5");
 		// A restarting server reconnects with the session of each job it journaled (GenerationJob): while it is away,
 		// the model's calls to our tools wait this long for it (up to each tool's own timeout) instead of failing.
-		app.addProperty("reconnectGraceMs", RECONNECT_GRACE_MILLIS);
-		if (session != null) app.addProperty("session", session);
-		hello.add("app", app);
+		declared.addProperty("reconnectGraceMs", RECONNECT_GRACE_MILLIS);
+		if (session != null) declared.addProperty("session", session);
+		hello.add("app", declared);
 		hello.add("capabilities", new com.google.gson.JsonArray());
 		JsonObject welcome;
 		try {

@@ -32,8 +32,7 @@ public final class TraitCommands {
 	}
 
 	public static void register() {
-		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> dispatcher.register(
-				literal("littlechemistry")
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> com.yeyito.littlechemistry.host.RuntimeCommands.register(dispatcher, root -> literal(root)
 						.then(literal("traits").requires(PermissionPredicates.require(PERMISSION, PermissionLevel.ADMINS))
 								.executes(TraitCommands::vocabulary)
 								.then(literal("held").executes(TraitCommands::held))

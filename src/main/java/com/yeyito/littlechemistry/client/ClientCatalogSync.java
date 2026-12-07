@@ -151,7 +151,7 @@ public final class ClientCatalogSync {
 			client.execute(() -> {
 				if (client.player != null && epoch == connection) {
 					client.player.sendSystemMessage(Component.literal(
-							"[Little Chemistry] Could not install server content: " + safeMessage(error))
+							com.yeyito.littlechemistry.host.LcRuntime.prefixText() + "Could not install server content: " + safeMessage(error))
 							.withStyle(ChatFormatting.RED));
 				}
 			});

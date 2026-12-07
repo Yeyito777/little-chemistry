@@ -86,9 +86,13 @@ final class WorkspaceGenerationVerifier {
 		if (request.flexible()) selection = readSelection(workspace, request);
 		else if (request.fixedType() == DynamicContentType.ITEM) selection = readFixedItemSelection(workspace, request);
 		else if (request.fixedType() == DynamicContentType.BLOCK) selection = readFixedBlockSelection(workspace, request);
-		else selection = new Selection(request.fixedType(), request.fixedArmorSlot(),
+		else {
+			HostCapabilities.checkResult(request, request.fixedType() == DynamicContentType.ARMOR ? "helmet" : "entity",
+					request.fixedType() == DynamicContentType.ARMOR ? "armor" : "entity");
+			selection = new Selection(request.fixedType(), request.fixedArmorSlot(),
 					DynamicContentManager.normalizeDisplayName(request.fixedDisplayName()), request.fixedOutputCount(),
 					null, request.fixedType() == DynamicContentType.ARMOR ? "armor" : "entity", new JsonObject(), List.of());
+		}
 		if (selection.type() == DynamicContentType.ARMOR && selection.outputCount() != 1) {
 			throw new IllegalArgumentException("Armor recipe outputCount must be 1");
 		}
@@ -128,6 +132,16 @@ final class WorkspaceGenerationVerifier {
 				validateFactorySourcePolicy(snapshot, behaviorSourceFile);
 			} catch (IllegalArgumentException invalid) {
 				problems.add(invalid.getMessage());
+			}
+			if (!request.runtimeHost().allowsEverything()) {
+				StringBuilder authored = new StringBuilder(behaviorSource);
+				try (var paths = Files.walk(snapshot)) {
+					for (Path file : (Iterable<Path>) paths.filter(path -> path.toString().endsWith(".java"))::iterator) {
+						authored.append('\n').append(Files.readString(file, StandardCharsets.UTF_8));
+					}
+				}
+				String hostProblem = HostCapabilities.sourceProblem(request, authored.toString());
+				if (hostProblem != null) problems.add(hostProblem);
 			}
 
 			List<Path> moduleSources;
@@ -274,6 +288,7 @@ final class WorkspaceGenerationVerifier {
 		if (!request.flexible()) {
 			throw new IllegalArgumentException("Only recipe results may reuse an existing item");
 		}
+		HostCapabilities.checkResult(request, ExistingResult.KIND, null);
 		boolean ordinaryCrafting = isOrdinaryCraftingRequest(request);
 		Set<String> allowed = request.recipeDataSchema() != null
 				? Set.of("kind", "id", "outputCount", "recipeData", "alternates")
@@ -343,6 +358,7 @@ final class WorkspaceGenerationVerifier {
 			throw new IllegalArgumentException("Fixed block result kind must be block or workstation");
 		}
 		validateKindCapability(kind, capability);
+		HostCapabilities.checkResult(request, kind, capability);
 		return new Selection(DynamicContentType.BLOCK, null,
 				DynamicContentManager.normalizeDisplayName(request.fixedDisplayName()), request.fixedOutputCount(),
 				kind, capability, new JsonObject(), List.of());
@@ -362,6 +378,7 @@ final class WorkspaceGenerationVerifier {
 		String capability = result.get("capability").getAsString();
 		if (!kind.equals("item")) throw new IllegalArgumentException("Fixed item result kind must be item");
 		validateKindCapability(kind, capability);
+		HostCapabilities.checkResult(request, kind, capability);
 		return new Selection(DynamicContentType.ITEM, null,
 				DynamicContentManager.normalizeDisplayName(request.fixedDisplayName()), request.fixedOutputCount(),
 				kind, capability, new JsonObject(), List.of());
@@ -410,6 +427,7 @@ final class WorkspaceGenerationVerifier {
 			default -> throw new IllegalArgumentException("Unknown recipe result kind: " + kind);
 		}
 		validateKindCapability(kind, capability);
+		HostCapabilities.checkResult(request, kind, capability);
 		if (type == DynamicContentType.ARMOR && count != 1) {
 			throw new IllegalArgumentException("Armor recipe outputCount must be 1");
 		}

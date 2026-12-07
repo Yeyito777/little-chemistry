@@ -43,8 +43,7 @@ final class PlainCommands {
 	}
 
 	static void register() {
-		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> dispatcher.register(
-				literal("littlechemistry").then(literal("plain")
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> com.yeyito.littlechemistry.host.RuntimeCommands.register(dispatcher, root -> literal(root).then(literal("plain")
 						.requires(PermissionPredicates.require(PERMISSION, PermissionLevel.ADMINS))
 						.then(literal("stats").executes(context -> {
 							context.getSource().sendSuccess(() -> Component.literal(PlainBlocks.stats()), false);

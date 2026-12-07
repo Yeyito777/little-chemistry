@@ -113,7 +113,7 @@ final class GeneralistGenerationTools {
 			String kind = request.fixedType() == com.yeyito.littlechemistry.content.DynamicContentType.ARMOR
 					? "armor" : "entity";
 			output.addProperty("signatures", ApiDigest.forResult(kind, kind, request.fixedType()));
-			addRouting(output, CapabilityMap.requestText(request, null), kind);
+			addRouting(output, CapabilityMap.requestText(request, null), kind, request.runtimeHost());
 			return new ToolResult(output, null);
 		}
 		String encoded = Files.readString(selection, StandardCharsets.UTF_8);
@@ -130,10 +130,12 @@ final class GeneralistGenerationTools {
 		}
 		if (!contract.path().equals("reference/contracts/rejection.md")
 				&& !contract.path().equals(ExistingResultContract.PATH)) {
-			output.addProperty("liveContractPath", GenerationContracts.LIVE_CONTRACT_PATH);
+			if (request.runtimeHost().allowsContract("live.md")) {
+				output.addProperty("liveContractPath", GenerationContracts.LIVE_CONTRACT_PATH);
+			}
 			WorkspaceGenerationVerifier.ContractChoice choice =
 					WorkspaceGenerationVerifier.validateContractSelection(request, encoded);
-			addRouting(output, CapabilityMap.requestText(request, choice.displayName()), choice.kind());
+			addRouting(output, CapabilityMap.requestText(request, choice.displayName()), choice.kind(), request.runtimeHost());
 			output.addProperty("reuseCheck", REUSE_CHECK);
 			if (alternatesAllowed()) output.addProperty("alternates", ALTERNATES_HINT);
 		}
@@ -177,16 +179,19 @@ final class GeneralistGenerationTools {
 			+ ExistingResultContract.PATH + "` and call verify.";
 
 	/** Points the model at the optional contracts its request needs: words in the request, then the kind's usual ones. */
-	private static void addRouting(JsonObject output, String requestText, String kind) {
+	private static void addRouting(JsonObject output, String requestText, String kind,
+			com.yeyito.littlechemistry.host.RuntimeHost host) {
 		String routing = CapabilityMap.routing(requestText, switch (kind) {
 			case "helmet", "chestplate", "leggings", "boots" -> "armor";
 			default -> kind;
-		});
+		}, host::allowsContract);
 		if (routing != null) output.addProperty("optionalContracts", routing);
 		output.addProperty("nextStep", "Follow this contract, and read every optional contract in reference/API.md whose "
 				+ "use fits the concept" + (routing == null ? "" : " (`optionalContracts` names the likely ones)")
-				+ " before writing code. When the concept changes the game beyond its own item/block/entity callbacks, also read "
-				+ GenerationContracts.LIVE_CONTRACT_PATH + ". " + GenerationContracts.OPTIONAL_PARTICLES_DIRECTION);
+				+ " before writing code." + (host.allowsContract("live.md")
+						? " When the concept changes the game beyond its own item/block/entity callbacks, also read "
+								+ GenerationContracts.LIVE_CONTRACT_PATH + "." : "")
+				+ (host.allowsContract("particles.md") ? " " + GenerationContracts.OPTIONAL_PARTICLES_DIRECTION : ""));
 	}
 
 	/** Writes the chosen result's factory and behavior skeleton (if absent) and names their exact paths. */
@@ -272,9 +277,11 @@ final class GeneralistGenerationTools {
 				: "Read each file to see it; fix what looks wrong, then preview again or verify.");
 		String sources = authoredSources();
 		// Word hints read the result's name only: descriptions mention storms, gears, and power in passing.
-		String unused = CapabilityMap.unusedHint(CapabilityMap.resultText(request, selectedDisplayName(), null), sources);
+		java.util.function.Predicate<String> offered = request.runtimeHost()::allowsContract;
+		String unused = CapabilityMap.unusedHint(CapabilityMap.resultText(request, selectedDisplayName(), null), sources,
+				offered);
 		String fits = CapabilityMap.contentHint(content,
-				CapabilityMap.resultText(request, selectedDisplayName(), content.description()), sources);
+				CapabilityMap.resultText(request, selectedDisplayName(), content.description()), sources, offered);
 		if (unused != null || fits != null) {
 			output.addProperty("optionalContracts", unused == null ? fits : fits == null ? unused : unused + " " + fits);
 		}

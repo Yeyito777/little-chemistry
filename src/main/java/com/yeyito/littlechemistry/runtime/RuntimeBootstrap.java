@@ -98,6 +98,7 @@ public final class RuntimeBootstrap {
 		// Jobs resume in a phase after every default-phase start hook (hosts' managers included) and are suspended
 		// in a phase before every stop hook: AI jobs survive server restarts.
 		com.yeyito.littlechemistry.ai.generation.GenerationJobs.register();
+		com.yeyito.littlechemistry.host.RuntimeCommands.initialize();
 		ServerLifecycleEvents.SERVER_STARTING.register(
 				com.yeyito.littlechemistry.ai.generation.LiveRepairService::start);
 		ServerLifecycleEvents.SERVER_STOPPING.register(

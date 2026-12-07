@@ -36,8 +36,7 @@ final class LevelCommands {
 	}
 
 	static void register() {
-		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> dispatcher.register(
-				literal("littlechemistry").then(literal("level")
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> com.yeyito.littlechemistry.host.RuntimeCommands.register(dispatcher, root -> literal(root).then(literal("level")
 						.requires(PermissionPredicates.require(PERMISSION, PermissionLevel.ADMINS))
 						.then(literal("stats").executes(LevelCommands::stats))
 						.then(literal("map").then(argument("realm", StringArgumentType.word())

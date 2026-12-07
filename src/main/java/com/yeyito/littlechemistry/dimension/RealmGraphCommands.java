@@ -46,8 +46,7 @@ final class RealmGraphCommands {
 	}
 
 	static void register() {
-		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> dispatcher.register(
-				literal("littlechemistry").then(tree())));
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> com.yeyito.littlechemistry.host.RuntimeCommands.register(dispatcher, root -> literal(root).then(tree())));
 	}
 
 	private static LiteralArgumentBuilder<CommandSourceStack> tree() {

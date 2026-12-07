@@ -34,8 +34,7 @@ public final class PlayerForms {
 
 	public static void init() {
 		PlayerFormData.register();
-		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> dispatcher.register(
-				literal("littlechemistry").then(literal("form")
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> com.yeyito.littlechemistry.host.RuntimeCommands.register(dispatcher, root -> literal(root).then(literal("form")
 						.requires(PermissionPredicates.require(FORM_PERMISSION, PermissionLevel.ADMINS))
 						.then(literal("list").executes(PlayerForms::list)
 								.then(argument("targets", EntityArgument.players()).executes(PlayerForms::list)))

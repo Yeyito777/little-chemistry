@@ -35,8 +35,7 @@ final class WorldgenCommands {
 	}
 
 	static void register() {
-		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> dispatcher.register(
-				literal("littlechemistry").then(literal("worldgen")
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> com.yeyito.littlechemistry.host.RuntimeCommands.register(dispatcher, root -> literal(root).then(literal("worldgen")
 						.requires(PermissionPredicates.require(PERMISSION, PermissionLevel.ADMINS))
 						.then(literal("stats").executes(WorldgenCommands::stats)
 								.then(literal("reset").executes(context -> {

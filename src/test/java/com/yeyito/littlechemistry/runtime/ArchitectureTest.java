@@ -44,7 +44,7 @@ class ArchitectureTest {
 	private static final Set<String> CORE_AI_ALLOWED = Set.of("content/DynamicContentManager.java",
 			"trait/TraitPreview.java", "levelgen/LevelPreview.java", "crafting/RecipeSignature.java",
 			"crafting/RecipeIngredient.java", "crafting/WorkstationRecipeSignature.java", "npc/ExocortexNpcModel.java",
-			"runtime/RuntimeBootstrap.java");
+			"runtime/RuntimeBootstrap.java", "host/RuntimeGeneration.java", "host/RuntimeCommands.java");
 	private static final Pattern FQCN = Pattern.compile("com\\.yeyito\\.littlechemistry\\.((?:[a-z0-9_]+\\.)*)([A-Z]\\w*)");
 	private static final Pattern CLIENT_IMPORT = Pattern.compile(
 			"import (?:static )?(net\\.minecraft\\.client|com\\.mojang\\.blaze3d|net\\.fabricmc\\.fabric\\.api\\.client)\\.");

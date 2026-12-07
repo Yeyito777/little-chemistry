@@ -28,8 +28,7 @@ final class AtmosphereCommands {
 	}
 
 	static void register() {
-		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> dispatcher.register(
-				literal("littlechemistry").then(literal("atmosphere")
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> com.yeyito.littlechemistry.host.RuntimeCommands.register(dispatcher, root -> literal(root).then(literal("atmosphere")
 						.requires(PermissionPredicates.require(PERMISSION, PermissionLevel.ADMINS))
 						.executes(AtmosphereCommands::list)
 						.then(literal("value").then(argument("key", StringArgumentType.word())

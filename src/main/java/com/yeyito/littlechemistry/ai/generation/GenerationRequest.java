@@ -7,6 +7,8 @@ import com.yeyito.littlechemistry.content.DynamicArmorSlot;
 import com.yeyito.littlechemistry.content.DynamicContentManager;
 import com.yeyito.littlechemistry.content.DynamicContentType;
 
+import java.util.List;
+
 /** Immutable request metadata written into each isolated world-source job. */
 record GenerationRequest(
 		DynamicContentType fixedType,
@@ -15,8 +17,12 @@ record GenerationRequest(
 		int fixedOutputCount,
 		JsonObject recipeContext,
 		String workstationPolicy,
-		JsonObject recipeDataSchema
+		JsonObject recipeDataSchema,
+		String host,
+		String brief
 ) {
+	/** Longest free-text brief a host may attach to a request. */
+	static final int MAX_BRIEF_LENGTH = 4000;
 	private static final Gson PRETTY_GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final String SELECTION_DIRECTION = """
 			Choose from the result's primary player interaction: item for hand/inventory use, block for an ordinary placed object,
@@ -53,6 +59,27 @@ record GenerationRequest(
 		}
 		recipeContext = recipeContext == null ? null : recipeContext.deepCopy();
 		recipeDataSchema = recipeDataSchema == null ? null : recipeDataSchema.deepCopy();
+		host = host == null ? com.yeyito.littlechemistry.runtime.Engine.NAMESPACE : host;
+		brief = brief == null ? "" : brief.strip();
+		if (brief.length() > MAX_BRIEF_LENGTH) {
+			throw new IllegalArgumentException("The request brief is longer than " + MAX_BRIEF_LENGTH + " characters");
+		}
+	}
+
+	GenerationRequest(DynamicContentType fixedType, DynamicArmorSlot fixedArmorSlot, String fixedDisplayName,
+			int fixedOutputCount, JsonObject recipeContext, String workstationPolicy, JsonObject recipeDataSchema) {
+		this(fixedType, fixedArmorSlot, fixedDisplayName, fixedOutputCount, recipeContext, workstationPolicy,
+				recipeDataSchema, null, null);
+	}
+
+	/** This request made for {@code host} with a free-text {@code brief} (what to make, in the host's words). */
+	GenerationRequest forHost(String host, String brief) {
+		return new GenerationRequest(fixedType, fixedArmorSlot, fixedDisplayName, fixedOutputCount, recipeContext,
+				workstationPolicy, recipeDataSchema, host, brief);
+	}
+
+	com.yeyito.littlechemistry.host.RuntimeHost runtimeHost() {
+		return com.yeyito.littlechemistry.host.LcRuntime.hostOrFallback(host);
 	}
 
 	static GenerationRequest fixed(DynamicContentType type, DynamicArmorSlot slot, String name, int count,
@@ -153,7 +180,10 @@ record GenerationRequest(
 					.append(kind)
 					.append(" named \"")
 					.append(fixedDisplayName)
-					.append("\" for Little Chemistry.\n\n");
+					.append("\" for ").append(runtimeHost().displayName()).append(".\n\n");
+			if (!brief.isEmpty()) prompt.append("What it should be:\n").append(brief).append("\n\n");
+			String note = runtimeHost().generation().requestNote();
+			if (!note.isEmpty()) prompt.append(note).append("\n\n");
 			if (recipeContext != null) {
 				prompt.append("Base it on this recipe:\n")
 							.append(PRETTY_GSON.toJson(recipeContext))
@@ -172,15 +202,28 @@ record GenerationRequest(
 						.append("The requested output count is ").append(fixedOutputCount).append(".\n\n");
 			if (fixedType == DynamicContentType.ITEM) {
 				prompt.append("Before coding, classify the item's native capability by writing ")
-						.append("`{\"kind\":\"item\",\"capability\":\"ordinary|storage|projectile_weapon|fluid|enchantment\"}` to ")
+						.append("`{\"kind\":\"item\",\"capability\":\"")
+						.append(String.join("|", HostCapabilities.capabilities(runtimeHost(), "item")))
+						.append("\"}` to ")
 						.append("`.littlechemistry/result.json`. Then call the `contract` tool and follow the focused ")
 						.append("contract it returns before authoring source.\n\n");
 			} else if (fixedType == DynamicContentType.BLOCK) {
-				prompt.append("Before coding, classify the requested block by writing one of ")
-						.append("`{\"kind\":\"block\",\"capability\":\"ordinary|storage\"}` or ")
-						.append("`{\"kind\":\"workstation\",\"capability\":\"workstation\"}` to ")
-						.append("`.littlechemistry/result.json`. Use workstation for a functional machine or crafting/processing ")
-						.append("bench. Then call the `contract` tool and follow the focused contract it returns before authoring source.\n\n");
+				List<String> blockCapabilities = HostCapabilities.capabilities(runtimeHost(), "block");
+				boolean workstation = runtimeHost().allowsResult("workstation:workstation");
+				if (!blockCapabilities.isEmpty() && workstation) {
+					prompt.append("Before coding, classify the requested block by writing one of ")
+							.append("`{\"kind\":\"block\",\"capability\":\"").append(String.join("|", blockCapabilities))
+							.append("\"}` or ")
+							.append("`{\"kind\":\"workstation\",\"capability\":\"workstation\"}` to ")
+							.append("`.littlechemistry/result.json`. Use workstation for a functional machine or crafting/processing ")
+							.append("bench. Then call the `contract` tool and follow the focused contract it returns before authoring source.\n\n");
+				} else {
+					prompt.append("Before coding, classify the requested block by writing ")
+							.append(blockCapabilities.isEmpty() ? "`{\"kind\":\"workstation\",\"capability\":\"workstation\"}`"
+									: "`{\"kind\":\"block\",\"capability\":\"" + String.join("|", blockCapabilities) + "\"}`")
+							.append(" to `.littlechemistry/result.json`. Then call the `contract` tool and follow the focused ")
+							.append("contract it returns before authoring source.\n\n");
+				}
 				} else {
 					GenerationContracts.Contract contract = GenerationContracts.fixedContract(this);
 					prompt.append("The already selected focused implementation contract follows:\n\n")

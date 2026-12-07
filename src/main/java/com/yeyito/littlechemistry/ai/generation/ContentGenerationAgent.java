@@ -24,36 +24,6 @@ public final class ContentGenerationAgent {
 	private static final Logger LOGGER = LoggerFactory.getLogger("little_chemistry/generation");
 	private static final int MAX_FOLLOW_UPS = 4;
 	static final List<String> BUILTIN_TOOLS = List.of("bash", "read", "write", "edit", "glob", "grep");
-	/*
-	 * Keep the high-priority prompt universal and concise. Result- and capability-specific contracts are delivered by the
-	 * contract tool after selection; never duplicate their details here or in the initial query.
-	 */
-	static final String SYSTEM_PROMPT = """
-			You are Little Chemistry's autonomous world-mod coding agent, running inside a live Minecraft 26.3 game. Players
-			craft unknown recipes and you invent and implement the result as real Java that the game compiles and loads
-			immediately, with no restart. Your working directory is this job's workspace:
-
-			- `request.json`: the request; `existing/`: read-only source of everything already invented in this world;
-			- `reference/`: `reference/API.md` (start here), `contracts/` (focused authoring contracts), `classes/INDEX.txt` (every
-			  runtime class; decompile one with the `class_source` tool), `vanilla/` (texture and GUI-sprite indexes);
-			- writable `<category>/<id>/` (`items/`, `blocks/` also for workstations, `armors/`, `entities/`; `contract` writes
-			  the skeleton) plus `textures/`, `particles/`, `helpers/`.
-
-			Work like a capable engineer: understand the request, choose the result (write `.littlechemistry/result.json`,
-			then call `contract`), read exact source instead of guessing APIs, author ordinary Java, then call `verify` and
-			repair every diagnostic until it succeeds. Edit only inside this workspace. Your Read tool shows PNG files as
-			images: paint textures as PNGs under `textures/<id>/` (e.g. with a python script) and load them with
-			`DynamicTextureSpec.fromPng`, then call `preview` and Read its renders before `verify`; fix what looks wrong.
-
-			Nothing about the game is off limits. Beyond the content's own callbacks, its behavior may implement `LiveFeature`
-			to hook any Minecraft method in the running game (reference/contracts/live.md), so implement what the concept
-			truly implies rather than a weaker approximation. When `verify` succeeds the result is staged: end your turn
-			immediately with one short sentence, without further edits.
-			""";
-	static final String FOLLOW_UP = """
-			The job is not finished: `verify` has not succeeded yet (or you stopped before calling it). Continue the same \
-			job in this workspace, repair whatever remains, and call `verify` until it succeeds.""";
-
 	/** Times a result that passed {@code verify} but would not commit goes back to the model before the job fails. */
 	static final int MAX_COMMIT_REPAIRS = 2;
 	static final String COMMIT_REJECTED = """
@@ -80,7 +50,12 @@ public final class ContentGenerationAgent {
 	/** As above, journaled as {@code job} so a server restart carries it on (null: not journaled). */
 	public GeneratedContentSpec generate(DynamicContentType type, DynamicArmorSlot requestedArmorSlot,
 			String requestedName, GenerationJob job) throws IOException, InterruptedException {
-		return run(GenerationRequest.fixed(type, requestedArmorSlot, requestedName, 1, null), job).content();
+		return generate(GenerationRequest.fixed(type, requestedArmorSlot, requestedName, 1, null), job);
+	}
+
+	/** A fixed request, possibly for another host with a brief ({@link GenerationRequest#forHost}). */
+	GeneratedContentSpec generate(GenerationRequest request, GenerationJob job) throws IOException, InterruptedException {
+		return run(request, job).content();
 	}
 
 	public GeneratedContentSpec generate(DynamicContentType type, String requestedName)
@@ -110,7 +85,7 @@ public final class ContentGenerationAgent {
 					throw new IOException("its AI conversation was lost " + job.attempts() + " times");
 				}
 				LOGGER.info("{}: {}; starting it over on the same request", job, over.getMessage());
-				ExocortexAgent.abandon(job.checkpoint());
+				ExocortexAgent.abandon(job.checkpoint(), request.runtimeHost().exocortexApp());
 				job.startOver();
 				notice.accept("The AI's conversation for this job did not survive the restart; starting it over.");
 			}
@@ -174,9 +149,12 @@ public final class ContentGenerationAgent {
 						boolean ok = result.output().has("ok") && result.output().get("ok").getAsBoolean();
 						return new ExocortexAgent.ToolOutput(PRETTY.toJson(result.output()), !ok);
 					};
+			com.yeyito.littlechemistry.host.RuntimeHost host = request.runtimeHost();
+			String followUp = host.generation().followUp();
 			ExocortexAgent agent = new ExocortexAgent(new ExocortexAgent.Options(
-					title(request), SYSTEM_PROMPT, workspace.root(), BUILTIN_TOOLS,
-					GeneralistGenerationTools.appToolDefinitions(), ExocortexAgent.MODEL, ExocortexAgent.EFFORT, "saved"),
+					title(request), host.generation().systemPrompt(), workspace.root(), BUILTIN_TOOLS,
+					GeneralistGenerationTools.appToolDefinitions(), host.spec().model(), host.spec().effort(), "saved",
+					host.exocortexApp()),
 					tools).timeLimit(job == null ? ExocortexAgent.jobTimeLimit() : job.remaining(ExocortexAgent.jobTimeLimit()));
 			if (job != null) {
 				agent.checkpoints(job::checkpoint);
@@ -190,13 +168,13 @@ public final class ContentGenerationAgent {
 					try {
 						// A verify that passed before the restart staged nothing in this process: check the
 						// workspace ourselves once the turn is over instead of asking the model to verify again.
-						result = agent.continueRun(saved, finished, FOLLOW_UP, MAX_FOLLOW_UPS,
+						result = agent.continueRun(saved, finished, followUp, MAX_FOLLOW_UPS,
 								() -> verifyAfterRestart(tools, finished));
 					} catch (ExocortexAgent.ConversationGoneException gone) {
 						throw new StartOver(gone.getMessage());
 					}
 				} else {
-					result = agent.run(request.userPrompt(initialReferences), finished, FOLLOW_UP, MAX_FOLLOW_UPS);
+					result = agent.run(request.userPrompt(initialReferences), finished, followUp, MAX_FOLLOW_UPS);
 				}
 				LOGGER.info("Generation conversation {} finished after {} turn(s)", result.conversationId(), result.turns());
 				// Safety net: verify builds what commit builds, but the live catalog may have moved since (slots taken).
@@ -216,7 +194,7 @@ public final class ContentGenerationAgent {
 					}
 					notice.accept("The result failed a final check (" + problem + "); the AI is fixing it.");
 					result = agent.resume(result.conversationId(), COMMIT_REJECTED.formatted(problem), finished,
-							FOLLOW_UP, MAX_FOLLOW_UPS);
+							followUp, MAX_FOLLOW_UPS);
 				}
 				WorkspaceGenerationVerifier.VerifiedGeneration verified = staged.get();
 				if (verified != null) {

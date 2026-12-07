@@ -48,9 +48,16 @@ public final class DynamicContentCatalog {
 		return visible.definitionsByName().get(name);
 	}
 
+	/**
+	 * Content by id: the engine namespace ({@code little_chemistry:<name>}, what stacks and blocks carry) or the
+	 * namespace of the host that owns it ({@code backrooms:<name>}). Names are unique across hosts.
+	 */
 	public static DynamicContentDefinition find(Identifier id) {
-		return id != null && Engine.NAMESPACE.equals(id.getNamespace())
-				? visible.definitionsByName().get(id.getPath()) : null;
+		if (id == null) return null;
+		DynamicContentDefinition definition = visible.definitionsByName().get(id.getPath());
+		if (definition == null) return null;
+		String namespace = id.getNamespace();
+		return Engine.NAMESPACE.equals(namespace) || definition.host().equals(namespace) ? definition : null;
 	}
 
 	public static void clear() {

@@ -74,7 +74,7 @@ public final class LiveRuntime {
 									player, payload.name(), verdict);
 							if (LiveFailureTriage.isEnvironmentFault(verdict)) {
 								context.player().sendSystemMessage(net.minecraft.network.chat.Component.literal(
-										"[Little Chemistry] Live features cannot run on your game: "
+										com.yeyito.littlechemistry.host.LcRuntime.prefixText() + "Live features cannot run on your game: "
 												+ LiveFailureTriage.advice(verdict))
 										.withStyle(net.minecraft.ChatFormatting.RED));
 							}

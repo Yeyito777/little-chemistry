@@ -77,7 +77,7 @@ public final class LittleChemistry implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
-		com.yeyito.littlechemistry.runtime.RuntimeBootstrap.initialize();
+		LittleChemistryHost.register();
 		try {
 			new LittleChemistrySettings().initialize();
 		} catch (java.io.IOException error) {
@@ -144,6 +144,8 @@ public final class LittleChemistry implements ModInitializer {
 							entries.accept(WAND_OF_DELETION);
 							entries.accept(CRAFTING_TABLE_ON_A_STICK);
 							for (var definition : DynamicContentCatalog.definitions()) {
+								// Other hosts' content belongs in their own tabs.
+								if (!definition.host().equals(MOD_ID)) continue;
 								entries.accept(DynamicContentObjects.createStack(definition));
 							}
 						})

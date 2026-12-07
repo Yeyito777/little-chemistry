@@ -47,8 +47,7 @@ final class WeatherCommands {
 	}
 
 	static void register() {
-		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> dispatcher.register(
-				literal("littlechemistry").then(literal("weather")
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> com.yeyito.littlechemistry.host.RuntimeCommands.register(dispatcher, root -> literal(root).then(literal("weather")
 						.requires(PermissionPredicates.require(PERMISSION, PermissionLevel.ADMINS))
 						.then(literal("list").executes(WeatherCommands::list))
 						.then(literal("events").executes(WeatherCommands::events))

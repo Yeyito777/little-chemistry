@@ -1,0 +1,1 @@
+The job is not finished: `verify` has not succeeded yet (or you stopped before calling it). Continue the same job in this workspace, repair whatever remains, and call `verify` until it succeeds.

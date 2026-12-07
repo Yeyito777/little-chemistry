@@ -148,7 +148,7 @@ public final class LiveRepairService {
 			environmentFaults.put(faultKey, System.currentTimeMillis());
 			LOGGER.warn("{} failed because a game could not compile generated source at all (broken class path); "
 					+ "not repairing:\n{}", name, report);
-			notifyPlayers(Component.literal("[Little Chemistry] " + name + " could not compile on one game: "
+			notifyPlayers(Component.literal(com.yeyito.littlechemistry.host.LcRuntime.prefixText() + name + " could not compile on one game: "
 					+ firstLine(report) + ". That game's class path is broken; the content is not being changed.")
 					.withStyle(ChatFormatting.YELLOW));
 			return;
@@ -170,7 +170,7 @@ public final class LiveRepairService {
 				running.remove(name);
 				if (!history.gaveUpNotified) {
 					history.gaveUpNotified = true;
-					notifyPlayers(Component.literal("[Little Chemistry] " + name + " still fails the same way after "
+					notifyPlayers(Component.literal(com.yeyito.littlechemistry.host.LcRuntime.prefixText() + name + " still fails the same way after "
 							+ MAX_SAME_FAILURE_FIXES + " fixes; leaving it until it fails differently.")
 							.withStyle(ChatFormatting.RED));
 				}
@@ -180,7 +180,7 @@ public final class LiveRepairService {
 				running.remove(name);
 				if (!history.gaveUpNotified) {
 					history.gaveUpNotified = true;
-					notifyPlayers(Component.literal("[Little Chemistry] " + name + " has been repaired "
+					notifyPlayers(Component.literal(com.yeyito.littlechemistry.host.LcRuntime.prefixText() + name + " has been repaired "
 							+ MAX_REPAIRS_PER_HOUR + " times this hour; pausing its repairs.")
 							.withStyle(ChatFormatting.RED));
 				}
@@ -225,7 +225,7 @@ public final class LiveRepairService {
 				LOGGER.info("Repair of {} suspended; it continues after the restart", name);
 			} catch (Throwable failure) {
 				LOGGER.error("Repair of {} failed", name, failure);
-				notifyPlayers(Component.literal("[Little Chemistry] Could not repair " + name + ": "
+				notifyPlayers(Component.literal(com.yeyito.littlechemistry.host.LcRuntime.prefixText() + "Could not repair " + name + ": "
 						+ firstLine(failure.getMessage())).withStyle(ChatFormatting.RED));
 			} finally {
 				if (journal != null) journal.finish();
@@ -259,7 +259,7 @@ public final class LiveRepairService {
 		if (manager == null) return false;
 		DynamicContentDefinition definition = manager.findDefinition(Engine.id(name));
 		if (definition == null) return false;
-		notifyPlayers(Component.literal("[Little Chemistry] ").withStyle(ChatFormatting.AQUA)
+		notifyPlayers(Component.literal(com.yeyito.littlechemistry.host.LcRuntime.prefixText()).withStyle(ChatFormatting.AQUA)
 				.append(Component.literal(definition.displayName() + " failed (" + firstLine(report) + "). "
 						+ ExocortexAgent.MODEL_DISPLAY_NAME + " is repairing it…").withStyle(ChatFormatting.GRAY)));
 		Path worldRoot = manager.generationWorkspaceRoot().toAbsolutePath().normalize();
@@ -269,7 +269,8 @@ public final class LiveRepairService {
 		GenerationWorkspace reopened = saved != null && journal.workspace() != null
 				? GenerationWorkspace.reopen(worldRoot, journal.workspace()) : null;
 		if (journal != null && saved != null && reopened == null) {
-			ExocortexAgent.abandon(saved);
+			ExocortexAgent.abandon(saved, com.yeyito.littlechemistry.host.LcRuntime.hostOrFallback(definition.host())
+					.exocortexApp());
 			journal.startOver();
 		}
 		Path jobRoot = reopened != null ? reopened.root() : entry != null && entry.jobRoot().normalize().startsWith(jobs)
@@ -332,7 +333,7 @@ public final class LiveRepairService {
 			if (notSourceBug.get() != null && staged.get() == null) {
 				environmentFaults.put(name + "|" + signature(report), System.currentTimeMillis());
 				LOGGER.info("Repair of {} found no source bug: {}", name, notSourceBug.get());
-				notifyPlayers(Component.literal("[Little Chemistry] " + definition.displayName()
+				notifyPlayers(Component.literal(com.yeyito.littlechemistry.host.LcRuntime.prefixText() + definition.displayName()
 						+ " was left unchanged: " + firstLine(notSourceBug.get())).withStyle(ChatFormatting.YELLOW));
 				return false;
 			}
@@ -348,7 +349,7 @@ public final class LiveRepairService {
 			});
 			published.get();
 			LOGGER.info("Repaired {} through conversation {}", name, result.conversationId());
-			notifyPlayers(Component.literal("[Little Chemistry] ").withStyle(ChatFormatting.AQUA)
+			notifyPlayers(Component.literal(com.yeyito.littlechemistry.host.LcRuntime.prefixText()).withStyle(ChatFormatting.AQUA)
 					.append(Component.literal("Repaired " + definition.displayName() + "; the fix is live.")
 							.withStyle(ChatFormatting.GREEN)));
 			return true;
@@ -357,9 +358,13 @@ public final class LiveRepairService {
 
 	private static ExocortexAgent agent(DynamicContentDefinition definition, GenerationWorkspace workspace,
 			ExocortexAgent.ToolExecutor tools, GenerationJob journal) {
+		// Repairs run under the content's own host: its app (the original conversation lives there) and its name.
+		com.yeyito.littlechemistry.host.RuntimeHost host =
+				com.yeyito.littlechemistry.host.LcRuntime.hostOrFallback(definition.host());
 		ExocortexAgent agent = new ExocortexAgent(new ExocortexAgent.Options("Repair " + definition.displayName(),
-				SYSTEM_PROMPT, workspace.root(), ContentGenerationAgent.BUILTIN_TOOLS, toolDefinitions(),
-				ExocortexAgent.MODEL, ExocortexAgent.EFFORT, "saved"), tools)
+				SYSTEM_PROMPT.replace("Little Chemistry's", host.displayName() + "'s"), workspace.root(),
+				ContentGenerationAgent.BUILTIN_TOOLS, toolDefinitions(), host.spec().model(), host.spec().effort(), "saved",
+				host.exocortexApp()), tools)
 				.timeLimit(journal == null ? ExocortexAgent.jobTimeLimit()
 						: journal.remaining(ExocortexAgent.jobTimeLimit()));
 		if (journal != null) {

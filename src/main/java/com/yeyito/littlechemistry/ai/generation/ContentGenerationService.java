@@ -34,60 +34,94 @@ public final class ContentGenerationService {
 
 	public static boolean request(ServerPlayer player, DynamicContentType type, DynamicArmorSlot requestedArmorSlot,
 			String requestedName, GenerationModel generationModel) {
+		return request(player.level().getServer(), Engine.NAMESPACE, type, requestedArmorSlot, requestedName, "",
+				player.getUUID(), generationModel, player::sendSystemMessage, null);
+	}
+
+	/** Hears how a host's request ended (on the server thread). Not carried over a restart: use the runtime events. */
+	public interface Outcome {
+		void committed(DynamicContentDefinition definition);
+
+		void failed(String message);
+	}
+
+	/**
+	 * Starts generating fixed content for runtime host {@code host}: what to make is its {@code type}, its name and a
+	 * free-text {@code brief}. {@code requester} (nullable) hears progress and the result in chat when online;
+	 * {@code feedback} (nullable) hears the immediate answer (refusal or "is creating"). Returns whether a job started.
+	 */
+	public static boolean request(MinecraftServer server, String host, DynamicContentType type,
+			DynamicArmorSlot requestedArmorSlot, String requestedName, String brief, UUID requester,
+			GenerationModel generationModel, java.util.function.Consumer<Component> feedback, Outcome outcome) {
+		com.yeyito.littlechemistry.host.RuntimeHost owner =
+				com.yeyito.littlechemistry.host.LcRuntime.hostOrFallback(host);
+		java.util.function.Consumer<Component> answer = feedback == null ? message -> {
+		} : feedback;
 		DynamicContentManager manager = DynamicContentManager.active();
 		if (manager == null) {
-			player.sendSystemMessage(error("Dynamic content is not available yet."));
+			answer.accept(error(owner, "Dynamic content is not available yet."));
+			if (outcome != null) outcome.failed("Dynamic content is not available yet.");
 			return false;
 		}
 		String displayName;
 		String contentName;
+		GenerationRequest request;
 		try {
 			if (type != DynamicContentType.ARMOR && requestedArmorSlot != null) {
 				throw new IllegalArgumentException("Only armor content may specify an armor slot.");
 			}
+			if (!HostCapabilities.allowsType(owner, type)) {
+				throw new IllegalArgumentException(owner.displayName() + " does not offer " + type.serializedName()
+						+ " content.");
+			}
 			displayName = DynamicContentManager.normalizeDisplayName(requestedName);
 			contentName = DynamicContentManager.normalizeIdentifier(displayName);
 			if (manager.containsName(displayName)) {
-				player.sendSystemMessage(error("Dynamic content named '" + contentName + "' already exists."));
-				return false;
+				throw new IllegalArgumentException("Dynamic content named '" + contentName + "' already exists.");
 			}
+			request = GenerationRequest.fixed(type, requestedArmorSlot, displayName, 1, null)
+					.forHost(owner.namespace(), brief);
 		} catch (IllegalArgumentException invalid) {
-			player.sendSystemMessage(error(safeMessage(invalid)));
+			answer.accept(error(owner, safeMessage(invalid)));
+			if (outcome != null) outcome.failed(safeMessage(invalid));
 			return false;
 		}
 
-		UUID playerId = player.getUUID();
-		MinecraftServer server = player.level().getServer();
 		GenerationKey generationKey = new GenerationKey(server, contentName);
-		ActiveJob job = new ActiveJob(server);
+		ActiveJob job = new ActiveJob(server, request, generationModel, requester, outcome);
 		if (ACTIVE.putIfAbsent(generationKey, job) != null) {
-			player.sendSystemMessage(error("Dynamic content named '" + contentName + "' is already being generated."));
+			answer.accept(error(owner, "Dynamic content named '" + contentName + "' is already being generated."));
+			if (outcome != null) outcome.failed("'" + contentName + "' is already being generated.");
 			return false;
 		}
 		String requestedKind = type == DynamicContentType.ARMOR && requestedArmorSlot != null
 				? requestedArmorSlot.serializedName() + " armor" : type.serializedName();
-		player.sendSystemMessage(Component.literal("[Little Chemistry] ").withStyle(ChatFormatting.AQUA)
+		answer.accept(owner.prefix()
 				.append(Component.literal(generationModel.displayName() + " is creating " + requestedKind + " '" + displayName + "'…")
 						.withStyle(ChatFormatting.GRAY)));
-		job.journal = journal(server, playerId, type, requestedArmorSlot, displayName, generationModel);
-		if (!start(server, generationKey, job, playerId, type, requestedArmorSlot, displayName, generationModel)) {
-			player.sendSystemMessage(error("Could not start the generation job."));
+		job.journal = journal(server, requester, request, generationModel);
+		if (!start(server, generationKey, job)) {
+			answer.accept(error(owner, "Could not start the generation job."));
+			if (outcome != null) outcome.failed("Could not start the generation job.");
 			return false;
 		}
 		return true;
 	}
 
 	/** Journals a wand or command creation so a restart carries it on; null when the journal cannot be written. */
-	private static GenerationJob journal(MinecraftServer server, UUID playerId, DynamicContentType type,
-			DynamicArmorSlot armorSlot, String displayName, GenerationModel model) {
+	private static GenerationJob journal(MinecraftServer server, UUID requester, GenerationRequest generation,
+			GenerationModel model) {
 		com.google.gson.JsonObject request = new com.google.gson.JsonObject();
-		request.addProperty("type", type.serializedName());
-		if (armorSlot != null) request.addProperty("armorSlot", armorSlot.serializedName());
-		request.addProperty("displayName", displayName);
+		request.addProperty("type", generation.fixedType().serializedName());
+		if (generation.fixedArmorSlot() != null) request.addProperty("armorSlot", generation.fixedArmorSlot().serializedName());
+		request.addProperty("displayName", generation.fixedDisplayName());
 		request.addProperty("model", model.name());
+		// Records without a host belong to Little Chemistry (every job journaled before hosts existed).
+		if (!generation.host().equals(Engine.NAMESPACE)) request.addProperty("host", generation.host());
+		if (!generation.brief().isEmpty()) request.addProperty("brief", generation.brief());
 		try {
 			return GenerationJob.create(GenerationJob.directory(server), "content", request, null,
-					java.util.List.of(playerId));
+					requester == null ? java.util.List.of() : java.util.List.of(requester));
 		} catch (java.io.IOException | RuntimeException error) {
 			Engine.LOGGER.warn("Could not journal a content generation job; it will not survive a restart", error);
 			return null;
@@ -102,47 +136,55 @@ public final class ContentGenerationService {
 				? DynamicArmorSlot.parse(request.get("armorSlot").getAsString()) : null;
 		String displayName = request.get("displayName").getAsString();
 		GenerationModel model = GenerationModel.valueOf(request.get("model").getAsString());
+		String host = request.has("host") ? request.get("host").getAsString() : Engine.NAMESPACE;
+		String brief = request.has("brief") ? request.get("brief").getAsString() : "";
 		String contentName = DynamicContentManager.normalizeIdentifier(displayName);
 		DynamicContentManager manager = DynamicContentManager.active();
-		UUID playerId = journal.requesters().stream().findFirst().orElse(new UUID(0, 0));
+		UUID requester = journal.requesters().stream().findFirst().orElse(null);
 		if (manager != null && manager.containsName(displayName)) {
 			Engine.LOGGER.info("{} already created {}; nothing to resume", journal, contentName);
 			journal.finish();
 			return;
 		}
+		com.yeyito.littlechemistry.host.RuntimeHost owner = com.yeyito.littlechemistry.host.LcRuntime.hostOrFallback(host);
+		if (!host.equals(Engine.NAMESPACE) && !com.yeyito.littlechemistry.host.LcRuntime.registered(host)) {
+			GenerationJobs.giveUp(server, journal, error(owner, "Could not carry on creating '" + displayName
+					+ "': its mod (" + host + ") is no longer installed."));
+			return;
+		}
 		GenerationKey generationKey = new GenerationKey(server, contentName);
-		ActiveJob job = new ActiveJob(server);
+		ActiveJob job = new ActiveJob(server, GenerationRequest.fixed(type, armorSlot, displayName, 1, null)
+				.forHost(host, brief), model, requester, null);
 		if (ACTIVE.putIfAbsent(generationKey, job) != null) {
 			journal.finish();
 			return;
 		}
 		job.journal = journal.adopt();
-		if (!start(server, generationKey, job, playerId, type, armorSlot, displayName, model)) {
-			GenerationJobs.giveUp(server, journal, error("Could not carry on creating '" + displayName
+		if (!start(server, generationKey, job)) {
+			GenerationJobs.giveUp(server, journal, error(owner, "Could not carry on creating '" + displayName
 					+ "' after the server restarted."));
 			return;
 		}
 		Engine.LOGGER.info("Resumed {} ({})", journal, displayName);
-		GenerationJobs.tell(server, journal.requesters(), Component.literal("[Little Chemistry] The server restarted; "
-				+ model.displayName() + " is still creating '" + displayName + "'.").withStyle(ChatFormatting.GRAY),
+		GenerationJobs.tell(server, journal.requesters(), owner.message("The server restarted; "
+				+ model.displayName() + " is still creating '" + displayName + "'.", ChatFormatting.GRAY),
 				() -> ACTIVE.get(generationKey) == job);
 	}
 
-	private static boolean start(MinecraftServer server, GenerationKey generationKey, ActiveJob job, UUID playerId,
-			DynamicContentType type, DynamicArmorSlot requestedArmorSlot, String displayName,
-			GenerationModel generationModel) {
+	private static boolean start(MinecraftServer server, GenerationKey generationKey, ActiveJob job) {
+		UUID playerId = job.requester;
+		com.yeyito.littlechemistry.host.RuntimeHost owner = job.request.runtimeHost();
 		try {
 			job.task = GENERATION_EXECUTOR.submit(() -> {
 				try {
 					if (!job.promise.isDone()) {
 						ContentGenerationAgent agent = new ContentGenerationAgent(notice -> server.execute(() -> {
-							ServerPlayer recipient = server.getPlayerList().getPlayer(playerId);
+							ServerPlayer recipient = playerId == null ? null : server.getPlayerList().getPlayer(playerId);
 							if (recipient != null) {
-								recipient.sendSystemMessage(Component.literal("[Little Chemistry] " + notice)
-										.withStyle(ChatFormatting.GRAY));
+								recipient.sendSystemMessage(owner.message(notice, ChatFormatting.GRAY));
 							}
 						}));
-						job.promise.complete(agent.generate(type, requestedArmorSlot, displayName, job.journal));
+						job.promise.complete(agent.generate(job.request, job.journal));
 					}
 				} catch (InterruptedException interrupted) {
 					Thread.currentThread().interrupt();
@@ -166,8 +208,7 @@ public final class ContentGenerationService {
 			}
 			server.execute(() -> {
 				try {
-					completeOnServer(server, playerId, type, requestedArmorSlot, displayName,
-							generationModel, generated, failure, job.journal != null && job.journal.resumed());
+					completeOnServer(server, job, generated, failure, job.journal != null && job.journal.resumed());
 				} finally {
 					if (job.journal != null) job.journal.finish();
 					ACTIVE.remove(generationKey, job);
@@ -195,46 +236,55 @@ public final class ContentGenerationService {
 		}
 	}
 
-	private static void completeOnServer(MinecraftServer server, UUID playerId, DynamicContentType type,
-			DynamicArmorSlot requestedArmorSlot,
-			String displayName, GenerationModel generationModel, GeneratedContentSpec generated, Throwable failure,
-			boolean resumed) {
-		ServerPlayer online = server.getPlayerList().getPlayer(playerId);
+	private static void completeOnServer(MinecraftServer server, ActiveJob job, GeneratedContentSpec generated,
+			Throwable failure, boolean resumed) {
+		UUID playerId = job.requester;
+		GenerationRequest request = job.request;
+		DynamicContentType type = request.fixedType();
+		DynamicArmorSlot requestedArmorSlot = request.fixedArmorSlot();
+		String displayName = request.fixedDisplayName();
+		GenerationModel generationModel = job.model;
+		com.yeyito.littlechemistry.host.RuntimeHost owner = request.runtimeHost();
+		ServerPlayer online = playerId == null ? null : server.getPlayerList().getPlayer(playerId);
 		// A job carried over a restart usually ends before its requester rejoins: they hear its outcome when they do.
 		Recipient recipient = online != null ? online::sendSystemMessage
-				: resumed ? message -> GenerationJobs.tell(server, java.util.List.of(playerId), message, () -> true)
+				: resumed && playerId != null
+						? message -> GenerationJobs.tell(server, java.util.List.of(playerId), message, () -> true)
 				: null;
 		if (failure != null) {
 			String message = safeMessage(failure);
 			if (recipient != null) {
-				recipient.send(error(generationModel.displayName() + " could not create the content: " + message));
+				recipient.send(error(owner, generationModel.displayName() + " could not create the content: " + message));
 			}
-			Engine.LOGGER.warn("Content generation for {} failed: {}", playerId, message);
+			Engine.LOGGER.warn("Content generation for {} ({}) failed: {}", playerId, owner, message);
+			if (job.outcome != null) job.outcome.failed(message);
 			return;
 		}
 		DynamicContentManager activeManager = DynamicContentManager.active();
 		if (activeManager == null || !activeManager.belongsTo(server)) {
-			if (recipient != null) recipient.send(error("The server stopped before the content could be added."));
+			if (recipient != null) recipient.send(error(owner, "The server stopped before the content could be added."));
+			if (job.outcome != null) job.outcome.failed("The server stopped before the content could be added.");
 			return;
 		}
 		try {
-			DynamicContentDefinition definition = requestedArmorSlot == null
-					? activeManager.createGenerated(type, displayName, generated)
-					: activeManager.createGenerated(type, requestedArmorSlot, displayName, generated);
+			DynamicContentDefinition definition = activeManager.createGenerated(type, requestedArmorSlot, displayName,
+					generated, owner.namespace());
 			com.yeyito.littlechemistry.host.RuntimeEvents.CONTENT_COMMITTED.invoker().committed(server,
-					com.yeyito.littlechemistry.runtime.Engine.NAMESPACE, definition, java.util.Set.of(playerId));
+					owner.namespace(), definition, playerId == null ? java.util.Set.of() : java.util.Set.of(playerId));
 			if (recipient != null) {
 				String createdKind = type == DynamicContentType.ARMOR
 						? definition.armor().slot().serializedName() + " armor" : type.serializedName();
 				recipient.send(Component.literal("Created " + createdKind + " ")
 						.withStyle(ChatFormatting.GREEN)
 						.append(DynamicContentObjects.displayName(definition))
-						.append(Component.literal(" as little_chemistry:" + definition.name() + ".")
+						.append(Component.literal(" as " + definition.hostId() + ".")
 								.withStyle(ChatFormatting.GREEN)));
 			}
+			if (job.outcome != null) job.outcome.committed(definition);
 		} catch (Exception error) {
-			if (recipient != null) recipient.send(ContentGenerationService.error(safeMessage(error)));
-			Engine.LOGGER.error("Could not commit generated Little Chemistry content", error);
+			if (recipient != null) recipient.send(ContentGenerationService.error(owner, safeMessage(error)));
+			Engine.LOGGER.error("Could not commit generated content for {}", owner, error);
+			if (job.outcome != null) job.outcome.failed(safeMessage(error));
 		} finally {
 			if (generated != null) GenerationWorkspace.discardPending(generated);
 		}
@@ -244,8 +294,8 @@ public final class ContentGenerationService {
 		void send(Component message);
 	}
 
-	private static Component error(String message) {
-		return Component.literal("[Little Chemistry] " + message).withStyle(ChatFormatting.RED);
+	private static Component error(com.yeyito.littlechemistry.host.RuntimeHost host, String message) {
+		return host.message(message, ChatFormatting.RED);
 	}
 
 	private static String safeMessage(Throwable throwable) {
@@ -262,12 +312,21 @@ public final class ContentGenerationService {
 
 	private static final class ActiveJob {
 		private final MinecraftServer server;
+		private final GenerationRequest request;
+		private final GenerationModel model;
+		private final UUID requester;
+		private final Outcome outcome;
 		private final CompletableFuture<GeneratedContentSpec> promise = new CompletableFuture<>();
 		private volatile Future<?> task;
 		private volatile GenerationJob journal;
 
-		private ActiveJob(MinecraftServer server) {
+		private ActiveJob(MinecraftServer server, GenerationRequest request, GenerationModel model, UUID requester,
+				Outcome outcome) {
 			this.server = server;
+			this.request = request;
+			this.model = model;
+			this.requester = requester;
+			this.outcome = outcome;
 		}
 	}
 }

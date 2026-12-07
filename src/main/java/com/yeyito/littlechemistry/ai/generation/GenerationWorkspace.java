@@ -90,7 +90,7 @@ public final class GenerationWorkspace implements AutoCloseable {
 			Files.createDirectories(jobRoot.resolve(".littlechemistry"));
 			for (String directory : SOURCE_DIRECTORIES) Files.createDirectories(jobRoot.resolve(directory));
 			linkExisting(jobRoot, existing);
-			copyReferenceIndexes(referenceRoot, jobRoot.resolve("reference"));
+			copyReferenceIndexes(referenceRoot, jobRoot.resolve("reference"), request.runtimeHost());
 			if (request.flexible()) ItemIndex.write(jobRoot);
 			writeText(jobRoot.resolve("request.json"), GSON.toJson(encodeRequest(request)));
 			if (!request.flexible()) writeFixedSkeleton(jobRoot, request);
@@ -173,7 +173,8 @@ public final class GenerationWorkspace implements AutoCloseable {
 			Files.createDirectories(jobRoot.resolve(".littlechemistry"));
 			for (String directory : SOURCE_DIRECTORIES) Files.createDirectories(jobRoot.resolve(directory));
 			linkExisting(jobRoot, existing);
-			copyReferenceIndexes(referenceRoot, jobRoot.resolve("reference"));
+			copyReferenceIndexes(referenceRoot, jobRoot.resolve("reference"),
+					com.yeyito.littlechemistry.host.LcRuntime.hostOrFallback(definition.host()));
 			String category = category(definition.type());
 			for (String directory : SOURCE_DIRECTORIES) {
 				Path published = worldRoot.resolve(directory).resolve(definition.name());
@@ -792,14 +793,22 @@ public final class GenerationWorkspace implements AutoCloseable {
 			encoded.addProperty("requestedKind", request.fixedType().serializedName());
 			encoded.addProperty("requestedName", request.fixedDisplayName());
 			encoded.addProperty("requestedOutputCount", request.fixedOutputCount());
+			com.yeyito.littlechemistry.host.RuntimeHost host = request.runtimeHost();
 			if (request.fixedType() == DynamicContentType.ITEM) {
 				encoded.addProperty("resultFile", ".littlechemistry/result.json");
 				encoded.addProperty("allowedKinds", "item");
-				encoded.addProperty("allowedCapabilities", "ordinary, storage, projectile_weapon, fluid, enchantment");
+				encoded.addProperty("allowedCapabilities", String.join(", ", HostCapabilities.capabilities(host, "item")));
 			} else if (request.fixedType() == DynamicContentType.BLOCK) {
 				encoded.addProperty("resultFile", ".littlechemistry/result.json");
-				encoded.addProperty("allowedKinds", "block, workstation");
-				encoded.addProperty("allowedCapabilities", "ordinary, storage, workstation");
+				List<String> kinds = new ArrayList<>();
+				List<String> capabilities = new ArrayList<>(HostCapabilities.capabilities(host, "block"));
+				if (!capabilities.isEmpty()) kinds.add("block");
+				if (host.allowsResult("workstation:workstation")) {
+					kinds.add("workstation");
+					capabilities.add("workstation");
+				}
+				encoded.addProperty("allowedKinds", String.join(", ", kinds));
+				encoded.addProperty("allowedCapabilities", String.join(", ", capabilities));
 			}
 			if (request.fixedArmorSlot() != null) {
 				encoded.addProperty("requestedArmorSlot", request.fixedArmorSlot().serializedName());
@@ -813,6 +822,10 @@ public final class GenerationWorkspace implements AutoCloseable {
 			encoded.addProperty("behaviorFile", category + "/" + id + "/GeneratedBehaviorImpl.java");
 		}
 		if (request.recipeContext() != null) encoded.add("recipe", request.recipeContext());
+		if (!request.host().equals(com.yeyito.littlechemistry.runtime.Engine.NAMESPACE)) {
+			encoded.addProperty("host", request.host());
+		}
+		if (!request.brief().isEmpty()) encoded.addProperty("brief", request.brief());
 		// Workstation-specific natural-language policy belongs only in the API user query. Keep it out of workspace
 		// metadata so policy delivery stays focused and occurs once.
 		if (request.recipeDataSchema() != null) encoded.add("recipeDataSchema", request.recipeDataSchema());
@@ -905,18 +918,31 @@ public final class GenerationWorkspace implements AutoCloseable {
 		return List.of(category + "/" + id + "/" + className + ".java", category + "/" + id + "/GeneratedBehaviorImpl.java");
 	}
 
-	private static void copyReferenceIndexes(Path source, Path destination) throws IOException {
+	/**
+	 * The job's {@code reference/}: the world's shared indexes, the engine contracts this host is offered, its own
+	 * contracts, and its API index (the engine's own, byte for byte, for a host that allows everything).
+	 */
+	private static void copyReferenceIndexes(Path source, Path destination,
+			com.yeyito.littlechemistry.host.RuntimeHost host) throws IOException {
 		Files.createDirectories(destination.resolve("classes"));
 		Files.createDirectories(destination.resolve("vanilla"));
-		List<String> indexes = new ArrayList<>(List.of("API.md", "classes/INDEX.txt", "vanilla/README.md",
+		Files.createDirectories(destination.resolve("contracts"));
+		List<String> indexes = new ArrayList<>(List.of("classes/INDEX.txt", "vanilla/README.md",
 				"vanilla/TEXTURES.txt", "vanilla/GUI_SPRITES.txt"));
+		boolean engineIndex = host.allowsEverything() && host.generation().contracts().isEmpty();
+		if (engineIndex) indexes.add("API.md");
+		else writeText(destination.resolve("API.md"), HostCapabilities.apiIndex(host));
 		indexes.addAll(GenerationContracts.documents().stream()
+				.filter(contract -> HostCapabilities.offers(host, contract.path()))
 				.map(contract -> contract.path().substring("reference/".length())).toList());
 		for (String relative : indexes) {
 			Path input = source.resolve(relative);
 			Path output = destination.resolve(relative);
 			Files.createDirectories(output.getParent());
 			Files.copy(input, output, StandardCopyOption.REPLACE_EXISTING);
+		}
+		for (com.yeyito.littlechemistry.host.HostContract contract : host.generation().contracts()) {
+			writeText(destination.resolve("contracts").resolve(contract.file()), contract.content());
 		}
 	}
 

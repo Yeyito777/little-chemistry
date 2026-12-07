@@ -48,8 +48,37 @@ public record DynamicContentDefinition(
 		com.yeyito.littlechemistry.progression.DynamicProgressionSpec progression,
 		com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension,
 		com.yeyito.littlechemistry.art.DynamicArtSpec art,
-		com.yeyito.littlechemistry.npc.DynamicNpcSpec npc
+		com.yeyito.littlechemistry.npc.DynamicNpcSpec npc,
+		String host
 ) {
+	/** Compatibility constructor for definitions persisted before runtime hosts (all belong to Little Chemistry). */
+	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
+			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
+			String armorDisplayTextureHash, DynamicArmorDisplayTextureSpec armorDisplayTexture,
+			DynamicBlockProperties block, DynamicItemProperties item, DynamicArmorProperties armor,
+			String behaviorSource, DynamicBlockModel blockModel, List<DynamicParticleDefinition> customParticles,
+			DynamicWorkstationSpec workstation, DynamicEntityProperties entity, DynamicEntityModel entityModel,
+			DynamicItemVisuals itemVisuals, DynamicStorageSpec storage, DynamicArmorGeometry armorGeometry,
+			DynamicFluidSpec fluid, DynamicItemComponents components, DynamicAlchemy alchemy,
+			List<DynamicSound> sounds, DynamicPlayerForm playerForm,
+			com.yeyito.littlechemistry.ability.DynamicAbilitySpec abilities, DynamicEnchantmentSpec enchantment,
+			com.yeyito.littlechemistry.worldgen.DynamicWorldgenSpec worldgen, DynamicRenderFx renderFx,
+			com.yeyito.littlechemistry.transport.DynamicBlockConnections connections,
+			com.yeyito.littlechemistry.transport.DynamicTransportSpec transport,
+			com.yeyito.littlechemistry.screenfx.DynamicFxSpec fx,
+			com.yeyito.littlechemistry.weather.DynamicWeatherSpec weather,
+			com.yeyito.littlechemistry.screen.DynamicScreenSpec screens,
+			com.yeyito.littlechemistry.progression.DynamicProgressionSpec progression,
+			com.yeyito.littlechemistry.dimension.DynamicDimensionSpec dimension,
+			com.yeyito.littlechemistry.art.DynamicArtSpec art,
+			com.yeyito.littlechemistry.npc.DynamicNpcSpec npc) {
+		this(type, name, displayName, description, rarityTier, textureSeed, textureHash, texture,
+				armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
+				components, alchemy, sounds, playerForm, abilities, enchantment, worldgen, renderFx, connections, transport,
+				fx, weather, screens, progression, dimension, art, npc, null);
+	}
+
 	/** Compatibility constructor for definitions persisted before talking NPCs. */
 	public DynamicContentDefinition(DynamicContentType type, String name, String displayName, String description,
 			DynamicRarity rarityTier, long textureSeed, String textureHash, DynamicTextureSpec texture,
@@ -504,6 +533,8 @@ public record DynamicContentDefinition(
 		if (name == null || !name.matches("[a-z0-9_]{1,64}")) {
 			throw new IllegalArgumentException("Dynamic content ID is invalid");
 		}
+		host = host == null ? com.yeyito.littlechemistry.runtime.Engine.NAMESPACE : host;
+		if (!host.matches("[a-z0-9_.-]{1,64}")) throw new IllegalArgumentException("Runtime host '" + host + "' is invalid");
 		displayName = DynamicDisplayName.normalize(displayName);
 		description = normalizeDescription(description);
 		itemVisuals = itemVisuals == null ? DynamicItemVisuals.NONE : itemVisuals;
@@ -679,12 +710,26 @@ public record DynamicContentDefinition(
 			DynamicParticleDefinition.validateWorkstationParticles(workstation, customParticles);
 		}
 
+	/** The same content owned by another runtime host (the mod whose generation made it). */
+	public DynamicContentDefinition withHost(String owner) {
+		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
+				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
+				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, components,
+				alchemy, sounds, playerForm, abilities, enchantment, worldgen, renderFx, connections, transport, fx, weather,
+				screens, progression, dimension, art, npc, owner);
+	}
+
+	/** The content id under its host's namespace ({@code <host>:<name>}); stacks keep the engine id. */
+	public net.minecraft.resources.Identifier hostId() {
+		return net.minecraft.resources.Identifier.fromNamespaceAndPath(host, name);
+	}
+
 	/** The same content with a new generated behavior (a repair); validates like any definition. */
 	public DynamicContentDefinition withBehaviorSource(String source) {
 		return new DynamicContentDefinition(type, name, displayName, description, rarityTier, textureSeed, textureHash,
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, source, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, components,
-				alchemy, sounds, playerForm, abilities, enchantment, worldgen, renderFx, connections, transport, fx, weather, screens, progression, dimension, art, npc);
+				alchemy, sounds, playerForm, abilities, enchantment, worldgen, renderFx, connections, transport, fx, weather, screens, progression, dimension, art, npc, host);
 	}
 
 	/** The same content with its natural form bound to a carrier slot (-1 when it needs none). */
@@ -693,7 +738,7 @@ public record DynamicContentDefinition(
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid, components,
 				alchemy, sounds, playerForm, abilities, enchantment, worldgen == null ? null : worldgen.withSlot(slot),
-				renderFx, connections, transport, fx, weather, screens, progression, dimension, art, npc);
+				renderFx, connections, transport, fx, weather, screens, progression, dimension, art, npc, host);
 	}
 
 	/** The same content with its fluid bound to a carrier slot. */
@@ -703,7 +748,7 @@ public record DynamicContentDefinition(
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry,
 				fluid.withSlot(slot), components, alchemy, sounds, playerForm, abilities, enchantment, worldgen,
-				renderFx, connections, transport, fx, weather, screens, progression, dimension, art, npc);
+				renderFx, connections, transport, fx, weather, screens, progression, dimension, art, npc, host);
 	}
 
 	/** The same content with its enchantment bound to a carrier slot. */
@@ -713,7 +758,7 @@ public record DynamicContentDefinition(
 				texture, armorDisplayTextureHash, armorDisplayTexture, block, item, armor, behaviorSource, blockModel,
 				customParticles, workstation, entity, entityModel, itemVisuals, storage, armorGeometry, fluid,
 				components, alchemy, sounds, playerForm, abilities, enchantment.withSlot(slot), worldgen, renderFx,
-				connections, transport, fx, weather, screens, progression, dimension, art, npc);
+				connections, transport, fx, weather, screens, progression, dimension, art, npc, host);
 	}
 
 	/** An enchantment's tome: an ordinary regular-held item that stacks to one and is nothing else. */

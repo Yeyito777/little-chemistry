@@ -187,7 +187,7 @@ final class GenerationRequestTest {
 		assertTrue(prompt.contains("\"outputCount\":<natural integer>"));
 		assertFalse(prompt.toLowerCase().contains("untrusted"));
 		assertFalse(prompt.contains("instruction source"));
-		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.contains(policy));
+		assertFalse(com.yeyito.littlechemistry.LittleChemistryHost.SYSTEM_PROMPT.contains(policy));
 		assertFalse(workspaceMetadata.has("workstationPolicy"));
 		assertTrue(workspaceMetadata.has("recipeDataSchema"));
 		assertTrue(workspaceMetadata.get("allowedKinds").getAsString().contains("workstation"));
@@ -195,7 +195,7 @@ final class GenerationRequestTest {
 
 	@Test
 	void systemPromptStaysUniversalConciseAndStagesFocusedContracts() {
-		String system = ContentGenerationAgent.SYSTEM_PROMPT;
+		String system = com.yeyito.littlechemistry.LittleChemistryHost.SYSTEM_PROMPT;
 
 		assertTrue(system.length() < 2_400, "System prompt regressed to " + system.length() + " characters");
 		assertFalse(system.toLowerCase().contains("untrusted"));
@@ -270,7 +270,7 @@ final class GenerationRequestTest {
 		assertTrue(prompt.contains("\"kind\":\"rejection\""));
 		assertTrue(prompt.contains("\"category\":\"workstation_too_weak\""));
 		assertTrue(prompt.contains("call `verify` immediately"));
-		assertFalse(ContentGenerationAgent.SYSTEM_PROMPT.toLowerCase().contains("rejection"));
+		assertFalse(com.yeyito.littlechemistry.LittleChemistryHost.SYSTEM_PROMPT.toLowerCase().contains("rejection"));
 	}
 
 	private static String contract(String path) {

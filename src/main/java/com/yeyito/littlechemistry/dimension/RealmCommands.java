@@ -31,8 +31,7 @@ final class RealmCommands {
 	}
 
 	static void register() {
-		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> dispatcher.register(
-				literal("littlechemistry").then(literal("dimension")
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> com.yeyito.littlechemistry.host.RuntimeCommands.register(dispatcher, root -> literal(root).then(literal("dimension")
 						.requires(PermissionPredicates.require(PERMISSION, PermissionLevel.ADMINS))
 						.then(literal("list").executes(RealmCommands::list))
 						.then(literal("stats").executes(RealmCommands::stats))

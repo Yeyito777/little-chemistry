@@ -176,7 +176,13 @@ final class CapabilityMap {
 	 * result of this kind commonly uses. Null when nothing matches.
 	 */
 	static String routing(String requestText, String kind) {
+		return routing(requestText, kind, contract -> true);
+	}
+
+	/** As above, naming only the contracts {@code offered} accepts (a host's capabilities). */
+	static String routing(String requestText, String kind, java.util.function.Predicate<String> offered) {
 		Map<Capability, List<String>> matched = matches(requestText);
+		matched.keySet().removeIf(capability -> !offered.test(capability.contract()));
 		List<String> parts = new ArrayList<>();
 		for (Map.Entry<Capability, List<String>> entry : matched.entrySet()) {
 			if (parts.size() == 5) break;
@@ -185,7 +191,7 @@ final class CapabilityMap {
 		}
 		List<String> byKind = new ArrayList<>();
 		for (Capability capability : CAPABILITIES) {
-			if (capability.kinds().contains(kind) && !matched.containsKey(capability)) {
+			if (capability.kinds().contains(kind) && !matched.containsKey(capability) && offered.test(capability.contract())) {
 				byKind.add("`" + capability.path() + "` (" + capability.when() + ")");
 			}
 		}
@@ -209,10 +215,15 @@ final class CapabilityMap {
 	 * Only words that name the capability outright count, so a hint stays rare and specific.
 	 */
 	static String unusedHint(String requestText, String sources) {
+		return unusedHint(requestText, sources, contract -> true);
+	}
+
+	static String unusedHint(String requestText, String sources, java.util.function.Predicate<String> offered) {
 		List<String> unused = new ArrayList<>();
 		for (Map.Entry<Capability, List<String>> entry : matches(requestText).entrySet()) {
 			Capability capability = entry.getKey();
-			if (capability.contract().equals("live.md") || capability.used().matcher(sources).find()) continue;
+			if (capability.contract().equals("live.md") || capability.used().matcher(sources).find()
+					|| !offered.test(capability.contract())) continue;
 			unused.add("`" + capability.path() + "` (\"" + String.join("\", \"", entry.getValue()) + "\")");
 		}
 		if (unused.isEmpty()) return null;
@@ -232,10 +243,15 @@ final class CapabilityMap {
 	 * lights nothing. Null when none applies.
 	 */
 	static String contentHint(GeneratedContentSpec content, String resultText, String sources) {
+		return contentHint(content, resultText, sources, contract -> true);
+	}
+
+	static String contentHint(GeneratedContentSpec content, String resultText, String sources,
+			java.util.function.Predicate<String> offered) {
 		if (content == null) return null;
 		List<String> hints = new ArrayList<>();
 		String action = signatureAction(content);
-		if (action != null && (content.sounds() == null || content.sounds().isEmpty())
+		if (action != null && offered.test("sounds.md") && (content.sounds() == null || content.sounds().isEmpty())
 				&& !capability("sounds.md").used().matcher(sources).find()) {
 			hints.add("Its signature action (" + action + ") is heard only through vanilla sounds. If none of them is truly "
 					+ "its own sound, `reference/contracts/sounds.md` synthesizes one from a short JSON recipe (a charge "
@@ -243,7 +259,7 @@ final class CapabilityMap {
 		}
 		boolean carried = content.block() == null && content.entity() == null && content.fluid() == null;
 		boolean lit = content.fx() != null && content.fx().light() != null;
-		if (carried && !lit && !capability("screen-fx.md").used().matcher(sources).find()) {
+		if (carried && !lit && offered.test("screen-fx.md") && !capability("screen-fx.md").used().matcher(sources).find()) {
 			List<String> hot = new ArrayList<>();
 			for (String word : words(resultText)) if (HOT_OR_LIT.contains(word)) hot.add(word);
 			boolean glowing = content.renderFx() != null && !content.renderFx().glows().isEmpty();
@@ -254,7 +270,7 @@ final class CapabilityMap {
 						+ "through, if that fits.");
 			}
 		}
-		if (content.block() != null && content.block().plain() == null && plainEligible(content, sources)) {
+		if (content.block() != null && content.block().plain() == null && offered.test("plain-blocks.md") && plainEligible(content, sources)) {
 			hints.add("Nothing in it needs a block entity: `.withPlain(DynamicPlainBlock.single())` (or named states) on its "
 					+ "DynamicBlockProperties places it as a plain block that fills worlds like a vanilla block "
 					+ "(`reference/contracts/plain-blocks.md`); keep it ordinary only if it will gain per-block data.");

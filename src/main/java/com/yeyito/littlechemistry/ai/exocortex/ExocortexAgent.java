@@ -45,8 +45,18 @@ public final class ExocortexAgent {
 		}
 	}
 
+	/** {@code app}: the Exocortex app name the conversation runs under (one per runtime host). */
 	public record Options(String title, String systemPrompt, Path workingDirectory, List<String> builtinTools,
-			JsonArray appTools, String model, String effort, String lifetime) {
+			JsonArray appTools, String model, String effort, String lifetime, String app) {
+		public Options {
+			if (app == null) app = ExocortexConnection.APP_NAME;
+		}
+
+		public Options(String title, String systemPrompt, Path workingDirectory, List<String> builtinTools,
+				JsonArray appTools, String model, String effort, String lifetime) {
+			this(title, systemPrompt, workingDirectory, builtinTools, appTools, model, effort, lifetime,
+					ExocortexConnection.APP_NAME);
+		}
 	}
 
 	/** What happened: the conversation id (for the logs) and the last turn's final text. */
@@ -182,7 +192,7 @@ public final class ExocortexAgent {
 			throws IOException, InterruptedException {
 		startClock();
 		checkSuspended();
-		connection = ExocortexConnection.open(null, this::onEvent, error -> {
+		connection = ExocortexConnection.open(options.app(), null, this::onEvent, error -> {
 		});
 		try {
 			conversationId = newConversationId();
@@ -215,7 +225,7 @@ public final class ExocortexAgent {
 		lastStartedAt = Math.max(lastStartedAt, saved.startedAt());
 		startClock();
 		checkSuspended();
-		connection = ExocortexConnection.open(saved.session(), this::onEvent, error -> {
+		connection = ExocortexConnection.open(options.app(), saved.session(), this::onEvent, error -> {
 		});
 		try {
 			JsonObject answer = attach();
@@ -261,7 +271,7 @@ public final class ExocortexAgent {
 		conversationId = existingConversationId;
 		startClock();
 		checkSuspended();
-		connection = ExocortexConnection.open(null, this::onEvent, error -> {
+		connection = ExocortexConnection.open(options.app(), null, this::onEvent, error -> {
 		});
 		try {
 			JsonObject answer = attach();
@@ -445,7 +455,7 @@ public final class ExocortexAgent {
 		connection.close();
 		try {
 			checkSuspended();
-			ExocortexConnection reopened = ExocortexConnection.open(session, this::onEvent, error -> {
+			ExocortexConnection reopened = ExocortexConnection.open(options.app(), session, this::onEvent, error -> {
 			});
 			connection = reopened;
 			JsonObject answer = attach();
@@ -480,8 +490,13 @@ public final class ExocortexAgent {
 	 * one, e.g. because its workspace was lost), so the old turn does not keep working for nobody.
 	 */
 	public static void abandon(Checkpoint saved) {
+		abandon(saved, ExocortexConnection.APP_NAME);
+	}
+
+	/** As above for a conversation that runs under app {@code app}. */
+	public static void abandon(Checkpoint saved, String app) {
 		if (saved == null || saved.session() == null || saved.conversationId() == null) return;
-		try (ExocortexConnection connection = ExocortexConnection.open(saved.session(), event -> {
+		try (ExocortexConnection connection = ExocortexConnection.open(app, saved.session(), event -> {
 		}, error -> {
 		})) {
 			JsonObject abort = new JsonObject();

@@ -302,8 +302,14 @@ public final class DynamicContentManager {
 
 	public DynamicContentDefinition createGenerated(DynamicContentType type, DynamicArmorSlot requestedArmorSlot,
 			String requestedName, GeneratedContentSpec generated) throws IOException {
+		return createGenerated(type, requestedArmorSlot, requestedName, generated, Engine.NAMESPACE);
+	}
+
+	/** Commits verified generated content owned by runtime host {@code host} (its namespace). */
+	public DynamicContentDefinition createGenerated(DynamicContentType type, DynamicArmorSlot requestedArmorSlot,
+			String requestedName, GeneratedContentSpec generated, String host) throws IOException {
 		try {
-			return createGeneratedChecked(type, requestedArmorSlot, requestedName, generated);
+			return createGeneratedChecked(type, requestedArmorSlot, requestedName, generated, host);
 		} catch (IOException | RuntimeException failure) {
 			GenerationWorkspace.discardPending(generated);
 			throw failure;
@@ -311,7 +317,7 @@ public final class DynamicContentManager {
 	}
 
 	private DynamicContentDefinition createGeneratedChecked(DynamicContentType type, DynamicArmorSlot requestedArmorSlot,
-			String requestedName, GeneratedContentSpec generated) throws IOException {
+			String requestedName, GeneratedContentSpec generated, String host) throws IOException {
 		String displayName = normalizeDisplayName(requestedName);
 		String name = normalizeIdentifier(displayName);
 		if (definitions.stream().anyMatch(definition -> definition.name().equals(name))) {
@@ -333,7 +339,7 @@ public final class DynamicContentManager {
 		GeneratedDefinitions.build(type, displayName, generated, behaviorSource, textureSeed, assets,
 				GeneratedDefinitions.dryRun(definitions));
 		DynamicContentDefinition definition = GeneratedDefinitions.build(type, displayName, generated, behaviorSource,
-				textureSeed, assets, commitSlots());
+				textureSeed, assets, commitSlots()).withHost(host);
 		Map<String, byte[]> textureAssets = assets.textures();
 		byte[] armorDisplayTextureBytes = assets.armorDisplayTextureBytes();
 		GenerationWorkspace.bindPending(generated, definition);
@@ -564,10 +570,13 @@ public final class DynamicContentManager {
 		return List.copyOf(definitions);
 	}
 
+	/** Content by {@code little_chemistry:<name>} or by its host's own {@code <host>:<name>}. */
 	public DynamicContentDefinition findDefinition(Identifier id) {
-		if (id == null || !Engine.NAMESPACE.equals(id.getNamespace())) return null;
+		if (id == null) return null;
+		String namespace = id.getNamespace();
 		return definitions.stream()
 				.filter(definition -> definition.name().equals(id.getPath()))
+				.filter(definition -> Engine.NAMESPACE.equals(namespace) || definition.host().equals(namespace))
 				.findFirst()
 				.orElse(null);
 	}

@@ -542,7 +542,7 @@ public final class LiveFeatureContext implements Live, HookOwner {
 	}
 
 	static void notifyAll(Collection<ServerPlayer> players, String message) {
-		Component text = Component.literal("[Little Chemistry] " + message).withStyle(ChatFormatting.RED);
+		Component text = Component.literal(com.yeyito.littlechemistry.host.LcRuntime.prefixText() + message).withStyle(ChatFormatting.RED);
 		players.forEach(player -> player.sendSystemMessage(text));
 	}
 }

@@ -832,7 +832,7 @@ public final class DynamicBehaviorRegistry {
 		Engine.LOGGER.error("Switched off generated behavior for {} after {} failures in {} s",
 				definition.name(), FAILURE_LIMIT, FAILURE_WINDOW_NANOS / 1_000_000_000L);
 		if (player != null) {
-			player.sendSystemMessage(Component.literal("[Little Chemistry] Switched off broken behavior for " +
+			player.sendSystemMessage(Component.literal(com.yeyito.littlechemistry.host.LcRuntime.prefixText() + "Switched off broken behavior for " +
 					definition.displayName() + " until it is repaired: " + message).withStyle(ChatFormatting.RED));
 		}
 	}

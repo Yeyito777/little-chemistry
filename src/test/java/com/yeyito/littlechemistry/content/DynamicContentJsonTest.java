@@ -39,6 +39,40 @@ class DynamicContentJsonTest {
 
 	private static final String TEXTURE_HASH = "0".repeat(64);
 
+	@Test
+	void hostIsOptionalAndRoundTrips() {
+		DynamicContentDefinition lc = definition("lc_dust", DynamicItemProperties.DEFAULT);
+		assertEquals("little_chemistry", lc.host());
+		DynamicContentDefinition hosted = definition("level_lamp", DynamicItemProperties.DEFAULT).withHost("rtprobe");
+		byte[] encoded = DynamicContentJson.encode(UUID.randomUUID(), 1, List.of(lc, hosted));
+		JsonObject root = JsonParser.parseString(new String(encoded, StandardCharsets.UTF_8)).getAsJsonObject();
+		var entries = root.getAsJsonArray("definitions");
+		// Little Chemistry's own entries keep exactly the shape they had before hosts existed.
+		assertFalse(entries.get(0).getAsJsonObject().has("host"));
+		assertEquals("rtprobe", entries.get(1).getAsJsonObject().get("host").getAsString());
+		List<DynamicContentDefinition> decoded = DynamicContentJson.decode(encoded).definitions();
+		assertEquals("little_chemistry", decoded.get(0).host());
+		assertEquals("rtprobe", decoded.get(1).host());
+		assertEquals("rtprobe:level_lamp", decoded.get(1).hostId().toString());
+		assertThrows(IllegalArgumentException.class, () -> lc.withHost("Bad Host"));
+	}
+
+	@Test
+	void catalogFindsContentByEngineOrOwnHostNamespace() {
+		DynamicContentDefinition lc = definition("lc_dust", DynamicItemProperties.DEFAULT);
+		DynamicContentDefinition hosted = definition("level_lamp", DynamicItemProperties.DEFAULT).withHost("rtprobe");
+		DynamicContentCatalog.replace(List.of(lc, hosted));
+		try {
+			assertEquals(hosted, DynamicContentCatalog.find(Identifier.parse("little_chemistry:level_lamp")));
+			assertEquals(hosted, DynamicContentCatalog.find(Identifier.parse("rtprobe:level_lamp")));
+			assertEquals(lc, DynamicContentCatalog.find(Identifier.parse("little_chemistry:lc_dust")));
+			assertNull(DynamicContentCatalog.find(Identifier.parse("rtprobe:lc_dust")));
+			assertNull(DynamicContentCatalog.find(Identifier.parse("backrooms:level_lamp")));
+		} finally {
+			DynamicContentCatalog.clear();
+		}
+	}
+
 	@BeforeAll
 	static void bootstrapMinecraftRegistries() {
 		SharedConstants.tryDetectVersion();

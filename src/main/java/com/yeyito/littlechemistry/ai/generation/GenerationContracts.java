@@ -16,7 +16,8 @@ final class GenerationContracts {
 	static final String SOUNDS_CONTRACT_PATH = "reference/contracts/sounds.md";
 	static final String ABILITIES_CONTRACT_PATH = "reference/contracts/abilities.md";
 
-	static final String API_INDEX = """
+	/** The API index up to its contract list; {@link HostCapabilities#apiIndex} adds a host's own list. */
+	static final String API_HEAD = """
 			# Generated Java API index
 
 			Choose the result first: write `.littlechemistry/result.json`, then call `contract` once; it writes the source
@@ -41,6 +42,8 @@ final class GenerationContracts {
 			translucent.
 
 			## Contracts (`reference/contracts/`)
+			""";
+	static final String API_INDEX = API_HEAD + """
 			Kinds (`contract` returns yours): `item.md`, `block.md`, `armor.md`, `entity.md`, `workstation.md`,
 			`projectile-weapon.md`, `storage.md`, `fluid.md` (a liquid's bucket), `enchantment.md` (its tome), `existing.md`
 			(reuse an existing item: bone -> bone meal). Optional ones

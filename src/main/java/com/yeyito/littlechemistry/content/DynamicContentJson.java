@@ -126,6 +126,9 @@ public final class DynamicContentJson {
 			entry.add("screens", com.yeyito.littlechemistry.screen.ScreenJson.encode(definition.screens()));
 		}
 		if (definition.npc() != null) entry.add("npc", com.yeyito.littlechemistry.npc.DynamicNpcJson.encode(definition.npc()));
+		if (!definition.host().equals(com.yeyito.littlechemistry.runtime.Engine.NAMESPACE)) {
+			entry.addProperty("host", definition.host());
+		}
 		entry.add("customParticles", encodeCustomParticles(definition.customParticles()));
 		if (definition.workstation() != null) {
 			entry.add("workstation", DynamicWorkstationJson.encode(definition.workstation()));
@@ -321,7 +324,8 @@ public final class DynamicContentJson {
 					format >= 30 && entry.has("screens")
 							? com.yeyito.littlechemistry.screen.ScreenJson.decode(entry.getAsJsonObject("screens")) : null,
 					progression, dimension,
-					art, npc
+					art, npc,
+					entry.has("host") ? entry.get("host").getAsString() : null
 			);
 	}
 

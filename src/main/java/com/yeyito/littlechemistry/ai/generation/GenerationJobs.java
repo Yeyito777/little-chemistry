@@ -111,7 +111,7 @@ public final class GenerationJobs {
 				}
 			} catch (RuntimeException unreadable) {
 				LOGGER.error("Could not resume {}; dropping it", job, unreadable);
-				giveUp(server, job, Component.literal("[Little Chemistry] Something the AI was making before the "
+				giveUp(server, job, Component.literal(com.yeyito.littlechemistry.host.LcRuntime.prefixText() + "Something the AI was making before the "
 						+ "server restarted could not be carried on.").withStyle(net.minecraft.ChatFormatting.RED));
 			}
 		}

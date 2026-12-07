@@ -92,7 +92,7 @@ public final class LiveClientRuntime {
 			public void tellPlayer(String message) {
 				Minecraft client = Minecraft.getInstance();
 				net.minecraft.network.chat.Component text = net.minecraft.network.chat.Component.literal(
-						"[Little Chemistry] " + message).withStyle(net.minecraft.ChatFormatting.RED);
+						com.yeyito.littlechemistry.host.LcRuntime.prefixText() + message).withStyle(net.minecraft.ChatFormatting.RED);
 				client.execute(() -> {
 					if (client.player != null) client.player.sendSystemMessage(text);
 					else PENDING_MESSAGES.add(text);
@@ -191,9 +191,9 @@ public final class LiveClientRuntime {
 					String names = failed.size() + " live feature" + (failed.size() == 1 ? "" : "s") + " ("
 							+ String.join(", ", failed.stream().limit(4).toList()) + (failed.size() > 4 ? ", …" : "") + ")";
 					client.player.sendSystemMessage(net.minecraft.network.chat.Component.literal(brokenClasspath[0]
-									? "[Little Chemistry] Could not run " + names + ": "
+									? com.yeyito.littlechemistry.host.LcRuntime.prefixText() + "Could not run " + names + ": "
 											+ com.yeyito.littlechemistry.live.LiveFailureTriage.brokenClasspathAdvice()
-									: "[Little Chemistry] This client could not compile " + names
+									: com.yeyito.littlechemistry.host.LcRuntime.prefixText() + "This client could not compile " + names
 											+ "; restart the game. Details are in the log.")
 							.withStyle(net.minecraft.ChatFormatting.RED));
 				}

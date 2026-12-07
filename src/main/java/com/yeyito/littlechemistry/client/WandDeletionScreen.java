@@ -27,6 +27,7 @@ public final class WandDeletionScreen extends Screen {
 	public WandDeletionScreen() {
 		super(TITLE);
 		this.definitions = DynamicContentCatalog.definitions().stream()
+				.filter(definition -> definition.host().equals(com.yeyito.littlechemistry.LittleChemistry.MOD_ID))
 				.sorted(Comparator.comparing(DynamicContentDefinition::type)
 						.thenComparing(DynamicContentDefinition::displayName, String.CASE_INSENSITIVE_ORDER))
 				.toList();
