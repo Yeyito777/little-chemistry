@@ -154,7 +154,13 @@ final class ApiDigest {
 	static String dimension() {
 		return CACHE.computeIfAbsent("dimension", ignored -> digest("Dimension API signatures", List.of(
 				"com.yeyito.littlechemistry.dimension.DynamicDimensionSpec",
-				"com.yeyito.littlechemistry.dimension.DynamicDimensions")));
+				"com.yeyito.littlechemistry.dimension.DynamicDimensions",
+				"com.yeyito.littlechemistry.dimension.DynamicRealmArrival",
+				"com.yeyito.littlechemistry.dimension.DynamicRealmRules",
+				"com.yeyito.littlechemistry.dimension.RealmLink",
+				"com.yeyito.littlechemistry.dimension.RealmExit",
+				"com.yeyito.littlechemistry.dimension.RealmCondition",
+				"com.yeyito.littlechemistry.dimension.Realms")));
 	}
 
 	/** Realm atmospheres (sound beds, stingers, look, music, transitions), appended to atmosphere.md. */

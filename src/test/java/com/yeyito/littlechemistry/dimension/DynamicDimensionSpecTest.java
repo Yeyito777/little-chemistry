@@ -53,7 +53,7 @@ class DynamicDimensionSpecTest {
 
 	@Test
 	void jsonRoundTripKeepsEverything() {
-		DynamicDimensionSpec spec = crystalCavern().withSlot(DynamicDimensionSpec.SKY_SLOTS + 2);
+		DynamicDimensionSpec spec = crystalCavern().withSlot(700);
 		assertEquals(spec, RealmJson.decode(RealmJson.encode(spec)));
 		DynamicDimensionSpec flat = DynamicDimensionSpec.realm(DynamicRealmTerrain.flat("minecraft:bedrock", "minecraft:stone*12",
 				"minecraft:snow_block")).withBiome(DynamicRealmBiome.of("tundra")).withSlot(5);
@@ -75,13 +75,14 @@ class DynamicDimensionSpecTest {
 	}
 
 	@Test
-	void slotMustMatchTheSkyPool() {
+	void anySkyTakesAnySlot() {
 		DynamicDimensionSpec open = DynamicDimensionSpec.realm(DynamicRealmTerrain.floatingIslands())
 				.withBiome(DynamicRealmBiome.of("sky"));
 		assertTrue(open.openSky());
-		assertThrows(IllegalArgumentException.class, () -> open.withSlot(DynamicDimensionSpec.SKY_SLOTS));
-		assertEquals(3, open.withSlot(3).slot());
-		assertThrows(IllegalArgumentException.class, () -> crystalCavern().withSlot(0));
+		assertEquals(30, open.withSlot(30).slot());
+		assertEquals(0, crystalCavern().withSlot(0).slot());
+		assertEquals(DynamicDimensionSpec.SLOTS - 1, crystalCavern().withSlot(DynamicDimensionSpec.SLOTS - 1).slot());
+		assertThrows(IllegalArgumentException.class, () -> open.withSlot(DynamicDimensionSpec.SLOTS));
 	}
 
 	@Test
@@ -94,9 +95,20 @@ class DynamicDimensionSpecTest {
 
 	@Test
 	void slotsFillThePoolsAndReuseReleasedOnesLast(@TempDir Path directory) throws Exception {
-		assertEquals(0, RealmSlots.choose(List.of(), true, List.of()));
-		assertEquals(DynamicDimensionSpec.SKY_SLOTS, RealmSlots.choose(List.of(), false, List.of()));
-		assertEquals(1, RealmSlots.choose(List.of(), true, List.of(0)));
+		assertEquals(0, RealmSlots.choose(java.util.Set.of(), List.of(), 32));
+		assertEquals(1, RealmSlots.choose(java.util.Set.of(), List.of(0), 32));
+		// Released slots are reused (oldest first) before the pool grows.
+		java.util.Set<Integer> full = new java.util.HashSet<>();
+		for (int slot = 0; slot < 32; slot++) full.add(slot);
+		full.remove(4);
+		full.remove(27);
+		assertEquals(27, RealmSlots.choose(full, List.of(27, 4), 32));
+		full.add(4);
+		full.add(27);
+		assertEquals(32, RealmSlots.choose(full, List.of(), 32));
+		java.util.Set<Integer> all = new java.util.HashSet<>();
+		for (int slot = 0; slot < DynamicDimensionSpec.SLOTS; slot++) all.add(slot);
+		assertEquals(-1, RealmSlots.choose(all, List.of(), 48));
 		Path file = directory.resolve(RealmSlots.FILE);
 		RealmSlots.writeReleased(file, List.of(4, 27));
 		assertEquals(List.of(4, 27), RealmSlots.readReleased(file));

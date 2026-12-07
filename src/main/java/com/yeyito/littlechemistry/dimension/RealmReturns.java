@@ -78,8 +78,8 @@ final class RealmReturns {
 	static synchronized TeleportTransition homeTransition(Entity entity, ServerLevel realm) {
 		MinecraftServer running = realm.getServer();
 		if (file == null) load(running);
-		String realmName = RealmDefinitions.contentName(realm.dimension());
-		Point point = realmName == null ? null : POINTS.get(key(entity.getUUID(), realmName));
+		String realmName = levelName(realm.dimension());
+		Point point = POINTS.get(key(entity.getUUID(), realmName));
 		if (point != null) {
 			ServerLevel level = running.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(point.dimension())));
 			if (level != null && level != realm) {
@@ -93,6 +93,19 @@ final class RealmReturns {
 		return new TeleportTransition(overworld, Vec3.atBottomCenterOf(overworld.getHeightmapPos(
 				net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn)), Vec3.ZERO,
 				entity.getYRot(), entity.getXRot(), TeleportTransition.DO_NOTHING);
+	}
+
+	/** The name return points use for a level: a realm's id, or any other level's full id. */
+	static String levelName(ResourceKey<net.minecraft.world.level.Level> key) {
+		String realm = RealmDefinitions.contentName(key);
+		return realm != null ? realm : key.identifier().toString();
+	}
+
+	/** Whether {@code entity} has a way back remembered out of {@code level}. */
+	static synchronized boolean hasReturn(Entity entity, ServerLevel level) {
+		if (file == null) load(level.getServer());
+		Point point = POINTS.get(key(entity.getUUID(), levelName(level.dimension())));
+		return point != null && !point.dimension().equals(level.dimension().identifier().toString());
 	}
 
 	/** Forgets every return point into a deleted realm. */

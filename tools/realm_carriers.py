@@ -7,9 +7,9 @@ the mod rebinds at runtime (RealmCarriers): per slot a dimension type `little_ch
 biomes `little_chemistry:realm_N_B`, its own clock `little_chemistry:realm_N` (paused for a fixed time, rate for day
 length) and copies of the vanilla day and moon timelines driven by that clock.
 
-Slots below SKY_SLOTS have skylight; the rest are enclosed (no skylight, a ceiling). Skylight decides a client's light
-engine when its level is created, which can happen before the catalog arrives (a player logging in inside a realm), so
-it is fixed per carrier. All carriers share one vertical range for the same reason.
+These are the first SLOTS carriers; the mod grows the pool past them at runtime (RealmCarrierPool) and marks bound
+carriers built-in so joining clients receive their real values, so the sky split and shared height below only shape
+the placeholders. (Slots below SKY_SLOTS start with skylight, the rest enclosed.)
 
 Placeholder biomes declare every environment attribute a realm biome may set: a client builds its positional
 attribute layers from the attributes biomes declare when a level is created, and reads values live afterwards.

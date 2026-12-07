@@ -39,6 +39,7 @@ MARKERS = {
     "dimension": r"DynamicDimensionSpec",
     "atmosphere": r"DynamicAtmosphere\b|\.withAtmosphere\(",
     "levelgen": r"LevelGenerator\b|DynamicRealmTerrain\.generated",
+    "realmgraph": r"RealmLink\b|DynamicRealmRules|Realms\.(create|link|travel)",
     "npc": r"DynamicNpcSpec|\.npc\(",
     "worldgen": r"DynamicWorldgenSpec",
     "players": r"DynamicPlayerForms?\b|\.playerForm\(",

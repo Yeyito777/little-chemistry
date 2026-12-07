@@ -67,9 +67,16 @@ public final class DimensionPreview {
 		map(spec, palette).writePng(directory.resolve("dimension-map.png"));
 		sheets.add(new ContentPreview.Sheet("dimension-map.png", "top-down map of 1024x1024 blocks (4 blocks per pixel) "
 				+ "coloured by biome top block with the biome marks of the terrain sheet, the share of each biome measured "
-				+ "over it, and the portal (frame block around the tinted portal) if the realm has one"));
+				+ "over it, and the portal (frame block around the tinted portal) if the realm has one"
+				+ travelReport(spec)));
 		sheets.addAll(AtmospherePreview.write(content, directory));
 		return sheets;
+	}
+
+	/** The realm's arrival, rules, and links as read back from the spec, so the AI can check them. */
+	private static String travelReport(DynamicDimensionSpec spec) {
+		List<String> lines = com.yeyito.littlechemistry.dimension.RealmDescription.travel(spec);
+		return lines.isEmpty() ? "" : ". Report:\n" + String.join("\n", lines);
 	}
 
 	// ---- terrain

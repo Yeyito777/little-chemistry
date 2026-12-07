@@ -89,21 +89,196 @@ public final class RealmJson {
 			features.add(value);
 		}
 		root.add("features", features);
-		if (spec.portal() != null) {
-			DynamicRealmPortal portal = spec.portal();
-			JsonObject value = new JsonObject();
-			value.addProperty("frame", portal.frame());
-			value.addProperty("activation", portal.activation());
-			value.addProperty("consume", portal.consume());
-			value.addProperty("color", portal.color());
-			value.addProperty("particle", portal.particle());
-			if (portal.sound() != null) value.addProperty("sound", portal.sound());
-			value.addProperty("delayTicks", portal.delayTicks());
-			root.add("portal", value);
-		}
+		if (spec.portal() != null) root.add("portal", encodePortal(spec.portal()));
 		root.addProperty("platform", spec.platform());
+		if (!spec.rules().isVanilla()) root.add("rules", encodeRules(spec.rules()));
+		if (!spec.arrival().equals(DynamicRealmArrival.safe())) root.add("arrival", encodeArrival(spec.arrival()));
+		if (!spec.links().isEmpty()) {
+			JsonArray links = new JsonArray();
+			for (RealmLink link : spec.links()) links.add(encodeLink(link));
+			root.add("links", links);
+		}
 		if (!spec.atmosphere().isNone()) root.add("atmosphere", AtmosphereJson.encode(spec.atmosphere()));
 		return root;
+	}
+
+	static JsonObject encodePortal(DynamicRealmPortal portal) {
+		JsonObject value = new JsonObject();
+		value.addProperty("frame", portal.frame());
+		value.addProperty("activation", portal.activation());
+		value.addProperty("consume", portal.consume());
+		value.addProperty("color", portal.color());
+		value.addProperty("particle", portal.particle());
+		if (portal.sound() != null) value.addProperty("sound", portal.sound());
+		value.addProperty("delayTicks", portal.delayTicks());
+		return value;
+	}
+
+	static DynamicRealmPortal decodePortal(JsonObject value) {
+		return new DynamicRealmPortal(value.get("frame").getAsString(), value.get("activation").getAsString(),
+				bool(value, "consume", false), value.has("color") ? value.get("color").getAsInt() : 0x8a4cff,
+				string(value, "particle"), string(value, "sound"), value.has("delayTicks") ? value.get("delayTicks").getAsInt() : 60);
+	}
+
+	public static JsonObject encodeRules(DynamicRealmRules rules) {
+		JsonObject value = new JsonObject();
+		if (rules.breakBlocks() != null) value.addProperty("breakBlocks", rules.breakBlocks());
+		if (!rules.breakable().isEmpty()) value.add("breakable", strings(rules.breakable()));
+		if (rules.placeBlocks() != null) value.addProperty("placeBlocks", rules.placeBlocks());
+		if (!rules.placeable().isEmpty()) value.add("placeable", strings(rules.placeable()));
+		if (rules.gamemode() != null) value.addProperty("gamemode", rules.gamemode());
+		if (rules.restoreGamemode()) value.addProperty("restoreGamemode", true);
+		if (rules.respawn() != null) value.addProperty("respawn", rules.respawn());
+		if (rules.respawnDimension() != null) value.addProperty("respawnDimension", rules.respawnDimension());
+		if (rules.respawnAt() != null) value.add("respawnAt", encodeArrival(rules.respawnAt()));
+		if (rules.weather() != null) value.addProperty("weather", rules.weather());
+		if (rules.setSpawn() != null) value.addProperty("setSpawn", rules.setSpawn());
+		if (rules.fallDamage() != null) value.addProperty("fallDamage", rules.fallDamage());
+		if (rules.hunger() != null) value.addProperty("hunger", rules.hunger());
+		if (!rules.gameRules().isEmpty()) {
+			JsonObject gameRules = new JsonObject();
+			new java.util.TreeMap<>(rules.gameRules()).forEach(gameRules::addProperty);
+			value.add("gameRules", gameRules);
+		}
+		return value;
+	}
+
+	public static DynamicRealmRules decodeRules(JsonObject value) {
+		java.util.Map<String, String> gameRules = new java.util.LinkedHashMap<>();
+		if (value.has("gameRules")) {
+			value.getAsJsonObject("gameRules").entrySet().forEach(entry -> gameRules.put(entry.getKey(), entry.getValue().getAsString()));
+		}
+		return new DynamicRealmRules(boxedBool(value, "breakBlocks"), stringList(value.getAsJsonArray("breakable")),
+				boxedBool(value, "placeBlocks"), stringList(value.getAsJsonArray("placeable")), string(value, "gamemode"),
+				bool(value, "restoreGamemode", false), string(value, "respawn"), string(value, "respawnDimension"),
+				value.has("respawnAt") ? decodeArrival(value.getAsJsonObject("respawnAt")) : null, string(value, "weather"),
+				boxedBool(value, "setSpawn"), value.has("fallDamage") ? value.get("fallDamage").getAsFloat() : null,
+				boxedBool(value, "hunger"), gameRules);
+	}
+
+	public static JsonObject encodeArrival(DynamicRealmArrival arrival) {
+		JsonObject value = new JsonObject();
+		value.addProperty("kind", arrival.kind().serialized());
+		if (arrival.x() != 0) value.addProperty("x", arrival.x());
+		if (arrival.y() != 0) value.addProperty("y", arrival.y());
+		if (arrival.z() != 0) value.addProperty("z", arrival.z());
+		value.addProperty("radius", arrival.radius());
+		if (arrival.scale() != 1) value.addProperty("scale", arrival.scale());
+		if (arrival.tag() != null) value.addProperty("tag", arrival.tag());
+		if (!Float.isNaN(arrival.yaw())) value.addProperty("yaw", arrival.yaw());
+		if (arrival.effect() != null) value.addProperty("effect", arrival.effect());
+		if (arrival.sound() != null) value.addProperty("sound", arrival.sound());
+		return value;
+	}
+
+	public static DynamicRealmArrival decodeArrival(JsonObject value) {
+		DynamicRealmArrival.Kind kind = DynamicRealmArrival.Kind.parse(value.has("kind") ? value.get("kind").getAsString() : "safe");
+		int defaultRadius = kind == DynamicRealmArrival.Kind.POINT ? 64 : kind == DynamicRealmArrival.Kind.SAFE
+				|| kind == DynamicRealmArrival.Kind.RELATIVE ? 24 : 0;
+		return new DynamicRealmArrival(kind, number(value, "x", 0), number(value, "y", 0), number(value, "z", 0),
+				value.has("radius") ? value.get("radius").getAsInt() : defaultRadius, number(value, "scale", 1),
+				string(value, "tag"), value.has("yaw") ? value.get("yaw").getAsFloat() : Float.NaN, string(value, "effect"),
+				string(value, "sound"));
+	}
+
+	public static JsonObject encodeExit(RealmExit exit) {
+		JsonObject value = new JsonObject();
+		value.addProperty("kind", exit.kind().serialized());
+		if (exit.kind().boxed()) {
+			JsonArray from = new JsonArray();
+			from.add(exit.x1());
+			from.add(exit.y1());
+			from.add(exit.z1());
+			JsonArray to = new JsonArray();
+			to.add(exit.x2());
+			to.add(exit.y2());
+			to.add(exit.z2());
+			value.add("from", from);
+			value.add("to", to);
+		}
+		if (exit.kind() == RealmExit.Kind.BELOW || exit.kind() == RealmExit.Kind.ABOVE) value.addProperty("y", exit.y());
+		if (exit.ticks() != 0) value.addProperty("ticks", exit.ticks());
+		if (exit.portal() != null) value.add("portal", encodePortal(exit.portal()));
+		return value;
+	}
+
+	public static RealmExit decodeExit(JsonObject value) {
+		RealmExit.Kind kind = RealmExit.Kind.parse(value.has("kind") ? value.get("kind").getAsString() : "api");
+		int[] a = triple(value, "from");
+		int[] b = value.has("to") ? triple(value, "to") : a;
+		return new RealmExit(kind, a[0], a[1], a[2], b[0], b[1], b[2], value.has("y") ? value.get("y").getAsInt() : 0,
+				value.has("ticks") ? value.get("ticks").getAsInt() : 0,
+				value.has("portal") ? decodePortal(value.getAsJsonObject("portal")) : null);
+	}
+
+	public static JsonObject encodeCondition(RealmCondition condition) {
+		JsonObject value = new JsonObject();
+		if (condition.sneaking() != null) value.addProperty("sneaking", condition.sneaking());
+		if (condition.item() != null) value.addProperty("item", condition.item());
+		if (condition.consume()) value.addProperty("consume", true);
+		if (condition.tag() != null) value.addProperty("tag", condition.tag());
+		if (condition.chance() != 1F) value.addProperty("chance", condition.chance());
+		value.addProperty("cooldown", condition.cooldown());
+		if (condition.entities()) value.addProperty("entities", true);
+		if (condition.check() != null) value.addProperty("check", condition.check());
+		return value;
+	}
+
+	public static RealmCondition decodeCondition(JsonObject value) {
+		return new RealmCondition(boxedBool(value, "sneaking"), string(value, "item"), bool(value, "consume", false),
+				string(value, "tag"), value.has("chance") ? value.get("chance").getAsFloat() : 1F,
+				value.has("cooldown") ? value.get("cooldown").getAsInt() : RealmCondition.ALWAYS.cooldown(),
+				bool(value, "entities", false), string(value, "check"));
+	}
+
+	public static JsonObject encodeLink(RealmLink link) {
+		JsonObject value = new JsonObject();
+		value.addProperty("id", link.id());
+		value.addProperty("from", link.from());
+		value.add("exit", encodeExit(link.exit()));
+		value.addProperty("to", link.to());
+		value.add("arrival", encodeArrival(link.arrival()));
+		if (!link.condition().equals(RealmCondition.ALWAYS)) value.add("condition", encodeCondition(link.condition()));
+		if (link.twoWay()) {
+			value.addProperty("twoWay", true);
+			if (link.backExit() != null) value.add("backExit", encodeExit(link.backExit()));
+			if (link.backArrival() != null) value.add("backArrival", encodeArrival(link.backArrival()));
+		}
+		return value;
+	}
+
+	/** A link from JSON (the shape {@link #encodeLink} writes; commands and hosts use it too). */
+	public static RealmLink decodeLink(JsonObject value) {
+		boolean twoWay = bool(value, "twoWay", false);
+		return new RealmLink(value.get("id").getAsString(), value.get("from").getAsString(),
+				value.has("exit") ? decodeExit(value.getAsJsonObject("exit")) : RealmExit.api(), value.get("to").getAsString(),
+				value.has("arrival") ? decodeArrival(value.getAsJsonObject("arrival")) : DynamicRealmArrival.safe(),
+				value.has("condition") ? decodeCondition(value.getAsJsonObject("condition")) : RealmCondition.ALWAYS, twoWay,
+				twoWay && value.has("backExit") ? decodeExit(value.getAsJsonObject("backExit")) : null,
+				twoWay ? (value.has("backArrival") ? decodeArrival(value.getAsJsonObject("backArrival"))
+						: DynamicRealmArrival.returnPoint()) : null);
+	}
+
+	private static int[] triple(JsonObject value, String key) {
+		if (!value.has(key)) return new int[3];
+		JsonArray array = value.getAsJsonArray(key);
+		return new int[] {array.get(0).getAsInt(), array.get(1).getAsInt(), array.get(2).getAsInt()};
+	}
+
+	private static @org.jspecify.annotations.Nullable String string(JsonObject value, String key) {
+		return value.has(key) && !value.get(key).isJsonNull() ? value.get(key).getAsString() : null;
+	}
+
+	private static @org.jspecify.annotations.Nullable Boolean boxedBool(JsonObject value, String key) {
+		return value.has(key) && !value.get(key).isJsonNull() ? value.get(key).getAsBoolean() : null;
+	}
+
+	private static boolean bool(JsonObject value, String key, boolean fallback) {
+		return value.has(key) && !value.get(key).isJsonNull() ? value.get(key).getAsBoolean() : fallback;
+	}
+
+	private static double number(JsonObject value, String key, double fallback) {
+		return value.has(key) ? value.get(key).getAsDouble() : fallback;
 	}
 
 	public static DynamicDimensionSpec decode(JsonObject root) {
@@ -149,15 +324,13 @@ public final class RealmJson {
 					rule.ores().isEmpty() ? null : rule.ores().getFirst(),
 					rule.patches().isEmpty() ? null : rule.patches().getFirst()));
 		}
-		DynamicRealmPortal portal = null;
-		if (root.has("portal")) {
-			JsonObject value = root.getAsJsonObject("portal");
-			portal = new DynamicRealmPortal(value.get("frame").getAsString(), value.get("activation").getAsString(),
-					value.get("consume").getAsBoolean(), value.get("color").getAsInt(), value.get("particle").getAsString(),
-					value.has("sound") ? value.get("sound").getAsString() : null, value.get("delayTicks").getAsInt());
-		}
+		DynamicRealmPortal portal = root.has("portal") ? decodePortal(root.getAsJsonObject("portal")) : null;
+		List<RealmLink> links = new ArrayList<>();
+		if (root.has("links")) for (JsonElement element : root.getAsJsonArray("links")) links.add(decodeLink(element.getAsJsonObject()));
 		return new DynamicDimensionSpec(root.get("slot").getAsInt(), terrain, biomes, sky, root.get("gravity").getAsFloat(),
 				mobs, features, portal, root.get("platform").getAsString(),
+				root.has("rules") ? decodeRules(root.getAsJsonObject("rules")) : null,
+				root.has("arrival") ? decodeArrival(root.getAsJsonObject("arrival")) : null, links,
 				root.has("atmosphere") ? AtmosphereJson.decode(root.getAsJsonObject("atmosphere")) : null);
 	}
 

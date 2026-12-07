@@ -48,7 +48,7 @@ class DynamicSoundCatalogTest {
 		DynamicSound steam = DynamicSound.parse(SoundSynthTest.resource("steam_loop.json"));
 		byte[] encoded = DynamicContentJson.encode(UUID.randomUUID(), 3, List.of(block(List.of(steam))));
 		DynamicContentJson.Decoded decoded = DynamicContentJson.decode(encoded);
-		assertEquals(32, decoded.format());
+		assertEquals(com.yeyito.littlechemistry.content.DynamicContentJson.CURRENT_FORMAT, decoded.format());
 		DynamicSound back = decoded.definitions().getFirst().sound("running");
 		assertEquals(steam.hash(), back.hash());
 		assertEquals(steam.subtitle(), back.subtitle());
