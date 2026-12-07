@@ -45,7 +45,12 @@ public final class DimensionPreview {
 		List<ContentPreview.Sheet> sheets = new ArrayList<>();
 		if (spec == null) return sheets;
 		Palette palette = new Palette(content);
-		PreviewImage terrain = terrain(spec, palette);
+		if (spec.terrain().generatedLevel()) {
+			for (String[] sheet : com.yeyito.littlechemistry.levelgen.LevelVerification.preview(content, directory)) {
+				sheets.add(new ContentPreview.Sheet(sheet[0] == null ? "level-map.png" : sheet[0], sheet[1]));
+			}
+		}
+		PreviewImage terrain = spec.terrain().generatedLevel() ? null : terrain(spec, palette);
 		if (terrain != null) {
 			terrain.writePng(directory.resolve("dimension-terrain.png"));
 			sheets.add(new ContentPreview.Sheet("dimension-terrain.png", "a " + WIDTH + "-block-wide vertical slice of the "

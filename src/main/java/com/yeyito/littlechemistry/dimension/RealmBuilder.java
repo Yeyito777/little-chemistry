@@ -371,6 +371,10 @@ public final class RealmBuilder {
 			weights.add(spec.biomes().get(index).weight());
 		}
 		DynamicRealmTerrain terrain = spec.terrain();
+		if (terrain.generatedLevel()) {
+			return com.yeyito.littlechemistry.levelgen.LevelChunkGenerator.create(owner == null ? "" : owner.name(), holders,
+					weights, seed, terrain.minY(), terrain.height(), spec.platform());
+		}
 		if (!terrain.style().noise()) {
 			FlatLevelGeneratorSettings flat = new FlatLevelGeneratorSettings(Optional.empty(), holders.getFirst(), List.of());
 			List<FlatLayerInfo> layers = new ArrayList<>();
