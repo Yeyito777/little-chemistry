@@ -6,7 +6,8 @@
     "AtmosphereEnvironmentProbeMixin",
     "AtmosphereLightmapMixin",
     "AtmosphereSkyRendererMixin",
-    "AtmosphereBiomeAmbienceMixin"
+    "AtmosphereBiomeAmbienceMixin",
+    "AtmosphereGuiBlitInvoker"
   ],
   "injectors": {
     "defaultRequire": 1

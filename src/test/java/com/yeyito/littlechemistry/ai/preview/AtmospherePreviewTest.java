@@ -52,4 +52,21 @@ class AtmospherePreviewTest {
 		assertTrue(directory.resolve("look.png").toFile().length() > 1000);
 		System.out.println(audio.notes());
 	}
+
+	@Test
+	void auditionsStingersTooRareForTheMix() throws Exception {
+		DynamicSound loop = sound("steam_loop.json");
+		DynamicSound call = sound("creature_call.json");
+		DynamicAtmosphere atmosphere = DynamicAtmosphere.of()
+				.withBed(AmbienceLayer.of("hum", loop.id(), 0.4F))
+				.withStinger(AmbienceStinger.of("rare", 120, 300, call.id()).echoes(1, 0.4F, 0.5F)
+						.when(AmbienceCondition.ALWAYS.after(90)),
+						AmbienceStinger.of("often", 3, 5, call.id()));
+		AtmospherePreview.Audio audio = AtmospherePreview.render(atmosphere, List.of(loop, call));
+		assertTrue(audio.notes().contains("stinger rare fired 0 time(s)"), audio.notes());
+		assertTrue(audio.notes().contains("auditioned once"), audio.notes());
+		assertTrue(audio.notes().contains("(audition)"), audio.notes());
+		assertTrue(audio.notes().lines().filter(line -> line.startsWith("stinger often")).noneMatch(
+				line -> line.contains("auditioned")), audio.notes());
+	}
 }

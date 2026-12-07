@@ -39,7 +39,9 @@ final class AtmosphereContract {
 			sounds (`sounds.md`: `sounds/<id>.json`; a bed layer's sound needs `"loop": true`; give ambience sounds category
 			`ambient`), `other_content/sound` another invention's, or a namespaced event `minecraft:ambient.cave`,
 			`minecraft:ambient.basalt_deltas.loop`, `minecraft:block.sculk_sensor.clicking`, `minecraft:music.end` ...
-			Synthesized sounds sound most like the place; drones, pads, wind, and noise beds loop well (up to 30 s).
+			Synthesized sounds sound most like the place; drones, pads, wind, and noise beds loop well (up to 30 s). A bed
+			loops for as long as anyone stays, so fix any loop-seam click `preview` reports on its sound (vibrato drifts the
+			phase at the seam: detune a second voice instead).
 
 			- Beds (`AmbienceLayer.of(id, sound, gain 0-1)`, up to 8, 16 emitters in all): looping layers heard together.
 			  `.spread(emitters 1-4, distance 2-32, drift deg/s 0-90)` places copies around the listener that pan as they
@@ -84,7 +86,8 @@ final class AtmosphereContract {
 			`preview` writes `atmosphere.wav` + `atmosphere-audio.png` (40 s of the bed with stingers as the engine mixes
 			them, conditions taken as met, vanilla sounds silent there), a stinger timeline with counts, and
 			`atmosphere-look.png` (fog over distance, the lightmap by day and night, the screen grade, vanilla beside the
-			look). Read them and listen for balance: the bed sits under everything, stingers poke through.
+			look); a stinger too rare to fire in 40 s is auditioned once, marked in the timeline. Read them for balance: the
+			bed sits under everything, stingers poke through.
 			""";
 
 	private AtmosphereContract() {

@@ -1,19 +1,23 @@
 package com.yeyito.littlechemistry.client.ambience;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.yeyito.littlechemistry.client.ambience.mixin.AtmosphereGuiBlitInvoker;
 import com.yeyito.littlechemistry.ambience.AtmosphereLook;
 import com.yeyito.littlechemistry.ambience.Atmospheres;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 
 import java.util.SplittableRandom;
 
-/** Under the HUD: the look's film grain and a transition's colour fade. One textured quad each, only when active. */
+/** Under the HUD: the look's film grain and a transition's colour fade. One quad each, only when active. */
 final class AtmosphereHud {
 	private static final Identifier GRAIN = Identifier.fromNamespaceAndPath(Atmospheres.NAMESPACE, "atmosphere/grain");
 	private static final int GRAIN_SIZE = 128;
@@ -33,17 +37,17 @@ final class AtmosphereHud {
 			Minecraft client = Minecraft.getInstance();
 			ensureGrain(client);
 			float alpha = Math.min(1, look.grain() * weight * 0.45F);
-			// Tiles of a random window into the noise texture, re-picked every frame, shimmer like film grain.
+			// One quad of the noise texture repeated at one texel per screen pixel, shifted to a random offset every
+			// frame, shimmers like film grain.
 			int scale = Math.max(1, client.getWindow().getWidth() / Math.max(1, width));
-			int src = GRAIN_SIZE / 2;
-			int tile = Math.max(8, src / scale);
-			int color = ARGB.white(alpha);
-			for (int y = 0; y < height; y += tile) {
-				for (int x = 0; x < width; x += tile) {
-					graphics.blit(RenderPipelines.GUI_TEXTURED, GRAIN, x, y, random.nextInt(src), random.nextInt(src), tile,
-							tile, src, src, GRAIN_SIZE, GRAIN_SIZE, color);
-				}
-			}
+			float across = width * (float) scale / GRAIN_SIZE;
+			float down = height * (float) scale / GRAIN_SIZE;
+			float u = random.nextInt(GRAIN_SIZE) / (float) GRAIN_SIZE;
+			float v = random.nextInt(GRAIN_SIZE) / (float) GRAIN_SIZE;
+			AbstractTexture texture = client.getTextureManager().getTexture(GRAIN);
+			((AtmosphereGuiBlitInvoker) graphics).littlechemistry$blit(RenderPipelines.GUI_TEXTURED,
+					texture.getTextureView(), RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST), 0, 0, width,
+					height, u, u + across, v, v + down, ARGB.white(alpha));
 		}
 		int color = AtmosphereClient.transitionColor();
 		if ((color >>> 24) > 0) graphics.fill(0, 0, width, height, color);

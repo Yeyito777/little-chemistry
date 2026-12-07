@@ -61,7 +61,8 @@ public final class AtmospherePreview {
 			text.append("files: atmosphere.wav, atmosphere-audio.png\n");
 			sheets.add(new ContentPreview.Sheet("atmosphere-audio.png", "the realm's sound bed and stingers mixed for "
 					+ (int) SECONDS + " s as one listener hears them (conditions taken as met, except seconds in the "
-					+ "dimension; stingers fade with distance; vanilla sounds are not rendered here). " + text));
+					+ "dimension; stingers fade with distance; a stinger that has not fired by 8-34 s is fired once on purpose; "
+					+ "vanilla sounds are not rendered here). " + text));
 		}
 		boolean listed = !sheets.isEmpty();
 		look(spec).writePng(directory.resolve("atmosphere-look.png"));
@@ -91,19 +92,39 @@ public final class AtmospherePreview {
 		List<String> timeline = new ArrayList<>();
 		float step = 0.05F;
 		int blockFrames = Math.round(step * RATE);
+		// A stinger rarer than the mix never fires naturally in it: each one still silent by its audition time is fired
+		// once then (spread over 8-34 s) so its balance against the bed can be heard.
+		int stingerCount = met.stingers().size();
+		boolean[] heard = new boolean[stingerCount];
+		double[] auditionAt = new double[stingerCount];
+		for (int index = 0; index < stingerCount; index++) {
+			auditionAt[index] = 8 + (stingerCount == 1 ? 0 : index * 26.0 / (stingerCount - 1));
+		}
+		int[] at = {0};
+		boolean[] auditioning = {false};
+		AmbienceEngine.Sink sink = firing -> {
+			float[] pcm = pcm(firing.sound(), ownSounds, rendered, missing);
+			float volume = firing.audibleVolume() * met.volume();
+			timeline.add(String.format(Locale.ROOT, "%5.1f s  %s%s  %s  vol %.2f  %s%s", at[0] / (double) RATE,
+					firing.stinger().id(), firing.echo() > 0 ? " echo " + firing.echo() : "", firing.sound(), volume,
+					place(firing), auditioning[0] ? "  (audition)" : ""));
+			heard[met.stingers().indexOf(firing.stinger())] = true;
+			if (pcm != null) add(mix, pcm, at[0], volume, firing.pitch(), false);
+			return true;
+		};
+		int[] auditioned = new int[stingerCount];
 		for (int frame = 0; frame < frames; frame += blockFrames) {
 			double time = frame / (double) RATE;
 			probe.seconds = (float) time;
-			int at = frame;
-			engine.tick(step, probe, firing -> {
-				float[] pcm = pcm(firing.sound(), ownSounds, rendered, missing);
-				float volume = firing.audibleVolume() * met.volume();
-				timeline.add(String.format(Locale.ROOT, "%5.1f s  %s%s  %s  vol %.2f  %s", at / (double) RATE,
-						firing.stinger().id(), firing.echo() > 0 ? " echo " + firing.echo() : "", firing.sound(), volume,
-						place(firing)));
-				if (pcm != null) add(mix, pcm, at, volume, firing.pitch(), false);
-				return true;
-			});
+			at[0] = frame;
+			engine.tick(step, probe, sink);
+			for (int index = 0; index < stingerCount; index++) {
+				if (heard[index] || time < auditionAt[index]) continue;
+				auditioning[0] = true;
+				if (engine.fireNow(met.stingers().get(index).id(), sink)) auditioned[index]++;
+				auditioning[0] = false;
+				heard[index] = true;
+			}
 			for (int index = 0; index < met.beds().size(); index++) {
 				AmbienceLayer layer = met.beds().get(index);
 				float[] pcm = pcm(layer.sound(), ownSounds, rendered, missing);
@@ -115,9 +136,11 @@ public final class AtmospherePreview {
 		}
 		for (int index = 0; index < atmosphere.stingers().size(); index++) {
 			AmbienceStinger stinger = atmosphere.stingers().get(index);
-			long count = timeline.stream().filter(line -> line.contains(" " + stinger.id() + "  ")).count();
+			long count = timeline.stream().filter(line -> line.contains(" " + stinger.id() + "  ")
+					&& !line.endsWith("(audition)")).count();
 			notes.append(String.format(Locale.ROOT, "stinger %s fired %d time(s) in %d s (expected ~%.1f while its "
-					+ "condition holds)%n", stinger.id(), count, (int) SECONDS, stinger.perMinute() * SECONDS / 60));
+					+ "condition holds)%s%n", stinger.id(), count, (int) SECONDS, stinger.perMinute() * SECONDS / 60,
+					auditioned[index] > 0 ? "; auditioned once (fired on purpose, marked in the timeline) to hear it" : ""));
 		}
 		if (!timeline.isEmpty()) {
 			notes.append("timeline (stingers and echoes):\n");
