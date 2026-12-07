@@ -3,6 +3,7 @@ package com.yeyito.littlechemistry.content;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -171,6 +172,29 @@ public record DynamicPlainFlicker(Pattern pattern, float speed, int groups, int 
 		hash *= 0x94D049BB133111EBL;
 		hash ^= hash >>> 31;
 		return (hash >>> 11) * 0x1.0p-53;
+	}
+
+	/** {@code on} at brightness {@code amount}: blended toward {@code dark}, or its colour scaled toward black. */
+	public static int[] blend(int[] on, int @Nullable [] dark, float amount) {
+		int[] result = new int[on.length];
+		for (int index = 0; index < on.length; index++) {
+			int a = on[index];
+			if (dark == null) {
+				int r = Math.round((a >> 16 & 0xFF) * amount);
+				int g = Math.round((a >> 8 & 0xFF) * amount);
+				int b = Math.round((a & 0xFF) * amount);
+				result[index] = a & 0xFF000000 | r << 16 | g << 8 | b;
+			} else {
+				int d = dark[index];
+				result[index] = mix(d >>> 24, a >>> 24, amount) << 24 | mix(d >> 16 & 0xFF, a >> 16 & 0xFF, amount) << 16
+						| mix(d >> 8 & 0xFF, a >> 8 & 0xFF, amount) << 8 | mix(d & 0xFF, a & 0xFF, amount);
+			}
+		}
+		return result;
+	}
+
+	private static int mix(int from, int to, float amount) {
+		return Math.round(from + (to - from) * amount);
 	}
 
 	JsonObject encode() {
