@@ -36,6 +36,6 @@ public final class LevelHost {
 
 	/** {@code <world>/<host folder>/<child>} (level maps). */
 	public static Path worldPath(MinecraftServer server, String child) {
-		return server.getWorldPath(LevelResource.ROOT).resolve(worldFolder).resolve(child);
+		return server.getWorldPath(LevelResource.ROOT).resolve(worldFolder).resolve(child).toAbsolutePath().normalize();
 	}
 }
