@@ -43,12 +43,14 @@ final class PlainPreview {
 					+ (state.collision() != DynamicPlainState.Collision.MODEL ? " " + state.collision().serializedName() : "")
 					+ (state.hardnessFor(block) < 0 ? " unbreakable" : "")
 					+ (state.flicker() != null ? " " + state.flicker().pattern().serializedName() : "");
+			// Above and below: a ceiling fixture's lit side faces down.
 			cells.add(PreviewRenderer.sheet(ContentPreviewMeshes.block(shape, shown, null, state.name()),
-					List.of(new PreviewRenderer.View(label, 45, 30)), VIEW_CELL, 1));
+					List.of(new PreviewRenderer.View(label, 45, 30), new PreviewRenderer.View("below", 45, -35)),
+					VIEW_CELL, 2));
 		}
-		PreviewImage.grid(cells, Math.min(4, cells.size())).writePng(directory.resolve("plain-states.png"));
+		PreviewImage.grid(cells, Math.min(2, cells.size())).writePng(directory.resolve("plain-states.png"));
 		sheets.add(new ContentPreview.Sheet("plain-states.png", "each named plain-block state as placed (first is the "
-				+ "default), labelled with its light level, glow, collision, hardness, and flicker"));
+				+ "default) from above and below, labelled with its light level, glow, collision, hardness, and flicker"));
 		for (DynamicPlainState state : plain.states()) {
 			if (state.flicker() == null) continue;
 			String file = "plain-flicker-" + state.name() + ".png";

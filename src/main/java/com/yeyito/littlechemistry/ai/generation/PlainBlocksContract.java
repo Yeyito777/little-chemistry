@@ -51,21 +51,25 @@ final class PlainBlocksContract {
 			glows; glow layers and beams are not available here.
 
 			Behavior code switches states with `PlainBlocks.set(level, pos, "off")` and reads them with
-			`PlainBlocks.get(level, pos)` (null when the block is gone); `PlainBlocks.state(definition, "on")` is the
-			`BlockState` to place with `level.setBlock`. A switch that changes the light level is rate-limited per level
+			`PlainBlocks.get(level, pos)` (null when the block is gone; class `com.yeyito.littlechemistry.plain.PlainBlocks`);
+			`PlainBlocks.state(definition, "on")` is the `BlockState` to place with `level.setBlock`. A switch that changes the light level is rate-limited per level
 			and tick (it may land a tick or more later; the last request wins), so do not toggle hundreds of lights every
-			tick. Callbacks that need no per-block data work: use, attack, placed, broken, step on, fall on, entity inside,
+			tick. Like any block change, a switch re-meshes its chunk section (and relights when the light changes): fine
+			for events, but for constant shimmer across thousands of blocks use flicker or a texture animation, not
+			random-tick switches. Callbacks that need no per-block data work: use, attack, placed, broken, step on, fall on, entity inside,
 			random and scheduled ticks, neighbor changed, projectile hit. Not available: `blockTick`, `persistentState()`,
 			`DynamicBlockState`, `blockDrops`, keep-contents, a workstation, storage, transport, a rig, glow layers,
 			beams, ambient particle emitters, an assembly, attach/support placement rules (it faces the player when
 			`directional`, else north), comparator output, shape fence (use custom cuboids with connections; plain
 			connections accept the rules `same`, `solid`, `tag:<id>`, `block:<id>`), or cuboids outside the cell.
-			Keep a block that needs one of those an ordinary block. Level generators place plain blocks as
-			`content:<name>[state=on,facing=east]`.
+			Behavior code still does most of what those would: spawn drips, sparks or smoke with `level.sendParticles`
+			from `randomTick`, and break a block that lost what it rests on from `neighborChanged` (as a carpet or torch
+			pops off). Keep a block an ordinary block only for per-block data or one of the parts above. Level generators
+			place plain blocks as `content:<name>[state=on,facing=east]`.
 
-			`preview` adds `plain-states.png` (each state as placed, labelled with its light, glow, collision, hardness and
-			flicker) and `plain-flicker-<state>.png` (the brightness frames and a 10-second trace per phase group). `verify`
-			rejects what a plain block cannot do with the reason, and fails when the world's %d plain carriers are all used.
+			`preview` adds `plain-states.png` (each state as placed, from above and below, labelled with its light, glow,
+			collision, hardness and flicker) and `plain-flicker-<state>.png` (the brightness frames and a 10-second trace
+			per phase group). `verify` rejects what a plain block cannot do with the reason, and fails when the world's %d plain carriers are all used.
 			""";
 
 	private PlainBlocksContract() {

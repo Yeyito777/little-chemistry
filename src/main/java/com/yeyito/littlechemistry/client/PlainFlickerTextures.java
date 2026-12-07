@@ -48,6 +48,7 @@ final class PlainFlickerTextures {
 	private static final Map<String, Integer> SHOWN = new HashMap<>();
 	private static final Map<FlickerKey, Set<String>> FLICKERING = new ConcurrentHashMap<>();
 	private static int writesLastTick;
+	private static long writesTotal;
 
 	private PlainFlickerTextures() {
 	}
@@ -150,6 +151,7 @@ final class PlainFlickerTextures {
 					spec.width(), spec.height());
 			SHOWN.put(item.getKey(), step);
 			writesLastTick++;
+			writesTotal++;
 		}
 		return writesLastTick;
 	}
@@ -160,5 +162,9 @@ final class PlainFlickerTextures {
 
 	static int writesLastTick() {
 		return writesLastTick;
+	}
+
+	static long writesTotal() {
+		return writesTotal;
 	}
 }

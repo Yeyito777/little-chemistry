@@ -128,7 +128,8 @@ final class PlainCommands {
 
 	/**
 	 * A test level {@code size} x {@code size}: floor at the corner's y, 3-high walls on an 8-block room grid with
-	 * doorways, a ceiling at y+4 with a light every 4 blocks.
+	 * doorways, a ceiling at y+4 with a light every 4 blocks (hung under it when the light is modelled in the top of
+	 * its cell).
 	 */
 	private static int level(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		CommandSourceStack source = context.getSource();
@@ -140,6 +141,9 @@ final class PlainCommands {
 		BlockState light = parse(source, StringArgumentType.getString(context, "light"));
 		BlockState air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
 		ServerLevel level = source.getLevel();
+		// A fixture modelled in the top of its cell (a strip light) hangs under the ceiling; a cube or panel sits in it.
+		net.minecraft.world.phys.shapes.VoxelShape lightShape = light.getShape(level, corner);
+		boolean hanging = !lightShape.isEmpty() && lightShape.min(net.minecraft.core.Direction.Axis.Y) >= 0.5;
 		long started = System.nanoTime();
 		int placed = 0;
 		BlockPos.MutableBlockPos position = new BlockPos.MutableBlockPos();
@@ -151,9 +155,12 @@ final class PlainCommands {
 				int rz = Math.floorMod(dz, 8);
 				boolean isWall = rx == 0 && rz != 3 && rz != 4 || rz == 0 && rx != 3 && rx != 4;
 				placed += set(level, position.set(x, corner.getY(), z), floor);
-				for (int dy = 1; dy <= 3; dy++) placed += set(level, position.set(x, corner.getY() + dy, z), isWall ? wall : air);
 				boolean isLight = Math.floorMod(dx, 4) == 2 && Math.floorMod(dz, 4) == 2;
-				placed += set(level, position.set(x, corner.getY() + 4, z), isLight ? light : ceiling);
+				for (int dy = 1; dy <= 3; dy++) {
+					BlockState inside = isWall ? wall : dy == 3 && isLight && hanging ? light : air;
+					placed += set(level, position.set(x, corner.getY() + dy, z), inside);
+				}
+				placed += set(level, position.set(x, corner.getY() + 4, z), isLight && !hanging ? light : ceiling);
 			}
 		}
 		report(source, "built a test level of", placed, started);

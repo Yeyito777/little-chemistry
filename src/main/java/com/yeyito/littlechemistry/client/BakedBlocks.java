@@ -435,6 +435,9 @@ public final class BakedBlocks {
 							SECTIONS.size(), BakedBlockAtlas.slots(), BakedBlockAtlas.usedPixels() / 1e6,
 							BakedBlockAtlas.PAGES * BakedBlockAtlas.PAGE_SIZE * BakedBlockAtlas.PAGE_SIZE / 1_000_000,
 							BakedBlockAtlas.uploadsLastTick(), BakedBlockAtlas.failedAllocations()),
+					String.format("plain flicker copies=%d, rewritten last tick=%d, total=%d",
+							PlainFlickerTextures.flickeringSlots(), PlainFlickerTextures.writesLastTick(),
+							PlainFlickerTextures.writesTotal()),
 					String.format("heap used=%d MB", (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory())
 							/ 1_000_000));
 		}
