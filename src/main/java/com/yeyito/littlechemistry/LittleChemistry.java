@@ -80,6 +80,11 @@ public final class LittleChemistry implements ModInitializer {
 		LittleChemistryHost.register();
 		LootTintPalette.install();
 		LcScreenLook.install();
+		// Crafting tables, the inventory's 2x2 grid and generated workstations show the verdict on screen (no chat echo).
+		com.yeyito.littlechemistry.crafting.CraftJudgeFlow.verdictUi(menu ->
+				menu instanceof net.minecraft.world.inventory.CraftingMenu
+						|| menu instanceof net.minecraft.world.inventory.InventoryMenu
+						|| menu instanceof com.yeyito.littlechemistry.crafting.DynamicWorkstationMenu);
 		com.yeyito.littlechemistry.ladder.LcStations.register();
 		try {
 			new LittleChemistrySettings().initialize();

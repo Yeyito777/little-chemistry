@@ -13,5 +13,6 @@ public final class LittleChemistryUi {
 		CraftPanelSamples.installIfAsked();
 		CraftPanel.addSource(new StationWorkSource());
 		CraftPanel.addSource(new JudgeSource());
+		SideDock.register();
 	}
 }
