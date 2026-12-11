@@ -30,6 +30,7 @@ public final class RuntimeGeneration {
 	private final String name;
 	private DynamicArmorSlot armorSlot;
 	private String brief = "";
+	private com.google.gson.JsonObject craftRequest;
 	private UUID requester;
 	private Consumer<Component> feedback;
 	private Consumer<DynamicContentDefinition> committed;
@@ -55,6 +56,15 @@ public final class RuntimeGeneration {
 	/** What it should be, in the host's words (up to 4000 characters). Shown to the model with the request. */
 	public RuntimeGeneration brief(String brief) {
 		this.brief = brief == null ? "" : brief;
+		return this;
+	}
+
+	/**
+	 * A crafting-judge decision the job carries and verify enforces
+	 * ({@link com.yeyito.littlechemistry.ai.generation.CraftRequestSection}, e.g. {@code inventingModifier}). Optional.
+	 */
+	public RuntimeGeneration craftRequest(com.google.gson.JsonObject section) {
+		this.craftRequest = section == null ? null : section.deepCopy();
 		return this;
 	}
 
@@ -94,7 +104,7 @@ public final class RuntimeGeneration {
 						if (failed != null) failed.accept(message);
 					}
 				};
-		return ContentGenerationService.request(server, host.namespace(), type, armorSlot, name, brief, requester,
-				GenerationModel.OPUS, feedback, outcome);
+		return ContentGenerationService.request(server, host.namespace(), type, armorSlot, name, brief, craftRequest,
+				requester, GenerationModel.OPUS, feedback, outcome);
 	}
 }

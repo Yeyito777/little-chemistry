@@ -22,9 +22,13 @@ import net.minecraft.world.phys.BlockHitResult;
 /**
  * The Tinker's Bench: with a piece of gear in one hand and an Essence in the other, using the bench works the
  * essence's modifier into the gear (costs levels); with lapis instead of an essence it rerolls the gear's modifiers
- * (costs lapis and levels). The grindstone takes modifiers off.
+ * (costs lapis and levels). The grindstone takes modifiers off. Used any other way, it opens the wish screen.
  */
 public final class TinkersBenchBlock extends Block {
+	/** Opens the wish screen on the client (set by the client; a no-op on a dedicated server). */
+	public static volatile java.util.function.Consumer<BlockPos> openWish = pos -> {
+	};
+
 	public TinkersBenchBlock(Properties properties) {
 		super(properties);
 	}
@@ -72,6 +76,17 @@ public final class TinkersBenchBlock extends Block {
 		if (!player.isCreative()) material.shrink(1);
 		done(server, pos, player, Modifiers.name(spec, Modifiers.stacks(gear, spec.id())).copy().append(Component.literal(" worked in")));
 		return InteractionResult.SUCCESS_SERVER;
+	}
+
+	/**
+	 * Anything but gear plus an essence or lapis: the wish screen (type a modifier you want; what you hold is the
+	 * offering). Handled by {@code BenchWishes}.
+	 */
+	@Override
+	protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+			BlockHitResult hit) {
+		if (level.isClientSide()) openWish.accept(pos);
+		return InteractionResult.SUCCESS;
 	}
 
 	private static boolean isMaterial(ItemStack stack) {
