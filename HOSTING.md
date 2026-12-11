@@ -190,6 +190,10 @@ CraftJudging.judge(server, new JudgeRequest(host.namespace(), stationKey, statio
 - Hooks: `JudgeHooks.stationContext((level, pos, key, inputs) -> facts)` adds station facts to the judge's context;
   `JudgeHooks.verdictFilter((request, proposed) -> judgement)` sees every verdict (called once with `null` first: a
   non-null answer then is final, e.g. a depth-cap refusal). Events: `JudgeEvents.JUDGED`, `GOALS_CHANGED`.
+- Granting things that are not items: `JudgeHooks.grantResolver((request, item) -> canonicalOrNull)` claims a grant
+  string (LC claims `modifier:<id>` at its Tinker's Bench) so the checks keep it; your own flow gives the thing.
+- Content jobs can carry a judge decision too: `RuntimeGeneration...craftRequest(section)` (journaled). With
+  `CraftRequestSection.inventingModifier(section)` verify rejects a result that defines no modifier.
 - Jobs carry the decision in the recipe context (`CraftRequestSection`): a goal build must use the goal's exact
   name; a grant that still needs a workstation job must answer `existing` with that id and count.
 
