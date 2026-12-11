@@ -734,7 +734,9 @@ final class GenerationContracts {
 			and inventory, particles, `/effect give @s little_chemistry:<id>`, milk cures them, they save with the entity,
 			and its potions brew in a real brewing stand as drinkable, splash, and lingering bottles and tipped arrows. The
 			engine binds each to a pre-registered carrier: no slot, registry, or client code is yours to write. Prefer a
-			vanilla effect (`minecraft:poison`, `minecraft:speed`) when one already fits.
+			vanilla effect (`minecraft:poison`, `minecraft:speed`) when one already fits.[[modifiers.md:  An effect that should
+			act (on hit, when hurt, every few seconds: heal, freeze, explode, ...) or a lasting named trait on a mob, player,
+			or item ("Vampiric", "Sharp") reads `reference/contracts/modifiers.md`.]]
 
 			Effects: `builder.effect(DynamicEffectSpec.harmful|beneficial|neutral(id, "Display Name", 0xRRGGBB, icon))` and
 			refine with `with...`:
@@ -1346,6 +1348,7 @@ final class GenerationContracts {
 				WorldgenContract.document(),
 				PlainBlocksContract.document(),
 				TraitsContract.document(),
+				ModifiersContract.document(),
 				CreaturesContract.document(),
 				DimensionContract.document(),
 				AtmosphereContract.document(),

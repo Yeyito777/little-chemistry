@@ -45,6 +45,8 @@ public final class DynamicEffectEvents {
 			if (binding == null) continue;
 			DynamicBehaviorRegistry.effectEnded(new DynamicEffectContext(level, entity, binding.definition(),
 					binding.spec(), instance.getAmplifier(), 0), false);
+			com.yeyito.littlechemistry.modifier.ModifierEngine.effectChanged(entity, binding.definition(),
+					binding.spec(), instance.getAmplifier(), false);
 		}
 	}
 

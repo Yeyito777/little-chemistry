@@ -38,6 +38,11 @@ public final class DynamicAlchemyJson {
 			value.addProperty("pulse", effect.pulse());
 			value.addProperty("lethal", effect.lethal());
 			value.addProperty("instant", effect.instant());
+			if (!effect.rules().isEmpty()) {
+				JsonObject rules = new JsonObject();
+				com.yeyito.littlechemistry.modifier.ModifierJson.encodeRules(effect.rules(), rules);
+				value.add("rules", rules);
+			}
 			effects.add(value);
 		}
 		encoded.add("effects", effects);
@@ -68,6 +73,13 @@ public final class DynamicAlchemyJson {
 			potions.add(value);
 		}
 		encoded.add("potions", potions);
+		if (!alchemy.modifiers().isEmpty()) {
+			JsonArray modifiers = new JsonArray();
+			for (com.yeyito.littlechemistry.modifier.DynamicModifierSpec modifier : alchemy.modifiers()) {
+				modifiers.add(com.yeyito.littlechemistry.modifier.ModifierJson.encode(modifier));
+			}
+			encoded.add("modifiers", modifiers);
+		}
 		return encoded;
 	}
 
@@ -96,7 +108,9 @@ public final class DynamicAlchemyJson {
 						value.get("pulse").getAsFloat(),
 						value.get("lethal").getAsBoolean(),
 						value.get("instant").getAsBoolean(),
-						value.get("slot").getAsInt()));
+						value.get("slot").getAsInt(),
+						value.has("rules") ? com.yeyito.littlechemistry.modifier.ModifierJson.decodeRules(
+								value.getAsJsonObject("rules")) : null));
 			}
 		}
 		List<DynamicPotionSpec> potions = new ArrayList<>();
@@ -123,6 +137,12 @@ public final class DynamicAlchemyJson {
 						value.get("slot").getAsInt()));
 			}
 		}
-		return new DynamicAlchemy(effects, potions);
+		List<com.yeyito.littlechemistry.modifier.DynamicModifierSpec> modifiers = new ArrayList<>();
+		if (encoded.has("modifiers")) {
+			for (JsonElement element : encoded.getAsJsonArray("modifiers")) {
+				modifiers.add(com.yeyito.littlechemistry.modifier.ModifierJson.decode(element.getAsJsonObject()));
+			}
+		}
+		return new DynamicAlchemy(effects, potions, modifiers);
 	}
 }

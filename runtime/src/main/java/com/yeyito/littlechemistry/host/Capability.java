@@ -46,6 +46,8 @@ public enum Capability {
 	/** Quests and chains on top of {@link #PROGRESSION}: the quest log, its key and the quest commands. */
 	QUESTS("quests.md"),
 	TRAITS("traits.md"),
+	/** Named modifiers on mobs, players, and items, and rule vocabulary for effects. */
+	MODIFIERS("modifiers.md"),
 	TRANSPORT("transport.md"),
 	/** Plain generated blocks with named states (cheap, pooled, generator-addressable). */
 	PLAIN_BLOCK("plain-blocks.md"),

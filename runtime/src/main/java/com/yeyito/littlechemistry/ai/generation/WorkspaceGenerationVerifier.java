@@ -1022,6 +1022,7 @@ final class WorkspaceGenerationVerifier {
 		// Any result may have screens (an entity's dialogue, an item's menu, a block's panel); their actions all
 		// arrive through screenAction.
 		if (capability == DynamicBehaviorCapability.SCREEN) return true;
+		if (capability == DynamicBehaviorCapability.MODIFIER_ACTION) return true; // Any content may own modifiers.
 		boolean entity = switch (capability) {
 			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_DAMAGE, ENTITY_ATTACK, ENTITY_DEATH,
 					ENTITY_GOALS, CREATURE_EVENT,
