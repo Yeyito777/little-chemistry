@@ -45,7 +45,7 @@ public record JudgeView(State state, String request, String headline, String rea
 	}
 
 	public static JudgeView judging(String request) {
-		return new JudgeView(State.JUDGING, request, "Judging…", "", List.of());
+		return new JudgeView(State.JUDGING, request, "Judging", "", List.of());
 	}
 
 	public static JudgeView failed(String request, String reason) {
