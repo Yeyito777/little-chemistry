@@ -1302,7 +1302,7 @@ final class GenerationContracts {
 				TRANSPORT,
 				ARMOR,
 				ENTITY,
-				WORKSTATION,
+				workstationContract(),
 				PROJECTILE,
 				STORAGE,
 				FLUID,
@@ -1343,12 +1343,18 @@ final class GenerationContracts {
 			case "item:fluid" -> FLUID;
 			case "item:enchantment" -> ENCHANTMENT;
 			case "block:ordinary" -> BLOCK;
-			case "workstation:workstation" -> WORKSTATION;
+			case "workstation:workstation" -> workstationContract();
 			case "helmet:armor", "chestplate:armor", "leggings:armor", "boots:armor" -> ARMOR;
 			case "entity:entity" -> ENTITY;
 			default -> throw new IllegalArgumentException("No focused contract exists for validated result kind/capability: "
 					+ selection.kind() + "/" + selection.capability());
 		};
+	}
+
+	/** The workstation contract with the host's station ladder (tier and work mode) appended when it has one. */
+	static Contract workstationContract() {
+		String ladder = com.yeyito.littlechemistry.station.StationVerifier.contractText();
+		return ladder.isEmpty() ? WORKSTATION : new Contract(WORKSTATION.path(), WORKSTATION.content() + ladder);
 	}
 
 	static Contract fixedContract(GenerationRequest request) {

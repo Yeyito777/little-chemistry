@@ -1,0 +1,23 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "category": "misc",
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "Q": "minecraft:quartz",
+    "W": "little_chemistry:powered_workbench",
+    "R": "minecraft:redstone",
+    "D": "minecraft:diamond"
+  },
+  "pattern": [
+    " G ",
+    "QWQ",
+    "RDR"
+  ],
+  "result": {
+    "id": "little_chemistry:precision_fabricator"
+  },
+  "tools": [
+    "#little_chemistry:tools/files",
+    "#little_chemistry:tools/drills"
+  ]
+}

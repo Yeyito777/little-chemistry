@@ -28,5 +28,8 @@
   "screen.little_chemistry.recipes": "Recipes",
   "screen.little_chemistry.chemistry_tree": "Chemistry Tree",
   "screen.little_chemistry.chemistry_tree.empty": "Nothing invented yet",
-  "button.little_chemistry.sort": "Sort"
+  "button.little_chemistry.sort": "Sort",
+  "block.little_chemistry.powered_workbench": "Powered Workbench",
+  "block.little_chemistry.precision_fabricator": "Precision Fabricator",
+  "block.little_chemistry.assembler": "Assembler"
 }

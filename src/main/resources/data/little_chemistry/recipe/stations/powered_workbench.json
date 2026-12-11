@@ -1,0 +1,22 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "category": "misc",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:copper_ingot",
+    "T": "minecraft:crafting_table",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    " I ",
+    "CTC",
+    "IRI"
+  ],
+  "result": {
+    "id": "little_chemistry:powered_workbench"
+  },
+  "tools": [
+    "#little_chemistry:tools/wrenches",
+    "#little_chemistry:tools/hammers"
+  ]
+}

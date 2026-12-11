@@ -672,6 +672,7 @@ final class WorkspaceGenerationVerifier {
 			requireVisualVariant(generated.blockModel(), "open", "Generated storage blocks");
 		}
 		com.yeyito.littlechemistry.transport.TransportVerifier.validate(generated, behaviorSource);
+		com.yeyito.littlechemistry.station.StationVerifier.validate(generated);
 		DynamicContentManager worldgenCatalog = DynamicContentManager.active();
 		com.yeyito.littlechemistry.worldgen.WorldgenValidation.validate(generated, selection.type(),
 				worldgenCatalog == null ? List.of() : worldgenCatalog.definitions());

@@ -78,6 +78,7 @@ public final class LittleChemistry implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		LittleChemistryHost.register();
+		com.yeyito.littlechemistry.ladder.LcStations.register();
 		try {
 			new LittleChemistrySettings().initialize();
 		} catch (java.io.IOException error) {

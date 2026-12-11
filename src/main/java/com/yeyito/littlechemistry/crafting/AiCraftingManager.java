@@ -186,6 +186,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 		}
 		manager.furnaceLocks.clear();
 		manager.stations.stop();
+		StationTableWork.clear();
 		try {
 			manager.flushTables();
 		} catch (IOException error) {
@@ -200,6 +201,28 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 
 	boolean canStartJob() {
 		return activeJobCount() < MAX_ACTIVE_JOBS;
+	}
+
+	/** Every AI recipe's output and inputs, for crafting depth (server thread or a depth query). */
+	public void reportRecipes(com.yeyito.littlechemistry.station.CraftingDepth.RecipeSink sink) {
+		for (AiCraftingRecipe recipe : List.copyOf(recipes.values())) {
+			sink.recipe(recipe.outputStack(), recipe.signature().ingredients());
+		}
+		for (AiSmeltingRecipe recipe : List.copyOf(smeltingRecipes.values())) {
+			sink.recipe(recipe.assemble(null), List.of(recipe.signature().ingredient()));
+		}
+		for (AiWorkstationRecipe recipe : List.copyOf(workstationRecipes.values())) {
+			if (recipe.isRejected()) continue;
+			sink.recipe(recipe.outputStack(), recipe.signature().ingredients().stream()
+					.map(WorkstationRecipeSignature.Ingredient::stack).toList());
+		}
+		for (AiStationRecipe recipe : List.copyOf(stations.all())) {
+			sink.recipe(recipe.outputStack(), recipe.signature().inputs());
+		}
+	}
+
+	MinecraftServer server() {
+		return server;
 	}
 
 	public static AiCraftingManager active() {
@@ -352,6 +375,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 	}
 
 	private void workstationRecipesChanged() {
+		com.yeyito.littlechemistry.station.CraftingDepth.invalidate();
 		workstationRecipeRevision++;
 		familyIndex.clear();
 		inheritedRecipes.clear();
@@ -639,6 +663,11 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			player.sendSystemMessage(error("That crafting grid already has a valid recipe."));
 			return false;
 		}
+		String tooDeep = StationTableWork.newItemRefusal(table);
+		if (tooDeep != null) {
+			player.sendSystemMessage(error(tooDeep));
+			return false;
+		}
 
 		ActiveJob existing = jobs.get(signature);
 		if (existing == null) existing = jobs.get(signature.mirrored());
@@ -703,6 +732,12 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 		SingleRecipeInput input = new SingleRecipeInput(furnace.getItem(0));
 		if (server.getRecipeManager().getRecipeFor(RecipeType.SMELTING, input, player.level()).isPresent()) {
 			player.sendSystemMessage(error("That ingredient already has a valid smelting recipe."));
+			return false;
+		}
+		String tooDeep = StationTableWork.newItemRefusal(player.level(), furnaceEntity.getBlockPos(),
+				List.of(furnace.getItem(0)));
+		if (tooDeep != null) {
+			player.sendSystemMessage(error(tooDeep));
 			return false;
 		}
 
@@ -781,6 +816,12 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			player.sendSystemMessage(error("That workstation input already has a generated recipe."));
 			return false;
 		}
+		String tooDeep = StationTableWork.newItemRefusal(level, pos, signature.ingredients().stream()
+				.map(WorkstationRecipeSignature.Ingredient::stack).toList());
+		if (tooDeep != null) {
+			player.sendSystemMessage(error(tooDeep));
+			return false;
+		}
 
 		ActiveWorkstationJob existing = findWorkstationJob(signature);
 		if (existing == null && activeJobCount() >= MAX_ACTIVE_JOBS) {
@@ -832,6 +873,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 	}
 
 	public void tableContentsChanged(SharedCraftingContainer table) {
+		StationTableWork.changed(table);
 		if (!table.isPortable()) {
 			tablesDirty = true;
 			com.yeyito.littlechemistry.crafting.display.TableDisplaySync.tableChanged(table.key());
@@ -853,6 +895,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 	}
 
 	void tableGenerationStateChanged(SharedCraftingContainer table) {
+		StationTableWork.changed(table);
 		if (table.isPortable()) {
 			if (!table.hasViewers() && !table.isLocked()) {
 				portableTables.remove(table.portableId(), table);
@@ -872,6 +915,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			return;
 		}
 		if (!table.hasViewers() && !table.isLocked() && table.isEmpty() && tables.remove(table.key(), table)) {
+			StationTableWork.removed(table);
 			animatedTables.remove(table);
 			tablesDirty = true;
 		}
@@ -888,6 +932,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 		TableKey key = TableKey.of(level, pos);
 		SharedCraftingContainer table = tables.remove(key);
 		if (table == null) return;
+		StationTableWork.removed(table);
 		animatedTables.remove(table);
 		for (ActiveJob job : jobs.values()) job.tables.remove(table);
 		NonNullList<ItemStack> contents = table.drain();
@@ -1071,7 +1116,8 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 
 			ServerLevel level = server.getLevel(table.key().dimension());
 			BlockPos pos = BlockPos.of(table.key().packedPos());
-			if (level == null || !level.isLoaded(pos) || !level.getBlockState(pos).is(Blocks.CRAFTING_TABLE)) continue;
+			if (level == null || !level.isLoaded(pos) || !(level.getBlockState(pos).is(Blocks.CRAFTING_TABLE)
+					|| level.getBlockState(pos).getBlock() instanceof com.yeyito.littlechemistry.ladder.BenchBlock)) continue;
 			level.sendParticles(particle,
 					pos.getX() + 0.5, pos.getY() + 1.08, pos.getZ() + 0.5,
 					2, 0.32, 0.08, 0.32, 0.04);
@@ -1794,6 +1840,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 	}
 
 	void rebuildRecipeIndex() {
+		com.yeyito.littlechemistry.station.CraftingDepth.invalidate();
 		recipesByKey.clear();
 		for (AiCraftingRecipe recipe : recipes.values()) {
 			RecipeHolder<CraftingRecipe> holder = craftingHolder(recipe);
