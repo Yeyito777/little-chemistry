@@ -152,8 +152,9 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 		modeGlyph(g, tx - 12, y + 6, work.mode(), work.mode() == CraftPanel.WorkMode.MANUAL ? DIM : ACCENT);
 		List<Component> lines = new ArrayList<>();
 		lines.add(Component.literal(title.getString() + ", tier " + work.tier()).withColor(TEXT));
-		lines.add(Component.literal("Makes things up to " + work.depthCap() + (work.depthCap() == 1 ? " step" : " steps")
-				+ " from basics").withColor(DIM));
+		lines.add(Component.literal(work.depthCap() < 0 ? "Makes anything, however many steps from basics"
+				: "Makes things up to " + work.depthCap() + (work.depthCap() == 1 ? " step" : " steps") + " from basics")
+				.withColor(DIM));
 		lines.add(Component.literal(switch (work.mode()) {
 			case MANUAL -> "Worked by hand";
 			case POWERED -> "Runs on charge";

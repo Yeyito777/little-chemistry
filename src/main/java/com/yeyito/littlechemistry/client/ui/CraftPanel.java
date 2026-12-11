@@ -51,7 +51,8 @@ public final class CraftPanel {
 
 	public enum WorkState { IDLE, WAITING_FOR_WORK, WORKING, NO_POWER, DONE, OVER_CAP }
 
-	/** A station's work right now; progress and charge are 0..1, depthCap the crafting steps from basics it reaches. */
+	/** A station's work right now; progress and charge are 0..1, depthCap the crafting steps from basics it
+	 * reaches (-1 for no limit). */
 	public record Work(WorkMode mode, int tier, int depthCap, int outputDepth, double progress, WorkState state,
 			int requiredTier, double charge, boolean hasCharge) {
 	}
