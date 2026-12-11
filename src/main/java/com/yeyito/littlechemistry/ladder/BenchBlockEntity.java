@@ -165,9 +165,9 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 		return true;
 	}
 
-	/** Whether the grid holds the whole pattern (or there is no pattern yet). */
+	/** Whether the grid holds the whole remembered pattern (nothing is crafted before a pattern is remembered). */
 	private boolean fillsPattern(SharedCraftingContainer grid) {
-		if (!hasPattern()) return true;
+		if (!hasPattern()) return false;
 		for (int slot = 0; slot < GRID; slot++) {
 			if (pattern.get(slot).isEmpty() != grid.getItem(slot).isEmpty()) return false;
 		}
