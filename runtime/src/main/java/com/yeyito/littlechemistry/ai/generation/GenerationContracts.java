@@ -579,8 +579,11 @@ final class GenerationContracts {
 
 			A workstation is a functional generated block with a non-null `DynamicWorkstationSpec`, never a decorative furnace or
 			bench. Attach it through `GeneratedContentBuilder.workstation(...)`. Define at least one recipe-input slot, exactly one
-			primary `OUTPUT`, and a `DynamicWorkstationUi` with exactly one `MAKE_RECIPE` button. Slot `emptySlotIcon` values are
-			GUI-atlas sprite IDs such as `minecraft:container/slot/lapis_lazuli` from
+			primary `OUTPUT`, and a `DynamicWorkstationUi` with exactly one `MAKE_RECIPE` button. Slot `emptySlotIcon` is the grey
+			silhouette an empty slot shows: `minecraft:container/slot/<name>` (ingot, potion, brewing_fuel, redstone_dust,
+			lapis_lazuli, quartz, diamond, emerald, amethyst_shard, dye, sword, pickaxe, axe, shovel, hoe, helmet,
+			chestplate, leggings, boots, shield, saddle, banner, banner_pattern, ...), this engine's
+			`little_chemistry_runtime:container/slot/fuel`, `bucket`, or `seeds`, any ID in
 			`reference/vanilla/GUI_SPRITES.txt`, or null when none fits.
 			Use `DynamicWorkstationSlot`'s shorter constructor for ordinary slots: input/fuel/catalyst items remain extractable,
 			outputs reject insertion, and the engine's temporary invention lock still freezes the relevant recipe slots. Choose the

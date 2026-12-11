@@ -49,7 +49,8 @@ class HostApiTest {
 		expected.removeAll(List.of(Capability.NPC, Capability.QUESTS));
 		assertEquals(expected, spec.capabilities());
 		assertEquals(List.of("littlechemistry"), spec.commandRoots());
-		assertFalse(spec.generateCommand());
+		// Op-only generate <type> "<name>" [brief] for real-AI test runs (manager, Dec 11 2026).
+		assertTrue(spec.generateCommand());
 	}
 
 	@Test
