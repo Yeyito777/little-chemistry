@@ -574,11 +574,7 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 				submit();
 				return true;
 			}
-			if (event.key() == InputConstants.KEY_ESCAPE) {
-				request.setFocused(false);
-				setFocused(null);
-				return true;
-			}
+			if (event.key() == InputConstants.KEY_ESCAPE) return super.keyPressed(event);
 			request.keyPressed(event);
 			return true;
 		}

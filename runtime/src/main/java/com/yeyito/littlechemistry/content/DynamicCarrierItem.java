@@ -147,7 +147,7 @@ public final class DynamicCarrierItem extends Item implements DynamicItemCarrier
 				serverPlayer.openMenu(new SimpleMenuProvider(
 						(id, inventory, ignored) -> new DynamicItemStorageMenu(menuType(storage.rows()), id,
 								inventory, container, storage.rows(), inventorySlot),
-						DynamicContentObjects.displayName(definition)));
+						DynamicContentObjects.title(definition)));
 				return InteractionResult.CONSUME;
 			}
 		}

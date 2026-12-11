@@ -73,6 +73,15 @@ public final class DynamicWorkstationScreen extends AbstractContainerScreen<Dyna
 		graphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight,
 				ScreenTheme.pick(argb(ui.backgroundColor()), WidgetPainter.LIGHT_BACKDROP, theme.panel()));
 		graphics.outline(leftPos, topPos, imageWidth, imageHeight, theme.edge());
+		for (DynamicWorkstationGauge gauge : ui.gauges()) {
+			drawGauge(graphics, gauge);
+			if (gauge.tooltip() != null && isHovering(gauge.x(), gauge.y(), gauge.width(), gauge.height(),
+					mouseX, mouseY)) {
+				graphics.setTooltipForNextFrame(font, font.split(Component.literal(gauge.tooltip()), 170), mouseX, mouseY);
+			}
+		}
+		if (widgetView != null) widgetView.render(graphics, font, leftPos, topPos, mouseX, mouseY);
+		// Slots sit on top of widget panels: a panel is a backdrop, never a lid over a slot.
 		for (Slot slot : menu.slots) {
 			if (!slot.isActive()) continue;
 			int x = leftPos + slot.x;
@@ -84,14 +93,6 @@ public final class DynamicWorkstationScreen extends AbstractContainerScreen<Dyna
 				graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, x - 1, y - 1, 18, 18);
 			}
 		}
-		for (DynamicWorkstationGauge gauge : ui.gauges()) {
-			drawGauge(graphics, gauge);
-			if (gauge.tooltip() != null && isHovering(gauge.x(), gauge.y(), gauge.width(), gauge.height(),
-					mouseX, mouseY)) {
-				graphics.setTooltipForNextFrame(font, font.split(Component.literal(gauge.tooltip()), 170), mouseX, mouseY);
-			}
-		}
-		if (widgetView != null) widgetView.render(graphics, font, leftPos, topPos, mouseX, mouseY);
 		workPanel.render(graphics, font, menu.littleChemistry$stationWork(), leftPos + imageWidth + 4,
 				topPos + imageHeight - StationWorkPanel.HEIGHT, mouseX, mouseY);
 	}

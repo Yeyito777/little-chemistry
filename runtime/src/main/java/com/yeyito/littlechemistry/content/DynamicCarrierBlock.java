@@ -268,7 +268,7 @@ public final class DynamicCarrierBlock extends Block implements EntityBlock, Sim
 			serverPlayer.openMenu(new SimpleMenuProvider(
 					(id, inventory, ignored) -> new DynamicItemStorageMenu(
 							storageMenuType(rows), id, inventory, storage, rows, -1),
-					DynamicContentObjects.displayName(definition)));
+					DynamicContentObjects.title(definition)));
 			return InteractionResult.CONSUME;
 		}
 		return InteractionResult.FAIL;

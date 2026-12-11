@@ -344,6 +344,11 @@ public final class DynamicContentObjects {
 		return createStack(definition).getDisplayName().copy().withStyle(definition.rarityTier().nameStyle());
 	}
 
+	/** Plain name for screen titles: no chat brackets, hover card or rarity colour. */
+	public static Component title(DynamicContentDefinition definition) {
+		return createStack(definition).getHoverName().plainCopy();
+	}
+
 	public static void refreshDynamicAttributes(ItemStack stack) {
 		DynamicContentDefinition definition = definition(stack);
 		if (definition == null) return;
