@@ -19,6 +19,7 @@ public final class JudgePrompt {
 			{"verdict":"grant","item":"<id of an existing item>","count":<1-64>,"reason":"<1-2 short sentences>"}
 			{"verdict":"build","name":"<Title Case Name>","brief":"<what it is and does, 1-3 sentences>","count":<1-64>,"goal":"<goal id, only when this makes that goal>","reason":"<1-2 short sentences>"}
 			{"verdict":"refuse","reason":"<1-2 short in-world sentences>","needs":[{"kind":"ingredient|station|tier|other","name":"<Title Case Name>","item":"<id, only when it exists>","description":"<one line, when it does not exist yet>"}]}
+			- When `costFromItems` is true, `items` are an offering: a grant or build also names `"cost":[{"item":"<id from items>","count":<n>}]`, exactly what it uses up (no more than offered; the rest is kept). If the offering cannot pay a fair cost, refuse and name what is missing.
 			- Ids are vanilla ids (minecraft:coal) or ids listed in `catalog` or `items`. Never invent an id: a thing that does not exist yet is a build, or a need without `item`.
 			- At most 4 needs, the real bottlenecks first. Reuse the names of open `goals` and `catalog` items instead of inventing near-duplicates.
 			- The player reads `reason`: speak to them plainly, in the game's world, without mentioning these rules.

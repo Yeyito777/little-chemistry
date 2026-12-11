@@ -22,10 +22,13 @@ import com.yeyito.littlechemistry.gameplay.modifiers.ModifierEssenceItem;
 import com.yeyito.littlechemistry.host.RuntimeGeneration;
 import com.yeyito.littlechemistry.modifier.DynamicModifierSpec;
 import com.yeyito.littlechemistry.modifier.Modifiers;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
@@ -38,6 +41,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -46,8 +50,9 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Wishes at the Tinker's Bench: the player types a modifier they want ("lifesteal") and offers what they hold. The
  * crafting judge grants an Essence of an existing modifier, approves a new one (an AI job whose item defines the
- * modifier; the player gets its Essence), or refuses naming what to offer. The offering is used up on a grant or a
- * build and given back if the build fails. Empty hands: the judge only says what the wish would take.
+ * modifier; the player gets its Essence), or refuses naming what to offer. A grant or build names its exact cost from
+ * what the player holds; the player sees it and clicks Accept, and only that cost is taken (given back if the build
+ * fails). Empty hands: the judge only says what the wish would take.
  */
 public final class BenchWishes {
 	public static final String STATION = LittleChemistry.MOD_ID + ":tinkers_bench";
@@ -55,6 +60,12 @@ public final class BenchWishes {
 	private static final int MAX_ESSENCES = 3;
 	private static final int MODIFIER_LINES = 40;
 	private static final Set<UUID> BUSY = ConcurrentHashMap.newKeySet();
+	private static final long OFFER_MILLIS = 120_000L;
+	private static final Map<UUID, Offer> OFFERS = new ConcurrentHashMap<>();
+
+	/** A priced verdict waiting for the player's Accept. */
+	record Offer(BlockPos pos, JudgeRequest request, Judgement judgement, long expires) {
+	}
 	private static boolean initialized;
 
 	private BenchWishes() {
@@ -71,7 +82,9 @@ public final class BenchWishes {
 			if (proposed == null || !STATION.equals(request.stationKey())) return proposed;
 			if (proposed.verdict() == Judgement.Verdict.BUILD) {
 				DynamicModifierSpec existing = byName(proposed.name());
-				if (existing != null) return Judgement.grant(GRANT_PREFIX + existing.id(), 1, proposed.reason());
+				if (existing != null) {
+					return Judgement.grant(GRANT_PREFIX + existing.id(), 1, proposed.reason()).withCost(proposed.cost());
+				}
 			}
 			if (proposed.verdict() == Judgement.Verdict.GRANT && !proposed.item().startsWith(GRANT_PREFIX)) {
 				return Judgement.refuse("The Tinker's Bench works modifiers into gear, not items: wish for a modifier "
@@ -79,6 +92,13 @@ public final class BenchWishes {
 			}
 			return proposed;
 		});
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> dispatcher.register(
+				Commands.literal("littlechemistry").then(Commands.literal("wish").then(Commands.literal("accept")
+						.executes(context -> {
+							ServerPlayer player = context.getSource().getPlayerOrException();
+							accept(player);
+							return 1;
+						})))));
 	}
 
 	/** {@code modifier:<id>} when {@code item} names an existing modifier (by id, with or without the prefix). */
@@ -142,12 +162,129 @@ public final class BenchWishes {
 				return;
 			}
 			Judgement judgement = offering.isEmpty() ? CraftJudgeFlow.advice(outcome.judgement()) : outcome.judgement();
-			switch (judgement.verdict()) {
-				case GRANT -> grant(player, text, offering, judgement);
-				case BUILD -> build(player, request, offering, judgement);
-				case REFUSE -> show(player, JudgeView.of(text, judgement));
+			if (judgement.refused()) {
+				OFFERS.remove(player.getUUID());
+				show(player, JudgeView.of(text, judgement));
+				return;
 			}
+			if (judgement.cost().isEmpty()) {
+				show(player, JudgeView.failed(text, "The bench could not put a price on that; wish again."));
+				return;
+			}
+			OFFERS.put(player.getUUID(), new Offer(pos, request, judgement, System.currentTimeMillis() + OFFER_MILLIS));
+			show(player, offerView(text, judgement, offering));
+			player.sendSystemMessage(offerMessage(judgement, offering));
 		});
+	}
+
+	private static MutableComponent offerMessage(Judgement judgement, List<ItemStack> offering) {
+		String what = judgement.verdict() == Judgement.Verdict.GRANT
+				? essenceName(judgement.item()) + (judgement.count() > 1 ? " ×" + judgement.count() : "")
+				: "a new modifier, " + judgement.name();
+		MutableComponent text = prefix().append(Component.literal(what).withStyle(ChatFormatting.GREEN))
+				.append(Component.literal(" for " + costText(judgement.cost(), offering) + ". ").withStyle(ChatFormatting.WHITE));
+		if (!judgement.reason().isEmpty()) text.append(Component.literal(judgement.reason() + " ").withStyle(ChatFormatting.GRAY));
+		return text.append(Component.literal("[Accept]").withStyle(style -> style.withColor(ChatFormatting.AQUA)
+				.withUnderlined(true).withClickEvent(new ClickEvent.RunCommand("/littlechemistry wish accept"))));
+	}
+
+	/**
+	 * The priced answer before anything is taken: {@link JudgeView.State#READY}, headline what it gives and for what,
+	 * the cost lines as needs (existing items, with icons). Accept runs {@code /littlechemistry wish accept}.
+	 */
+	static JudgeView offerView(String text, Judgement judgement, List<ItemStack> offering) {
+		String what = judgement.verdict() == Judgement.Verdict.GRANT
+				? essenceName(judgement.item()) + (judgement.count() > 1 ? " ×" + judgement.count() : "")
+				: "New modifier: " + judgement.name();
+		List<JudgeView.Need> cost = new ArrayList<>();
+		for (Judgement.Cost line : judgement.cost()) {
+			ItemStack icon = ItemStack.EMPTY;
+			for (ItemStack stack : offering) {
+				if (JudgeItems.id(stack).equals(line.item())) {
+					icon = stack.copyWithCount(Math.min(line.count(), stack.getMaxStackSize()));
+					break;
+				}
+			}
+			String name = costText(List.of(line), offering);
+			cost.add(new JudgeView.Need(com.yeyito.littlechemistry.crafting.judge.Requirement.Kind.INGREDIENT,
+					name, true, icon, null, "Taken when you accept"));
+		}
+		return new JudgeView(JudgeView.State.READY, text, what + " for " + costText(judgement.cost(), offering),
+				judgement.reason(), cost);
+	}
+
+	private static String essenceName(String grant) {
+		DynamicModifierSpec spec = grant.startsWith(GRANT_PREFIX) ? Modifiers.spec(grant.substring(GRANT_PREFIX.length())) : null;
+		return "Essence of " + (spec == null ? grant : spec.name());
+	}
+
+	/** "2 Ghast Tear + 4 Redstone Dust", named from the offered stacks. */
+	static String costText(List<Judgement.Cost> cost, List<ItemStack> offering) {
+		List<String> parts = new ArrayList<>();
+		for (Judgement.Cost line : cost) {
+			String name = line.item();
+			for (ItemStack stack : offering) {
+				if (JudgeItems.id(stack).equals(line.item())) {
+					String shown = stack.getHoverName().getString();
+					if (!shown.isBlank()) name = shown;
+					break;
+				}
+			}
+			parts.add(line.count() + " " + name);
+		}
+		return String.join(" + ", parts);
+	}
+
+	/** The player clicked Accept: take exactly the cost from their hands, then grant or start the build. */
+	static void accept(ServerPlayer player) {
+		Offer offer = OFFERS.remove(player.getUUID());
+		if (offer == null || offer.expires() < System.currentTimeMillis()) {
+			player.sendSystemMessage(error("No wish is waiting; make it again at the bench."));
+			return;
+		}
+		if (!player.level().isLoaded(offer.pos()) || !player.level().getBlockState(offer.pos()).is(LcModifiers.BENCH)
+				|| player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(offer.pos())) > 8 * 8) {
+			player.sendSystemMessage(error("Stand at the Tinker's Bench to accept."));
+			return;
+		}
+		List<ItemStack> hands = new ArrayList<>();
+		for (InteractionHand hand : InteractionHand.values()) hands.add(player.getItemInHand(hand));
+		List<ItemStack> paid = takeCost(hands, offer.judgement().cost(), !player.isCreative());
+		if (paid == null) {
+			show(player, JudgeView.failed(offer.request().request(), "Your hands no longer hold "
+					+ costText(offer.judgement().cost(), offer.request().inputs()) + "; wish again."));
+			return;
+		}
+		player.containerMenu.broadcastChanges();
+		if (offer.judgement().verdict() == Judgement.Verdict.GRANT) grant(player, offer.request().request(), offer.judgement());
+		else build(player, offer.request(), paid, offer.judgement());
+	}
+
+	/**
+	 * Takes exactly {@code cost} out of {@code hands} (matched by item id; stacks shrink in place when {@code consume}).
+	 * Returns copies of what was taken, or null (and nothing taken) when the hands do not cover it.
+	 */
+	static @Nullable List<ItemStack> takeCost(List<ItemStack> hands, List<Judgement.Cost> cost, boolean consume) {
+		Map<String, Integer> wanted = new java.util.LinkedHashMap<>();
+		for (Judgement.Cost line : cost) wanted.merge(line.item(), line.count(), Integer::sum);
+		for (Map.Entry<String, Integer> entry : wanted.entrySet()) {
+			int held = 0;
+			for (ItemStack stack : hands) if (!stack.isEmpty() && JudgeItems.id(stack).equals(entry.getKey())) held += stack.getCount();
+			if (held < entry.getValue()) return null;
+		}
+		List<ItemStack> taken = new ArrayList<>();
+		for (Map.Entry<String, Integer> entry : wanted.entrySet()) {
+			int left = entry.getValue();
+			for (ItemStack stack : hands) {
+				if (left == 0) break;
+				if (stack.isEmpty() || !JudgeItems.id(stack).equals(entry.getKey())) continue;
+				int part = Math.min(left, stack.getCount());
+				taken.add(stack.copyWithCount(part));
+				if (consume) stack.shrink(part);
+				left -= part;
+			}
+		}
+		return taken;
 	}
 
 	static List<ItemStack> offering(ServerPlayer player) {
@@ -165,8 +302,8 @@ public final class BenchWishes {
 				+ "Essences. A wish here asks for an Essence of a modifier; the whole offering is used up.");
 		JsonObject extra = new JsonObject();
 		extra.addProperty("wish", "modifier");
-		extra.addProperty("offeringUsedUp", true);
 		if (offering.isEmpty()) extra.addProperty("emptyGrid", true);
+		else extra.addProperty(JudgeRequest.COST_FROM_ITEMS, true);
 		extra.add("modifiers", modifiers(text));
 		List<String> names = new ArrayList<>();
 		for (int index = 0; index < offering.size(); index++) names.add(index == 0 ? "offering" : "offering_" + (index + 1));
@@ -206,14 +343,13 @@ public final class BenchWishes {
 
 	// --- outcomes ---
 
-	private static void grant(ServerPlayer player, String text, List<ItemStack> offering, Judgement judgement) {
+	private static void grant(ServerPlayer player, String text, Judgement judgement) {
 		String id = judgement.item().substring(GRANT_PREFIX.length());
 		DynamicModifierSpec spec = Modifiers.spec(id);
 		if (spec == null) {
 			player.sendSystemMessage(error("That modifier has faded; wish again."));
 			return;
 		}
-		if (!take(player, offering)) return;
 		ItemStack essence = ModifierEssenceItem.of(LcModifiers.ESSENCE, spec)
 				.copyWithCount(Math.max(1, Math.min(MAX_ESSENCES, judgement.count())));
 		Component name = essence.getHoverName();
@@ -224,7 +360,6 @@ public final class BenchWishes {
 	}
 
 	private static void build(ServerPlayer player, JudgeRequest request, List<ItemStack> offering, Judgement judgement) {
-		if (!take(player, offering)) return;
 		String carrier = carrierName(judgement.name());
 		JsonObject section = CraftRequestSection.inventingModifier(CraftRequestSection.of(request.request(),
 				judgement.name(), judgement.brief(), null));
@@ -252,7 +387,8 @@ public final class BenchWishes {
 			return;
 		}
 		JudgementStore store = CraftJudging.store(server);
-		if (store != null) store.replace(request.key(), Judgement.grant(GRANT_PREFIX + made.id(), 1, judgement.reason()));
+		if (store != null) store.replace(request.key(), Judgement.grant(GRANT_PREFIX + made.id(), 1, judgement.reason())
+				.withCost(judgement.cost()));
 		ItemStack essence = ModifierEssenceItem.of(LcModifiers.ESSENCE, made);
 		if (player == null) {
 			LittleChemistry.LOGGER.info("Wish {} made modifier {} while its player was away", request.request(), made.id());
@@ -270,38 +406,12 @@ public final class BenchWishes {
 		return base.toLowerCase(Locale.ROOT).endsWith("sigil") ? base : base + " Sigil";
 	}
 
-	/** Takes the offering from the player's hands; false (and the player told) when it changed meanwhile. */
-	static boolean take(ServerPlayer player, List<ItemStack> offering) {
-		List<ItemStack> held = new ArrayList<>();
-		for (InteractionHand hand : InteractionHand.values()) held.add(player.getItemInHand(hand));
-		List<ItemStack> claimed = new ArrayList<>();
-		for (ItemStack wanted : offering) {
-			ItemStack match = null;
-			for (ItemStack stack : held) {
-				if (!claimed.contains(stack) && ItemStack.isSameItemSameComponents(stack, wanted)
-						&& stack.getCount() >= wanted.getCount()) {
-					match = stack;
-					break;
-				}
-			}
-			if (match == null) {
-				player.sendSystemMessage(error("Your offering changed while the bench weighed it; wish again."));
-				return false;
-			}
-			claimed.add(match);
-		}
-		if (player.isCreative()) return true;
-		for (int index = 0; index < offering.size(); index++) claimed.get(index).shrink(offering.get(index).getCount());
-		player.containerMenu.broadcastChanges();
-		return true;
-	}
-
 	private static void refund(net.minecraft.server.MinecraftServer server, UUID requester, List<ItemStack> offering,
 			String reason) {
 		ServerPlayer player = server.getPlayerList().getPlayer(requester);
 		if (player == null) return;
 		if (!player.isCreative()) for (ItemStack stack : offering) give(player, stack.copy());
-		player.sendSystemMessage(error("The wish did not take (" + reason + "); your offering is returned."));
+		player.sendSystemMessage(error("The wish did not take (" + reason + "); what you paid is returned."));
 	}
 
 	/** Gives {@code stack} (it is emptied: read anything you need from it first). */

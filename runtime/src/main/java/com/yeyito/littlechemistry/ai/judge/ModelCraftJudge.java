@@ -39,7 +39,10 @@ public final class ModelCraftJudge implements CraftJudge {
 					(name, input) -> ExocortexAgent.ToolOutput.error("No tools")).timeLimit(TIME_LIMIT);
 			String answer = agent.run(prompt, () -> true, "", 0).finalText();
 			try {
-				return JudgeAnswers.parse(answer);
+				Judgement judgement = JudgeAnswers.parse(answer);
+				String costProblem = judgement.costProblem(request);
+				if (costProblem != null) throw new IOException(costProblem);
+				return judgement;
 			} catch (IOException unreadable) {
 				last = unreadable;
 			}

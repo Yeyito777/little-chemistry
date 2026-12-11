@@ -18,6 +18,11 @@ import net.minecraft.world.item.ItemStack;
 public record JudgeRequest(String host, String stationKey, String stationName, JsonObject station, JsonArray items,
 		String itemsKey, String request, UUID requester, JsonObject extra, List<ItemStack> inputs) {
 	public static final String HANDS = "hands";
+	/**
+	 * In {@code extra}: the items are an offering, and a grant or build names its exact {@code cost} from them (the
+	 * rest is kept); the judge is asked again when a cost is missing or more than offered.
+	 */
+	public static final String COST_FROM_ITEMS = "costFromItems";
 
 	public JudgeRequest {
 		if (host == null || host.isBlank()) throw new IllegalArgumentException("A judge request names its host");
@@ -36,6 +41,11 @@ public record JudgeRequest(String host, String stationKey, String stationName, J
 	/** The persisted identity: same host, station, items and request (normalized) get the same answer. */
 	public String key() {
 		return host + "|" + stationKey + "|" + itemsKey + "|" + JudgeText.requestKey(request);
+	}
+
+	public boolean costFromItems() {
+		return extra.has(COST_FROM_ITEMS) && extra.get(COST_FROM_ITEMS).isJsonPrimitive()
+				&& extra.get(COST_FROM_ITEMS).getAsBoolean();
 	}
 
 	public boolean surprise() {
