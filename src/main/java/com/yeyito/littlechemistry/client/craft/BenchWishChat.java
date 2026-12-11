@@ -24,7 +24,9 @@ public final class BenchWishChat {
 
 	private static void changed() {
 		JudgeView view = JudgeClient.view(BenchWishes.VIEW_ID);
-		if (view == null || view == last || view.state() == JudgeView.State.JUDGING || view.state() == JudgeView.State.IDLE) {
+		// READY (the priced offer) already comes as a server chat line with [Accept].
+		if (view == null || view == last || view.state() == JudgeView.State.JUDGING || view.state() == JudgeView.State.IDLE
+				|| view.state() == JudgeView.State.READY) {
 			return;
 		}
 		last = view;
