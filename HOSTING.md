@@ -147,7 +147,9 @@ and give your host its own protocol for its own registry entries and payloads.
   (`CraftingDepth.vanillaBaseline(id -> n)`, default 0); a generated item is one more than the deepest input of its
   cheapest recipe (`generatedWithoutRecipe(n)` for content no recipe makes, default 1). Report recipes with
   `CraftingDepth.addSource(sink -> sink.recipe(output, inputs))` and call `CraftingDepth.invalidate()` when they change
-  (catalog changes invalidate by themselves). `forNewItem(inputs)` is the depth a new item from those inputs would have.
+  (catalog changes invalidate by themselves); a sink also takes a stored output name (`sink.recipe("iron_gear", inputs)`),
+  which skips building output stacks. `forNewItem(inputs)` is the depth a new item from those inputs would have;
+  `known()` is the whole map and `lastBuild()` how long the last rebuild took.
 - **Profiles.** `StationLadder.register(new StationProfile(key, name, tier, mode, depthCap, speed, chargePerTick,
   onLadder))` for every station: a block id (`minecraft:crafting_table`), your own block, or any key (`hands`);
   `StationLadder.alias(other, key)` adds a spelling. `profile(key)`, `cap(key)`, `next(key)`, `lowestFor(depth)`,
