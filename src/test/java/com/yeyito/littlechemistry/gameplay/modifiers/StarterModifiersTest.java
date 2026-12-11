@@ -129,4 +129,19 @@ public class StarterModifiersTest {
 		}
 		assertEquals(0.5 * mobs.extraRollFactor(), more / (double) one, 0.02);
 	}
+
+	@Test
+	void essenceTooltipLinesFitTheTooltipWidth() {
+		for (DynamicModifierSpec spec : starter) {
+			List<String> lines = new ArrayList<>(ModifierEssenceItem.effects(spec));
+			assertFalse(lines.isEmpty(), spec.id());
+			lines.addAll(ModifierEssenceItem.suits(spec));
+			for (String line : lines) {
+				assertTrue(line.length() <= ModifierEssenceItem.LINE_LENGTH || !line.contains(" "), spec.id() + ": " + line);
+			}
+			assertEquals(spec.itemTargets().isEmpty(), ModifierEssenceItem.suits(spec).isEmpty(), spec.id());
+		}
+		assertTrue(starter.stream().anyMatch(spec -> ModifierEssenceItem.effects(spec).size() > spec.lines().size()),
+				"some starter summary is long enough to wrap");
+	}
 }
