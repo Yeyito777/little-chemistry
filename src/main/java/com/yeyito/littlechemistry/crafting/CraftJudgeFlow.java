@@ -69,6 +69,9 @@ public final class CraftJudgeFlow {
 	private static final ThreadLocal<Boolean> IN_HANDS = ThreadLocal.withInitial(() -> false);
 	private static final Map<CraftingContainer, Refusal> REFUSALS = Collections.synchronizedMap(new WeakHashMap<>());
 	private static final Set<UUID> JUDGING_HANDS = Collections.synchronizedSet(new java.util.HashSet<>());
+	/** Tables locked while the judge answers (no job holds them yet): the lock sweep must leave them locked. */
+	private static final Set<Object> JUDGING_TABLES = Collections.synchronizedSet(
+			Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
 	private static final List<PreCheck> PRE_CHECKS = new java.util.concurrent.CopyOnWriteArrayList<>();
 	private static boolean initialized;
 
@@ -380,7 +383,9 @@ public final class CraftJudgeFlow {
 		int containerId = player.containerMenu.containerId;
 		JudgeNetworking.sendView(player, containerId, JudgeView.judging(request.request()));
 		String stationKey = station;
+		holdForJudge(table);
 		CraftJudging.judge(player.level().getServer(), request).whenComplete((outcome, failure) -> {
+			releaseFromJudge(table);
 			if (failure != null) {
 				table.unlock(signature);
 				failed(player, containerId, request, failure);
@@ -404,6 +409,20 @@ public final class CraftJudgeFlow {
 				}
 			}
 		});
+	}
+
+	/** Marks a grid as locked for the judge, so {@link #heldForJudge} keeps the lock sweep off it. */
+	static void holdForJudge(Object grid) {
+		JUDGING_TABLES.add(grid);
+	}
+
+	static void releaseFromJudge(Object grid) {
+		JUDGING_TABLES.remove(grid);
+	}
+
+	/** Whether the judge is still answering for this grid (its lock has no job yet but is not orphaned). */
+	static boolean heldForJudge(Object grid) {
+		return JUDGING_TABLES.contains(grid);
 	}
 
 	private static boolean grant(AiCraftingManager manager, ServerPlayer player, RecipeSignature signature,

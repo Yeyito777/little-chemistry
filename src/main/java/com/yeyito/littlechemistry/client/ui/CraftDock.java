@@ -1,6 +1,7 @@
 package com.yeyito.littlechemistry.client.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.yeyito.littlechemistry.client.judge.JudgeClient;
 import com.yeyito.littlechemistry.content.DynamicRarity;
 import com.yeyito.littlechemistry.crafting.AiRecipeMenuAccess;
 import net.minecraft.client.Minecraft;
@@ -55,8 +56,47 @@ public final class CraftDock {
 	public CraftDock(Screen screen, AbstractContainerMenu menu, Consumer<Boolean> goalsToggle) {
 		this.screen = screen;
 		this.menu = menu;
-		this.verdicts = () -> CraftPanel.verdict(menu);
+		this.verdicts = () -> {
+			CraftPanel.Verdict verdict = CraftPanel.verdict(menu);
+			if (verdict != null && staleAfter(GRID_SEEN.put(menu.containerId, gridKey(menu)),
+					gridKey(menu), verdict.state())) {
+				JudgeClient.clear(menu.containerId);
+				return CraftPanel.verdict(menu);
+			}
+			return verdict;
+		};
 		this.goalsToggle = goalsToggle;
+	}
+
+	/** The grid each menu id showed last, so a finished verdict goes away once the grid it was about changes. */
+	private static final java.util.Map<Integer, String> GRID_SEEN = new java.util.HashMap<>();
+
+	/**
+	 * Whether a verdict is stale: it is finished (not judging or inventing) and the grid changed since it was last
+	 * seen (a craft taken, an item moved, the 2x2 grid emptied by closing the inventory).
+	 */
+	static boolean staleAfter(@org.jspecify.annotations.Nullable String previous, String now,
+			CraftPanel.VerdictState state) {
+		boolean finished = switch (state) {
+			case REFUSED, GRANTED, READY, FAILED -> true;
+			case IDLE, JUDGING, BUILDING -> false;
+		};
+		return finished && previous != null && !previous.equals(now);
+	}
+
+	/** The menu's input slots (not the player's inventory, not result slots) as one comparable string. */
+	private static String gridKey(AbstractContainerMenu menu) {
+		StringBuilder key = new StringBuilder();
+		for (net.minecraft.world.inventory.Slot slot : menu.slots) {
+			if (slot.container instanceof net.minecraft.world.entity.player.Inventory
+					|| slot instanceof net.minecraft.world.inventory.ResultSlot) continue;
+			ItemStack stack = slot.getItem();
+			key.append(slot.index).append('=');
+			if (!stack.isEmpty()) key.append(stack.getItem()).append('x').append(stack.getCount())
+					.append('#').append(stack.getComponentsPatch().hashCode());
+			key.append(';');
+		}
+		return key.toString();
 	}
 
 	/** A dock with no menu (a screen of its own, like the bench wish): its card shows {@code verdicts}. */

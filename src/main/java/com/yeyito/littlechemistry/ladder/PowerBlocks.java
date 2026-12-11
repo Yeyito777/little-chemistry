@@ -77,8 +77,8 @@ public final class PowerBlocks {
 					@Override
 					public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
 							Consumer<Component> builder, TooltipFlag flag) {
-						builder.accept(Component.literal(lines.get(0)).withStyle(ChatFormatting.GRAY));
-						builder.accept(Component.literal(lines.get(1)).withStyle(ChatFormatting.DARK_AQUA));
+						TooltipText.add(builder, lines.get(0), ChatFormatting.GRAY);
+						TooltipText.add(builder, lines.get(1), ChatFormatting.DARK_AQUA);
 					}
 				});
 	}

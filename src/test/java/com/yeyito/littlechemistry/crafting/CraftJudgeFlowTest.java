@@ -44,6 +44,18 @@ class CraftJudgeFlowTest {
 	}
 
 	@Test
+	void judgeHoldsATableAgainstTheLockSweepUntilItAnswers() {
+		Object table = new Object();
+		Object other = new Object();
+		org.junit.jupiter.api.Assertions.assertFalse(CraftJudgeFlow.heldForJudge(table));
+		CraftJudgeFlow.holdForJudge(table);
+		assertTrue(CraftJudgeFlow.heldForJudge(table), "a table being judged is not an orphaned lock");
+		org.junit.jupiter.api.Assertions.assertFalse(CraftJudgeFlow.heldForJudge(other), "held by identity");
+		CraftJudgeFlow.releaseFromJudge(table);
+		org.junit.jupiter.api.Assertions.assertFalse(CraftJudgeFlow.heldForJudge(table));
+	}
+
+	@Test
 	void emptyGridAdviceNeverCrafts() {
 		Judgement grant = Judgement.grant("minecraft:torch", 4, "A stick and coal make torches.");
 		Judgement advice = CraftJudgeFlow.advice(grant);

@@ -2817,6 +2817,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			RecipeSignature held = table.lockSignature();
 			ActiveJob job = held == null ? null : jobs.get(held);
 			if (job != null && job.tables.contains(table)) continue;
+			if (CraftJudgeFlow.heldForJudge(table)) continue;
 			LittleChemistry.LOGGER.warn("Unlocking a crafting grid locked for a recipe job that no longer exists");
 			table.unlock(held);
 		}
