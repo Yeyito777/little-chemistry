@@ -17,6 +17,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class JudgeHooks {
 	private static final List<StationContextProvider> STATION_CONTEXT = new CopyOnWriteArrayList<>();
 	private static final List<VerdictFilter> FILTERS = new CopyOnWriteArrayList<>();
+	private static final List<GrantResolver> GRANTS = new CopyOnWriteArrayList<>();
 
 	private JudgeHooks() {
 	}
@@ -33,6 +34,28 @@ public final class JudgeHooks {
 	 */
 	public static void verdictFilter(VerdictFilter filter) {
 		FILTERS.add(filter);
+	}
+
+	/**
+	 * Lets a host grant things that are not items (e.g. {@code modifier:lifesteal} at a modifier bench): return the
+	 * canonical grant string when this request may grant {@code item}, else null. A claimed grant is kept as is; the
+	 * host's own flow turns it into whatever it gives.
+	 */
+	public static void grantResolver(GrantResolver resolver) {
+		GRANTS.add(resolver);
+	}
+
+	public static @Nullable String grantable(JudgeRequest request, String item) {
+		if (item == null || item.isBlank()) return null;
+		for (GrantResolver resolver : GRANTS) {
+			try {
+				String claimed = resolver.resolve(request, item.strip());
+				if (claimed != null && !claimed.isBlank()) return claimed;
+			} catch (RuntimeException failure) {
+				org.slf4j.LoggerFactory.getLogger("little_chemistry/judge").warn("Grant resolver failed", failure);
+			}
+		}
+		return null;
 	}
 
 	public static JsonObject station(@Nullable ServerLevel level, @Nullable BlockPos pos, String stationKey,
@@ -73,5 +96,10 @@ public final class JudgeHooks {
 	@FunctionalInterface
 	public interface VerdictFilter {
 		@Nullable Judgement filter(JudgeRequest request, @Nullable Judgement proposed);
+	}
+
+	@FunctionalInterface
+	public interface GrantResolver {
+		@Nullable String resolve(JudgeRequest request, String item);
 	}
 }
