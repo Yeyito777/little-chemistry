@@ -49,6 +49,9 @@ final class LadderCommands {
 						.then(literal("charge").then(argument("pos", BlockPosArgument.blockPos())
 								.then(argument("amount", LongArgumentType.longArg(0))
 										.executes(LadderCommands::charge))))
+						.then(literal("fill").then(argument("pos", BlockPosArgument.blockPos())
+								.then(argument("name", com.mojang.brigadier.arguments.StringArgumentType.word())
+										.executes(LadderCommands::fill))))
 						.then(literal("status").then(argument("pos", BlockPosArgument.blockPos())
 								.executes(LadderCommands::status)))
 						.then(literal("bench").then(argument("template", BlockPosArgument.blockPos())
@@ -120,6 +123,30 @@ final class LadderCommands {
 		});
 		context.getSource().sendSuccess(() -> Component.literal(text.toString()), false);
 		return byDepth.size();
+	}
+
+	/** Lays an AI recipe for a generated item into the table at pos (from nothing: an admin/test tool). */
+	private static int fill(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		BlockPos position = BlockPosArgument.getLoadedBlockPos(context, "pos");
+		String key = "little_chemistry:" + com.mojang.brigadier.arguments.StringArgumentType.getString(context, "name");
+		AiCraftingManager manager = AiCraftingManager.active();
+		var signature = manager == null ? null
+				: manager.craftingRecipeMaking(output -> CraftingDepth.key(output).equals(key));
+		if (signature == null) {
+			context.getSource().sendFailure(Component.literal("No crafting recipe makes " + key));
+			return 0;
+		}
+		SharedCraftingContainer table = manager.table(context.getSource().getLevel(), position);
+		for (int slot = 0; slot < table.getContainerSize(); slot++) table.setItem(slot, ItemStack.EMPTY);
+		for (int row = 0; row < signature.height(); row++) {
+			for (int column = 0; column < signature.width(); column++) {
+				ItemStack stack = signature.ingredients().get(row * signature.width() + column);
+				if (!stack.isEmpty()) table.setItem(row * 3 + column, stack.copyWithCount(1));
+			}
+		}
+		context.getSource().sendSuccess(() -> Component.literal("Laid out " + key + ", " + CraftingDepth.of(
+				Identifier.parse(key)) + " crafts deep"), false);
+		return 1;
 	}
 
 	private static int charge(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

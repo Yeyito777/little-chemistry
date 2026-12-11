@@ -11,7 +11,7 @@ import com.yeyito.littlechemistry.station.StationWorkMode;
 public enum LadderTier {
 	POWERED_WORKBENCH("powered_workbench", "Powered Workbench", 1, StationWorkMode.POWERED, 4, 2, 8, 4_000, 64),
 	PRECISION_FABRICATOR("precision_fabricator", "Precision Fabricator", 2, StationWorkMode.POWERED, 6, 4, 24, 12_000, 160),
-	ASSEMBLER("assembler", "Assembler", 3, StationWorkMode.AUTOMATED, 10, 8, 48, 24_000, 320);
+	ASSEMBLER("assembler", "Assembler", 3, StationWorkMode.AUTOMATED, StationProfile.UNCAPPED, 8, 48, 24_000, 320);
 
 	public final String id;
 	public final String displayName;

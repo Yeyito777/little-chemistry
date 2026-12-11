@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.ladder;
 
+import com.yeyito.littlechemistry.station.StationProfile;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
@@ -22,8 +24,8 @@ public final class BenchItem extends BlockItem {
 	public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
 			Consumer<Component> builder, TooltipFlag flag) {
 		builder.accept(Component.literal(description()).withStyle(ChatFormatting.GRAY));
-		builder.accept(Component.literal("Tier " + tier.tier + " station: makes things up to " + tier.depthCap
-				+ " crafts deep, " + (int) tier.speed + "x as fast as the crafting table").withStyle(ChatFormatting.DARK_AQUA));
+		builder.accept(Component.literal("Tier " + tier.tier + " station: makes things "
+				+ (tier.depthCap == StationProfile.UNCAPPED ? "of any depth" : "up to " + tier.depthCap + " crafts deep") + ", " + (int) tier.speed + "x as fast as the crafting table").withStyle(ChatFormatting.DARK_AQUA));
 		builder.accept(Component.literal("Draws " + tier.chargePerTick + " charge per tick while working (cables)")
 				.withStyle(ChatFormatting.DARK_AQUA));
 	}

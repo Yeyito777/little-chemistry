@@ -221,6 +221,15 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 		}
 	}
 
+	/** The layout of an AI crafting recipe whose output matches, or null (admin and test tooling). */
+	public @org.jspecify.annotations.Nullable RecipeSignature craftingRecipeMaking(
+			java.util.function.Predicate<ItemStack> output) {
+		for (AiCraftingRecipe recipe : List.copyOf(recipes.values())) {
+			if (output.test(recipe.outputStack())) return recipe.signature();
+		}
+		return null;
+	}
+
 	MinecraftServer server() {
 		return server;
 	}
