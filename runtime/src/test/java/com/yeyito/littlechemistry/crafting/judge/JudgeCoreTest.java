@@ -186,4 +186,28 @@ class JudgeCoreTest {
 		assertNull(JudgeHooks.grantable(table, "modifier:test_only"));
 		assertNull(JudgeHooks.grantable(bench, "modifier:other"));
 	}
+
+	@Test
+	void offeringsAreCostedExactly() {
+		com.google.gson.JsonArray items = com.google.gson.JsonParser.parseString(
+				"[{\"item\":\"minecraft:diamond\",\"count\":64},{\"item\":\"minecraft:ghast_tear\",\"count\":2}]")
+				.getAsJsonArray();
+		JsonObject extra = new JsonObject();
+		extra.addProperty(JudgeRequest.COST_FROM_ITEMS, true);
+		JudgeRequest bench = new JudgeRequest("lc", "bench", "", null, items, "k", "lifesteal", null, extra, null);
+		Judgement grant = Judgement.grant("modifier:vampiric", 1, "Ok.");
+		assertTrue(grant.costProblem(bench) != null, "a priced station needs a cost");
+		assertNull(grant.withCost(List.of(new Judgement.Cost("minecraft:diamond", 4),
+				new Judgement.Cost("minecraft:ghast_tear", 2))).costProblem(bench));
+		assertTrue(grant.withCost(List.of(new Judgement.Cost("minecraft:ghast_tear", 3))).costProblem(bench) != null);
+		assertTrue(grant.withCost(List.of(new Judgement.Cost("minecraft:emerald", 1))).costProblem(bench) != null);
+		assertTrue(grant.withCost(List.of(new Judgement.Cost("minecraft:ghast_tear", 2),
+				new Judgement.Cost("minecraft:ghast_tear", 1))).costProblem(bench) != null, "repeated lines add up");
+		assertNull(Judgement.refuse("No.", List.of()).costProblem(bench));
+		JudgeRequest table = new JudgeRequest("lc", "table", "", null, items, "k", "x", null, null, null);
+		assertNull(grant.costProblem(table), "unpriced stations need no cost");
+		Judgement priced = grant.withCost(List.of(new Judgement.Cost("minecraft:diamond", 4)));
+		assertEquals(priced, Judgement.fromJson(priced.toJson()));
+		assertEquals(List.of(), Judgement.refuse("No.", List.of()).withCost(priced.cost()).cost());
+	}
 }

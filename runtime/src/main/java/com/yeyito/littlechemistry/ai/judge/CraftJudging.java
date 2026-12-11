@@ -294,6 +294,11 @@ public final class CraftJudging {
 	// --- checking an answer against the world ---
 
 	static Judgement checked(State current, JudgeRequest request, Judgement judgement) {
+		Judgement result = checkedVerdict(current, request, judgement);
+		return result.refused() || judgement.cost().isEmpty() ? result : result.withCost(judgement.cost());
+	}
+
+	private static Judgement checkedVerdict(State current, JudgeRequest request, Judgement judgement) {
 		return switch (judgement.verdict()) {
 			case GRANT -> {
 				String claimed = JudgeHooks.grantable(request, judgement.item());
