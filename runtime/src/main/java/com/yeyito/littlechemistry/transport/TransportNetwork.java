@@ -34,6 +34,11 @@ final class TransportNetwork {
 	 * inventories and tanks are reached through a Fabric lookup cache, as sources when an extracting segment touches them.
 	 */
 	record Endpoint(BlockPos position, Direction face, DynamicPortMode mode,
-			@Nullable DynamicBlockEntity generated, @Nullable BlockApiCache<? extends Storage<?>, Direction> cache) {
+			@Nullable DynamicBlockEntity generated, @Nullable BlockApiCache<? extends Storage<?>, Direction> cache,
+			@Nullable BlockApiCache<HostCharge, Direction> hostCharge) {
+		Endpoint(BlockPos position, Direction face, DynamicPortMode mode,
+				@Nullable DynamicBlockEntity generated, @Nullable BlockApiCache<? extends Storage<?>, Direction> cache) {
+			this(position, face, mode, generated, cache, null);
+		}
 	}
 }

@@ -89,6 +89,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 	private @Nullable AiWorkstationRecipe currentRecipe;
 	private WorkstationRecipeStatus recipeStatus = WorkstationRecipeStatus.NONE;
 	private boolean recipeDirty = true;
+	private com.yeyito.littlechemistry.station.@Nullable StationWork stationWork;
 	private int recipeStamp = Integer.MIN_VALUE;
 	private boolean capturingRecipe;
 	private boolean evaluatingSlotRule;
@@ -215,6 +216,8 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		recipeDirty = succeeded;
 		if (succeeded) {
 			refreshRecipe();
+			DynamicContentDefinition definition = workstationDefinition();
+			if (definition != null) com.yeyito.littlechemistry.station.WorkstationWorkGate.invented(this, definition);
 		} else {
 			currentRecipe = null;
 			recipeStatus = WorkstationRecipeStatus.FAILED;
@@ -254,6 +257,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		entity.ensureWorkstationState(definition.workstation());
 		entity.noteRecipeStamp();
 		entity.refreshRecipe();
+		com.yeyito.littlechemistry.station.WorkstationWorkGate.tick(entity, definition);
 		entity.updateAutomaticWorkstationVisual();
 		entity.emitInventionLifecycleParticles(definition);
 		if (!entity.isWorkstationLocked()) {
@@ -363,6 +367,8 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		refreshRecipe();
 		if (currentRecipe == null || currentRecipe.isRejected()
 				|| currentRequest == null || currentSignature == null) return false;
+		DynamicContentDefinition gated = workstationDefinition();
+		if (gated != null && !com.yeyito.littlechemistry.station.WorkstationWorkGate.mayComplete(this, gated)) return false;
 		WorkstationRecipeSignature fresh = WorkstationRecipeSignature.capture(
 				workstationDefinition(), currentRequest, this);
 		if (!currentSignature.equals(fresh)) return false;
@@ -437,8 +443,24 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 						worldPosition.getZ(), leftover);
 			}
 		}
+		if (gated != null) com.yeyito.littlechemistry.station.WorkstationWorkGate.completed(this, gated);
 		setChanged();
 		return true;
+	}
+
+	/** Identity of the recipe this workstation would complete now (0: none or rejected), for station work. */
+	public long currentRecipeKey() {
+		if (currentRecipe == null || currentRecipe.isRejected() || currentSignature == null) return 0;
+		long key = currentSignature.hashCode();
+		return key == 0 ? 1 : key;
+	}
+
+	public com.yeyito.littlechemistry.station.@Nullable StationWork stationWork() {
+		return stationWork;
+	}
+
+	public void setStationWork(com.yeyito.littlechemistry.station.StationWork work) {
+		stationWork = work;
 	}
 
 	@Override

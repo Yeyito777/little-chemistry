@@ -26,6 +26,7 @@ public final class DynamicWorkstationScreen extends AbstractContainerScreen<Dyna
 	static final Identifier SLOT_SPRITE = Identifier.withDefaultNamespace("container/slot");
 	private final List<ButtonBinding> generatedButtons = new ArrayList<>();
 	private final com.yeyito.littlechemistry.client.screen.WidgetView widgetView;
+	private final StationWorkPanel workPanel;
 
 	public DynamicWorkstationScreen(DynamicWorkstationMenu menu, Inventory inventory, Component title) {
 		super(menu, inventory, title, menu.specification().ui().width(), menu.specification().ui().height());
@@ -35,6 +36,7 @@ public final class DynamicWorkstationScreen extends AbstractContainerScreen<Dyna
 		this.inventoryLabelY = menu.specification().ui().playerInventoryLabelY();
 		this.widgetView = menu.widgets().isEmpty() ? null
 				: new com.yeyito.littlechemistry.client.screen.WidgetView(menu, menu.containerId, null);
+		this.workPanel = new StationWorkPanel(menu.containerId);
 	}
 
 	@Override
@@ -81,6 +83,8 @@ public final class DynamicWorkstationScreen extends AbstractContainerScreen<Dyna
 			}
 		}
 		if (widgetView != null) widgetView.render(graphics, font, leftPos, topPos, mouseX, mouseY);
+		workPanel.render(graphics, font, menu.littleChemistry$stationWork(), leftPos + imageWidth + 4,
+				topPos + imageHeight - StationWorkPanel.HEIGHT, mouseX, mouseY);
 	}
 
 	@Override
@@ -92,6 +96,7 @@ public final class DynamicWorkstationScreen extends AbstractContainerScreen<Dyna
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (widgetView != null && widgetView.mouseClicked(event.x(), event.y(), event.button(), leftPos, topPos)) return true;
+		if (workPanel.mouseClicked(event.x(), event.y(), menu.littleChemistry$stationWork())) return true;
 		return super.mouseClicked(event, doubleClick);
 	}
 
@@ -103,6 +108,7 @@ public final class DynamicWorkstationScreen extends AbstractContainerScreen<Dyna
 
 	@Override
 	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+		if (workPanel.mouseReleased()) return true;
 		if (widgetView != null && widgetView.mouseReleased()) return true;
 		return super.mouseReleased(event);
 	}
@@ -127,6 +133,7 @@ public final class DynamicWorkstationScreen extends AbstractContainerScreen<Dyna
 
 	@Override
 	public void removed() {
+		workPanel.releaseCrank();
 		if (widgetView != null) widgetView.close();
 		super.removed();
 	}
