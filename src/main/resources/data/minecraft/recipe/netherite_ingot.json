@@ -1,0 +1,22 @@
+{
+  "type": "little_chemistry:gated",
+  "recipe": {
+    "type": "minecraft:crafting_shapeless",
+    "group": "netherite_ingot",
+    "ingredients": [
+      "minecraft:netherite_scrap",
+      "minecraft:netherite_scrap",
+      "minecraft:netherite_scrap",
+      "minecraft:netherite_scrap",
+      "minecraft:gold_ingot",
+      "minecraft:gold_ingot",
+      "minecraft:gold_ingot",
+      "minecraft:gold_ingot"
+    ],
+    "result": {
+      "id": "minecraft:netherite_ingot"
+    }
+  },
+  "where": "at a Arc Furnace",
+  "goal": "arc_furnace"
+}

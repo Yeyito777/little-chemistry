@@ -1,0 +1,17 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "key": {
+    "#": "#minecraft:wooden_slabs"
+  },
+  "pattern": [
+    "# #",
+    "# #",
+    "###"
+  ],
+  "result": {
+    "id": "minecraft:composter"
+  },
+  "tools": [
+    "#little_chemistry:tools/saws"
+  ]
+}

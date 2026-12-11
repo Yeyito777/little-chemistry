@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "planks",
+  "ingredients": [
+    "#minecraft:crimson_stems",
+    "#little_chemistry:tools/saws"
+  ],
+  "result": {
+    "count": 4,
+    "id": "minecraft:crimson_planks"
+  }
+}

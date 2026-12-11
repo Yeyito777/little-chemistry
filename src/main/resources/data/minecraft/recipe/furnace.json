@@ -1,0 +1,17 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "key": {
+    "#": "#minecraft:stone_crafting_materials"
+  },
+  "pattern": [
+    "###",
+    "# #",
+    "###"
+  ],
+  "result": {
+    "id": "minecraft:furnace"
+  },
+  "tools": [
+    "#little_chemistry:tools/hammers"
+  ]
+}

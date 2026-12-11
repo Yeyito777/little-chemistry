@@ -1,0 +1,22 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "category": "equipment",
+  "key": {
+    "#": "minecraft:stick",
+    "$": "minecraft:tripwire_hook",
+    "&": "minecraft:iron_ingot",
+    "~": "minecraft:string"
+  },
+  "pattern": [
+    "#&#",
+    "~$~",
+    " # "
+  ],
+  "result": {
+    "id": "minecraft:crossbow"
+  },
+  "tools": [
+    "#little_chemistry:tools/knives",
+    "#little_chemistry:tools/files"
+  ]
+}

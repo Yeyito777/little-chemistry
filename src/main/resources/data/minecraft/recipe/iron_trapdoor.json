@@ -1,0 +1,17 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "category": "redstone",
+  "key": {
+    "#": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "result": {
+    "id": "minecraft:iron_trapdoor"
+  },
+  "tools": [
+    "#little_chemistry:tools/smithing_hammers"
+  ]
+}

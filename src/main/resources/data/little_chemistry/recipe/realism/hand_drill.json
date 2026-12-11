@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "group": "hand_tools",
+  "ingredients": [
+    "minecraft:iron_ingot",
+    "minecraft:stick",
+    "minecraft:string",
+    "#little_chemistry:tools/files"
+  ],
+  "result": {
+    "id": "little_chemistry:hand_drill"
+  }
+}

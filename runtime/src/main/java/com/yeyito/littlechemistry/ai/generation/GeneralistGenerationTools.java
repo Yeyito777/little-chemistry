@@ -263,6 +263,9 @@ final class GeneralistGenerationTools {
 		} catch (Exception error) {
 			return failure("PREVIEW_FAILED", verificationMessage(error));
 		}
+		// What the game will draw: verify and commit repair flickering faces and stretched uvs the same way.
+		var repaired = com.yeyito.littlechemistry.content.DynamicBlockModelRepair.repair(content);
+		content = repaired.value();
 		List<com.yeyito.littlechemistry.ai.preview.ContentPreview.Sheet> sheets =
 				com.yeyito.littlechemistry.ai.preview.ContentPreview.write(content, workspace.root().resolve("preview"),
 						request.runtimeHost()::allowsContract);
@@ -276,8 +279,10 @@ final class GeneralistGenerationTools {
 		}
 		output.add("files", files);
 		output.addProperty("renderMs", (System.nanoTime() - start) / 1_000_000);
+		String cubeNext = addCube(output, content, repaired.report());
 		output.addProperty("next", sheets.isEmpty() ? "The factory built nothing visual to preview."
-				: "Read each file to see it; fix what looks wrong, then preview again or verify.");
+				: "Read each file to see it; fix what looks wrong, then preview again or verify."
+						+ (cubeNext == null ? "" : " " + cubeNext));
 		String sources = authoredSources();
 		// Word hints read the result's name only: descriptions mention storms, gears, and power in passing.
 		java.util.function.Predicate<String> offered = request.runtimeHost()::allowsContract;
@@ -289,6 +294,67 @@ final class GeneralistGenerationTools {
 			output.addProperty("optionalContracts", unused == null ? fits : fits == null ? unused : unused + " " + fits);
 		}
 		return new ToolResult(output, null);
+	}
+
+	/**
+	 * The model repair notes and, when the host has the cube tool, its checks of what the result draws: the content is
+	 * written to preview/cube as a resource pack ({@code reference/contracts/cube.md}).
+	 */
+	private String addCube(JsonObject output, com.yeyito.littlechemistry.content.GeneratedContentSpec content,
+			com.yeyito.littlechemistry.content.DynamicBlockModelRepair.Report repairs) {
+		if (repairs.changed()) {
+			JsonObject fixed = new JsonObject();
+			fixed.addProperty("flickeringFaces", repairs.zFightPairs());
+			fixed.addProperty("stretchedFaces", repairs.stretchedFaces());
+			fixed.add("changes", stringArray(repairs.notes().subList(0, Math.min(20, repairs.notes().size()))));
+			fixed.addProperty("note", "Fixed automatically in what the game draws (preview shows it); your source is "
+					+ "unchanged. Element numbers count your model's elements from 0.");
+			output.add("modelRepairs", fixed);
+		}
+		if (!request.runtimeHost().allowsContract("cube.md")) return null;
+		String name = selectedDisplayName();
+		if (name == null && !request.flexible()) name = request.fixedDisplayName();
+		String id = name == null ? "result" : com.yeyito.littlechemistry.content.DynamicContentManager.normalizeIdentifier(
+				com.yeyito.littlechemistry.content.DynamicContentManager.normalizeDisplayName(name));
+		Path project = workspace.root().resolve("preview/cube");
+		JsonObject cube = new JsonObject();
+		String next = null;
+		try {
+			var written = com.yeyito.littlechemistry.ai.preview.CubeProject.write(content, id, name == null ? id : name,
+					project);
+			if (written.isEmpty()) return null;
+			cube.addProperty("project", "preview/cube");
+			cube.add("blocks", stringArray(written.blocks()));
+			if (!written.items().isEmpty()) cube.add("items", stringArray(written.items()));
+			if (!written.scenes().isEmpty()) cube.add("assemblyScenes", stringArray(written.scenes()));
+			Path binary = com.yeyito.littlechemistry.ai.preview.CubeCheck.binary();
+			if (binary == null) {
+				cube.addProperty("checks", "cube is not installed on this host; the project is still there to read");
+			} else {
+				var findings = com.yeyito.littlechemistry.ai.preview.CubeCheck.run(binary, project);
+				cube.addProperty("command", binary + " run --project preview/cube ...");
+				cube.addProperty("check", findings.check());
+				if (!findings.problems().isEmpty()) cube.add("problems", stringArray(findings.problems()));
+				cube.addProperty("lint", findings.lint());
+				if (!findings.lintFlags().isEmpty()) cube.add("lintFlags", stringArray(findings.lintFlags()));
+				long offScale = findings.lintFlags().stream().filter(flag -> flag.contains("px/block")).count();
+				if (!findings.problems().isEmpty() || offScale > 0) {
+					next = "cube found " + (findings.problems().isEmpty() ? "" : findings.problems().size()
+							+ " problem(s) (cube.problems: fix each)" + (offScale > 0 ? " and " : ""))
+							+ (offScale > 0 ? offScale + " element(s) whose faces are off vanilla's 16 texture pixels per "
+							+ "block (cube.lintFlags: give each face a uv region of its own size, or keep it only if it "
+							+ "is a deliberate miniature)" : "") + "; " + CubeContract.PATH + ".";
+				}
+			}
+			cube.addProperty("guide", CubeContract.PATH);
+		} catch (IOException | RuntimeException error) {
+			cube.addProperty("error", safeMessage(error));
+		} catch (InterruptedException interrupted) {
+			Thread.currentThread().interrupt();
+			cube.addProperty("error", "interrupted");
+		}
+		output.add("cube", cube);
+		return next;
 	}
 
 	static JsonObject classSourceTool() {

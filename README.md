@@ -12,11 +12,11 @@ screen. Generation runs on Opus 5.5 at high effort through the local Exocortex d
 The mod provides:
 
 - A dedicated **Little Chemistry** creative-mode tab.
-- Three utility items: the creation and deletion wands plus `little_chemistry:crafting_table_on_a_stick`.
+- The creation and deletion wands, and nine hand tools (flint knife and saw, wooden mallet, iron hammer, chisel, file,
+  hacksaw, wrench, hand drill) that realistic recipes need (see [REALISM.md](REALISM.md)).
 - A blue/purple wand based on Minecraft's stick texture.
 - Right-clicking the wand opens an in-game creation screen for naming a new item, block, armor piece, or entity.
 - A red-orange **Wand of Deletion** opens a multi-select menu for removing generated definitions.
-- A portable **Crafting Table on a Stick** opens a full 3×3 crafting grid with Little Chemistry's **Make Recipe** action.
 - AI-defined generated blocks can become persistent **custom workstations** with their own slots, UI, process prompt,
   generated Java mechanics, and server-wide runtime recipe cache.
 - Image-generated chemistry artwork for the mod and Prism instance branding.
@@ -34,9 +34,14 @@ The mod provides:
 
 Only the invoking player receives the answer. Requests offer the model no tools and use medium reasoning.
 
-## Crafting Table on a Stick
+## Realism start
 
-Place one crafting table diagonally above one stick in any crafting grid to make a **Crafting Table on a Stick**. Use it to open a portable 3×3 crafting table without placing a block. Each individual stick keeps its own grid when closed, moved, stored, or reloaded. The portable grid supports vanilla recipes, cached Little Chemistry recipes, and the same **Make Recipe** action used to ask AI to invent a result for an otherwise invalid ingredient layout. While its request is running, that specific stick turns gray and reopens to the locked ingredients and the **Making Recipe…** state. It turns green when the invented output is ready to collect; taking the output clears the ready state.
+Crafting starts from bare hands: planks and flint by hand, then flint and wooden tools in the 2x2 grid, then a crafting
+table built with a saw and a mallet. Many vanilla recipes need tools in the grid (worn a little per craft, not used
+up), and a few vanilla items (netherite, rails, diamond tools, glass bottles, the spyglass) are made only with things
+players get the AI to invent first. Vanilla stations, tools and those items carry descriptions. See
+[REALISM.md](REALISM.md) for the tools, the recipe changes and the first hour. The old Crafting Table on a Stick is
+retired: one a player still holds turns into a crafting table and gives back its grid.
 
 ## AI backend: Exocortex
 
@@ -128,6 +133,8 @@ each result.
 Runtime compilation reads copies of the mod JARs taken at startup (`.little-chemistry/compile-jars/<pid>/`), so
 replacing a JAR in `mods/` while the game runs cannot hide the mod's own classes from the compiler.
 `/littlechemistry live check` recompiles every generated behavior with the current runtime and reports failures.
+`/littlechemistry models check|repair` finds (or fixes in place) catalog block models with flickering coplanar faces or
+stretched uvs; new inventions are repaired the same way on creation (HOSTING.md, "Model checks and repair").
 
 ## Vanilla workstations
 
@@ -191,7 +198,7 @@ removed when their workstation, result, or a dynamic ingredient is deleted.
 Little Chemistry includes a built-in recipe viewer in the style of Just Enough Items; no other mod is needed.
 
 - **Ingredient list.** Every inventory and container screen (player inventory, creative inventory, crafting tables,
-  the Crafting Table on a Stick, furnaces, chests, and generated workstations) shows a paged grid of every item to its
+  furnaces, chests, and generated workstations) shows a paged grid of every item to its
   right, including every generated item, block, armor piece, and entity spawner. The search box at the bottom matches
   names; `@mod` filters by mod (`@little` shows only Little Chemistry content), `#text` searches tooltips and generated
   descriptions, `-word` excludes, and `|` separates alternatives. Right-click the box to clear it; scroll or use the

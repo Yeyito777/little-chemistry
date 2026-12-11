@@ -1,0 +1,17 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "key": {
+    "#": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    "# #",
+    "# #",
+    "###"
+  ],
+  "result": {
+    "id": "minecraft:cauldron"
+  },
+  "tools": [
+    "#little_chemistry:tools/smithing_hammers"
+  ]
+}

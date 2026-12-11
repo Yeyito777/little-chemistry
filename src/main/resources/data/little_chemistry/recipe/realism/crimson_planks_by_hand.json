@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "planks_by_hand",
+  "ingredients": [
+    "#minecraft:crimson_stems"
+  ],
+  "result": {
+    "id": "minecraft:crimson_planks",
+    "count": 2
+  }
+}

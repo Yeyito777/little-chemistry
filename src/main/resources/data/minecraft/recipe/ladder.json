@@ -1,0 +1,18 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "key": {
+    "#": "minecraft:stick"
+  },
+  "pattern": [
+    "# #",
+    "###",
+    "# #"
+  ],
+  "result": {
+    "count": 3,
+    "id": "minecraft:ladder"
+  },
+  "tools": [
+    "#little_chemistry:tools/saws"
+  ]
+}
