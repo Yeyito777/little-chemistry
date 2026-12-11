@@ -306,7 +306,7 @@ def main():
     # lang: tool names + descriptions (other keys untouched)
     with open(LANG) as f:
         lang = json.load(f)
-    lang = {k: v for k, v in lang.items() if not k.startswith("description.little_chemistry.")}
+    # descriptions it writes are set; other lanes' description keys (e.g. the Tinker's Bench) are left alone
     for tool, (name, _, _, _) in TOOLS.items():
         lang[f"item.{LC}.{tool}"] = name
     lang[f"item.{LC}.loose_stone"] = "Loose Stone"
