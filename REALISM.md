@@ -75,6 +75,15 @@ Every vanilla station, every hand tool and every goal-gated item has a descripti
 one). AI-made content keeps its own description (live catalog: 854 inventions, 167 of 200 characters on average,
 saying what it does and how to use it, so the prompt is unchanged).
 
+## The crafting table's look
+
+The crafting table looks like what its description says: a carpenter's workbench. A 4 px bench top with the 3x3 grid
+scored into it and bolt heads at the corners stands on four corner legs over the multitool box, set 1 px back. The
+front (north and west, like vanilla) hangs a hand saw, a C-clamp and a wrench; the sides have three bolt bins over a
+deep drawer. It stays a full block (vanilla collision and outline). Only the model is overridden
+(`assets/minecraft/models/block/crafting_table.json`), with textures `little_chemistry:block/workbench_*`; both are
+painted by `tools/realism/table_textures.py`.
+
 ## The Crafting Table on a Stick is retired
 
 It has no recipe and no creative-tab entry. The item stays registered so old worlds load; a stack a player holds turns
