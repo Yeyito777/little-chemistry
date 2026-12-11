@@ -46,10 +46,20 @@ public final class ExocortexAgent {
 	}
 
 	/** {@code app}: the Exocortex app name the conversation runs under (one per runtime host). */
+	/**
+	 * {@code systemBase}: Exocortex's system prompt base ({@code agent}, the default, adds the coding agent's preset;
+	 * {@code none} sends exactly {@code systemPrompt}, for small tool-less calls).
+	 */
 	public record Options(String title, String systemPrompt, Path workingDirectory, List<String> builtinTools,
-			JsonArray appTools, String model, String effort, String lifetime, String app) {
+			JsonArray appTools, String model, String effort, String lifetime, String app, String systemBase) {
 		public Options {
 			if (app == null) app = ExocortexConnection.APP_NAME;
+			if (systemBase == null) systemBase = "agent";
+		}
+
+		public Options(String title, String systemPrompt, Path workingDirectory, List<String> builtinTools,
+				JsonArray appTools, String model, String effort, String lifetime, String app) {
+			this(title, systemPrompt, workingDirectory, builtinTools, appTools, model, effort, lifetime, app, null);
 		}
 
 		public Options(String title, String systemPrompt, Path workingDirectory, List<String> builtinTools,
@@ -348,7 +358,7 @@ public final class ExocortexAgent {
 		create.addProperty("effort", options.effort());
 		if (options.title() != null) create.addProperty("title", truncate(options.title(), 80));
 		JsonObject system = new JsonObject();
-		system.addProperty("base", "agent");
+		system.addProperty("base", options.systemBase());
 		system.addProperty("text", options.systemPrompt());
 		create.add("system", system);
 		if (options.workingDirectory() != null) {

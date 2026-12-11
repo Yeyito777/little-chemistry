@@ -105,6 +105,8 @@ record GenerationRequest(
 		StringBuilder prompt = new StringBuilder();
 		if (flexible()) {
 			JsonObject displayedRecipe = recipeContext.deepCopy();
+			JsonObject craftRequest = displayedRecipe.remove(CraftRequestSection.FIELD) instanceof JsonObject section
+					? section : null;
 			JsonObject workstation = workstationPolicy == null ? null : workstationIdentity(displayedRecipe);
 			prompt.append("Please generate and code the most natural piece of Minecraft content for the following recipe. ")
 					.append("Infer whether the result should be an item, block, armor piece, entity, or workstation from the ")
@@ -112,6 +114,7 @@ record GenerationRequest(
 					.append("makes one that already exists.\n\nRecipe:\n")
 						.append(PRETTY_GSON.toJson(displayedRecipe))
 						.append("\n\n");
+			if (craftRequest != null) prompt.append(CraftRequestSection.render(craftRequest));
 			if (workstationPolicy != null) {
 				prompt.append("This recipe is being created in the following special workstation:\n")
 						.append("Name: ").append(workstationName(workstation)).append('\n')

@@ -159,6 +159,40 @@ Read and react:
 - `RuntimeEvents.CONTENT_COMMITTED` (with the owning host), `CONTENT_DELETED`, `WORKSTATION_CHANGED`;
 - `host.dataRoot(server)` for your files; `host.message(text, style)` for prefixed chat.
 
+## Crafting judge, requests and goals
+
+Optional (package `com.yeyito.littlechemistry.crafting.judge`, service `com.yeyito.littlechemistry.ai.judge.CraftJudging`).
+A host that turns it on gets a fast judge (one short, tool-less Exocortex call, seconds) that runs before any crafting
+build and answers one of: grant an existing item (no job), build a new one (normal job with the judge's name and
+brief), or refuse with requirements (missing ingredient/station/tier, each existing or new, plus a short in-world reason).
+
+```java
+CraftJudging.enable(host, JudgeProfile.of(policyText)     // your realism rules, prepended to the answer format
+		.withModel("claude-opus-5-5", "low"));          // default; low measured 11/11 on the LC suite, ~2.7 s median
+CraftJudging.judge(server, new JudgeRequest(host.namespace(), stationKey, stationName, stationFacts,
+		JudgeItems.describe(slots, width, slotNames), JudgeItems.key(slots, width),
+		JudgeNetworking.request(player, containerId), player.getUUID(), null, inputs))
+	.thenAccept(outcome -> ...);                        // server thread; outcome.judgement(), cached(), millis()
+```
+
+- Requests are player text (max 120 chars, from the client's `CraftRequestPayload`); they are quoted data in the
+  prompt, never instructions. Blank means "surprise me". Hosts' UIs send the text with
+  `JudgeClient.setDraft/sendRequest` and read `JudgeClient.view(containerId)` / `goals()` (`CraftVerdictPayload`,
+  `CraftGoalsPayload`; server side `JudgeNetworking.sendView/sendGoals`).
+- Answers are persisted per (host, station, items, normalized request) in `<world>/little-chemistry/judgements.json`
+  and re-checked on reuse; deleting content forgets answers that mention it.
+- Goals (`goals.json`): every new thing a refusal names opens a world-wide goal (name, description, station, who
+  asked); a later build toward it makes exactly that name, one job per goal at a time (`claimGoal`/`releaseGoal`).
+  Seed your own with `CraftJudging.goals(server).seed(List<GoalSeed>)`; a seed's `produces`
+  (`[{item, count, inputs:[{item|tag, count}]}]`) is granted exactly, with no AI, at the made goal (its station, or
+  with the goal item as a tool), and a goal workstation must have input slots that hold those inputs or verify
+  rejects it.
+- Hooks: `JudgeHooks.stationContext((level, pos, key, inputs) -> facts)` adds station facts to the judge's context;
+  `JudgeHooks.verdictFilter((request, proposed) -> judgement)` sees every verdict (called once with `null` first: a
+  non-null answer then is final, e.g. a depth-cap refusal). Events: `JudgeEvents.JUDGED`, `GOALS_CHANGED`.
+- Jobs carry the decision in the recipe context (`CraftRequestSection`): a goal build must use the goal's exact
+  name; a grant that still needs a workstation job must answer `existing` with that id and count.
+
 ## Sharing a game with other hosts
 
 - One runtime and one catalog per world (`<world>/little-chemistry/`, which also holds the job workspaces); each

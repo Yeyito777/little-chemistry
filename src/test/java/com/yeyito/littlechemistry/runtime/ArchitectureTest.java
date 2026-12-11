@@ -39,7 +39,7 @@ class ArchitectureTest {
 			"WorkstationRecipeRejection", "RecipeOutputs", "RecipeAlternates", "CraftingIngredientUse",
 			"AiWorkstationRecipe", "WorkstationRecipeService", "AnvilAiResult", "RecipeSignature");
 	private static final List<String> HOST_DIRECTORIES = List.of("viewer/", "space/", "food/", "item/",
-			"command/", "client/viewer/", "client/space/", "client/food/", "crafting/display/", "gameplay/",
+			"command/", "client/viewer/", "client/space/", "client/food/", "client/craft/", "crafting/display/", "gameplay/",
 			"realism/", "client/realism/");
 	private static final Set<String> HOST_CLIENT = Set.of("LittleChemistryClient", "OtherMouseMods",
 			"WandCreationScreen", "WandDeletionScreen", "StationScreenButton", "TableItemsClient", "InventoryTweaks");

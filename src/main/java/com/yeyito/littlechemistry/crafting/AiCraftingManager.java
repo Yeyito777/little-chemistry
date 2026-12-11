@@ -292,6 +292,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 		AiCraftingRecipe recipe = recipes.get(signature);
 		if (recipe == null) recipe = recipes.get(signature.mirrored());
 		if (recipe == null || !recipe.outputAvailable()) return Optional.empty();
+		if (CraftJudgeFlow.inHands() && !recipe.allowedByHand()) return Optional.empty();
 		return Optional.of(craftingHolder(recipe));
 	}
 
@@ -632,6 +633,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 		}
 		RecipeSignature signature = RecipeSignature.capture(table);
 		if (signature == null) {
+			if (CraftJudgeFlow.adviseTable(player, table)) return true;
 			player.sendSystemMessage(error("Put ingredients in the crafting grid first."));
 			return false;
 		}
@@ -639,9 +641,10 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			player.sendSystemMessage(error("That crafting grid already has a valid recipe."));
 			return false;
 		}
-		String realism = com.yeyito.littlechemistry.realism.ToolRequirements.refusal(player.level(), table.asCraftInput());
-		if (realism != null) {
-			player.sendSystemMessage(error(realism));
+		// With the judge on, its flow runs the pre-checks (and shows the refusal on the grid).
+		String rule = CraftJudgeFlow.enabled() ? null : CraftJudgeFlow.objection(player.level(), table);
+		if (rule != null) {
+			player.sendSystemMessage(error(rule));
 			return false;
 		}
 
@@ -658,19 +661,39 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			journalJoin(existing.journal, craftingLock(existing), player.getUUID());
 			return true;
 		}
+		if (CraftJudgeFlow.enabled()) {
+			CraftJudgeFlow.judgeTable(this, player, table, signature);
+			return true;
+		}
+		return startCraftingJob(player, table, signature, null, null, null, null);
+	}
 
+	/**
+	 * Starts the recipe job for a grid ({@code table} already locked to it, or null for the 2x2 inventory grid). A
+	 * judged build passes its {@code craftRequest} context section, the station it was approved at, and the judge
+	 * request and judgement to update when the job commits.
+	 */
+	boolean startCraftingJob(ServerPlayer player, SharedCraftingContainer table, RecipeSignature signature,
+			JsonObject craftRequest, String station, com.yeyito.littlechemistry.crafting.judge.JudgeRequest judgeRequest,
+			com.yeyito.littlechemistry.crafting.judge.Judgement judgement) {
 		ActiveJob job = new ActiveJob(signature);
-		job.tables.add(table);
+		if (table != null) job.tables.add(table);
 		job.requesters.add(player.getUUID());
+		job.station = station;
+		job.judgeRequest = judgeRequest;
+		job.judgement = judgement;
 		jobs.put(signature, job);
 		JsonObject context = signature.toAiContext();
+		if (craftRequest != null && !craftRequest.isEmpty()) {
+			context.add(com.yeyito.littlechemistry.ai.generation.CraftRequestSection.FIELD, craftRequest);
+		}
 		try {
 			job.journal = journal("crafting", context, null, null, craftingLock(job), job.requesters);
 			job.task = submitGeneration(job.promise, context, null, null, job.requesters, job.journal);
 		} catch (Throwable submissionFailure) {
 			finishJournal(job.journal);
 			jobs.remove(signature);
-			table.unlock(signature);
+			if (table != null) table.unlock(signature);
 			player.sendSystemMessage(error("Could not start the recipe generation job."));
 			LittleChemistry.LOGGER.error("Could not submit a recipe generation job", submissionFailure);
 			return false;
@@ -684,6 +707,48 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			server.execute(() -> complete(job, generated, failure));
 		});
 		return true;
+	}
+
+	/** Whether a crafting job is inventing a recipe for this grid. */
+	boolean craftingJobRunning(RecipeSignature signature) {
+		return jobs.containsKey(signature) || jobs.containsKey(signature.mirrored());
+	}
+
+	/** Adds a player to the running job for this grid (the 2x2 inventory grid joining one); false when none. */
+	boolean joinCraftingJob(ServerPlayer player, RecipeSignature signature) {
+		ActiveJob existing = jobs.get(signature);
+		if (existing == null) existing = jobs.get(signature.mirrored());
+		if (existing == null) return false;
+		if (existing.requesters.add(player.getUUID())) journalJoin(existing.journal, craftingLock(existing), player.getUUID());
+		return true;
+	}
+
+	boolean craftingBusy() {
+		return activeJobCount() >= MAX_ACTIVE_JOBS;
+	}
+
+	/** Installs a granted recipe: the grid makes {@code count} of the existing {@code output} (approved at {@code station}). */
+	void installGrantedRecipe(RecipeSignature signature, String output, int count, String station) throws IOException {
+		List<CraftingIngredientUse> uses = CraftJudgeFlow.toolUses(signature.ingredients(), List.of());
+		List<Integer> consumed = new ArrayList<>();
+		for (CraftingIngredientUse use : new AiCraftingRecipe(signature, output, count, uses).ingredientUses()) {
+			consumed.add(use == CraftingIngredientUse.KEEP || use == CraftingIngredientUse.DAMAGE ? 0 : 1);
+		}
+		ItemStack prototype = RecipeOutputs.prototype(output);
+		if (prototype.isEmpty()) throw new IOException("The granted item " + output + " no longer exists");
+		int fitted = Math.min(count, prototype.getMaxStackSize());
+		Map<String, Integer> spent = new HashMap<>();
+		Set<String> present = new HashSet<>();
+		for (int index = 0; index < signature.ingredients().size(); index++) {
+			ItemStack ingredient = signature.ingredients().get(index);
+			if (ingredient.isEmpty()) continue;
+			String identity = RecipeOutputs.identity(ingredient);
+			present.add(identity);
+			spent.merge(identity, consumed.get(index), Integer::sum);
+		}
+		String problem = RecipeOutputs.duplicationProblem(output, fitted, spent, present);
+		if (problem != null) throw new IOException(problem);
+		installRecipe(signature, output, fitted, uses, RecipeAlternates.NONE, new ArrayList<>(), station);
 	}
 
 	public boolean requestSmeltingRecipe(ServerPlayer player, Container furnace) {
@@ -775,10 +840,12 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 		try {
 			signature = WorkstationRecipeSignature.capture(definition, request, workstation);
 		} catch (IllegalArgumentException invalid) {
+			if (CraftJudgeFlow.adviseWorkstation(player, workstation, definition)) return true;
 			player.sendSystemMessage(error("This workstation rejected its current inputs: " + safeMessage(invalid)));
 			return false;
 		}
 		if (signature == null) {
+			if (CraftJudgeFlow.adviseWorkstation(player, workstation, definition)) return true;
 			player.sendSystemMessage(error("Put a valid set of ingredients in the workstation first."));
 			return false;
 		}
@@ -809,9 +876,28 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			journalJoin(existing.journal, workstationLock(existing), player.getUUID());
 			return true;
 		}
+		if (CraftJudgeFlow.enabled()) {
+			CraftJudgeFlow.judgeWorkstation(player, workstation, definition, signature,
+					craftRequest -> startWorkstationJob(player, job, workstationKey, definition, request, signature,
+							craftRequest),
+					() -> {
+						removeWorkstationJob(job);
+						finishLoadedWorkstation(workstationKey, signature, false);
+					});
+			return true;
+		}
+		return startWorkstationJob(player, job, workstationKey, definition, request, signature, null);
+	}
 
+	private boolean startWorkstationJob(ServerPlayer player, ActiveWorkstationJob job, WorkstationKey workstationKey,
+			DynamicContentDefinition definition, WorkstationRecipeRequest request, WorkstationRecipeSignature signature,
+			JsonObject craftRequest) {
 		try {
 			JsonObject context = signature.toAiContext(definition, request.aiContext());
+			if (craftRequest != null && !craftRequest.isEmpty()) {
+				context.add(com.yeyito.littlechemistry.ai.generation.CraftRequestSection.FIELD, craftRequest);
+				if (craftRequest.has("goal")) job.goal = craftRequest.get("goal").getAsString();
+			}
 			JsonArray family = familyContext(definition, signature);
 			if (!family.isEmpty()) context.add(com.yeyito.littlechemistry.ai.generation.RecipeVisualReferences.FAMILY_RECIPES_FIELD, family);
 			String policy = definition.workstation().recipePolicy();
@@ -1004,7 +1090,10 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 				List<String> notes = new ArrayList<>();
 				int before = recipes.size();
 				installRecipe(job.signature, generated.existingOutput(), generated.outputCount(),
-						generated.ingredientUses(), generated.alternates(), notes);
+						CraftJudgeFlow.toolUses(job.signature.ingredients(), generated.ingredientUses()),
+						generated.alternates(), notes, job.station);
+				CraftJudgeFlow.built(server, job.judgeRequest, job.judgement, generated.existingOutput(),
+						generated.outputCount(), job.requesters);
 				notifyRequesters(job, existingResultMessage("Recipe found", generated)
 						.append(alternatesNote(recipes.size() - before - 1)));
 				logAlternateNotes(notes);
@@ -1023,8 +1112,11 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 					: contentManager.createGenerated(generated.type(), generated.armorSlot(), displayName, generated.content());
 			List<String> notes = new ArrayList<>();
 			int before = recipes.size();
-			installRecipe(job.signature, createdDefinition.name(), generated.outputCount(), generated.ingredientUses(),
-					generated.alternates(), notes);
+			installRecipe(job.signature, createdDefinition.name(), generated.outputCount(),
+					CraftJudgeFlow.toolUses(job.signature.ingredients(), generated.ingredientUses()),
+					generated.alternates(), notes, job.station);
+			CraftJudgeFlow.built(server, job.judgeRequest, job.judgement, createdDefinition.name(),
+					generated.outputCount(), job.requesters);
 			int alternatesAdded = recipes.size() - before - 1;
 			com.yeyito.littlechemistry.space.InventionCredits.record(server, createdDefinition, job.requesters);
 			finishRecipeTransactionQuietly(recipeTransaction);
@@ -1059,6 +1151,10 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			resumedPortableJobs.values().removeIf(waiting -> waiting == job);
 			boolean succeeded = recipeReady;
 			job.tables.forEach(table -> table.finishGeneration(job.signature, succeeded));
+			CraftJudgeFlow.refreshHands(server, job.requesters);
+			if (job.judgement != null && job.judgement.goal() != null) {
+				com.yeyito.littlechemistry.ai.judge.CraftJudging.releaseGoal(server, job.judgement.goal());
+			}
 		}
 	}
 
@@ -1104,8 +1200,14 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 	private void installRecipe(RecipeSignature signature, String outputName, int outputCount,
 			List<CraftingIngredientUse> ingredientUses, RecipeAlternates alternates, List<String> notes)
 			throws IOException {
+		installRecipe(signature, outputName, outputCount, ingredientUses, alternates, notes, null);
+	}
+
+	private void installRecipe(RecipeSignature signature, String outputName, int outputCount,
+			List<CraftingIngredientUse> ingredientUses, RecipeAlternates alternates, List<String> notes, String station)
+			throws IOException {
 		Map<RecipeSignature, AiCraftingRecipe> additions = new LinkedHashMap<>();
-		additions.put(signature, new AiCraftingRecipe(signature, outputName, outputCount, ingredientUses));
+		additions.put(signature, new AiCraftingRecipe(signature, outputName, outputCount, ingredientUses, station));
 		additions.putAll(planCraftingAlternates(signature, outputName, ingredientUses, alternates, notes));
 		Map<RecipeSignature, AiCraftingRecipe> updated = new LinkedHashMap<>(recipes);
 		updated.putAll(additions);
@@ -1467,6 +1569,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			removeWorkstationJob(job);
 			boolean succeeded = recipeReady;
 			job.workstations.forEach(key -> finishLoadedWorkstation(key, job.signature, succeeded));
+			if (job.goal != null) com.yeyito.littlechemistry.ai.judge.CraftJudging.releaseGoal(server, job.goal);
 		}
 	}
 
@@ -1923,8 +2026,9 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 					try {
 						// Two saved recipes can share an identity (older saves matched invented items by every
 						// component); the first one invented keeps the grid.
+						String station = encoded.has("station") ? encoded.get("station").getAsString() : null;
 						if (recipes.putIfAbsent(signature,
-								new AiCraftingRecipe(signature, output, outputCount, ingredientUses)) != null) {
+								new AiCraftingRecipe(signature, output, outputCount, ingredientUses, station)) != null) {
 							recipesNeedRewrite = true;
 						}
 					} catch (IllegalArgumentException invalid) {
@@ -2248,6 +2352,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			encoded.add("ingredientUses", ingredientUses);
 			encoded.addProperty("output", recipe.outputName());
 			encoded.addProperty("outputCount", recipe.outputCount());
+			if (recipe.station() != null) encoded.addProperty("station", recipe.station());
 			encodedRecipes.add(encoded);
 		}
 		for (AiSmeltingRecipe recipe : savedSmeltingRecipes.values()) {
@@ -2400,6 +2505,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			if (waiting.getValue() == job) places.add(RecipeJobCodec.portable(waiting.getKey()));
 		}
 		lock.add("tables", places);
+		if (job.station != null) lock.addProperty("station", job.station);
 		return lock;
 	}
 
@@ -2475,6 +2581,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 		ActiveJob job = new ActiveJob(signature);
 		job.journal = journal.adopt();
 		job.requesters.addAll(journal.requesters());
+		job.station = lock.has("station") ? lock.get("station").getAsString() : null;
 		for (JsonElement element : lock.getAsJsonArray("tables")) {
 			JsonObject place = element.getAsJsonObject();
 			if (place.has("portable")) {
@@ -2670,6 +2777,9 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 		private Future<?> task;
 		private GenerationJob journal;
 		private int doneSweeps;
+		private String station;
+		private com.yeyito.littlechemistry.crafting.judge.JudgeRequest judgeRequest;
+		private com.yeyito.littlechemistry.crafting.judge.Judgement judgement;
 
 		private ActiveJob(RecipeSignature signature) {
 			this.signature = signature;
@@ -2699,6 +2809,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 		private Future<?> task;
 		private GenerationJob journal;
 		private int doneSweeps;
+		private String goal;
 
 		private ActiveWorkstationJob(WorkstationRecipeSignature signature) {
 			this.signature = signature;

@@ -28,6 +28,7 @@ final class AiCraftingRecipe implements CraftingRecipe {
 	private final int outputCount;
 	private final List<CraftingIngredientUse> ingredientUses;
 	private final PlacementInfo placementInfo;
+	private final String station;
 
 	AiCraftingRecipe(RecipeSignature signature, String outputName, int outputCount) {
 		this(signature, outputName, outputCount, List.of());
@@ -35,6 +36,16 @@ final class AiCraftingRecipe implements CraftingRecipe {
 
 	AiCraftingRecipe(RecipeSignature signature, String outputName, int outputCount,
 			List<CraftingIngredientUse> ingredientUses) {
+		this(signature, outputName, outputCount, ingredientUses, null);
+	}
+
+	/**
+	 * {@code station}: the station key the judge approved this recipe at ({@code hands} for the 2x2 inventory grid),
+	 * or null (made before judging, or an alternate). Recipes judged at a table do not match in the 2x2 grid.
+	 */
+	AiCraftingRecipe(RecipeSignature signature, String outputName, int outputCount,
+			List<CraftingIngredientUse> ingredientUses, String station) {
+		this.station = station;
 		if (outputCount < 1 || outputCount > 64) {
 			throw new IllegalArgumentException("AI recipe output count must be between 1 and 64");
 		}
@@ -73,6 +84,15 @@ final class AiCraftingRecipe implements CraftingRecipe {
 
 	RecipeSignature signature() {
 		return signature;
+	}
+
+	String station() {
+		return station;
+	}
+
+	/** Whether this recipe may be made by bare hands (the 2x2 inventory grid). */
+	boolean allowedByHand() {
+		return station == null || CraftJudgeFlow.HANDS.equals(station);
 	}
 
 	String outputName() {

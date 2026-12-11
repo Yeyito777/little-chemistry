@@ -15,6 +15,7 @@ public final class Realism {
 
 	public static void register() {
 		HandTools.register();
+		com.yeyito.littlechemistry.crafting.CraftJudgeFlow.preCheck(ToolRequirements::refusal);
 		Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, LittleChemistry.id("tooled_shaped"),
 				TooledShapedRecipe.SERIALIZER);
 		Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, LittleChemistry.id("gated"), GatedRecipe.SERIALIZER);

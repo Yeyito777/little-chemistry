@@ -11,6 +11,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		RuntimeClientBootstrap.initialize();
 		StationScreenButton.register();
+		com.yeyito.littlechemistry.client.craft.CraftRequestBox.register();
 		InventoryTweaks.register();
 		com.yeyito.littlechemistry.client.viewer.RecipeViewerClient.initialize();
 		com.yeyito.littlechemistry.client.viewer.ChemistryTreeClient.initialize();

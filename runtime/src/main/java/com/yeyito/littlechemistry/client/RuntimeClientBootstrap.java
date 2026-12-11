@@ -76,6 +76,7 @@ public final class RuntimeClientBootstrap {
 		com.yeyito.littlechemistry.client.screenfx.ScreenFxClient.initialize();
 		com.yeyito.littlechemistry.client.screenfx.DynamicLights.initialize();
 		com.yeyito.littlechemistry.client.npc.NpcClient.register();
+		com.yeyito.littlechemistry.client.judge.JudgeClient.register();
 		com.yeyito.littlechemistry.client.sound.DynamicSoundClient.initialize();
 		com.yeyito.littlechemistry.client.ambience.AtmosphereClient.initialize();
 		DynamicEffectIcons.initialize();

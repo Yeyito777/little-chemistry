@@ -35,6 +35,7 @@
     "little_chemistry_runtime.abilitybinds.mixins.json",
     "little_chemistry_runtime.plain.mixins.json",
     "little_chemistry_runtime.ambience.mixins.json",
+    "little_chemistry_runtime.judge.mixins.json",
     "little_chemistry_runtime.modifiers.mixins.json"
   ],
   "depends": {
