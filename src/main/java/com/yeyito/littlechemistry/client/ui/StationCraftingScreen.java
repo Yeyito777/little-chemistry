@@ -1,20 +1,13 @@
 package com.yeyito.littlechemistry.client.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.yeyito.littlechemistry.content.DynamicRarity;
-import com.yeyito.littlechemistry.crafting.AiRecipeMenuAccess;
 import com.yeyito.littlechemistry.gameplay.uimixin.SlotPositionAccessor;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FormattedText;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.Style;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.Slot;
