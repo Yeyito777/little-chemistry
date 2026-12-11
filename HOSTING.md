@@ -71,7 +71,7 @@ decides which result kinds and contract docs the model sees and which results `v
   `AMBIENCE`, `LEVEL_GENERATOR` (a realm whose chunks come from generated Java), `WEATHER`, `PROGRESSION` (villager
   trades and professions, loot, advancements), `QUESTS` (quests and the quest log, on top of `PROGRESSION`), `TRAITS`,
   `TRANSPORT`, `PLAIN_BLOCK`, `CONNECTIONS`, `BLOCK_RIG`, `ART`, `CUBE` (checking models with the cube tool),
-  `HELD_MODEL`, `PARTICLES`, `ABILITIES`.
+  `HELD_MODEL`, `PARTICLES`, `ABILITIES`, `MODIFIERS`.
 
 A capability a host leaves out is absent for its jobs, not just refused: its contract, its mentions in other contracts
 (`[[quests.md: ...]]` markers), its API index line, its signatures and its `preview` sheets are gone, and `verify`
@@ -100,6 +100,41 @@ off-scale texels, texture style against vanilla). Point the runtime at it with `
 (or `LITTLECHEMISTRY_CUBE`, or `cube` on the PATH) and run `cube assets fetch` once as the same user; without it the
 project is still written and the checks are skipped. Generation agents can run it themselves (`cube run`, no server).
 
+## Modifiers
+
+The runtime carries a modifier system for any living entity (players included) and any item stack: named prefixes
+("Vampiric Zombie", "Sharp Iron Sword") with a polarity for the bearer (buff, quirk, curse), a colour, stacking, an
+exclusive group, a roll weight and a rarity shift, and rules. Rules are passive stats (any attribute, damage dealt or
+taken by damage type or tag, drop and experience multipliers) and triggers (`applied`, `tick` every N, `hit`, `hurt`,
+`kill`, `death`, `use`, `expired`, `removed`) with conditions and actions from one vocabulary (`RuleVocabulary`:
+time, weather, moon, light, health, chance, cooldown, target, damage type, ... / effect, damage, heal, ignite, freeze,
+knockback, explode, spawn, copy, temporary block and cloud trails, shield, add or strip modifiers, teleport, break or
+use the item, particles, sound). The escape hatch is the `behavior` action: generated content answers it in
+`ModifierBehavior`, a host with `Modifiers.handler(key, (context, key) -> ...)`. Invented effects take the same rules
+(`DynamicEffectSpec.withRule`), with an effect's level as its stacks.
+
+```java
+Modifiers.register(HOST_ID, DynamicModifierSpec.of("vampiric", "Vampiric", ModifierPolarity.BUFF, 0xB0182A,
+				ModifierTarget.MOB, ModifierTarget.PLAYER, ModifierTarget.MELEE)
+		.withRule(ModifierRule.on(ModifierTrigger.HIT).then("heal", "amount", "0.25", "of", "damage")));
+Modifiers.apply(entity, "vampiric");               // a spell: Modifiers.apply(target, "frostbound", 1, 20 * 30)
+Modifiers.apply(stack, "sharp");  Modifiers.remove(entity, "vampiric");  Modifiers.clear(stack, ModifierPolarity.CURSE);
+```
+
+- Entities keep theirs in the synced, saved attachment `little_chemistry:modifiers`; stacks in the data component of
+  the same name (stripped from recipe identity). Item modifiers act through the holder while the stack is in scope
+  (held, worn, or carried). Only entities with modifiers tick, with per-tick caps on bearers, actions and spawns.
+- The runtime decides nothing about when things roll: `ModifierEvents.MOB_SPAWNED` (with the spawn reason) and
+  `ITEM_CRAFTED`, Fabric's loot events, and `Modifiers.roll(...)` (a weighted pick that fits) are for the host.
+  `DynamicModifierSpec.multipliesLoot()` tells farmable-loot modifiers apart.
+- Display: `Modifiers.display(Modifiers.display().withOutline(true, range, max))` turns on a coloured outline for
+  modified mobs in sight (off by default); name prefixes, nameplates and tooltip lines can be switched off the same way.
+- New conditions and actions: `RuleVocabulary.registerCondition/registerAction` plus
+  `ModifierEngine.hostCondition/hostAction`.
+- The AI invents modifiers as content (`GeneratedContentBuilder.modifier(...)`, contract `modifiers.md`,
+  `existing/MODIFIERS.md` lists every modifier in the world); `preview` writes `modifiers.png` and the plain-English
+  reading `modifiers.md`, `verify` checks every referenced id.
+
 ## Triggers
 
 Your own code decides when to generate (a command, a hook, a tool):
@@ -123,6 +158,40 @@ Read and react:
 - `RuntimeCatalog.definitions(host)`, `find(Identifier)` (your namespace or `little_chemistry:`), `stackOf(def, n)`;
 - `RuntimeEvents.CONTENT_COMMITTED` (with the owning host), `CONTENT_DELETED`, `WORKSTATION_CHANGED`;
 - `host.dataRoot(server)` for your files; `host.message(text, style)` for prefixed chat.
+
+## Crafting judge, requests and goals
+
+Optional (package `com.yeyito.littlechemistry.crafting.judge`, service `com.yeyito.littlechemistry.ai.judge.CraftJudging`).
+A host that turns it on gets a fast judge (one short, tool-less Exocortex call, seconds) that runs before any crafting
+build and answers one of: grant an existing item (no job), build a new one (normal job with the judge's name and
+brief), or refuse with requirements (missing ingredient/station/tier, each existing or new, plus a short in-world reason).
+
+```java
+CraftJudging.enable(host, JudgeProfile.of(policyText)     // your realism rules, prepended to the answer format
+		.withModel("claude-opus-5-5", "low"));          // default; low measured 11/11 on the LC suite, ~2.7 s median
+CraftJudging.judge(server, new JudgeRequest(host.namespace(), stationKey, stationName, stationFacts,
+		JudgeItems.describe(slots, width, slotNames), JudgeItems.key(slots, width),
+		JudgeNetworking.request(player, containerId), player.getUUID(), null, inputs))
+	.thenAccept(outcome -> ...);                        // server thread; outcome.judgement(), cached(), millis()
+```
+
+- Requests are player text (max 120 chars, from the client's `CraftRequestPayload`); they are quoted data in the
+  prompt, never instructions. Blank means "surprise me". Hosts' UIs send the text with
+  `JudgeClient.setDraft/sendRequest` and read `JudgeClient.view(containerId)` / `goals()` (`CraftVerdictPayload`,
+  `CraftGoalsPayload`; server side `JudgeNetworking.sendView/sendGoals`).
+- Answers are persisted per (host, station, items, normalized request) in `<world>/little-chemistry/judgements.json`
+  and re-checked on reuse; deleting content forgets answers that mention it.
+- Goals (`goals.json`): every new thing a refusal names opens a world-wide goal (name, description, station, who
+  asked); a later build toward it makes exactly that name, one job per goal at a time (`claimGoal`/`releaseGoal`).
+  Seed your own with `CraftJudging.goals(server).seed(List<GoalSeed>)`; a seed's `produces`
+  (`[{item, count, inputs:[{item|tag, count}]}]`) is granted exactly, with no AI, at the made goal (its station, or
+  with the goal item as a tool), and a goal workstation must have input slots that hold those inputs or verify
+  rejects it.
+- Hooks: `JudgeHooks.stationContext((level, pos, key, inputs) -> facts)` adds station facts to the judge's context;
+  `JudgeHooks.verdictFilter((request, proposed) -> judgement)` sees every verdict (called once with `null` first: a
+  non-null answer then is final, e.g. a depth-cap refusal). Events: `JudgeEvents.JUDGED`, `GOALS_CHANGED`.
+- Jobs carry the decision in the recipe context (`CraftRequestSection`): a goal build must use the goal's exact
+  name; a grant that still needs a workstation job must answer `existing` with that id and count.
 
 ## Sharing a game with other hosts
 

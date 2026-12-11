@@ -48,6 +48,7 @@ public final class LcStations {
 		});
 		LadderBlocks.register();
 		PowerBlocks.register();
+		LadderJudging.register();
 		LadderCommands.register();
 		ServerTickEvents.END_SERVER_TICK.register(StationTableWork::tick);
 	}

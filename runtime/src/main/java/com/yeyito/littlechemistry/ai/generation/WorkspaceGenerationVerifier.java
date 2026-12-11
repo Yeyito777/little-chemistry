@@ -191,6 +191,8 @@ final class WorkspaceGenerationVerifier {
 				for (String problem : definitionProblems(chosen, content)) {
 					if (!problems.contains(problem)) problems.add(problem);
 				}
+				String goalProblem = CraftRequestSection.produceProblem(request.recipeContext(), content.workstation());
+				if (goalProblem != null) problems.add(goalProblem);
 				String specProblem = HostCapabilities.specProblem(request, content);
 				if (specProblem != null && !problems.contains(specProblem)) problems.add(specProblem);
 				if (compiledBehavior != null && checked.failure() == null) {
@@ -332,6 +334,7 @@ final class WorkspaceGenerationVerifier {
 				? parseCraftingIngredientUses(result, request.recipeContext()) : List.of();
 		String output = ExistingResult.checkedOutput(id, count, request.recipeContext(), ingredientUses,
 				DynamicContentCatalog::find);
+		CraftRequestSection.checkRequired(request.recipeContext(), output, count);
 		RecipeAlternates alternates = parseAlternates(result, request, count, capacity, ingredientUses, output);
 		return new ExistingResult(output, count, ingredientUses, recipeData, alternates);
 	}
@@ -414,6 +417,12 @@ final class WorkspaceGenerationVerifier {
 		}
 		if (!Double.isFinite(rawCount) || rawCount != Math.rint(rawCount) || rawCount < 1 || rawCount > 64) {
 			throw new IllegalArgumentException("Recipe outputCount must be an integer from 1 to 64");
+		}
+		CraftRequestSection.checkRequired(request.recipeContext(), null, (int) rawCount);
+		String goalName = CraftRequestSection.goalName(request.recipeContext());
+		if (goalName != null && !DynamicContentManager.normalizeDisplayName(goalName).equals(displayName)) {
+			throw new IllegalArgumentException("This craft makes the goal \"" + goalName
+					+ "\": result displayName must be exactly \"" + goalName + "\"");
 		}
 		int count = (int) rawCount;
 		DynamicContentType type;
@@ -1007,6 +1016,7 @@ final class WorkspaceGenerationVerifier {
 		if (capability == DynamicBehaviorCapability.LIVE) return true;
 		if (capability.name().startsWith("EFFECT_")) return true; // Any content may own invented effects.
 		if (capability == DynamicBehaviorCapability.ABILITY) return true;
+		if (capability == DynamicBehaviorCapability.MODIFIER_ACTION) return true; // Any content may own modifiers.
 		boolean entity = switch (capability) {
 			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_DAMAGE, ENTITY_ATTACK, ENTITY_DEATH,
 					ENTITY_GOALS, CREATURE_EVENT,

@@ -159,7 +159,8 @@ public final class ContentPreview {
 			sheets.add(new Sheet("fluid-frames.png", "tinted still frames (surface of sources) and flowing frames "
 					+ "(streams and falls), enlarged"));
 		}
-		if (content.alchemy() != null) {
+		if (offered.test("modifiers.md")) ModifierPreview.write(content.alchemy(), directory, sheets);
+		if (content.alchemy() != null && !(content.alchemy().effects().isEmpty() && content.alchemy().potions().isEmpty())) {
 			EffectPreview.sheet(content.alchemy()).writePng(directory.resolve("effects.png"));
 			sheets.add(new Sheet("effects.png", "each invented effect's icon enlarged, at 1x and 4x in the HUD square, "
 					+ "and in the inventory effect row (frames approximate vanilla's, icon pixels exact), with its colour, "

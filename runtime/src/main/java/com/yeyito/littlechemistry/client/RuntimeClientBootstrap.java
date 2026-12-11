@@ -45,6 +45,7 @@ public final class RuntimeClientBootstrap {
 		ClientDisconnect.register((net.minecraft.client.Minecraft client) -> com.yeyito.littlechemistry.content.DynamicRegistryAccess.clientLeft());
 		com.yeyito.littlechemistry.live.client.LiveClientRuntime.initialize();
 		TraitTooltips.register();
+		com.yeyito.littlechemistry.modifier.client.ModifierClient.register();
 		com.yeyito.littlechemistry.client.weather.WeatherClient.initialize();
 		com.yeyito.littlechemistry.mixin.ItemModelsAccessor.littleChemistry$idMapper().put(
 				Engine.id("held"),
@@ -75,6 +76,7 @@ public final class RuntimeClientBootstrap {
 		com.yeyito.littlechemistry.client.screenfx.ScreenFxClient.initialize();
 		com.yeyito.littlechemistry.client.screenfx.DynamicLights.initialize();
 		com.yeyito.littlechemistry.client.npc.NpcClient.register();
+		com.yeyito.littlechemistry.client.judge.JudgeClient.register();
 		com.yeyito.littlechemistry.client.sound.DynamicSoundClient.initialize();
 		com.yeyito.littlechemistry.client.ambience.AtmosphereClient.initialize();
 		DynamicEffectIcons.initialize();

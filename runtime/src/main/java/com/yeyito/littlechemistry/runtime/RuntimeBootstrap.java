@@ -40,6 +40,7 @@ public final class RuntimeBootstrap {
 		com.yeyito.littlechemistry.enchantment.DynamicEnchantmentHooks.register();
 		com.yeyito.littlechemistry.art.DynamicArt.register();
 		com.yeyito.littlechemistry.effect.DynamicEffects.register();
+		com.yeyito.littlechemistry.modifier.Modifiers.register();
 		com.yeyito.littlechemistry.transport.TransportRuntime.register();
 		com.yeyito.littlechemistry.worldgen.NaturalWorldgen.register();
 		com.yeyito.littlechemistry.plain.PlainBlocks.register();
@@ -55,6 +56,7 @@ public final class RuntimeBootstrap {
 		com.yeyito.littlechemistry.ability.AbilityServer.register();
 		com.yeyito.littlechemistry.renderfx.DynamicBeams.register();
 		com.yeyito.littlechemistry.screen.ScreenServer.register();
+		com.yeyito.littlechemistry.crafting.judge.JudgeNetworking.register();
 		DynamicParticleRegistry.register();
 		com.yeyito.littlechemistry.live.LiveRuntime.initialize();
 		com.yeyito.littlechemistry.behavior.ClientCompileClassPath.warmUp();

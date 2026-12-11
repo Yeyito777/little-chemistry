@@ -15,6 +15,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Verify feedback, contract skeletons, compile hints, and signature digests from the creation audit. */
 final class CreationFeedbackTest {
+	/** Digests read static constants, which initializes game classes: bootstrap first, whatever ran before. */
+	@org.junit.jupiter.api.BeforeAll
+	static void bootstrap() {
+		net.minecraft.SharedConstants.tryDetectVersion();
+		net.minecraft.server.Bootstrap.bootStrap();
+	}
+
 	@TempDir
 	Path temporaryDirectory;
 

@@ -616,6 +616,16 @@ public final class DynamicBehaviorRegistry {
 		return keep == null || keep;
 	}
 
+	/** A modifier or effect rule's {@code behavior} action on the content that owns it. */
+	public static void modifierAction(DynamicContentDefinition definition,
+			com.yeyito.littlechemistry.modifier.ModifierContext context, String key) {
+		invoke(definition, context.bearer() instanceof ServerPlayer player ? player : null, ModifierBehavior.class, null,
+				null, behavior -> {
+					behavior.modifierAction(context, key);
+					return null;
+				});
+	}
+
 	public static void effectStarted(DynamicEffectContext effect) {
 		invoke(effect.definition(), effect.entity() instanceof ServerPlayer player ? player : null,
 				EffectStartedBehavior.class, null, null, behavior -> {

@@ -86,5 +86,7 @@
   "description.little_chemistry.minecraft.spyglass": "No longer made by hand: it is made at a Lens Grinder.",
   "description.little_chemistry.minecraft.stonecutter": "A bolted iron blade on a stone base. Cuts one stone block into stairs, slabs, walls or bricks with no waste.",
   "block.little_chemistry.coal_dynamo": "Coal Dynamo",
-  "block.little_chemistry.copper_cable": "Copper Cable"
+  "block.little_chemistry.copper_cable": "Copper Cable",
+  "block.little_chemistry.tinkers_bench": "Tinker's Bench",
+  "item.little_chemistry.modifier_essence": "Modifier Essence"
 }

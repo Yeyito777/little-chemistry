@@ -229,12 +229,6 @@ public final class StationTableWork {
 		return StationLadder.refusal(profile, CraftingDepth.forNewItem(inputs)).orElse(null);
 	}
 
-	static @Nullable String newItemRefusal(SharedCraftingContainer table) {
-		Entry entry = entry(table);
-		if (entry == null) return null;
-		return StationLadder.refusal(entry.work.profile(), CraftingDepth.forNewItem(table.getItems())).orElse(null);
-	}
-
 	public static void tick(MinecraftServer server) {
 		if (ACTIVE.isEmpty()) return;
 		long started = System.nanoTime();
