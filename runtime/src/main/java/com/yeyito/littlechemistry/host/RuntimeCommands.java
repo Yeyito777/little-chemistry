@@ -84,6 +84,10 @@ public final class RuntimeCommands {
 							.requires(CREATE_PREDICATE)
 							.then(argument("name", StringArgumentType.word())
 									.executes(RuntimeCommands::spawnEntity)))
+					.then(literal("models")
+							.requires(SETTINGS_PREDICATE)
+							.then(literal("check").executes(context -> repairModels(context, false)))
+							.then(literal("repair").executes(context -> repairModels(context, true))))
 					.then(literal("live")
 							.requires(SETTINGS_PREDICATE)
 							.executes(RuntimeCommands::showLiveFeatures)
@@ -195,6 +199,34 @@ public final class RuntimeCommands {
 		context.getSource().sendSuccess(() -> Component.literal("Spawned ")
 				.append(spawned.getDisplayName()).withStyle(ChatFormatting.GREEN), false);
 		return 1;
+	}
+
+	/**
+	 * {@code models check|repair}: lists (or fixes in place, live) the catalog block models with flickering coplanar faces
+	 * or stretched uvs; see {@link com.yeyito.littlechemistry.content.DynamicBlockModelRepair}.
+	 */
+	private static int repairModels(CommandContext<CommandSourceStack> context, boolean apply) {
+		DynamicContentManager manager = DynamicContentManager.active();
+		if (manager == null) return 0;
+		CommandSourceStack source = context.getSource();
+		java.util.Map<String, com.yeyito.littlechemistry.content.DynamicBlockModelRepair.Report> reports;
+		try {
+			reports = manager.repairBlockModels(apply);
+		} catch (java.io.IOException | RuntimeException failure) {
+			source.sendFailure(Component.literal("Model repair failed: " + failure.getMessage()));
+			return 0;
+		}
+		int pairs = reports.values().stream().mapToInt(report -> report.zFightPairs()).sum();
+		int faces = reports.values().stream().mapToInt(report -> report.stretchedFaces()).sum();
+		Engine.LOGGER.info("Model {}: {} definitions, {} flickering faces, {} stretched faces", apply ? "repair" : "check",
+				reports.size(), pairs, faces);
+		reports.forEach((name, report) -> Engine.LOGGER.info("  {}: {}", name, String.join("; ", report.notes())));
+		source.sendSuccess(() -> Component.literal((apply ? "Repaired " : "Would repair ") + reports.size()
+				+ " block models: " + pairs + " flickering faces, " + faces + " stretched faces")
+				.withStyle(reports.isEmpty() ? ChatFormatting.GREEN : ChatFormatting.YELLOW), true);
+		reports.keySet().stream().limit(12).forEach(name -> source.sendSuccess(
+				() -> Component.literal("  " + name).withStyle(ChatFormatting.GRAY), false));
+		return reports.size();
 	}
 
 	/** Recompiles every generated behavior with this runtime, off the server thread, and reports failures. */

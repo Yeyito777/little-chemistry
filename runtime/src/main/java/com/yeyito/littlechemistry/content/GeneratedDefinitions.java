@@ -164,6 +164,8 @@ public final class GeneratedDefinitions {
 	/** Constructs the definition exactly as a commit does, binding carriers through {@code slots}. */
 	static DynamicContentDefinition build(DynamicContentType type, String requestedName, GeneratedContentSpec generated,
 			String behaviorSource, long textureSeed, Assets assets, Slots slots) throws IOException {
+		// Flickering coplanar faces and stretched uvs are fixed here, so verify, preview and commit all see the fix.
+		generated = DynamicBlockModelRepair.repair(generated).value();
 		String displayName = DynamicContentManager.normalizeDisplayName(requestedName);
 		String name = DynamicContentManager.normalizeIdentifier(displayName);
 		boolean workstationOrStorage = generated.workstation() != null || generated.storage() != null;

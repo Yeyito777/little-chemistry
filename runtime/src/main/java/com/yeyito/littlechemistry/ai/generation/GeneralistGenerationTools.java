@@ -261,6 +261,9 @@ final class GeneralistGenerationTools {
 		} catch (Exception error) {
 			return failure("PREVIEW_FAILED", verificationMessage(error));
 		}
+		// What the game will draw: verify and commit repair flickering faces and stretched uvs the same way.
+		var repaired = com.yeyito.littlechemistry.content.DynamicBlockModelRepair.repair(content);
+		content = repaired.value();
 		List<com.yeyito.littlechemistry.ai.preview.ContentPreview.Sheet> sheets =
 				com.yeyito.littlechemistry.ai.preview.ContentPreview.write(content, workspace.root().resolve("preview"));
 		JsonObject output = success();
@@ -273,6 +276,7 @@ final class GeneralistGenerationTools {
 		}
 		output.add("files", files);
 		output.addProperty("renderMs", (System.nanoTime() - start) / 1_000_000);
+		addCube(output, content, repaired.report());
 		output.addProperty("next", sheets.isEmpty() ? "The factory built nothing visual to preview."
 				: "Read each file to see it; fix what looks wrong, then preview again or verify.");
 		String sources = authoredSources();
@@ -286,6 +290,56 @@ final class GeneralistGenerationTools {
 			output.addProperty("optionalContracts", unused == null ? fits : fits == null ? unused : unused + " " + fits);
 		}
 		return new ToolResult(output, null);
+	}
+
+	/**
+	 * The model repair notes and, when the host has the cube tool, its checks of what the result draws: the content is
+	 * written to preview/cube as a resource pack ({@code reference/contracts/cube.md}).
+	 */
+	private void addCube(JsonObject output, com.yeyito.littlechemistry.content.GeneratedContentSpec content,
+			com.yeyito.littlechemistry.content.DynamicBlockModelRepair.Report repairs) {
+		if (repairs.changed()) {
+			JsonObject fixed = new JsonObject();
+			fixed.addProperty("flickeringFaces", repairs.zFightPairs());
+			fixed.addProperty("stretchedFaces", repairs.stretchedFaces());
+			fixed.add("changes", stringArray(repairs.notes().subList(0, Math.min(20, repairs.notes().size()))));
+			fixed.addProperty("note", "Fixed automatically in what the game draws (preview shows it); your source is "
+					+ "unchanged. Element numbers count your model's elements from 0.");
+			output.add("modelRepairs", fixed);
+		}
+		if (!request.runtimeHost().allowsContract("cube.md")) return;
+		String name = selectedDisplayName();
+		String id = name == null ? "result" : com.yeyito.littlechemistry.content.DynamicContentManager.normalizeIdentifier(
+				com.yeyito.littlechemistry.content.DynamicContentManager.normalizeDisplayName(name));
+		Path project = workspace.root().resolve("preview/cube");
+		JsonObject cube = new JsonObject();
+		try {
+			var written = com.yeyito.littlechemistry.ai.preview.CubeProject.write(content, id, name == null ? id : name,
+					project);
+			if (written.isEmpty()) return;
+			cube.addProperty("project", "preview/cube");
+			cube.add("blocks", stringArray(written.blocks()));
+			if (!written.items().isEmpty()) cube.add("items", stringArray(written.items()));
+			if (!written.scenes().isEmpty()) cube.add("assemblyScenes", stringArray(written.scenes()));
+			Path binary = com.yeyito.littlechemistry.ai.preview.CubeCheck.binary();
+			if (binary == null) {
+				cube.addProperty("checks", "cube is not installed on this host; the project is still there to read");
+			} else {
+				var findings = com.yeyito.littlechemistry.ai.preview.CubeCheck.run(binary, project);
+				cube.addProperty("command", binary + " run --project preview/cube ...");
+				cube.addProperty("check", findings.check());
+				if (!findings.problems().isEmpty()) cube.add("problems", stringArray(findings.problems()));
+				cube.addProperty("lint", findings.lint());
+				if (!findings.lintFlags().isEmpty()) cube.add("lintFlags", stringArray(findings.lintFlags()));
+			}
+			cube.addProperty("guide", CubeContract.PATH);
+		} catch (IOException | RuntimeException error) {
+			cube.addProperty("error", safeMessage(error));
+		} catch (InterruptedException interrupted) {
+			Thread.currentThread().interrupt();
+			cube.addProperty("error", "interrupted");
+		}
+		output.add("cube", cube);
 	}
 
 	static JsonObject classSourceTool() {
