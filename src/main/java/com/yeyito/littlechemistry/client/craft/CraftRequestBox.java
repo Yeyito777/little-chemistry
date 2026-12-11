@@ -69,7 +69,8 @@ public final class CraftRequestBox {
 	}
 
 	private static void makeRecipe(Minecraft client, int containerId, AiRecipeMenuAccess menu) {
-		if (menu.littleChemistry$getRecipeState() != AiRecipeMenuAccess.MAKE_RECIPE_AVAILABLE) {
+		// Same as Make, even on an empty grid (then the judge says what the request takes); not while generating.
+		if (menu.littleChemistry$getRecipeState() == AiRecipeMenuAccess.GENERATING) {
 			JudgeClient.sendDraft(containerId);
 			return;
 		}
@@ -83,8 +84,9 @@ public final class CraftRequestBox {
 		Screens.getWidgets(screen).add(button);
 		Runnable update = () -> {
 			int state = menu.littleChemistry$getRecipeState();
-			button.visible = state != AiRecipeMenuAccess.EMPTY_OR_VALID;
-			button.active = state == AiRecipeMenuAccess.MAKE_RECIPE_AVAILABLE;
+			boolean asking = !JudgeClient.draft(screen.getMenu().containerId).isBlank();
+			button.visible = state != AiRecipeMenuAccess.EMPTY_OR_VALID || asking;
+			button.active = state != AiRecipeMenuAccess.GENERATING;
 			button.setPosition(bounds.littleChemistry$leftPos() + bounds.littleChemistry$imageWidth() + 4,
 					bounds.littleChemistry$topPos() + 34);
 			button.setTooltip(Tooltip.create(state == AiRecipeMenuAccess.GENERATING ? MAKING : MAKE));

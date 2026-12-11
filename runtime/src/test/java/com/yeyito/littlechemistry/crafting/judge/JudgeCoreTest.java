@@ -157,4 +157,20 @@ class JudgeCoreTest {
 		Judgement grant = Judgement.grant("minecraft:coal", 1, "Ok.");
 		assertEquals(grant, JudgeHooks.filter(request, grant));
 	}
+
+	@Test
+	void theStationYouAreAtIsNeverANeed() {
+		JudgeRequest hands = new JudgeRequest("lc", "hands", "Bare hands (2x2 inventory grid)", null, null, "w2:", "torch",
+				null, null, null);
+		assertTrue(com.yeyito.littlechemistry.ai.judge.CraftJudging.isCurrentStation(hands,
+				Requirement.station("Bare Hands 2x2 Inventory Grid", null)));
+		assertFalse(com.yeyito.littlechemistry.ai.judge.CraftJudging.isCurrentStation(hands,
+				Requirement.station("Coke Oven", null)));
+		JudgeRequest table = new JudgeRequest("lc", "minecraft:crafting_table", "Crafting Table", null, null, "w3:", "x",
+				null, null, null);
+		assertTrue(com.yeyito.littlechemistry.ai.judge.CraftJudging.isCurrentStation(table,
+				Requirement.station("Crafting Table", "minecraft:crafting_table")));
+		assertFalse(com.yeyito.littlechemistry.ai.judge.CraftJudging.isCurrentStation(table,
+				new Requirement(Requirement.Kind.INGREDIENT, "Crafting Table", null, "", null)));
+	}
 }

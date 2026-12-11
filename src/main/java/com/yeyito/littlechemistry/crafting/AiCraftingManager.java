@@ -633,6 +633,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 		}
 		RecipeSignature signature = RecipeSignature.capture(table);
 		if (signature == null) {
+			if (CraftJudgeFlow.adviseTable(player, table)) return true;
 			player.sendSystemMessage(error("Put ingredients in the crafting grid first."));
 			return false;
 		}
@@ -839,10 +840,12 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 		try {
 			signature = WorkstationRecipeSignature.capture(definition, request, workstation);
 		} catch (IllegalArgumentException invalid) {
+			if (CraftJudgeFlow.adviseWorkstation(player, workstation, definition)) return true;
 			player.sendSystemMessage(error("This workstation rejected its current inputs: " + safeMessage(invalid)));
 			return false;
 		}
 		if (signature == null) {
+			if (CraftJudgeFlow.adviseWorkstation(player, workstation, definition)) return true;
 			player.sendSystemMessage(error("Put a valid set of ingredients in the workstation first."));
 			return false;
 		}
