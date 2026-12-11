@@ -62,6 +62,26 @@ public final class RecipeOutputs {
 		return definition == null ? ItemStack.EMPTY : DynamicContentObjects.createStack(definition);
 	}
 
+	/**
+	 * Any registered item by id, including a host's own items no recipe may hand out (a station, a tool): for showing
+	 * and naming what a refusal needs. Null when no such item exists.
+	 */
+	public static @org.jspecify.annotations.Nullable String registeredItem(String id) {
+		Identifier parsed = id == null || !isRegistryOutput(id) ? null : Identifier.tryParse(id);
+		Item item = parsed == null ? null : BuiltInRegistries.ITEM.getOptional(parsed).orElse(null);
+		if (item == null || item == Items.AIR || DynamicContentObjects.isCarrierItem(item)) return null;
+		return parsed.toString();
+	}
+
+	/** The stack to show for an output or a registered item ({@link #registeredItem}); empty for neither. */
+	public static ItemStack displayStack(String id) {
+		ItemStack stack = prototype(id);
+		if (!stack.isEmpty()) return stack;
+		String registered = registeredItem(id);
+		return registered == null ? ItemStack.EMPTY
+				: new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(registered)));
+	}
+
 	public static boolean available(String output) {
 		return !prototype(output).isEmpty();
 	}
