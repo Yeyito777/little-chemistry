@@ -48,6 +48,15 @@ final class CraftPanelSamples implements CraftPanel.Source {
 					"Coke is coal baked without air for hours. Bare hands and a table cannot do that.", List.of(
 					new CraftPanel.Need(CraftPanel.NeedKind.STATION, "Coke Oven", false, ItemStack.EMPTY, "coke_oven"),
 					new CraftPanel.Need(CraftPanel.NeedKind.INGREDIENT, "Coal x4", true, new ItemStack(Items.COAL), null)));
+			case "long" -> new CraftPanel.Verdict(CraftPanel.VerdictState.REFUSED, "steam engine", "Not yet",
+					"A steam engine needs a boiler that holds pressure, a piston bored true, and a flywheel heavy enough "
+							+ "to carry it between strokes. Iron plates riveted by hand leak; you need a press to seal "
+							+ "them, and the press itself has to be built first.", List.of(
+					new CraftPanel.Need(CraftPanel.NeedKind.STATION, "Plate Press", false, ItemStack.EMPTY, "plate_press"),
+					new CraftPanel.Need(CraftPanel.NeedKind.INGREDIENT, "Boiler Shell", false, ItemStack.EMPTY, null),
+					new CraftPanel.Need(CraftPanel.NeedKind.INGREDIENT, "Iron Ingot x8", true,
+							new ItemStack(Items.IRON_INGOT), null),
+					new CraftPanel.Need(CraftPanel.NeedKind.TIER, "A tier 2 station", true, ItemStack.EMPTY, null)));
 			case "cranking" -> new CraftPanel.Verdict(CraftPanel.VerdictState.GRANTED, "iron saw blade", "Iron Saw Blade",
 					"A toothed iron strip, filed to an edge on the table.", List.of());
 			case "powered" -> new CraftPanel.Verdict(CraftPanel.VerdictState.BUILDING, "", "",

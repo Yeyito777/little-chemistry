@@ -47,6 +47,10 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 	private EditBox request;
 	private boolean goalsOpen;
 	private int goalsScroll;
+	private int cardScroll;
+	private int cardMax;
+	private String cardKey = "";
+	private int[] cardArea;
 	private boolean cranking;
 	private double crankAngle;
 	private final List<Hover> hovers = new ArrayList<>();
@@ -116,6 +120,7 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		super.extractBackground(g, mouseX, mouseY, partialTick);
 		hovers.clear();
+		cardArea = null;
 		int x = leftPos;
 		int y = topPos;
 		if (goalsOpen) drawGoals(g, x - GOALS_W - 2, y, mouseX, mouseY);
@@ -240,22 +245,44 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 				: verdict.state() == CraftPanel.VerdictState.BUILDING && verdict.headline().isEmpty()
 				? dots("Inventing", 3) : verdict.headline();
 		g.text(font, StationStyle.fit(font, headline, w - 12), x + 7, y + 5, edge, true);
-		int ty = y + 16;
-		int needsHeight = Math.min(verdict.needs().size(), 3) * 20;
-		int maxLines = Math.max(1, (h - 18 - needsHeight - 3) / 9);
-		for (FormattedCharSequence line : StationStyle.wrap(font, verdict.reason(), w - 14, maxLines)) {
-			g.text(font, line, x + 7, ty, DIM, false);
+		// The reason is never cut: when it and the needs overflow the card, the body scrolls.
+		int top = y + 16;
+		int bottom = y + h - 3;
+		List<FormattedCharSequence> reason = font.split(Component.literal(verdict.reason()), w - 14);
+		int content = reason.size() * 9 + (verdict.needs().isEmpty() ? 0 : 3 + verdict.needs().size() * 20);
+		boolean overflow = content > bottom - top;
+		if (overflow) reason = font.split(Component.literal(verdict.reason()), w - 18);
+		content = reason.size() * 9 + (verdict.needs().isEmpty() ? 0 : 3 + verdict.needs().size() * 20);
+		String key = verdict.state() + "|" + verdict.reason();
+		if (!key.equals(cardKey)) {
+			cardKey = key;
+			cardScroll = 0;
+		}
+		cardMax = Math.max(0, content - (bottom - top));
+		cardScroll = Math.min(cardScroll, cardMax);
+		cardArea = new int[] {x, top, w, bottom - top};
+		g.enableScissor(x + 1, top, x + w - 1, bottom);
+		int ty = top - cardScroll;
+		for (FormattedCharSequence line : reason) {
+			if (ty + 9 > top && ty < bottom) g.text(font, line, x + 7, ty, DIM, false);
 			ty += 9;
 		}
-		ty = Math.max(ty + 3, y + h - needsHeight - 2);
-		for (int i = 0; i < Math.min(verdict.needs().size(), 3); i++) {
-			CraftPanel.Need need = verdict.needs().get(i);
-			drawNeed(g, x + 6, ty, w - 12, need);
+		ty += 3;
+		for (CraftPanel.Need need : verdict.needs()) {
+			if (ty + 20 > top && ty < bottom) drawNeed(g, x + 6, ty, w - (overflow ? 16 : 12), need, top, bottom);
 			ty += 20;
+		}
+		g.disableScissor();
+		if (overflow) {
+			int track = bottom - top;
+			int thumb = Math.max(8, track * track / content);
+			int ty0 = top + (track - thumb) * cardScroll / Math.max(1, cardMax);
+			g.fill(x + w - 5, top, x + w - 3, bottom, TRACK);
+			g.fill(x + w - 5, ty0, x + w - 3, ty0 + thumb, DIM);
 		}
 	}
 
-	private void drawNeed(GuiGraphicsExtractor g, int x, int y, int w, CraftPanel.Need need) {
+	private void drawNeed(GuiGraphicsExtractor g, int x, int y, int w, CraftPanel.Need need, int top, int bottom) {
 		slot(g, x, y, 18, need.exists() ? SLOT_RING : LootTint.argb(NEW, 0x90));
 		if (!need.icon().isEmpty()) {
 			LootTint.slot(g, x + 1, y + 1, need.icon());
@@ -283,7 +310,9 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 		if (!need.exists()) lines.add(Component.literal("Not invented yet: added to your goals").withColor(DIM));
 		CraftPanel.Goal goal = goal(need.goalId());
 		if (goal != null && !goal.description().isEmpty()) lines.add(Component.literal(goal.description()).withColor(DIM));
-		hovers.add(new Hover(x, y, w, 19, lines, null));
+		int hy = Math.max(y, top);
+		int hh = Math.min(y + 19, bottom) - hy;
+		if (hh > 0) hovers.add(new Hover(x, hy, w, hh, lines, null));
 	}
 
 	private void drawResult(GuiGraphicsExtractor g, int x, int y, int w, int h, ItemStack result) {
@@ -323,10 +352,21 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 			g.fill(tx + 1, ty + 1, x, ty + 39, hovered ? RING_HI : RING);
 			g.fill(tx + 2, ty + 2, x, ty + 38, BG);
 			long open = goals.stream().filter(goal -> !goal.made()).count();
+			goalsGlyph(g, tx + 3, ty + 9, hovered ? TEXT : DIM);
 			String count = Long.toString(open);
-			g.text(font, count, tx + 7 - font.width(count) / 2, ty + 16, open > 0 ? NEW : DIM, false);
-			hovers.add(new Hover(tx, ty, 12, 40, List.of(Component.literal("Goals").withColor(TEXT)),
+			g.text(font, count, tx + 7 - font.width(count) / 2, ty + 23, open > 0 ? NEW : DIM, false);
+			hovers.add(new Hover(tx, ty, 12, 40, List.of(Component.literal("Goals").withColor(TEXT),
+					Component.literal(open + " open").withColor(DIM)),
 					() -> toggleGoals(true)));
+		}
+	}
+
+	/** A 7x9 checklist: three rows of a box and a line, the first ticked. */
+	private static void goalsGlyph(GuiGraphicsExtractor g, int x, int y, int color) {
+		for (int row = 0; row < 3; row++) {
+			int ry = y + row * 4;
+			g.fill(x, ry, x + 2, ry + 2, row == 0 ? OK : color);
+			g.fill(x + 3, ry, x + 7, ry + 1, color);
 		}
 	}
 
@@ -471,6 +511,11 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 		if (goalsOpen && x < leftPos && x >= leftPos - GOALS_W - 2) {
 			int max = Math.max(0, goalsHeight() - (H - 29));
 			goalsScroll = Math.max(0, Math.min(max, goalsScroll - (int) (scrollY * 12)));
+			return true;
+		}
+		if (cardArea != null && cardMax > 0 && x >= cardArea[0] && y >= cardArea[1] && x < cardArea[0] + cardArea[2]
+				&& y < cardArea[1] + cardArea[3]) {
+			cardScroll = Math.max(0, Math.min(cardMax, cardScroll - (int) (scrollY * 9)));
 			return true;
 		}
 		return super.mouseScrolled(x, y, scrollX, scrollY);
