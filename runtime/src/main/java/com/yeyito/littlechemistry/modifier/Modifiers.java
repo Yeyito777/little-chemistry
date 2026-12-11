@@ -57,6 +57,7 @@ public final class Modifiers {
 		// A Sharp sword is still a sword to every recipe.
 		com.yeyito.littlechemistry.crafting.RecipeIngredient.addIdentityStripper(stack -> stack.remove(COMPONENT));
 		ModifierEngine.register();
+		ModifierCommands.register();
 	}
 
 	// ---- registry ---------------------------------------------------------------------------------------------------
