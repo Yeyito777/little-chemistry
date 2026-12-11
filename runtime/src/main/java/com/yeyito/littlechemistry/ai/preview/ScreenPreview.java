@@ -15,6 +15,7 @@ import com.yeyito.littlechemistry.screen.DynamicScreen;
 import com.yeyito.littlechemistry.screen.DynamicScreenSpec;
 import com.yeyito.littlechemistry.screen.DynamicWidget;
 import com.yeyito.littlechemistry.screen.ScreenBinding;
+import com.yeyito.littlechemistry.screen.ScreenTheme;
 import com.yeyito.littlechemistry.screen.WidgetPainter;
 
 import java.io.IOException;
@@ -44,13 +45,14 @@ public final class ScreenPreview {
 		DynamicScreenSpec spec = content.screens();
 		Map<String, DynamicTextureSpec> textures = spec == null ? Map.of() : spec.textures();
 		Samples samples = new Samples(content);
+		ScreenTheme theme = spec == null ? ScreenTheme.VANILLA : spec.look();
 		List<PreviewImage> screens = new ArrayList<>();
 		if (spec != null) {
 			for (DynamicScreen screen : spec.screens()) {
 				List<String> tabs = tabs(screen.widgets());
 				if (tabs.isEmpty()) tabs = java.util.Collections.singletonList(null);
 				for (String tab : tabs) {
-					screens.add(screen(screen, textures, samples, tab, "screen '" + screen.id() + "' "
+					screens.add(screen(screen, textures, theme, samples, tab, "screen '" + screen.id() + "' "
 							+ screen.width() + "x" + screen.height() + (tab == null ? "" : " / tab " + tab)
 							+ (screen.openOnUse() ? " / opens on use" : "")));
 				}
@@ -60,7 +62,7 @@ public final class ScreenPreview {
 		if (ui != null && !ui.widgets().isEmpty()) {
 			List<String> tabs = tabs(ui.widgets());
 			if (tabs.isEmpty()) tabs = java.util.Collections.singletonList(null);
-			for (String tab : tabs) screens.add(workstation(content, ui, textures, samples, tab));
+			for (String tab : tabs) screens.add(workstation(content, ui, textures, theme, samples, tab));
 		}
 		if (!screens.isEmpty()) {
 			PreviewImage.grid(screens, screens.size() > 2 ? 2 : 1).writePng(directory.resolve("screens.png"));
@@ -97,32 +99,35 @@ public final class ScreenPreview {
 		return new ArrayList<>(tabs);
 	}
 
-	static PreviewImage screen(DynamicScreen screen, Map<String, DynamicTextureSpec> textures, Samples samples,
-			String tab, String caption) {
+	static PreviewImage screen(DynamicScreen screen, Map<String, DynamicTextureSpec> textures, ScreenTheme theme,
+			Samples samples, String tab, String caption) {
 		PreviewImage image = panel(screen.width(), screen.height());
 		Canvas canvas = new Canvas(image, MARGIN, MARGIN);
-		WidgetPainter.frame(canvas, screen, textures);
-		WidgetPainter.paint(canvas, screen.widgets(), textures, new SampleState(samples, tab, screen.widgets(), screen.background()));
+		WidgetPainter.frame(canvas, screen, textures, theme);
+		WidgetPainter.paint(canvas, screen.widgets(), textures,
+				new SampleState(samples, tab, screen.widgets(), screen.background(), theme));
 		image.label(caption, 6, image.height() - PreviewImage.labelHeight() - 4);
 		return image;
 	}
 
 	private static PreviewImage workstation(GeneratedContentSpec content, DynamicWorkstationUi ui,
-			Map<String, DynamicTextureSpec> textures, Samples samples, String tab) {
+			Map<String, DynamicTextureSpec> textures, ScreenTheme theme, Samples samples, String tab) {
 		PreviewImage image = panel(ui.width(), ui.height());
 		Canvas canvas = new Canvas(image, MARGIN, MARGIN);
-		canvas.fill(0, 0, ui.width(), ui.height(), argb(ui.backgroundColor()));
-		WidgetPainter.outline(canvas, 0, 0, ui.width(), ui.height(), 0xFF101010);
-		for (DynamicWorkstationSlot slot : content.workstation().slots()) canvas.slot(slot.x() - 1, slot.y() - 1);
+		canvas.fill(0, 0, ui.width(), ui.height(),
+				ScreenTheme.pick(argb(ui.backgroundColor()), WidgetPainter.LIGHT_BACKDROP, theme.panel()));
+		WidgetPainter.outline(canvas, 0, 0, ui.width(), ui.height(), theme.edge());
+		for (DynamicWorkstationSlot slot : content.workstation().slots()) WidgetPainter.slot(canvas, slot.x() - 1, slot.y() - 1, theme);
 		if (ui.playerInventoryX() >= 0) {
 			for (int row = 0; row < 3; row++) for (int column = 0; column < 9; column++) {
-				canvas.slot(ui.playerInventoryX() - 1 + column * 18, ui.playerInventoryY() - 1 + row * 18);
+				WidgetPainter.slot(canvas, ui.playerInventoryX() - 1 + column * 18, ui.playerInventoryY() - 1 + row * 18, theme);
 			}
 			for (int column = 0; column < 9; column++) {
-				canvas.slot(ui.playerInventoryX() - 1 + column * 18, ui.playerInventoryY() + 57);
+				WidgetPainter.slot(canvas, ui.playerInventoryX() - 1 + column * 18, ui.playerInventoryY() + 57, theme);
 			}
 		}
-		WidgetPainter.paint(canvas, ui.widgets(), textures, new SampleState(samples, tab, ui.widgets(), argb(ui.backgroundColor())));
+		WidgetPainter.paint(canvas, ui.widgets(), textures,
+				new SampleState(samples, tab, ui.widgets(), argb(ui.backgroundColor()), theme));
 		image.label("workstation widgets " + ui.width() + "x" + ui.height() + (tab == null ? "" : " / tab " + tab)
 				+ " (legacy labels, gauges, buttons not drawn)", 6, image.height() - PreviewImage.labelHeight() - 4);
 		return image;
@@ -559,7 +564,7 @@ public final class ScreenPreview {
 	}
 
 	/** Painter state for a still picture: one tab shown, nothing hovered or focused, list row 0 selected. */
-	private record SampleState(Samples samples, String tab, List<DynamicWidget> widgets, int backdrop)
+	private record SampleState(Samples samples, String tab, List<DynamicWidget> widgets, int backdrop, ScreenTheme theme)
 			implements WidgetPainter.State {
 		@Override
 		public String value(String binding) {

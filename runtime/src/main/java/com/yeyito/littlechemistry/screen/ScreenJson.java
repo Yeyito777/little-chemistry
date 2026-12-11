@@ -27,6 +27,7 @@ public final class ScreenJson {
 		JsonObject textures = new JsonObject();
 		spec.textures().forEach((id, texture) -> textures.add(id, texture(texture)));
 		encoded.add("textures", textures);
+		if (spec.theme() != null) encoded.addProperty("theme", spec.theme());
 		if (spec.book() != null) {
 			JsonObject book = new JsonObject();
 			book.addProperty("title", spec.book().title());
@@ -90,7 +91,7 @@ public final class ScreenJson {
 			value.getAsJsonArray("pages").forEach(page -> pages.add(page.getAsString()));
 			book = new DynamicBook(value.get("title").getAsString(), value.get("author").getAsString(), pages);
 		}
-		return new DynamicScreenSpec(screens, displays, textures, book);
+		return new DynamicScreenSpec(screens, displays, textures, book, string(encoded, "theme"));
 	}
 
 	static JsonObject encodeScreen(DynamicScreen screen) {
@@ -158,6 +159,13 @@ public final class ScreenJson {
 		if (widget.tab() != null) value.addProperty("tab", widget.tab());
 		if (widget.tooltip() != null) value.addProperty("tooltip", widget.tooltip());
 		if (!widget.options().isEmpty()) value.add("options", strings(widget.options()));
+		if (widget.slice() > 0) value.addProperty("slice", widget.slice());
+		if (widget.gauge() != DynamicWidget.Gauge.BAR) value.addProperty("gauge", widget.gauge().name().toLowerCase(Locale.ROOT));
+		if (widget.segments() > 0) value.addProperty("segments", widget.segments());
+		if (widget.hold()) value.addProperty("hold", true);
+		if (widget.animation() != DynamicWidget.Animation.NONE) {
+			value.addProperty("animation", widget.animation().name().toLowerCase(Locale.ROOT));
+		}
 		return value;
 	}
 
@@ -190,6 +198,12 @@ public final class ScreenJson {
 		b.tab = string(value, "tab");
 		b.tooltip = string(value, "tooltip");
 		b.options = value.has("options") ? strings(value.getAsJsonArray("options")) : List.of();
+		// Added later; older catalogs simply don't have them.
+		if (value.has("slice")) b.slice = value.get("slice").getAsInt();
+		if (value.has("gauge")) b.gauge = DynamicWidget.Gauge.parse(value.get("gauge").getAsString());
+		if (value.has("segments")) b.segments = value.get("segments").getAsInt();
+		if (value.has("hold")) b.hold = value.get("hold").getAsBoolean();
+		if (value.has("animation")) b.animation = DynamicWidget.Animation.parse(value.get("animation").getAsString());
 		return b.build();
 	}
 

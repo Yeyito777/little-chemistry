@@ -1156,6 +1156,19 @@ final class GenerationContracts {
 			itemId or content name)` (or `withBinding` to a value holding one). All: `withWhen(binding)` (shown while
 			truthy: non-zero, non-empty, not "false"), `withEnabledWhen`, `withTooltip`, `withColor`, `withSize`.
 
+			Look and motion: `DynamicScreenSpec.withTheme("host")` draws every screen of the spec (and a workstation's
+			widgets) in this mod's own look: dark flat panels, slots, buttons, fields, its accent and text colours; widgets
+			keep any colour you set yourself, so leave colours unset to match. Default is the game's grey `"vanilla"` look.
+			`withNineSlice(border)` draws a panel/button/image/progress texture with its outer `border` texture pixels kept
+			at size and only the middle stretched: one small frame texture (e.g. 16x16, border 4) fits any widget.
+			Progress gauges: `withGauge(Gauge.RING)` (circle, fills clockwise from the top), `ARC` (270-degree speedometer),
+			`DIAL` (arc track with a needle), `SEGMENTS` (`withSegments(2-32)` cells along `withDirection`); ring/arc/dial
+			want a square box of 24+ pixels; `withText` labels them; `withBackground` is the track. Gauges glide between
+			synced values. `withAnimation(Animation.PULSE)` breathes any widget (warning lights, with `withWhen`);
+			`SCROLL_X`/`SCROLL_Y` scroll its texture (belts, flowing liquid; `withFrames` ticks set the pace). A button
+			`withHold()` is pressed and held (cranks, bellows, charge-ups): its writable binding reads 1 while held and 0
+			after (no code needed), and `screenAction` gets `press` and `release`; closing the screen releases it.
+
 			Bindings name a value: `state:<key>` (the host's own saved state: a block's `context.state()`, an entity's
 			state, the held stack's state, or the player's for `Screens.open`), `channel:<id>` (workstation state channel),
 			`meter:<m>`/`meter_max:`/`meter_min:`, `value:<n>`, `text:<n>`, `timer:<n>`, `cooldown:<ability>` (the viewing
@@ -1164,6 +1177,7 @@ final class GenerationContracts {
 			templates: `"{state:mode}"`, `"{meter:mana|1}"` (decimals 0-3). Sliders, toggles, and text fields write their
 			binding on the server (`state:`, `channel:`, `value:`, `text:`, `meter:` only), so the common case needs no
 			code; buttons and list rows need `ScreenBehavior`. `screenAction` gets every action: `open`, `close`, `click`,
+			`press`/`release` (held buttons),
 			`change` (slider/toggle, after the write), `submit` (text field), `select` (list row in `number()`); read and
 			write host state with `getString/getInt/getDouble/getBoolean/set...`, reach `blockPos()`, `entity()`,
 			`stack()`, `workstation()`, and `open(otherScreen)` / `close()`. Values sync to viewers only when they change.
@@ -1188,7 +1202,8 @@ final class GenerationContracts {
 
 			Draw textures like any other (`DynamicTextureSpec`, at most 32, 262144 pixels in all) and Read
 			`preview/screens.png`, `preview/displays.png`, and `preview/book.png`. `verify` checks layout, ids, bindings,
-			channels, meters, slots, textures, use conflicts, and that buttons have a callback.
+			channels, meters, slots, textures, use conflicts, nine-slice borders, gauge sizes, and that buttons have a
+			callback.
 			""");
 
 	static final String PLAYERS_CONTRACT_PATH = "reference/contracts/players.md";

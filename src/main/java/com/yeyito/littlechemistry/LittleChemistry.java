@@ -79,6 +79,7 @@ public final class LittleChemistry implements ModInitializer {
 	public void onInitialize() {
 		LittleChemistryHost.register();
 		LootTintPalette.install();
+		LcScreenLook.install();
 		com.yeyito.littlechemistry.ladder.LcStations.register();
 		try {
 			new LittleChemistrySettings().initialize();

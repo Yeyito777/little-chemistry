@@ -307,6 +307,10 @@ public final class DynamicWorkstationMenu extends AbstractContainerMenu implemen
 		if (serverWorkstation != null && serverWorkstation.stationWork() != null) {
 			serverWorkstation.stationWork().crank(player.getUUID(), false);
 		}
+		if (player instanceof ServerPlayer serverPlayer && serverWorkstation != null) {
+			com.yeyito.littlechemistry.screen.WidgetActions.releaseHeld(specification.ui().widgets(), widgetHost(),
+					serverPlayer, "workstation");
+		}
 		super.removed(player);
 		workstation.stopOpen(player);
 	}

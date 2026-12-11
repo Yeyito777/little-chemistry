@@ -25,7 +25,7 @@ import java.util.Set;
  * </pre>
  */
 public record DynamicScreenSpec(List<DynamicScreen> screens, List<DynamicDisplay> displays,
-		Map<String, DynamicTextureSpec> textures, DynamicBook book) {
+		Map<String, DynamicTextureSpec> textures, DynamicBook book, String theme) {
 	public static final int MAX_SCREENS = 8;
 	public static final int MAX_DISPLAYS = 8;
 	public static final int MAX_TEXTURES = 32;
@@ -35,6 +35,26 @@ public record DynamicScreenSpec(List<DynamicScreen> screens, List<DynamicDisplay
 		screens = screens == null ? List.of() : List.copyOf(screens);
 		displays = displays == null ? List.of() : List.copyOf(displays);
 		textures = textures == null ? Map.of() : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(textures));
+		theme = ScreenTheme.checkId(theme);
+	}
+
+	/** Compatibility constructor for specs without a theme (vanilla look). */
+	public DynamicScreenSpec(List<DynamicScreen> screens, List<DynamicDisplay> displays,
+			Map<String, DynamicTextureSpec> textures, DynamicBook book) {
+		this(screens, displays, textures, book, null);
+	}
+
+	/**
+	 * Draws this spec's screens (and a workstation's widgets) in a look: {@code "host"} for the mod's own look,
+	 * {@code "vanilla"} (the default) for the game's grey containers. Colours a widget sets itself are kept.
+	 */
+	public DynamicScreenSpec withTheme(String id) {
+		return new DynamicScreenSpec(screens, displays, textures, book, id);
+	}
+
+	/** The look widgets draw in when they don't set colours. */
+	public ScreenTheme look() {
+		return ScreenTheme.named(theme);
 	}
 
 	public static DynamicScreenSpec create() {
@@ -44,28 +64,28 @@ public record DynamicScreenSpec(List<DynamicScreen> screens, List<DynamicDisplay
 	public DynamicScreenSpec screen(DynamicScreen screen) {
 		List<DynamicScreen> next = new ArrayList<>(screens);
 		next.add(screen);
-		return new DynamicScreenSpec(next, displays, textures, book);
+		return new DynamicScreenSpec(next, displays, textures, book, theme);
 	}
 
 	public DynamicScreenSpec display(DynamicDisplay display) {
 		List<DynamicDisplay> next = new ArrayList<>(displays);
 		next.add(display);
-		return new DynamicScreenSpec(screens, next, textures, book);
+		return new DynamicScreenSpec(screens, next, textures, book, theme);
 	}
 
 	/** A picture widgets and displays name by {@code id} ([a-z][a-z0-9_]{0,31}, at most 256x256). */
 	public DynamicScreenSpec texture(String id, DynamicTextureSpec texture) {
 		Map<String, DynamicTextureSpec> next = new LinkedHashMap<>(textures);
 		next.put(id, texture);
-		return new DynamicScreenSpec(screens, displays, next, book);
+		return new DynamicScreenSpec(screens, displays, next, book, theme);
 	}
 
 	public DynamicScreenSpec book(DynamicBook value) {
-		return new DynamicScreenSpec(screens, displays, textures, value);
+		return new DynamicScreenSpec(screens, displays, textures, value, theme);
 	}
 
 	public boolean isEmpty() {
-		return screens.isEmpty() && displays.isEmpty() && textures.isEmpty() && book == null;
+		return screens.isEmpty() && displays.isEmpty() && textures.isEmpty() && book == null && theme == null;
 	}
 
 	public DynamicScreen screen(String id) {
