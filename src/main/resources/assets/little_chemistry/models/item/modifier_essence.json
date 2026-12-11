@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "little_chemistry:item/modifier_essence",
+    "layer1": "little_chemistry:item/modifier_essence_core"
+  }
+}

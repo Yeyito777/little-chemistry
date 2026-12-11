@@ -81,5 +81,7 @@
   "description.little_chemistry.minecraft.smoker": "A furnace boxed in logs to hold the smoke. Cooks food twice as fast and nothing else.",
   "description.little_chemistry.minecraft.soul_campfire": "Logs burning on soul soil. Cooks four foods slowly with no fuel; its blue fire keeps piglins away.",
   "description.little_chemistry.minecraft.spyglass": "No longer made by hand: it is made at a Lens Grinder.",
-  "description.little_chemistry.minecraft.stonecutter": "A bolted iron blade on a stone base. Cuts one stone block into stairs, slabs, walls or bricks with no waste."
+  "description.little_chemistry.minecraft.stonecutter": "A bolted iron blade on a stone base. Cuts one stone block into stairs, slabs, walls or bricks with no waste.",
+  "block.little_chemistry.tinkers_bench": "Tinker's Bench",
+  "item.little_chemistry.modifier_essence": "Modifier Essence"
 }

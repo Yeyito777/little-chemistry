@@ -45,6 +45,7 @@ public final class RuntimeClientBootstrap {
 		ClientDisconnect.register((net.minecraft.client.Minecraft client) -> com.yeyito.littlechemistry.content.DynamicRegistryAccess.clientLeft());
 		com.yeyito.littlechemistry.live.client.LiveClientRuntime.initialize();
 		TraitTooltips.register();
+		com.yeyito.littlechemistry.modifier.client.ModifierClient.register();
 		com.yeyito.littlechemistry.client.weather.WeatherClient.initialize();
 		com.yeyito.littlechemistry.mixin.ItemModelsAccessor.littleChemistry$idMapper().put(
 				Engine.id("held"),

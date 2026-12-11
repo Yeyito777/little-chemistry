@@ -128,7 +128,8 @@ final class ExistingSnapshot {
 		synchronized (ExistingSnapshot.class) {
 			World world = WORLDS.computeIfAbsent(worldRoot, World::new);
 			Map<String, Stamp> current = scan(worldRoot);
-			String traits = com.yeyito.littlechemistry.trait.TraitWorkspace.document();
+			String traits = com.yeyito.littlechemistry.trait.TraitWorkspace.document()
+					+ com.yeyito.littlechemistry.modifier.ModifierWorkspace.document();
 			String fingerprint = fingerprint(current, traits);
 			Snapshot snapshot = world.newest != null && world.newest.fingerprint.equals(fingerprint)
 					? world.newest : null;
@@ -204,8 +205,13 @@ final class ExistingSnapshot {
 			}
 			// The world's shared trait vocabulary (catalog data, not a source file; part of the fingerprint).
 			Path traitsFile = existing.resolve(com.yeyito.littlechemistry.trait.TraitWorkspace.FILE);
-			Files.writeString(traitsFile, traits, StandardCharsets.UTF_8);
+			Files.writeString(traitsFile, com.yeyito.littlechemistry.trait.TraitWorkspace.document(), StandardCharsets.UTF_8);
 			traitsFile.toFile().setWritable(false, false);
+			// The world's modifiers (hosts' hand-made and invented; catalog data like traits).
+			Path modifiersFile = existing.resolve(com.yeyito.littlechemistry.modifier.ModifierWorkspace.FILE);
+			Files.writeString(modifiersFile, com.yeyito.littlechemistry.modifier.ModifierWorkspace.document(),
+					StandardCharsets.UTF_8);
+			modifiersFile.toFile().setWritable(false, false);
 			return new Snapshot(root, fingerprint, copied, packages);
 		} catch (IOException | RuntimeException failure) {
 			deleteQuietly(root);

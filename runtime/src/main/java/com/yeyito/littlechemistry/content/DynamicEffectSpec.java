@@ -31,7 +31,8 @@ public record DynamicEffectSpec(
 		float pulse,
 		boolean lethal,
 		boolean instant,
-		int slot
+		int slot,
+		com.yeyito.littlechemistry.modifier.ModifierRules rules
 ) {
 	public static final int SLOTS = 128;
 	public static final int ICON_SIZE = 18;
@@ -77,6 +78,32 @@ public record DynamicEffectSpec(
 		if (tickInterval < 1 || tickInterval > 1200) throw new IllegalArgumentException("Effect tickInterval must be 1-1200 ticks");
 		if (!Float.isFinite(pulse) || Math.abs(pulse) > 100) throw new IllegalArgumentException("Effect pulse must be within +-100");
 		if (slot < -1 || slot >= SLOTS) throw new IllegalArgumentException("Effect slot out of range");
+		if (rules == null) rules = com.yeyito.littlechemistry.modifier.ModifierRules.NONE;
+	}
+
+	/** Compatibility constructor for effects without modifier rules. */
+	public DynamicEffectSpec(String id, String displayName, DynamicEffectCategory category, int color,
+			DynamicTextureSpec icon, String particle, List<DynamicEffectAttribute> attributes, int tickInterval,
+			float pulse, boolean lethal, boolean instant, int slot) {
+		this(id, displayName, category, color, icon, particle, attributes, tickInterval, pulse, lethal, instant, slot,
+				null);
+	}
+
+	/**
+	 * Adds the modifier rule vocabulary to this effect: stats and triggered rules that run while it is active, with
+	 * (amplifier + 1) as the stack count (see {@code reference/contracts/modifiers.md}).
+	 */
+	public DynamicEffectSpec withRules(com.yeyito.littlechemistry.modifier.ModifierRules value) {
+		return new DynamicEffectSpec(id, displayName, category, color, icon, particle, attributes, tickInterval, pulse,
+				lethal, instant, slot, value);
+	}
+
+	public DynamicEffectSpec withRule(com.yeyito.littlechemistry.modifier.ModifierRule rule) {
+		return withRules(rules.withRule(rule));
+	}
+
+	public DynamicEffectSpec withStat(com.yeyito.littlechemistry.modifier.ModifierStat stat) {
+		return withRules(rules.withStat(stat));
 	}
 
 	static void requireId(String id, String subject) {
@@ -122,7 +149,7 @@ public record DynamicEffectSpec(
 	/** {@code null} (vanilla swirl in the effect colour), a vanilla particle name such as {@code "flame"}, or {@code "custom:<id>"}. */
 	public DynamicEffectSpec withParticle(String value) {
 		return new DynamicEffectSpec(id, displayName, category, color, icon, value, attributes, tickInterval, pulse, lethal,
-				instant, slot);
+				instant, slot, rules);
 	}
 
 	/** Adds an attribute modifier: {@code amount} x (amplifier + 1) with operation add_value, add_multiplied_base, or add_multiplied_total. */
@@ -130,13 +157,13 @@ public record DynamicEffectSpec(
 		List<DynamicEffectAttribute> next = new ArrayList<>(attributes);
 		next.add(new DynamicEffectAttribute(attribute, amount, operation));
 		return new DynamicEffectSpec(id, displayName, category, color, icon, particle, next, tickInterval, pulse, lethal,
-				instant, slot);
+				instant, slot, rules);
 	}
 
 	/** How often (ticks) the health pulse applies and {@code EffectTickBehavior.effectTick} runs. */
 	public DynamicEffectSpec withTickInterval(int ticks) {
 		return new DynamicEffectSpec(id, displayName, category, color, icon, particle, attributes, ticks, pulse, lethal,
-				instant, slot);
+				instant, slot, rules);
 	}
 
 	/**
@@ -145,18 +172,18 @@ public record DynamicEffectSpec(
 	 */
 	public DynamicEffectSpec withPulse(float health, boolean lethal) {
 		return new DynamicEffectSpec(id, displayName, category, color, icon, particle, attributes, tickInterval, health,
-				lethal, instant, slot);
+				lethal, instant, slot, rules);
 	}
 
 	/** Makes this an instant effect (like Instant Health): one pulse and one effectTick, no duration. */
 	public DynamicEffectSpec asInstant() {
 		return new DynamicEffectSpec(id, displayName, category, color, icon, particle, attributes, tickInterval, pulse,
-				lethal, true, slot);
+				lethal, true, slot, rules);
 	}
 
 	public DynamicEffectSpec withSlot(int value) {
 		return new DynamicEffectSpec(id, displayName, category, color, icon, particle, attributes, tickInterval, pulse,
-				lethal, instant, value);
+				lethal, instant, value, rules);
 	}
 
 	/** The icon as 18x18 ARGB pixels (a 9x9 icon doubled). */

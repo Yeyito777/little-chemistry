@@ -40,6 +40,7 @@ public final class RuntimeBootstrap {
 		com.yeyito.littlechemistry.enchantment.DynamicEnchantmentHooks.register();
 		com.yeyito.littlechemistry.art.DynamicArt.register();
 		com.yeyito.littlechemistry.effect.DynamicEffects.register();
+		com.yeyito.littlechemistry.modifier.Modifiers.register();
 		com.yeyito.littlechemistry.transport.TransportRuntime.register();
 		com.yeyito.littlechemistry.worldgen.NaturalWorldgen.register();
 		com.yeyito.littlechemistry.plain.PlainBlocks.register();

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "down": "little_chemistry:block/tinkers_bench_bottom",
+    "east": "little_chemistry:block/tinkers_bench_side",
+    "north": "little_chemistry:block/tinkers_bench_front",
+    "particle": "little_chemistry:block/tinkers_bench_front",
+    "south": "little_chemistry:block/tinkers_bench_front",
+    "up": "little_chemistry:block/tinkers_bench_top",
+    "west": "little_chemistry:block/tinkers_bench_side"
+  }
+}

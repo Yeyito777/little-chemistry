@@ -33,7 +33,10 @@ final class HostText {
 			"quests.md", List.of("com.yeyito.littlechemistry.progression.DynamicQuest",
 					"com.yeyito.littlechemistry.progression.PersonalQuest", "com.yeyito.littlechemistry.progression.client.Quest",
 					"com.yeyito.littlechemistry.ai.generation.QuestsContract", "com.yeyito.littlechemistry.network.QuestState",
-					"com.yeyito.littlechemistry.network.PersonalQuests"));
+					"com.yeyito.littlechemistry.network.PersonalQuests"),
+			"modifiers.md", List.of("com.yeyito.littlechemistry.modifier.", "com.yeyito.littlechemistry.behavior.ModifierBehavior",
+					"com.yeyito.littlechemistry.ai.generation.ModifiersContract",
+					"com.yeyito.littlechemistry.ai.preview.ModifierPreview"));
 
 	private HostText() {
 	}
