@@ -172,8 +172,8 @@ DESCRIPTIONS = {
     "minecraft:campfire": "Logs burning on coal. Cooks four foods slowly with no fuel and sends up smoke.",
     "minecraft:soul_campfire": "Logs burning on soul soil. Cooks four foods slowly with no fuel; its blue fire keeps "
                                "piglins away.",
-    "minecraft:crafter": "A redstone-driven crafting grid. Crafts its recipe on each pulse; tools in its grid wear "
-                         "as they do by hand.",
+    "minecraft:crafter": "A redstone-driven crafting grid. Crafts its recipe on each pulse; tools it uses come out "
+                         "worn beside the result, ready for a hopper to feed back.",
 }
 for item, g in GATED.items():
     where = f"with a {g['name']}" if g["kind"] == "item" else f"at a {g['name']}"

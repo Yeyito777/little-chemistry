@@ -57,7 +57,7 @@
   "description.little_chemistry.minecraft.cauldron": "A big iron pot. Holds water, lava or powder snow; washes dye off leather and banners.",
   "description.little_chemistry.minecraft.chipped_anvil": "A forged block of iron, cracked from use. Repairs, renames and combines enchanted gear for experience.",
   "description.little_chemistry.minecraft.composter": "A slatted wooden bin. Turns plant scraps into bone meal.",
-  "description.little_chemistry.minecraft.crafter": "A redstone-driven crafting grid. Crafts its recipe on each pulse; tools in its grid wear as they do by hand.",
+  "description.little_chemistry.minecraft.crafter": "A redstone-driven crafting grid. Crafts its recipe on each pulse; tools it uses come out worn beside the result, ready for a hopper to feed back.",
   "description.little_chemistry.minecraft.crafting_table": "A carpenter's workbench with its multitool box: saws, mallets, clamps, bolts and wrenches. The 3x3 grid for real work; put the tools a recipe needs anywhere in the grid and they wear a little each craft.",
   "description.little_chemistry.minecraft.damaged_anvil": "A forged block of iron, badly cracked; it will break soon. Repairs, renames and combines enchanted gear for experience.",
   "description.little_chemistry.minecraft.detector_rail": "No longer made by hand: it is made at a Rolling Mill.",
