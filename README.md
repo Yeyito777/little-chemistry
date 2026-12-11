@@ -361,6 +361,24 @@ The server first synchronizes lightweight definitions, deflated for clients that
 
 Minecraft's built-in item, block, and entity registries remain immutable after bootstrap. Little Chemistry registers only a small fixed set of carrier items, one carrier block, four movement/disposition carrier entity types, one generic particle type, 64 fluid carriers, and 128 enchantment carriers as engine infrastructure; arbitrary logical content is created in the server-owned virtual registry at runtime.
 
+## Modifiers
+
+Mobs and gear can carry modifiers: a coloured prefix on the name ("Vampiric Zombie", "Sharp Iron Sword"), tooltip
+lines in green (buff), gold (quirk) or red (curse), and a coloured outline on modified mobs in sight. Mobs roll them
+as they spawn, more often on harder difficulty, in harder regions, under a full moon, in the Nether, the End and
+invented realms, and deep underground; spawners roll half as often, and spawn eggs, commands, breeding and bosses
+never. Passive animals only get harmless quirks. Crafted gear sometimes comes out with a buff or quirk; chest loot,
+fishing treasure and drops of modified mobs roll more often and may be cursed, but every curse on gear trades
+something for something (Dull is weaker but quicker, Temporal is strong for a day and then gone).
+
+Killing a modified mob sometimes drops an Essence of one of its modifiers. At a Tinker's Bench (smithing table,
+iron, amethyst and lapis), use the bench with gear in one hand and an Essence in the other to work the modifier in
+(3 levels), or with lapis to reroll the gear (2 lapis, 2 levels). The grindstone grinds modifiers off.
+
+The starter set (30 modifiers) and every rate live in `data/little_chemistry/modifiers/starter.json` and
+`rolls.json`; a server overrides either by putting its own copy in `config/little_chemistry/modifiers/`. Invented
+content can add modifiers of its own (contract `modifiers.md`), and they roll like the starter set.
+
 ## Natural generation
 
 A generated block or entity may also occur in the world on its own (`DynamicWorldgenSpec`, contract

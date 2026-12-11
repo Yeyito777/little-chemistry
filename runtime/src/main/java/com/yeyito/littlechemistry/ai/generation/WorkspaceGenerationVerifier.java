@@ -1004,6 +1004,7 @@ final class WorkspaceGenerationVerifier {
 		if (capability == DynamicBehaviorCapability.LIVE) return true;
 		if (capability.name().startsWith("EFFECT_")) return true; // Any content may own invented effects.
 		if (capability == DynamicBehaviorCapability.ABILITY) return true;
+		if (capability == DynamicBehaviorCapability.MODIFIER_ACTION) return true; // Any content may own modifiers.
 		boolean entity = switch (capability) {
 			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_DAMAGE, ENTITY_ATTACK, ENTITY_DEATH,
 					ENTITY_GOALS, CREATURE_EVENT,

@@ -28,5 +28,7 @@
   "screen.little_chemistry.recipes": "Recipes",
   "screen.little_chemistry.chemistry_tree": "Chemistry Tree",
   "screen.little_chemistry.chemistry_tree.empty": "Nothing invented yet",
-  "button.little_chemistry.sort": "Sort"
+  "button.little_chemistry.sort": "Sort",
+  "block.little_chemistry.tinkers_bench": "Tinker's Bench",
+  "item.little_chemistry.modifier_essence": "Modifier Essence"
 }

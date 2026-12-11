@@ -1,0 +1,34 @@
+{
+  "_comment": "How often things roll modifiers. Chances are 0-1. A server may override this file with config/little_chemistry/modifiers/rolls.json.",
+  "mobs": {
+    "base": {"peaceful": 0, "easy": 0.04, "normal": 0.08, "hard": 0.14},
+    "regionalDifficulty": 0.10,
+    "fullMoon": 0.05,
+    "dimensions": {"minecraft:the_nether": 0.05, "minecraft:the_end": 0.08},
+    "otherDimensions": 0.10,
+    "belowY": 0, "belowBonus": 0.04,
+    "max": 0.5,
+    "reasons": ["natural", "chunk_generation", "structure", "patrol", "reinforcement", "jockey", "event"],
+    "halfReasons": ["spawner", "trial_spawner"],
+    "extraRollFactor": 0.33,
+    "maxModifiers": 3,
+    "passiveRolls": true,
+    "neverRoll": ["minecraft:wither", "minecraft:ender_dragon", "minecraft:warden", "minecraft:elder_guardian",
+                  "minecraft:armor_stand", "minecraft:villager", "minecraft:wandering_trader", "minecraft:iron_golem",
+                  "minecraft:snow_golem", "minecraft:allay"],
+    "neverRollTags": ["c:bosses"]
+  },
+  "items": {
+    "crafted": 0.02,
+    "chests": 0.06,
+    "fishing": 0.08,
+    "mobDrops": 0.15,
+    "curseWeight": 0.6
+  },
+  "essence": {
+    "dropChance": 0.25,
+    "applyLevels": 3,
+    "rerollLevels": 2,
+    "rerollLapis": 2
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "required": true,
+  "package": "com.yeyito.littlechemistry.modifier.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "AreaEffectCloudAccess",
+    "LivingEntityModifierMixin",
+    "MobModifierSpawnMixin",
+    "ItemModifierCraftedMixin",
+    "EntityModifierNameMixin",
+    "ItemStackModifierNameMixin"
+  ],
+  "client": [
+    "client.EntityRendererModifierOutlineMixin",
+    "client.MobRendererModifierNameMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": "minecraft:amethyst_shard",
+    "L": "minecraft:lapis_lazuli",
+    "I": "minecraft:iron_ingot",
+    "S": "minecraft:smithing_table"
+  },
+  "pattern": [
+    "ALA",
+    "ISI"
+  ],
+  "result": {
+    "id": "little_chemistry:tinkers_bench"
+  }
+}

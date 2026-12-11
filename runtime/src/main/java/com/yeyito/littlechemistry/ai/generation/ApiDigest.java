@@ -37,7 +37,7 @@ final class ApiDigest {
 			"DynamicBlockModel", "DynamicWorkstationSpec", "DynamicStorageSpec", "DynamicEntityProperties",
 			"DynamicEntityModel", "DynamicArmorProperties", "DynamicArmorDisplayTextureSpec", "DynamicArmorGeometry",
 			"DynamicItemVisuals", "DynamicProjectileWeaponSpec", "DynamicHeldModel", "DynamicHeldView", "DynamicHeldState",
-			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicSound", "SoundRecipe", "DynamicPlayerForm",
+			"DynamicFluidSpec", "DynamicEffectSpec", "DynamicPotionSpec", "DynamicAlchemy", "DynamicModifierSpec", "DynamicSound", "SoundRecipe", "DynamicPlayerForm",
 			"DynamicPlayerPose", "DynamicPlayerShape", "DynamicAbilitySpec", "DynamicEnchantmentSpec", "DynamicWorldgenSpec",
 			"DynamicRenderFx", "DynamicBlockConnections", "DynamicTransportSpec", "DynamicFxSpec", "DynamicLightSpec",
 			"DynamicScreenEffect", "DynamicFxTrigger", "DynamicFxOverlay",
@@ -310,6 +310,7 @@ final class ApiDigest {
 		if (callback.name().startsWith("FLUID_")) return capability.equals("fluid");
 		if (callback.name().startsWith("ENCHANTMENT_")) return capability.equals("enchantment");
 		if (callback.name().startsWith("EFFECT_")) return false; // Listed in effects.md's own digest.
+		if (callback == DynamicBehaviorCapability.MODIFIER_ACTION) return false; // Listed in modifiers.md's digest.
 		if (callback == DynamicBehaviorCapability.PLANT_GROWTH) return false; // Listed in worldgen.md's own digest.
 		if (capability.equals("fluid") && (callback == DynamicBehaviorCapability.USE_AIR
 				|| callback == DynamicBehaviorCapability.USE_ON_BLOCK)) return false;

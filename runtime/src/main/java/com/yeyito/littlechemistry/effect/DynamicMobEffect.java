@@ -172,6 +172,8 @@ public final class DynamicMobEffect extends MobEffect {
 		MobEffectInstance instance = mob.getEffect(binding.holder());
 		DynamicBehaviorRegistry.effectStarted(new DynamicEffectContext(level, mob, binding.definition(), binding.spec(),
 				amplifier, instance == null ? 0 : instance.getDuration()));
+		com.yeyito.littlechemistry.modifier.ModifierEngine.effectChanged(mob, binding.definition(), binding.spec(),
+				amplifier, true);
 	}
 
 	@Override

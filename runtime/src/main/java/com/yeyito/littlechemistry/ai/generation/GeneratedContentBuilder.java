@@ -114,6 +114,12 @@ public final class GeneratedContentBuilder {
 		return this;
 	}
 	/** Invents a brewable potion type this content owns (see the effects contract); call once per potion. */
+	/** A named modifier this content defines (contract {@code modifiers.md}); up to 4. */
+	public GeneratedContentBuilder modifier(com.yeyito.littlechemistry.modifier.DynamicModifierSpec value) {
+		alchemy = alchemy.withModifier(value);
+		return this;
+	}
+
 	public GeneratedContentBuilder potion(com.yeyito.littlechemistry.content.DynamicPotionSpec value) {
 		alchemy = alchemy.withPotion(value);
 		return this;

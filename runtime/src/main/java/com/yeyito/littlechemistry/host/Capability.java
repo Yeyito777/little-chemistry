@@ -42,6 +42,8 @@ public enum Capability {
 	WEATHER("weather.md"),
 	PROGRESSION("progression.md"),
 	TRAITS("traits.md"),
+	/** Named modifiers on mobs, players, and items, and rule vocabulary for effects. */
+	MODIFIERS("modifiers.md"),
 	TRANSPORT("transport.md"),
 	/** Plain generated blocks with named states (cheap, pooled, generator-addressable). */
 	PLAIN_BLOCK("plain-blocks.md"),

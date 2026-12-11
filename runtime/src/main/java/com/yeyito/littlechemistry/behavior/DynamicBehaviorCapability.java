@@ -71,6 +71,7 @@ public enum DynamicBehaviorCapability {
 	WEATHER_ENDED("weatherEnded", WeatherEndedBehavior.class),
 	WEATHER_EXPOSED("weatherExposed", WeatherExposureBehavior.class),
 	SCREEN("screenAction", ScreenBehavior.class),
+	MODIFIER_ACTION("modifierAction", ModifierBehavior.class),
 	LIVE("enable", LiveFeature.class);
 
 	private static final String PACKAGE_PREFIX = "com.yeyito.littlechemistry.behavior.";

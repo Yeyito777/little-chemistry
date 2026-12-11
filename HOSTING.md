@@ -69,10 +69,45 @@ decides which result kinds and contract docs the model sees and which results `v
 - add-ons that content can carry: `LIVE` (hook any game method), `SOUNDS`, `EFFECTS`, `PLAYERS`, `SCREENS`,
   `SCREEN_FX`, `RENDER_FX`, `CREATURES`, `NPC`, `WORLDGEN`, `REALM` (a dimension), `AMBIENCE`, `LEVEL_GENERATOR` (a
   realm whose chunks come from generated Java), `WEATHER`, `PROGRESSION`, `TRAITS`, `TRANSPORT`, `PLAIN_BLOCK`,
-  `CONNECTIONS`, `BLOCK_RIG`, `ART`, `HELD_MODEL`, `PARTICLES`, `ABILITIES`.
+  `CONNECTIONS`, `BLOCK_RIG`, `ART`, `HELD_MODEL`, `PARTICLES`, `ABILITIES`, `MODIFIERS`.
 
 A whole level is content too: for example a block or item whose definition carries a realm (`REALM`) built by a
 generated `LevelGenerator` (`LEVEL_GENERATOR`), with its `AMBIENCE`.
+
+## Modifiers
+
+The runtime carries a modifier system for any living entity (players included) and any item stack: named prefixes
+("Vampiric Zombie", "Sharp Iron Sword") with a polarity for the bearer (buff, quirk, curse), a colour, stacking, an
+exclusive group, a roll weight and a rarity shift, and rules. Rules are passive stats (any attribute, damage dealt or
+taken by damage type or tag, drop and experience multipliers) and triggers (`applied`, `tick` every N, `hit`, `hurt`,
+`kill`, `death`, `use`, `expired`, `removed`) with conditions and actions from one vocabulary (`RuleVocabulary`:
+time, weather, moon, light, health, chance, cooldown, target, damage type, ... / effect, damage, heal, ignite, freeze,
+knockback, explode, spawn, copy, temporary block and cloud trails, shield, add or strip modifiers, teleport, break or
+use the item, particles, sound). The escape hatch is the `behavior` action: generated content answers it in
+`ModifierBehavior`, a host with `Modifiers.handler(key, (context, key) -> ...)`. Invented effects take the same rules
+(`DynamicEffectSpec.withRule`), with an effect's level as its stacks.
+
+```java
+Modifiers.register(HOST_ID, DynamicModifierSpec.of("vampiric", "Vampiric", ModifierPolarity.BUFF, 0xB0182A,
+				ModifierTarget.MOB, ModifierTarget.PLAYER, ModifierTarget.MELEE)
+		.withRule(ModifierRule.on(ModifierTrigger.HIT).then("heal", "amount", "0.25", "of", "damage")));
+Modifiers.apply(entity, "vampiric");               // a spell: Modifiers.apply(target, "frostbound", 1, 20 * 30)
+Modifiers.apply(stack, "sharp");  Modifiers.remove(entity, "vampiric");  Modifiers.clear(stack, ModifierPolarity.CURSE);
+```
+
+- Entities keep theirs in the synced, saved attachment `little_chemistry:modifiers`; stacks in the data component of
+  the same name (stripped from recipe identity). Item modifiers act through the holder while the stack is in scope
+  (held, worn, or carried). Only entities with modifiers tick, with per-tick caps on bearers, actions and spawns.
+- The runtime decides nothing about when things roll: `ModifierEvents.MOB_SPAWNED` (with the spawn reason) and
+  `ITEM_CRAFTED`, Fabric's loot events, and `Modifiers.roll(...)` (a weighted pick that fits) are for the host.
+  `DynamicModifierSpec.multipliesLoot()` tells farmable-loot modifiers apart.
+- Display: `Modifiers.display(Modifiers.display().withOutline(true, range, max))` turns on a coloured outline for
+  modified mobs in sight (off by default); name prefixes, nameplates and tooltip lines can be switched off the same way.
+- New conditions and actions: `RuleVocabulary.registerCondition/registerAction` plus
+  `ModifierEngine.hostCondition/hostAction`.
+- The AI invents modifiers as content (`GeneratedContentBuilder.modifier(...)`, contract `modifiers.md`,
+  `existing/MODIFIERS.md` lists every modifier in the world); `preview` writes `modifiers.png` and the plain-English
+  reading `modifiers.md`, `verify` checks every referenced id.
 
 ## Triggers
 

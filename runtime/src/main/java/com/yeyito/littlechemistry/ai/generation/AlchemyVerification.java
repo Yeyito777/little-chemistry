@@ -172,6 +172,8 @@ final class AlchemyVerification {
 				}
 			}
 		}
+		problems.addAll(com.yeyito.littlechemistry.modifier.ModifierVerification.validate(identifier, alchemy,
+				behaviorSource, catalog));
 		return problems;
 	}
 

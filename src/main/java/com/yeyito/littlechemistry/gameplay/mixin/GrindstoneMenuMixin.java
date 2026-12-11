@@ -49,6 +49,18 @@ public abstract class GrindstoneMenuMixin extends AbstractContainerMenu implemen
 	private void littleChemistry$createAiResult(CallbackInfo callback) {
 		ItemStack top = this.repairSlots.getItem(0);
 		ItemStack bottom = this.repairSlots.getItem(1);
+		// The grindstone grinds modifiers off too: one modified item alone gives it back plain.
+		ItemStack ground = this.resultSlots.getItem(0);
+		if (!ground.isEmpty()) {
+			com.yeyito.littlechemistry.modifier.Modifiers.clear(ground, null);
+		} else if (top.isEmpty() != bottom.isEmpty()) {
+			ItemStack single = top.isEmpty() ? bottom : top;
+			if (single.getCount() == 1 && !com.yeyito.littlechemistry.modifier.Modifiers.data(single).isEmpty()) {
+				ItemStack plain = single.copy();
+				com.yeyito.littlechemistry.modifier.Modifiers.clear(plain, null);
+				this.resultSlots.setItem(0, plain);
+			}
+		}
 		// Different generated items share one carrier item, so vanilla would merge one into the other.
 		if (!top.isEmpty() && !bottom.isEmpty() && top.is(bottom.getItem())
 				&& !java.util.Objects.equals(top.get(DynamicContentObjects.CONTENT_ID),
