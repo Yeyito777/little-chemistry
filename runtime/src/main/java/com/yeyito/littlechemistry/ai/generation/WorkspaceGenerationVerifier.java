@@ -193,6 +193,8 @@ final class WorkspaceGenerationVerifier {
 				}
 				String goalProblem = CraftRequestSection.produceProblem(request.recipeContext(), content.workstation());
 				if (goalProblem != null) problems.add(goalProblem);
+				String specProblem = HostCapabilities.specProblem(request, content);
+				if (specProblem != null && !problems.contains(specProblem)) problems.add(specProblem);
 				if (compiledBehavior != null && checked.failure() == null) {
 					try {
 						validateLiveFeature(identifier, compiledBehavior);

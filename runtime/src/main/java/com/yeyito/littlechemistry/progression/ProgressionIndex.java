@@ -83,7 +83,11 @@ public final class ProgressionIndex {
 				advancements.put(entry.id(), entry);
 				if (advancement.trigger() != null) listen(new Listener(owner, advancement.trigger(), entry, null, -1));
 			}
-			for (DynamicQuest quest : spec.quests()) {
+			// Quests of a host without QUESTS (e.g. made before it turned them off) are ignored, not an error.
+			boolean questsOffered = !spec.quests().isEmpty()
+					&& com.yeyito.littlechemistry.host.LcRuntime.offers(com.yeyito.littlechemistry.host.Capability.QUESTS,
+							definition.host());
+			for (DynamicQuest quest : questsOffered ? spec.quests() : List.<DynamicQuest>of()) {
 				List<String> requires = new ArrayList<>();
 				for (String required : quest.requires()) requires.add(questKey(required, owner));
 				QuestEntry entry = new QuestEntry(owner + "/" + quest.id(), owner, quest, List.copyOf(requires));

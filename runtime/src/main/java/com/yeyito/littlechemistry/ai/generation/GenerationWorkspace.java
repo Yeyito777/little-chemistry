@@ -276,6 +276,16 @@ public final class GenerationWorkspace implements AutoCloseable {
 		return path;
 	}
 
+	/** Whether this job's class index lists the class. */
+	private boolean listed(String className) throws IOException {
+		Path index = resolve("reference/classes/INDEX.txt");
+		if (!Files.isRegularFile(index)) return true;
+		for (String line : Files.readAllLines(index, StandardCharsets.UTF_8)) {
+			if (line.endsWith("\t" + className)) return true;
+		}
+		return false;
+	}
+
 	void materializeReference(String relative) throws IOException {
 		Path path = Path.of(relative).normalize();
 		if (path.isAbsolute() || path.startsWith("..") || path.getNameCount() < 3
@@ -287,6 +297,8 @@ public final class GenerationWorkspace implements AutoCloseable {
 			String className = nestedPath.replace(java.io.File.separatorChar, '.')
 					.replace('/', '.').replace('\\', '.');
 			className = className.substring(0, className.length() - ".java".length());
+			// A class only serving a capability this job's host leaves out is not in its index: not there for it.
+			if (HostText.hideable(className) && !listed(className)) return;
 			content = JavaCodeInspector.decompile(className);
 		} else if (family.equals("vanilla") && relative.endsWith(".json")) {
 			content = MinecraftReferenceExporter.materialize(nestedPath);
@@ -841,33 +853,39 @@ public final class GenerationWorkspace implements AutoCloseable {
 			MinecraftReferenceExporter.writeIndex(normalized.resolve("vanilla"));
 			writeText(normalized.resolve("API.md"), GenerationContracts.API_INDEX);
 			for (GenerationContracts.Contract contract : GenerationContracts.documents()) {
-				String content = contract.path().equals(GenerationContracts.LIVE_CONTRACT_PATH)
-						? contract.content() + "\n" + ApiDigest.live() + "\n" : contract.content();
-				if (contract.path().equals(GenerationContracts.EFFECTS_CONTRACT_PATH)) {
-					content = contract.content() + "\n" + ApiDigest.effects() + "\n";
-				}
-				if (contract.path().equals(GenerationContracts.SOUNDS_CONTRACT_PATH)) {
-					content = contract.content() + "\n" + ApiDigest.sounds() + "\n";
-				}
-				if (contract.path().equals(GenerationContracts.PLAYERS_CONTRACT_PATH)) {
-					content = contract.content() + "\n" + ApiDigest.players() + "\n";
-				}
-				if (contract.path().equals(GenerationContracts.ABILITIES_CONTRACT_PATH)) {
-					content = contract.content() + "\n" + ApiDigest.abilities() + "\n";
-				}
-				if (contract.path().equals(GenerationContracts.SCREENS_CONTRACT_PATH)) {
-					content = contract.content() + "\n" + ApiDigest.screens() + "\n";
-				}
-				if (contract.path().equals(RenderFxContract.PATH)) {
-					content = contract.content() + "\n" + ApiDigest.renderFx() + "\n";
-				}
-				writeText(normalized.resolve(contract.path().substring("reference/".length())), content);
+				writeText(normalized.resolve(contract.path().substring("reference/".length())),
+						HostText.render(referenceContent(contract), any -> true));
 			}
 			PREPARED_REFERENCE_ROOTS.add(normalized);
 		} catch (IOException | RuntimeException failure) {
 			PREPARED_REFERENCE_ROOTS.remove(normalized);
 			throw failure;
 		}
+	}
+
+	/** A contract's reference file as written for a host that offers everything, before {@link HostText} fits it. */
+	static String referenceContent(GenerationContracts.Contract contract) {
+		String content = contract.path().equals(GenerationContracts.LIVE_CONTRACT_PATH)
+				? contract.content() + "\n" + ApiDigest.live() + "\n" : contract.content();
+		if (contract.path().equals(GenerationContracts.EFFECTS_CONTRACT_PATH)) {
+			content = contract.content() + "\n" + ApiDigest.effects() + "\n";
+		}
+		if (contract.path().equals(GenerationContracts.SOUNDS_CONTRACT_PATH)) {
+			content = contract.content() + "\n" + ApiDigest.sounds() + "\n";
+		}
+		if (contract.path().equals(GenerationContracts.PLAYERS_CONTRACT_PATH)) {
+			content = contract.content() + "\n" + ApiDigest.players() + "\n";
+		}
+		if (contract.path().equals(GenerationContracts.ABILITIES_CONTRACT_PATH)) {
+			content = contract.content() + "\n" + ApiDigest.abilities() + "\n";
+		}
+		if (contract.path().equals(GenerationContracts.SCREENS_CONTRACT_PATH)) {
+			content = contract.content() + "\n" + ApiDigest.screens() + "\n";
+		}
+		if (contract.path().equals(RenderFxContract.PATH)) {
+			content = contract.content() + "\n" + ApiDigest.renderFx() + "\n";
+		}
+		return content;
 	}
 
 	private static void writeFixedSkeleton(Path root, GenerationRequest request) throws IOException {
@@ -932,14 +950,24 @@ public final class GenerationWorkspace implements AutoCloseable {
 		boolean engineIndex = host.allowsEverything() && host.generation().contracts().isEmpty();
 		if (engineIndex) indexes.add("API.md");
 		else writeText(destination.resolve("API.md"), HostCapabilities.apiIndex(host));
-		indexes.addAll(GenerationContracts.documents().stream()
-				.filter(contract -> HostCapabilities.offers(host, contract.path()))
-				.map(contract -> contract.path().substring("reference/".length())).toList());
+		List<GenerationContracts.Contract> contracts = GenerationContracts.documents().stream()
+				.filter(contract -> HostCapabilities.offers(host, contract.path())).toList();
+		// A host that offers everything copies the engine's contracts; others get them fitted to what they offer.
+		if (engineIndex) contracts.forEach(contract -> indexes.add(contract.path().substring("reference/".length())));
 		for (String relative : indexes) {
 			Path input = source.resolve(relative);
 			Path output = destination.resolve(relative);
 			Files.createDirectories(output.getParent());
 			Files.copy(input, output, StandardCopyOption.REPLACE_EXISTING);
+		}
+		if (!engineIndex) {
+			Path classIndex = destination.resolve("classes/INDEX.txt");
+			writeText(classIndex, HostText.classIndex(Files.readString(classIndex, StandardCharsets.UTF_8),
+					host::allowsContract));
+			for (GenerationContracts.Contract contract : contracts) {
+				writeText(destination.resolve(contract.path().substring("reference/".length())),
+						HostText.render(referenceContent(contract), host::allowsContract));
+			}
 		}
 		for (com.yeyito.littlechemistry.host.HostContract contract : host.generation().contracts()) {
 			writeText(destination.resolve("contracts").resolve(contract.file()), contract.content());
