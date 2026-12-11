@@ -227,7 +227,7 @@ record GenerationRequest(
 				} else {
 					GenerationContracts.Contract contract = GenerationContracts.fixedContract(this);
 					prompt.append("The already selected focused implementation contract follows:\n\n")
-							.append(contract.content()).append("\n\n")
+							.append(HostText.render(contract.content(), runtimeHost()::allowsContract)).append("\n\n")
 							.append(GenerationContracts.OPTIONAL_PARTICLES_DIRECTION).append('\n');
 				}
 		}

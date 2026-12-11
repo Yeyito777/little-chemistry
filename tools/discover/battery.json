@@ -29,7 +29,6 @@
     {"type": "item", "name": "Grappling Hook", "expect": [["renderfx"]]},
     {"type": "entity", "name": "Rideable Giant Snail", "expect": [["creatures"]]},
     {"type": "block", "name": "Ancient Desert Shrine", "expect": [["worldgen"]]},
-    {"type": "item", "name": "Wireless Redstone Remote", "expect": [["traits"]]},
-    {"type": "entity", "name": "Grumpy Old Blacksmith", "expect": [["npc"]]}
+    {"type": "item", "name": "Wireless Redstone Remote", "expect": [["traits"]]}
   ]
 }

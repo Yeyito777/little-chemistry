@@ -9,7 +9,7 @@ import com.yeyito.littlechemistry.host.RuntimeHost;
 import java.util.List;
 
 /**
- * Little Chemistry as a host of the runtime: every capability, its own prompts (moved here verbatim from the engine),
+ * Little Chemistry as a host of the runtime: every capability except talking NPCs and quests, its own prompts (moved here verbatim from the engine),
  * Exocortex app {@code little-chemistry}, and the {@code /littlechemistry} command root.
  */
 public final class LittleChemistryHost {
@@ -43,6 +43,10 @@ public final class LittleChemistryHost {
 			The job is not finished: `verify` has not succeeded yet (or you stopped before calling it). Continue the same \
 			job in this workspace, repair whatever remains, and call `verify` until it succeeds.""";
 
+	/** Everything but talking NPCs and quests: players work toward what crafting asks for instead. */
+	public static final java.util.Set<Capability> CAPABILITIES = java.util.Collections.unmodifiableSet(
+			java.util.EnumSet.complementOf(java.util.EnumSet.of(Capability.NPC, Capability.QUESTS)));
+
 	private static RuntimeHost host;
 
 	private LittleChemistryHost() {
@@ -54,7 +58,7 @@ public final class LittleChemistryHost {
 				.displayName("Little Chemistry")
 				.chatPrefix("[Little Chemistry]")
 				.dataFolder("little-chemistry")
-				.capabilities(Capability.all())
+				.capabilities(CAPABILITIES)
 				.generation(new GenerationProfile(SYSTEM_PROMPT, FOLLOW_UP, List.of(), ""))
 				.exocortex("little-chemistry", HostSpec.DEFAULT_MODEL, HostSpec.DEFAULT_EFFORT)
 				.commandRoot("littlechemistry")

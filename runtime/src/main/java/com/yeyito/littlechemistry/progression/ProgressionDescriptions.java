@@ -60,7 +60,8 @@ public final class ProgressionDescriptions {
 					+ (advancement.tab() ? " (own tab)" : " under " + advancement.parent())
 					+ (advancement.trigger() == null ? " (granted by code)" : " when " + objective(advancement.trigger(), owner)));
 		}
-		for (DynamicQuest quest : spec.quests()) {
+		boolean quests = com.yeyito.littlechemistry.host.LcRuntime.offers(com.yeyito.littlechemistry.host.Capability.QUESTS);
+		for (DynamicQuest quest : quests ? spec.quests() : List.<DynamicQuest>of()) {
 			lines.add("quest " + owner + "/" + quest.id() + " \"" + quest.title() + "\" starts "
 					+ quest.start().name().toLowerCase(Locale.ROOT)
 					+ (quest.requires().isEmpty() ? "" : " after " + String.join(", ", quest.requires())));

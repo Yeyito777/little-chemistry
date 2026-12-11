@@ -397,12 +397,18 @@ Inventions can also plug into progression (the optional `progression.md` contrac
 professions at chosen levels or to the wandering trader (priced in emeralds or any items, generated ones included), one
 invented profession whose job site is a generated block (one registered profession, `little_chemistry:invented`, whose
 owner, name, and robe colors come from a synced villager attachment), extra entries in vanilla loot tables (chests, mob
-drops, fishing, archaeology, bartering) with counts, chances, weights, and conditions, advancements with a toast, frame,
-parent, and rewards, and a per-player quest log (key Y) with collect, craft, kill, use, place, visit, trade, and custom
-objectives, rewards, and chains. Loot is added when a table rolls, advancements are swapped into the live tree and
-resent, merchants reconcile their offers when opened, and quest progress lives in a saved, synced player attachment, so
-all of it applies at once and a deleted invention's trades, loot, advancements, and quests go away with it. Behavior Java
-drives quests and advancements through `Progression` (`startQuest`, `progress`, `completeQuest`, `award`, `openQuestLog`).
+drops, fishing, archaeology, bartering) with counts, chances, weights, and conditions, and advancements with a toast,
+frame, parent, rewards, and collect, craft, kill, use, place, visit, trade, or custom triggers. Loot is added when a
+table rolls, advancements are swapped into the live tree and resent, and merchants reconcile their offers when opened, so
+all of it applies at once and a deleted invention's trades, loot, and advancements go away with it. Behavior Java drives
+advancements through `Progression` (`progress`, `award`, `hasAdvancement`).
+
+Little Chemistry has no quests and no talking characters: what players work toward comes from crafting itself. The
+runtime still has both (quest log, talking NPCs) for hosts that offer `Capability.QUESTS` / `Capability.NPC`
+(HOSTING.md); Little Chemistry's host leaves them out, so its AI never sees or makes them and the quest log, its key,
+the Talk key, NPC chat, and their commands are not there. Content from earlier versions keeps loading: a talking
+character becomes a silent creature (its persona is kept in the catalog but unused) and an invention's quests are
+ignored.
 ## Plain blocks
 
 Generated blocks meant to be placed by the thousand (walls, tiles, carpet, ceiling panels, light fixtures) declare
@@ -533,36 +539,6 @@ beds and anchors, scale fall damage, stop hunger, and override any game rule (ke
 natural regeneration ...) in that level only; `Realms.setRules` gives any level (also vanilla ones) rules, kept in
 `little-chemistry/realm-rules.json`. `/littlechemistry realm create|bulk|import|export|delete|deleteall|rules|arrival|
 link add|remove|list|go|use|list` builds realm graphs by hand (operators).
-
-## Talking characters
-
-A generated entity can be a character players talk to (`GeneratedContentBuilder.npc(DynamicNpcSpec...)`; the AI reads
-`reference/contracts/npc.md`). The generating AI writes its persona (name, role, greeting and an optional welcome-back line for players it has met, personality, speaking style,
-knowledge, goals, whether it hears a summary of the world's inventions) and what it may do: up to 8 trades, up to 8
-free gifts capped per player and day, and following a player. Players right-click it with an empty hand (or press
-**Talk**, N by default) to open a chat screen with the history, a typing indicator, and the offered trades with Trade
-buttons; nearby players see its lines in chat and as a speech bubble. A model (Sonnet at low effort by default) plays the character through
-Exocortex in a sandboxed conversation with no tools; its replies can only ask for the declared actions, and the server
-checks each one (trade stock in the player's inventory, per-player limits, gift caps). Player text is cleaned and fenced
-as untrusted. Each character keeps short private notes about each player between conversations
-(`<world>/little-chemistry/npc-memory.json`); deleting the invention ends its conversations and forgets the notes.
-
-`config/little-chemistry/npcs.json` (written with defaults on first start) sets the model (`claude-sonnet-5-5`, effort
-`low`), reply and message length, turns per conversation, idle timeout, talk distance, per-player cooldown and hourly
-limit, a global hourly limit, concurrent replies, open conversations, chat range, bubbles, memory size, and the world
-summary size. `/lcnpc talk|say <text>|trade <id>|end` work without the screen; operators have `/lcnpc
-stats|list|reload|forget <player>|forget all`.
-
-Vanilla villagers and wandering traders talk too (Talk key or `/lcnpc talk`; right-click still trades), through the
-same chat, model, limits, and memory (one memory per villager). Each has a stable persona from its name (a stable
-generated one when it has no name tag), profession, level, and village type, and has heard of the world's
-inventions that fit its trade. A villager can give the player a task: one or more collect, craft, kill, use, place,
-visit, or trade goals naming vanilla ids or existing inventions, checked by the server (things that exist and can be
-obtained, no protected or boss creatures, bounded counts) and paid with real items worth no more than the work and the
-villager's level allow (emeralds count). The task goes into the quest log (Y) with its giver and is turned in by talking
-to that villager again, which pays the reward and takes delivered items. `config/little-chemistry/villagers.json` turns
-this on or off and sets open quests per player (3), quests per villager per player per day (2), and how many in-game
-days an unfinished one lasts (7); a dead villager forgets its players and drops its open quests.
 
 ## Requirements
 

@@ -43,6 +43,11 @@ public final class ProgressionPreview {
 	}
 
 	static List<ContentPreview.Sheet> write(GeneratedContentSpec content, Path directory) throws IOException {
+		return write(content, directory, true);
+	}
+
+	static List<ContentPreview.Sheet> write(GeneratedContentSpec content, Path directory, boolean quests)
+			throws IOException {
 		DynamicProgressionSpec spec = content.progression();
 		List<ContentPreview.Sheet> sheets = new ArrayList<>();
 		if (spec == null) return sheets;
@@ -59,7 +64,7 @@ public final class ProgressionPreview {
 					+ "earned, and the nodes as the Advancements screen links them to their parents (square task, rounded "
 					+ "goal, spiked challenge)"));
 		}
-		if (!spec.quests().isEmpty()) {
+		if (quests && !spec.quests().isEmpty()) {
 			quests(spec, icons).writePng(directory.resolve("progression-quests.png"));
 			sheets.add(new ContentPreview.Sheet("progression-quests.png", "the Quest Log page of every quest: title, "
 					+ "how it starts, objective lines with empty progress bars, and rewards"));

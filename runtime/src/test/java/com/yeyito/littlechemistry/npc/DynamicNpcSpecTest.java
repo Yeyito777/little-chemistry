@@ -29,14 +29,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class DynamicNpcSpecTest {
+public class DynamicNpcSpecTest {
 	@BeforeAll
 	static void bootstrap() {
 		SharedConstants.tryDetectVersion();
 		Bootstrap.bootStrap();
 	}
 
-	static DynamicNpcSpec blacksmith() {
+	public static DynamicNpcSpec blacksmith() {
 		return DynamicNpcSpec.of("Borin Ashbeard", "grumpy dwarf blacksmith", "Hmph. What d'ye want?")
 				.withReturningGreeting("Back again? The forge is hot.").withPersonality("Gruff and proud.").withSpeakingStyle("Short, dwarvish.")
 				.withKnowledge("Knows ores.").withGoals("Wants coal.").withWorldKnowledge(true).withFollow(true)
@@ -137,7 +137,7 @@ class DynamicNpcSpecTest {
 				base.connections(), base.transport(), base.fx(), base.weather(), base.screens(), base.progression(), base.dimension(), base.art(), npc);
 	}
 
-	static DynamicContentDefinition entity(DynamicNpcSpec npc) {
+	public static DynamicContentDefinition entity(DynamicNpcSpec npc) {
 		DynamicTextureSpec icon = texture(16, 16);
 		DynamicEntityProperties entity = new DynamicEntityProperties(
 				DynamicEntityMovement.GROUND, DynamicEntityDisposition.PASSIVE,

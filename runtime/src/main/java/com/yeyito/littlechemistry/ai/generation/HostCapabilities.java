@@ -65,27 +65,56 @@ final class HostCapabilities {
 				+ ". Remove " + (used.size() == 1 ? "it" : "them") + " from the source.";
 	}
 
+	/**
+	 * What the built spec carries that the host does not offer (a talking-NPC persona, quests), as one verify
+	 * problem, or null. Catches what the source markers in {@link #sourceProblem} could miss (a helper building it).
+	 */
+	static String specProblem(GenerationRequest request, com.yeyito.littlechemistry.content.GeneratedContentSpec spec) {
+		RuntimeHost host = request.runtimeHost();
+		List<String> used = new ArrayList<>();
+		if (spec.npc() != null && !host.allows(Capability.NPC)) used.add("talking NPCs (npc)");
+		if (spec.progression() != null && !spec.progression().quests().isEmpty() && !host.allows(Capability.QUESTS)) {
+			used.add("quests (progression quests)");
+		}
+		if (used.isEmpty()) return null;
+		return host.displayName() + " does not offer " + String.join(" or ", used) + ". Remove "
+				+ (used.size() == 1 ? "it" : "them") + " from the result.";
+	}
+
 	/** Whether the job reference offers this engine contract ({@code reference/contracts/x.md}) to the host. */
 	static boolean offers(RuntimeHost host, String contractPath) {
 		String file = contractPath.substring(contractPath.lastIndexOf('/') + 1);
 		return host.allowsContract(file);
 	}
 
-	/** The job's {@code reference/API.md} for this host: the engine's own when it allows everything and adds nothing. */
+	/**
+	 * The job's {@code reference/API.md} for this host: the engine's own when it allows everything and adds nothing;
+	 * otherwise the engine's head, the engine's kinds paragraph when every result kind is offered (else a list of the
+	 * offered ones), the index lines of the optional contracts it offers, and its own contracts.
+	 */
 	static String apiIndex(RuntimeHost host) {
 		List<HostContract> own = host.generation().contracts();
 		if (host.allowsEverything() && own.isEmpty()) return GenerationContracts.API_INDEX;
 		StringBuilder index = new StringBuilder(GenerationContracts.API_HEAD);
+		boolean everyKind = true;
 		List<String> kinds = new ArrayList<>();
-		for (Capability capability : host.spec().capabilities()) {
+		for (Capability capability : Capability.values()) {
 			if (!capability.resultKind()) continue;
+			if (!host.allows(capability)) {
+				everyKind = false;
+				continue;
+			}
 			for (String contract : capability.contracts()) {
 				if (!contract.equals("alternates.md") && !kinds.contains("`" + contract + "`")) kinds.add("`" + contract + "`");
 			}
 		}
-		index.append("Kinds (`contract` returns yours): ").append(kinds.isEmpty() ? "none" : String.join(", ", kinds))
-				.append(". Optional ones add a capability to ANY result, often several to one: read each whose use fits "
-						+ "before coding.\n");
+		if (everyKind) {
+			index.append(GenerationContracts.API_KINDS);
+		} else {
+			index.append("Kinds (`contract` returns yours): ").append(kinds.isEmpty() ? "none" : String.join(", ", kinds))
+					.append(". Optional ones add a capability to ANY result, often several to one: read each whose use fits "
+							+ "before coding.\n");
+		}
 		for (CapabilityMap.Capability capability : CapabilityMap.capabilities()) {
 			if (CapabilityMap.unindexed(capability.contract()) || !host.allowsContract(capability.contract())) continue;
 			index.append("- `").append(capability.contract()).append("`: ").append(capability.when()).append('\n');

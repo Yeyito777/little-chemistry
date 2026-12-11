@@ -173,7 +173,7 @@ public final class GeneratedContentBuilder {
 	/** Screens, world text/image displays, and a written book (see the screens contract). */
 	public GeneratedContentBuilder screens(com.yeyito.littlechemistry.screen.DynamicScreenSpec value) { screens = value; return this; }
 
-	/** Plugs it into progression: villager trades, an invented profession, loot, advancements, quests (see progression.md). */
+	/** Plugs it into progression: villager trades, an invented profession, loot, advancements (progression.md), quests (quests.md). */
 	public GeneratedContentBuilder progression(com.yeyito.littlechemistry.progression.DynamicProgressionSpec value) {
 		progression = value;
 		return this;

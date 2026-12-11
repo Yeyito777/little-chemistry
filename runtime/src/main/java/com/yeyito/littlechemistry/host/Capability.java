@@ -31,6 +31,7 @@ public enum Capability {
 	SCREEN_FX("screen-fx.md"),
 	RENDER_FX("renderfx.md"),
 	CREATURES("creatures.md"),
+	/** Characters players talk to: the NPC chat, its Talk key and {@code lcnpc} commands. */
 	NPC("npc.md"),
 	WORLDGEN("worldgen.md"),
 	/** Generated dimensions (realms), their rules, links and arrival. */
@@ -40,7 +41,10 @@ public enum Capability {
 	/** Realm terrain from generated Java chunk generators. */
 	LEVEL_GENERATOR("levelgen.md"),
 	WEATHER("weather.md"),
+	/** Villager trades and professions, loot, advancements. */
 	PROGRESSION("progression.md"),
+	/** Quests and chains on top of {@link #PROGRESSION}: the quest log, its key and the quest commands. */
+	QUESTS("quests.md"),
 	TRAITS("traits.md"),
 	/** Named modifiers on mobs, players, and items, and rule vocabulary for effects. */
 	MODIFIERS("modifiers.md"),
