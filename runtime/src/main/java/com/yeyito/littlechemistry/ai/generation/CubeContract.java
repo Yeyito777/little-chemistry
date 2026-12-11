@@ -18,7 +18,8 @@ final class CubeContract {
 			- `modelRepairs`: flickering coplanar faces and stretched uvs that verify fixes by itself in what the game
 			  draws (a face moved 0.1 px, a uv re-cropped at 16 px per block). Avoid them in the first place: a part
 			  sitting on another stops 0.1 px short or proud of its plane, and a small face takes a small uv region
-			  of a texture painted for it, not the whole picture squeezed in.
+			  of a texture painted for it, not the whole picture squeezed in. A squeezed picture is not re-cropped
+			  when the crop would keep under half of it: it stays in `cube.problems` for you to fix.
 
 			Run more of it yourself in the shell with the `cube.command` preview prints (no server needed; read
 			`cube brief` and `cube -h` once):

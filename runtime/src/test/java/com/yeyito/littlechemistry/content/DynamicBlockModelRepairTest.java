@@ -71,21 +71,35 @@ class DynamicBlockModelRepairTest {
 	@Test
 	void stretchedUvIsRecroppedAtSixteenPixelsPerBlock() {
 		Map<Direction, DynamicBlockModelFace> faces = new EnumMap<>(Direction.class);
-		faces.put(Direction.NORTH, new DynamicBlockModelFace("flue", new DynamicBlockUv(0, 0, 16, 16)));
-		// a 4 x 12 px face showing the whole 16x16 texture: texels 4x wider than... drawn 3x taller than wide
+		faces.put(Direction.NORTH, new DynamicBlockModelFace("flue", new DynamicBlockUv(0, 0, 8, 8)));
+		// a 4 x 12 px face showing an 8x8 window: texels drawn 3x taller than wide
 		DynamicBlockModelElement element = new DynamicBlockModelElement(6, 2, 6, 10, 14, 10, true, faces);
 		DynamicBlockUv fixed = DynamicBlockModelRepair.unstretched(element, Direction.NORTH,
 				faces.get(Direction.NORTH), new int[] {16, 16});
 		assertNotNull(fixed);
 		assertEquals(4, fixed.u1() - fixed.u0(), 1e-5);
 		assertEquals(12, fixed.v1() - fixed.v0(), 1e-5);
-		assertEquals(6, fixed.u0(), 1e-5); // centred, on whole texels
+		assertEquals(2, fixed.u0(), 1e-5); // centred, on whole texels
+		assertEquals(0, fixed.v0(), 1e-5); // and inside the texture
 		// a proportional uv is left alone, and so are thin bars
 		assertNull(DynamicBlockModelRepair.unstretched(element, Direction.NORTH,
 				new DynamicBlockModelFace("flue", new DynamicBlockUv(0, 0, 4, 12)), new int[] {16, 16}));
 		DynamicBlockModelElement bar = new DynamicBlockModelElement(7, 0, 7, 9, 16, 9, true, faces);
 		assertNull(DynamicBlockModelRepair.unstretched(bar, Direction.NORTH, faces.get(Direction.NORTH),
 				new int[] {16, 16}));
+	}
+
+	@Test
+	void cropThatWouldLoseMostOfThePictureIsLeftAlone() {
+		Map<Direction, DynamicBlockModelFace> faces = new EnumMap<>(Direction.class);
+		// a lantern handle: a 6x16 ring texture on a 4 x 4 px face; at 16 px/block only a 4x4 piece of it would show
+		faces.put(Direction.NORTH, new DynamicBlockModelFace("chain", new DynamicBlockUv(5, 0, 11, 16)));
+		DynamicBlockModelElement handle = new DynamicBlockModelElement(6, 12, 7.5F, 10, 16, 8.5F, false, faces);
+		assertNull(DynamicBlockModelRepair.unstretched(handle, Direction.NORTH, faces.get(Direction.NORTH),
+				new int[] {16, 16}));
+		var result = DynamicBlockModelRepair.repairElements(List.of(handle), SIXTEEN, "");
+		assertFalse(result.report().changed());
+		assertEquals(List.of(handle), result.value());
 	}
 
 	@Test

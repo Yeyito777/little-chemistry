@@ -89,7 +89,9 @@ generated `LevelGenerator` (`LEVEL_GENERATOR`), with its `AMBIENCE`.
 
 Every generated block model goes through `DynamicBlockModelRepair` on its way to a definition (verify, preview and
 commit): faces that would flicker (coplanar, same facing, overlapping, different texels) are moved 0.1 px apart and
-stretched uvs are re-cropped at 16 texture pixels per block. `/littlechemistry models check` lists catalog blocks that
+stretched uvs are re-cropped at 16 texture pixels per block when the crop keeps at least half of the old uv window
+(a whole picture squeezed onto a small face is left as it is: it needs a texture of its own, and `cube check` keeps
+listing it). The repair only ever makes a model look better. `/littlechemistry models check` lists catalog blocks that
 need it and `/littlechemistry models repair` fixes them in place, live, in one catalog delta.
 
 With `CUBE` allowed, `preview` also writes the result to `preview/cube/` as a resource pack and, when the host has the

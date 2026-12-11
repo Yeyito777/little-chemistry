@@ -22,7 +22,8 @@ import java.util.function.Function;
  * <li><b>stretched texels</b>: a face whose uv crops a region out of the face's proportions (by
  * {@value #STRETCH_LIMIT}x or more) draws its texels as bars. The uv is re-cropped at 16 texture pixels per block
  * around the old window's centre, on whole texels; a face too big for the texture at that scale keeps square texels
- * at the largest scale that fits.</li>
+ * at the largest scale that fits. A re-crop that would keep under {@value #MIN_KEPT} of the old window's area is not
+ * made (a whole picture squeezed onto a small face needs a texture of its own, which takes the AI).</li>
  * </ul>
  * The thresholds and exemptions follow the cube tool's {@code check} so it confirms the result independently.
  */
@@ -30,6 +31,8 @@ public final class DynamicBlockModelRepair {
 	/** Outward step for a flickering face: 0.1 px holds from far away (0.01 px flickers from about 23 blocks). */
 	public static final float NUDGE = 0.1F;
 	public static final float STRETCH_LIMIT = 1.55F;
+	/** A re-crop must keep at least this share of the old uv window's area, or the face is left as it is. */
+	public static final float MIN_KEPT = 0.5F;
 	private static final int PASSES = 4;
 	private static final float PLANE_EPSILON = 0.002F;
 	private static final float MIN_OVERLAP_AREA = 0.01F;
@@ -216,6 +219,8 @@ public final class DynamicBlockModelRepair {
 		targetV *= scale;
 		float[] u = window(uv.u0(), uv.u1(), targetU, textureWidth);
 		float[] v = window(uv.v0(), uv.v1(), targetV, textureHeight);
+		// A crop keeping under half the old window loses the picture (a ring becomes broken bars): leave it to the AI.
+		if (Math.abs(u[1] - u[0]) * Math.abs(v[1] - v[0]) < MIN_KEPT * spanU * spanV) return null;
 		return new DynamicBlockUv(u[0], v[0], u[1], v[1]);
 	}
 

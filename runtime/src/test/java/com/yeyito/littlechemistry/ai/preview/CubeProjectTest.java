@@ -49,11 +49,11 @@ final class CubeProjectTest {
 		return new DynamicBlockModelElement(x0, y0, z0, x1, y1, z1, true, faces);
 	}
 
-	/** A body with a flush band (flickers) and a whole texture squeezed onto a thin flue (stretched). */
+	/** A body with a flush band (flickers) and an 8x8 uv squeezed onto a thin 4x12 flue (stretched). */
 	private static DynamicBlockModel flawed() throws Exception {
 		Map<Direction, DynamicBlockModelFace> flue = new EnumMap<>(Direction.class);
 		for (Direction direction : Direction.values()) {
-			flue.put(direction, new DynamicBlockModelFace("flue", new DynamicBlockUv(0, 0, 16, 16)));
+			flue.put(direction, new DynamicBlockModelFace("flue", new DynamicBlockUv(4, 4, 12, 12)));
 		}
 		List<DynamicBlockModelElement> elements = List.of(box(2, 0, 2, 14, 12, 14, "body"),
 				box(2, 4, 2, 14, 8, 3, "band"), new DynamicBlockModelElement(6, 4, 6, 10, 16, 10, false, flue),
