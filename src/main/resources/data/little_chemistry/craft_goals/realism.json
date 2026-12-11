@@ -1,0 +1,267 @@
+{
+  "goals": [
+    {
+      "id": "arc_furnace",
+      "name": "Arc Furnace",
+      "kind": "workstation",
+      "station": "Powered Workbench",
+      "description": "An electric furnace: an arc between carbon electrodes melts what no coal fire can, like netherite alloy and steel.",
+      "neededFor": [
+        "minecraft:netherite_ingot"
+      ],
+      "hint": "At the Arc Furnace: 4 netherite scrap + 4 gold ingots -> 1 netherite ingot (vanilla's ratio).",
+      "produces": [
+        {
+          "item": "minecraft:netherite_ingot",
+          "count": 1,
+          "inputs": [
+            {
+              "item": "minecraft:netherite_scrap",
+              "count": 4
+            },
+            {
+              "item": "minecraft:gold_ingot",
+              "count": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rolling_mill",
+      "name": "Rolling Mill",
+      "kind": "workstation",
+      "station": "Powered Workbench",
+      "description": "Powered steel rollers that press hot iron into rails, sheet and bar.",
+      "neededFor": [
+        "minecraft:rail",
+        "minecraft:powered_rail",
+        "minecraft:detector_rail",
+        "minecraft:activator_rail"
+      ],
+      "hint": "At the Rolling Mill, vanilla's rail ingredients: 6 iron ingots + 1 stick -> 16 rails; 6 gold ingots + stick + redstone -> 6 powered rails; detector/activator rails as vanilla.",
+      "produces": [
+        {
+          "item": "minecraft:rail",
+          "count": 16,
+          "inputs": [
+            {
+              "item": "minecraft:iron_ingot",
+              "count": 6
+            },
+            {
+              "item": "minecraft:stick",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "item": "minecraft:powered_rail",
+          "count": 6,
+          "inputs": [
+            {
+              "item": "minecraft:gold_ingot",
+              "count": 6
+            },
+            {
+              "item": "minecraft:stick",
+              "count": 1
+            },
+            {
+              "item": "minecraft:redstone",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "item": "minecraft:detector_rail",
+          "count": 6,
+          "inputs": [
+            {
+              "item": "minecraft:iron_ingot",
+              "count": 6
+            },
+            {
+              "item": "minecraft:stone_pressure_plate",
+              "count": 1
+            },
+            {
+              "item": "minecraft:redstone",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "item": "minecraft:activator_rail",
+          "count": 6,
+          "inputs": [
+            {
+              "item": "minecraft:iron_ingot",
+              "count": 6
+            },
+            {
+              "item": "minecraft:stick",
+              "count": 2
+            },
+            {
+              "item": "minecraft:redstone_torch",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lapidary_wheel",
+      "name": "Lapidary Wheel",
+      "kind": "workstation",
+      "station": "Crafting Table",
+      "description": "A grinding wheel dressed with diamond grit that shapes and sets gemstones; hammers only shatter diamond.",
+      "neededFor": [
+        "minecraft:diamond_pickaxe",
+        "minecraft:diamond_axe",
+        "minecraft:diamond_shovel",
+        "minecraft:diamond_hoe",
+        "minecraft:diamond_sword",
+        "minecraft:diamond_spear"
+      ],
+      "hint": "At the Lapidary Wheel, vanilla's ingredients (diamonds + sticks) give the vanilla diamond tool.",
+      "produces": [
+        {
+          "item": "minecraft:diamond_pickaxe",
+          "count": 1,
+          "inputs": [
+            {
+              "tag": "minecraft:diamond_tool_materials",
+              "count": 3
+            },
+            {
+              "item": "minecraft:stick",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "item": "minecraft:diamond_axe",
+          "count": 1,
+          "inputs": [
+            {
+              "tag": "minecraft:diamond_tool_materials",
+              "count": 3
+            },
+            {
+              "item": "minecraft:stick",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "item": "minecraft:diamond_shovel",
+          "count": 1,
+          "inputs": [
+            {
+              "tag": "minecraft:diamond_tool_materials",
+              "count": 1
+            },
+            {
+              "item": "minecraft:stick",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "item": "minecraft:diamond_hoe",
+          "count": 1,
+          "inputs": [
+            {
+              "tag": "minecraft:diamond_tool_materials",
+              "count": 2
+            },
+            {
+              "item": "minecraft:stick",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "item": "minecraft:diamond_sword",
+          "count": 1,
+          "inputs": [
+            {
+              "tag": "minecraft:diamond_tool_materials",
+              "count": 2
+            },
+            {
+              "item": "minecraft:stick",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "item": "minecraft:diamond_spear",
+          "count": 1,
+          "inputs": [
+            {
+              "tag": "minecraft:diamond_tool_materials",
+              "count": 1
+            },
+            {
+              "item": "minecraft:stick",
+              "count": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "glassblowers_pipe",
+      "name": "Glassblower's Pipe",
+      "kind": "item",
+      "station": "Crafting Table",
+      "description": "A long iron blowpipe for gathering molten glass and blowing it into bottles and flasks.",
+      "neededFor": [
+        "minecraft:glass_bottle"
+      ],
+      "hint": "3 glass + the pipe in the grid (kept, worn) -> 3 glass bottles.",
+      "produces": [
+        {
+          "item": "minecraft:glass_bottle",
+          "count": 3,
+          "inputs": [
+            {
+              "item": "minecraft:glass",
+              "count": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lens_grinder",
+      "name": "Lens Grinder",
+      "kind": "workstation",
+      "station": "Crafting Table",
+      "description": "A turning lap with abrasive that grinds crystal into true lenses.",
+      "neededFor": [
+        "minecraft:spyglass"
+      ],
+      "hint": "At the Lens Grinder: 1 amethyst shard + 2 copper ingots -> 1 spyglass.",
+      "produces": [
+        {
+          "item": "minecraft:spyglass",
+          "count": 1,
+          "inputs": [
+            {
+              "item": "minecraft:amethyst_shard",
+              "count": 1
+            },
+            {
+              "item": "minecraft:copper_ingot",
+              "count": 2
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

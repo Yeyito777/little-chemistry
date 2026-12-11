@@ -639,6 +639,11 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			player.sendSystemMessage(error("That crafting grid already has a valid recipe."));
 			return false;
 		}
+		String realism = com.yeyito.littlechemistry.realism.ToolRequirements.refusal(player.level(), table.asCraftInput());
+		if (realism != null) {
+			player.sendSystemMessage(error(realism));
+			return false;
+		}
 
 		ActiveJob existing = jobs.get(signature);
 		if (existing == null) existing = jobs.get(signature.mirrored());

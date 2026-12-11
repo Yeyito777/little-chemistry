@@ -1,0 +1,19 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "category": "equipment",
+  "key": {
+    "#": "minecraft:stick",
+    "X": "#minecraft:gold_tool_materials"
+  },
+  "pattern": [
+    "XXX",
+    " # ",
+    " # "
+  ],
+  "result": {
+    "id": "minecraft:golden_pickaxe"
+  },
+  "tools": [
+    "#little_chemistry:tools/hammers"
+  ]
+}

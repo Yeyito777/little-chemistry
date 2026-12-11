@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "planks_by_hand",
+  "ingredients": [
+    "#minecraft:jungle_logs"
+  ],
+  "result": {
+    "id": "minecraft:jungle_planks",
+    "count": 2
+  }
+}

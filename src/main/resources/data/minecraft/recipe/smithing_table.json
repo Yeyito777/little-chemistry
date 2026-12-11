@@ -1,0 +1,19 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "key": {
+    "#": "#minecraft:planks",
+    "@": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    "@@",
+    "##",
+    "##"
+  ],
+  "result": {
+    "id": "minecraft:smithing_table"
+  },
+  "tools": [
+    "#little_chemistry:tools/smithing_hammers",
+    "#little_chemistry:tools/files"
+  ]
+}

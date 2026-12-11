@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "group": "hand_tools",
+  "ingredients": [
+    "minecraft:flint",
+    "minecraft:stick"
+  ],
+  "result": {
+    "id": "little_chemistry:flint_knife"
+  }
+}
