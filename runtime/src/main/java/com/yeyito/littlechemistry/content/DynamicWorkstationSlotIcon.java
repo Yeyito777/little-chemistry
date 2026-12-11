@@ -46,12 +46,26 @@ public final class DynamicWorkstationSlotIcon {
 		return Identifier.fromNamespaceAndPath(original.getNamespace(), path);
 	}
 
-	/** Complete logical GUI-sprite IDs packaged by currently installed mods. */
+	/**
+	 * The game's empty-slot silhouettes. Every client has them, but a dedicated server ships no client art, so they are
+	 * named here instead of scanned.
+	 */
+	public static final Set<String> VANILLA_SLOT_SPRITES = Set.of("amethyst_shard", "axe", "banner", "banner_pattern",
+			"boots", "brewing_fuel", "chestplate", "diamond", "dye", "emerald", "helmet", "hoe", "horse_armor", "ingot",
+			"lapis_lazuli", "leggings", "llama_armor", "nautilus_armor", "pickaxe", "potion", "quartz", "redstone_dust",
+			"saddle", "shield", "shovel", "smithing_template_armor_trim", "smithing_template_netherite_upgrade", "spear",
+			"sword");
+
+	/** Complete logical GUI-sprite IDs: the game's slot silhouettes and every sprite installed mods package. */
 	public static Set<Identifier> availableIds() {
 		Set<Identifier> current = installed;
 		if (current != null) return current;
 		synchronized (DynamicWorkstationSlotIcon.class) {
-			if (installed == null) installed = scanInstalled();
+			if (installed == null) {
+				Set<Identifier> all = new HashSet<>(scanInstalled());
+				for (String name : VANILLA_SLOT_SPRITES) all.add(Identifier.withDefaultNamespace("container/slot/" + name));
+				installed = Set.copyOf(all);
+			}
 			return installed;
 		}
 	}

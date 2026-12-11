@@ -8,6 +8,8 @@ import com.yeyito.littlechemistry.content.DynamicWorkstationGauge;
 import com.yeyito.littlechemistry.content.DynamicWorkstationLabel;
 import com.yeyito.littlechemistry.content.DynamicWorkstationSlot;
 import com.yeyito.littlechemistry.content.DynamicWorkstationStateChannel;
+import com.yeyito.littlechemistry.screen.ScreenTheme;
+import com.yeyito.littlechemistry.screen.WidgetPainter;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -67,14 +69,10 @@ public final class DynamicWorkstationScreen extends AbstractContainerScreen<Dyna
 		super.extractBackground(graphics, mouseX, mouseY, partialTick);
 		updateButtons();
 		var ui = menu.specification().ui();
-		graphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, argb(ui.backgroundColor()));
-		graphics.outline(leftPos, topPos, imageWidth, imageHeight, 0xFF101010);
-		for (Slot slot : menu.slots) {
-			if (!slot.isActive()) continue;
-			int x = leftPos + slot.x;
-			int y = topPos + slot.y;
-			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, x - 1, y - 1, 18, 18);
-		}
+		ScreenTheme theme = theme();
+		graphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight,
+				ScreenTheme.pick(argb(ui.backgroundColor()), WidgetPainter.LIGHT_BACKDROP, theme.panel()));
+		graphics.outline(leftPos, topPos, imageWidth, imageHeight, theme.edge());
 		for (DynamicWorkstationGauge gauge : ui.gauges()) {
 			drawGauge(graphics, gauge);
 			if (gauge.tooltip() != null && isHovering(gauge.x(), gauge.y(), gauge.width(), gauge.height(),
@@ -83,6 +81,18 @@ public final class DynamicWorkstationScreen extends AbstractContainerScreen<Dyna
 			}
 		}
 		if (widgetView != null) widgetView.render(graphics, font, leftPos, topPos, mouseX, mouseY);
+		// Slots sit on top of widget panels: a panel is a backdrop, never a lid over a slot.
+		for (Slot slot : menu.slots) {
+			if (!slot.isActive()) continue;
+			int x = leftPos + slot.x;
+			int y = topPos + slot.y;
+			if (theme.flat()) {
+				graphics.fill(x - 1, y - 1, x + 17, y + 17, theme.slotEdge());
+				graphics.fill(x, y, x + 16, y + 16, theme.slot());
+			} else {
+				graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, x - 1, y - 1, 18, 18);
+			}
+		}
 		workPanel.render(graphics, font, menu.littleChemistry$stationWork(), leftPos + imageWidth + 4,
 				topPos + imageHeight - StationWorkPanel.HEIGHT, mouseX, mouseY);
 	}
@@ -138,13 +148,26 @@ public final class DynamicWorkstationScreen extends AbstractContainerScreen<Dyna
 		super.removed();
 	}
 
+	/** The workstation's look: its screen spec's theme (vanilla unless it chose "host"). */
+	private ScreenTheme theme() {
+		var owner = menu.widgetOwner();
+		return owner == null || owner.screens() == null ? ScreenTheme.VANILLA : owner.screens().look();
+	}
+
 	@Override
 	protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-		super.extractLabels(graphics, mouseX, mouseY);
+		ScreenTheme theme = theme();
+		if (theme == ScreenTheme.VANILLA) {
+			super.extractLabels(graphics, mouseX, mouseY);
+		} else {
+			graphics.text(font, title, titleLabelX, titleLabelY, theme.title(), theme.flat());
+			graphics.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, theme.dimText(), false);
+		}
 		for (DynamicWorkstationLabel label : menu.specification().ui().labels()) {
 			int line = 0;
 			for (String text : label.text().split("\\n", -1)) {
-				graphics.text(font, text, label.x(), label.y() + line++ * 10, argb(label.color()), label.shadow());
+				graphics.text(font, text, label.x(), label.y() + line++ * 10,
+						ScreenTheme.pick(argb(label.color()), WidgetPainter.DEFAULT_TEXT, theme.text()), label.shadow());
 			}
 			if (label.tooltip() != null && isHovering(label.x(), label.y(),
 					Math.max(1, font.width(label.text())), 10 * line, mouseX, mouseY)) {

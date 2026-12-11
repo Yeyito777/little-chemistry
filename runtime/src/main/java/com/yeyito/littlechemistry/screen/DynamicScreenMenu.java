@@ -156,6 +156,7 @@ public final class DynamicScreenMenu extends AbstractContainerMenu implements Wi
 		super.removed(viewer);
 		if (container != null && hostSlots > 0) container.stopOpen(viewer);
 		if (host != null && viewer instanceof ServerPlayer serverPlayer) {
+			WidgetActions.releaseHeld(screen.widgets(), host, serverPlayer, screen.id());
 			WidgetActions.event(host, serverPlayer, screen.id(), "", "close", 0, "");
 		}
 	}

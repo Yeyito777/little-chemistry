@@ -450,4 +450,18 @@ final class WorkspaceGenerationVerifierTest {
 				WorkspaceGenerationVerifier.validateCapabilities(
 						com.yeyito.littlechemistry.content.DynamicContentType.ENTITY, source));
 	}
+
+	@Test
+	void everyKindMayAnswerItsScreens() {
+		String source = "public final class GeneratedBehaviorImpl implements "
+				+ "com.yeyito.littlechemistry.behavior.EntityInteractBehavior, "
+				+ "com.yeyito.littlechemistry.behavior.ScreenBehavior {}";
+		// An entity's dialogue screen (opened from entityInteract) gets its button presses in screenAction.
+		WorkspaceGenerationVerifier.validateCapabilities(com.yeyito.littlechemistry.content.DynamicContentType.ENTITY, source);
+		String screenOnly = "public final class GeneratedBehaviorImpl implements "
+				+ "com.yeyito.littlechemistry.behavior.ScreenBehavior {}";
+		for (var type : com.yeyito.littlechemistry.content.DynamicContentType.values()) {
+			WorkspaceGenerationVerifier.validateCapabilities(type, screenOnly);
+		}
+	}
 }

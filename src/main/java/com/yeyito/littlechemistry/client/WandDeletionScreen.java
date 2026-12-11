@@ -90,7 +90,7 @@ public final class WandDeletionScreen extends Screen {
 			case ENTITY -> "Entity: ";
 		};
 		return Component.literal(check + kind)
-				.append(Component.literal(definition.displayName()).withStyle(definition.rarityTier().color()));
+				.append(Component.literal(definition.displayName()).withStyle(definition.rarityTier().nameStyle()));
 	}
 
 	private void changePage(int delta) {

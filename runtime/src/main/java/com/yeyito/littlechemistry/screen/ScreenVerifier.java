@@ -40,9 +40,12 @@ public final class ScreenVerifier {
 		if (spec != null) for (DynamicScreen screen : spec.screens()) all.addAll(screen.widgets());
 		boolean needsCallback = false;
 		for (DynamicWidget widget : all) {
-			if (widget.kind() == DynamicWidget.Kind.BUTTON || widget.kind() == DynamicWidget.Kind.LIST) {
+			// A held button with a binding works without code (the binding reads 1 while held).
+			if ((widget.kind() == DynamicWidget.Kind.BUTTON && !(widget.hold() && widget.binding() != null))
+					|| widget.kind() == DynamicWidget.Kind.LIST) {
 				needsCallback = true;
 			}
+			checkLook(widget, textures);
 			checkBindings(widget.bindings(), "Widget " + label(widget), generated, ownName, type);
 		}
 		for (DynamicWidget widget : workstationWidgets) {
@@ -176,6 +179,40 @@ public final class ScreenVerifier {
 				default -> {
 				}
 			}
+		}
+	}
+
+	/** Look settings that would silently do nothing or draw badly. */
+	static void checkLook(DynamicWidget widget, Map<String, DynamicTextureSpec> textures) {
+		if (widget.slice() > 0) {
+			List<String> ids = widget.textureIds();
+			if (ids.isEmpty()) {
+				ValidationProblems.report("Widget " + label(widget) + " has a nine-slice border but no texture to slice");
+			}
+			for (String id : ids) {
+				DynamicTextureSpec texture = textures.get(id);
+				if (texture != null && (widget.slice() * 2 >= texture.width() || widget.slice() * 2 >= texture.height())) {
+					ValidationProblems.report("Widget " + label(widget) + " nine-slice border " + widget.slice()
+							+ " leaves no middle in its " + texture.width() + "x" + texture.height() + " texture '" + id
+							+ "'; use a border under half the texture size");
+				}
+			}
+		}
+		if (widget.gauge() == DynamicWidget.Gauge.SEGMENTS) {
+			boolean across = widget.direction() == DynamicWidget.Direction.LEFT_TO_RIGHT
+					|| widget.direction() == DynamicWidget.Direction.RIGHT_TO_LEFT;
+			int length = across ? widget.effectiveWidth() : widget.effectiveHeight();
+			int count = widget.segments() >= 2 ? widget.segments() : 10;
+			if (length / count < 3) {
+				ValidationProblems.report("Widget " + label(widget) + " has " + count + " segments in " + length
+						+ " pixels; each needs at least 3 (fewer segments or a longer gauge)");
+			}
+		}
+		if ((widget.gauge() == DynamicWidget.Gauge.RING || widget.gauge() == DynamicWidget.Gauge.ARC
+				|| widget.gauge() == DynamicWidget.Gauge.DIAL)
+				&& Math.min(widget.effectiveWidth(), widget.effectiveHeight()) < 12) {
+			ValidationProblems.report("Widget " + label(widget) + " " + widget.gauge().name().toLowerCase(java.util.Locale.ROOT)
+					+ " gauge is too small to read; make it at least 12x12 (24+ looks right)");
 		}
 	}
 

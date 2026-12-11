@@ -147,7 +147,7 @@ public final class DynamicCarrierItem extends Item implements DynamicItemCarrier
 				serverPlayer.openMenu(new SimpleMenuProvider(
 						(id, inventory, ignored) -> new DynamicItemStorageMenu(menuType(storage.rows()), id,
 								inventory, container, storage.rows(), inventorySlot),
-						DynamicContentObjects.displayName(definition)));
+						DynamicContentObjects.title(definition)));
 				return InteractionResult.CONSUME;
 			}
 		}
@@ -362,7 +362,7 @@ public final class DynamicCarrierItem extends Item implements DynamicItemCarrier
 	public Component getName(ItemStack stack) {
 		DynamicContentDefinition definition = DynamicContentObjects.definition(stack);
 		return definition == null ? Component.literal("Unresolved Little Chemistry Item")
-				: Component.literal(definition.displayName()).withStyle(definition.rarityTier().color());
+				: Component.literal(definition.displayName()).withStyle(definition.rarityTier().nameStyle());
 	}
 
 	@Override
