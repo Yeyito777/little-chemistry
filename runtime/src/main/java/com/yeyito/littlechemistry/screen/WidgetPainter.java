@@ -56,6 +56,11 @@ public final class WidgetPainter {
 			return ScreenBinding.expand(template, this::value);
 		}
 
+		/** A label's text as drawn now (a preview may draw its longest sample instead). */
+		default String labelText(DynamicWidget label) {
+			return expand(label.text() == null ? "" : label.text());
+		}
+
 		boolean tabActive(String tab);
 
 		/** Index of the widget under the mouse, or -1. */
@@ -354,14 +359,37 @@ public final class WidgetPainter {
 		}
 	}
 
-	private static void label(Canvas c, DynamicWidget w, State state) {
-		String text = state.expand(w.text() == null ? "" : w.text());
+	/**
+	 * The lines a label shows: split at line breaks, wrapped at its width, or (with ellipsis) one line cut to the
+	 * width ending in "...".
+	 */
+	public static List<String> labelLines(DynamicWidget w, String text, java.util.function.ToIntFunction<String> width,
+			java.util.function.BiFunction<String, Integer, List<String>> wrap) {
 		int scale = w.scale();
 		List<String> lines = new ArrayList<>();
+		if (w.ellipsis()) {
+			lines.add(ellipsize(text.replace('\n', ' '), Math.max(1, w.width() / scale), width));
+			return lines;
+		}
 		for (String line : text.split("\n", -1)) {
-			if (w.width() > 0) lines.addAll(c.wrap(line, Math.max(1, w.width() / scale)));
+			if (w.width() > 0) lines.addAll(wrap.apply(line, Math.max(1, w.width() / scale)));
 			else lines.add(line);
 		}
+		return lines;
+	}
+
+	/** {@code text} cut to {@code max} text pixels, ending in "..." when it had to be cut. */
+	public static String ellipsize(String text, int max, java.util.function.ToIntFunction<String> width) {
+		if (width.applyAsInt(text) <= max) return text;
+		int end = text.length();
+		while (end > 0 && width.applyAsInt(text.substring(0, end).stripTrailing() + "...") > max) end--;
+		return text.substring(0, end).stripTrailing() + "...";
+	}
+
+	private static void label(Canvas c, DynamicWidget w, State state) {
+		String text = state.labelText(w);
+		int scale = w.scale();
+		List<String> lines = labelLines(w, text, c::textWidth, c::wrap);
 		int lineY = w.y();
 		for (String line : lines) {
 			int lineWidth = c.textWidth(line) * scale;

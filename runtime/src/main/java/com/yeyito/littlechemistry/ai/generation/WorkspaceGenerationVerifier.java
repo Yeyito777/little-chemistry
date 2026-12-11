@@ -634,6 +634,9 @@ final class WorkspaceGenerationVerifier {
 				DynamicContentManager.normalizeIdentifier(selection.displayName()));
 		com.yeyito.littlechemistry.screen.ScreenVerifier.validate(generated, behaviorSource, selection.type(),
 				DynamicContentManager.normalizeIdentifier(selection.displayName()));
+		for (String problem : com.yeyito.littlechemistry.ai.preview.ScreenPreview.textCollisions(generated)) {
+			com.yeyito.littlechemistry.content.ValidationProblems.report(problem);
+		}
 		if (generated.block() == null) validateIcon(generated.texture());
 		else generated.block().drops().validateNewTargets(
 				DynamicContentManager.normalizeIdentifier(selection.displayName()), DynamicContentCatalog::find);

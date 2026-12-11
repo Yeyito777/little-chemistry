@@ -46,7 +46,9 @@ public record DynamicWidget(
 		Gauge gauge,
 		int segments,
 		boolean hold,
-		Animation animation
+		Animation animation,
+		boolean ellipsis,
+		String sample
 ) {
 	public enum Kind {
 		PANEL, LABEL, BUTTON, SLIDER, TOGGLE, TEXT_FIELD, SLOT, PROGRESS, IMAGE, LIST, TABS, ITEM;
@@ -210,6 +212,11 @@ public record DynamicWidget(
 		if ((animation == Animation.SCROLL_X || animation == Animation.SCROLL_Y) && texture == null && frames.isEmpty()) {
 			throw new IllegalArgumentException(where + " scroll animation needs a texture");
 		}
+		if (ellipsis && (kind != Kind.LABEL || width <= 0)) {
+			throw new IllegalArgumentException(where + " ellipsis is for labels with a width (withWidth)");
+		}
+		sample = optionalText(sample, where + " sample", 256);
+		if (sample != null && kind != Kind.LABEL) throw new IllegalArgumentException(where + " sample is for labels");
 		if (kind == Kind.TABS && options.isEmpty()) throw new IllegalArgumentException(where + " needs tabs (id:Label)");
 		if (kind == Kind.IMAGE && texture == null) throw new IllegalArgumentException(where + " needs a texture");
 		if (kind == Kind.ITEM && text == null && binding == null) {
@@ -387,6 +394,18 @@ public record DynamicWidget(
 	 */
 	public DynamicWidget withHold() { Builder b = copy(); b.hold = true; return b.build(); }
 	public DynamicWidget withAnimation(Animation value) { Builder b = copy(); b.animation = value; return b.build(); }
+	/** A label with a width stays on one line and ends in "..." when its text is longer (instead of wrapping). */
+	public DynamicWidget withEllipsis() { Builder b = copy(); b.ellipsis = true; return b.build(); }
+	/**
+	 * The longest text this label shows, as the player reads it (e.g. "Banked fire, 3 cells"): the preview draws it
+	 * and verify checks it for overlap. Without one, values the preview cannot know draw as 16 characters.
+	 */
+	public DynamicWidget withSample(String value) { Builder b = copy(); b.sample = value; return b.build(); }
+
+	/** Whether the text changes at runtime (has {binding} placeholders). */
+	public boolean dynamicText() {
+		return text != null && !ScreenBinding.placeholders(text).isEmpty();
+	}
 
 	/** Texture ids this widget draws. */
 	public List<String> textureIds() {
@@ -427,7 +446,7 @@ public record DynamicWidget(
 		b.border = border; b.texture = texture; b.frames = frames; b.frameTicks = frameTicks; b.min = min; b.max = max;
 		b.step = step; b.slot = slot; b.scale = scale; b.align = align; b.direction = direction; b.shadow = shadow;
 		b.tab = tab; b.tooltip = tooltip; b.options = options; b.slice = slice; b.gauge = gauge; b.segments = segments;
-		b.hold = hold; b.animation = animation;
+		b.hold = hold; b.animation = animation; b.ellipsis = ellipsis; b.sample = sample;
 		return b;
 	}
 
@@ -465,6 +484,8 @@ public record DynamicWidget(
 		int segments;
 		boolean hold;
 		Animation animation = Animation.NONE;
+		boolean ellipsis;
+		String sample;
 
 		Builder text(String value) { text = value; return this; }
 		Builder binding(String value) { binding = value; return this; }
@@ -475,7 +496,7 @@ public record DynamicWidget(
 		DynamicWidget build() {
 			return new DynamicWidget(kind, id, x, y, width, height, text, binding, when, enabledWhen, color, background,
 					border, texture, frames, frameTicks, min, max, step, slot, scale, align, direction, shadow, tab,
-					tooltip, options, slice, gauge, segments, hold, animation);
+					tooltip, options, slice, gauge, segments, hold, animation, ellipsis, sample);
 		}
 	}
 }

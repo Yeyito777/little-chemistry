@@ -3,9 +3,10 @@ package com.yeyito.littlechemistry;
 import com.yeyito.littlechemistry.screen.ScreenTheme;
 
 /**
- * Little Chemistry's look for generated screens that ask for the host theme: the dark station panel of the crafting
- * table screen (client/ui/StationStyle), flat slots and buttons, teal accent. Installed on both sides: the server
- * renders previews for the model with it.
+ * Little Chemistry's look for generated screens: the dark station panel of the crafting table screen
+ * (client/ui/StationStyle), flat slots and buttons, teal accent. New generated screens use it unless the model asks for
+ * "vanilla"; content saved before keeps its look. Installed on both sides: the server renders previews for the model
+ * with it.
  */
 public final class LcScreenLook {
 	public static final ScreenTheme THEME = new ScreenTheme(true,
@@ -29,6 +30,6 @@ public final class LcScreenLook {
 	}
 
 	public static void install() {
-		ScreenTheme.useForHost(THEME);
+		ScreenTheme.useForHost(THEME, true);
 	}
 }

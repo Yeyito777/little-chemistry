@@ -81,7 +81,7 @@ class WidgetLookTest {
 		assertFalse(json.has("gauge") || json.has("slice") || json.has("hold") || json.has("animation"),
 				"defaults stay out of the catalog so older readers see the same JSON");
 		assertEquals(plain, ScreenJson.decodeWidget(json));
-		assertNull(DynamicScreenSpec.create().withTheme("vanilla").theme(), "vanilla is the default, stored as none");
+		assertNull(DynamicScreenSpec.create().theme(), "no theme chosen stays out of the catalog");
 	}
 
 	@Test
@@ -169,6 +169,68 @@ class WidgetLookTest {
 				""");
 		ScreenPreview.write(content, out);
 		assertTrue(Files.size(out.resolve("screens.png")) > 1000);
+	}
+
+	private static final String BEHAVIOR = """
+			public final class GeneratedBehaviorImpl implements com.yeyito.littlechemistry.behavior.DynamicBehavior {
+			}
+			""";
+
+	@Test
+	void hostMayMakeItsLookTheDefaultForNewScreens() {
+		DynamicScreenSpec unset = DynamicScreenSpec.create().screen(DynamicScreen.of("s", "S", 100, 60));
+		assertSame(ScreenTheme.VANILLA, unset.withDefaultTheme().look());
+		ScreenTheme.useForHost(DARK, true);
+		assertEquals("host", unset.withDefaultTheme().theme());
+		assertSame(DARK, unset.withDefaultTheme().look());
+		// Saved content without a theme keeps the vanilla look; choosing vanilla survives the default and JSON.
+		assertSame(ScreenTheme.VANILLA, unset.look());
+		DynamicScreenSpec vanilla = unset.withTheme("vanilla");
+		assertEquals("vanilla", vanilla.withDefaultTheme().theme());
+		assertEquals("vanilla", ScreenJson.decode(ScreenJson.encode(vanilla)).theme());
+		assertSame(ScreenTheme.VANILLA, vanilla.look());
+		ScreenTheme.useForHost(DARK);
+		assertEquals(null, unset.withDefaultTheme().theme());
+	}
+
+	@Test
+	void ellipsisKeepsOneLineWithinTheWidth() {
+		java.util.function.ToIntFunction<String> width = text -> text.length() * 6;
+		assertEquals("Short", WidgetPainter.ellipsize("Short", 60, width));
+		String cut = WidgetPainter.ellipsize("Banked fire, three cells left", 60, width);
+		assertTrue(cut.endsWith("...") && cut.length() * 6 <= 60, cut);
+		DynamicWidget label = DynamicWidget.label(0, 0, "{state:fire}").withWidth(60).withEllipsis();
+		assertEquals(1, WidgetPainter.labelLines(label, "one two three four five six", width,
+				(text, w) -> List.of(text, text)).size());
+		assertThrows(IllegalArgumentException.class, () -> DynamicWidget.label(0, 0, "x").withEllipsis());
+		DynamicWidget round = ScreenJson.decodeWidget(JsonParser.parseString(
+				ScreenJson.encodeWidget(label.withSample("Banked fire")).toString()).getAsJsonObject());
+		assertTrue(round.ellipsis());
+		assertEquals("Banked fire", round.sample());
+	}
+
+	@Test
+	void verifyFindsDynamicTextRunningIntoItsNeighbour() {
+		GeneratedContentSpec clash = DynamicScreenSpecTest.block(DynamicScreenSpec.create()
+				.screen(DynamicScreen.of("s", "S", 200, 60).widgets(
+						DynamicWidget.label(8, 20, "{state:fire_text}"),
+						DynamicWidget.label(92, 20, "Drum {state:drum}").withAlign(DynamicWidget.Align.CENTER))), BEHAVIOR);
+		List<String> problems = ScreenPreview.textCollisions(clash);
+		assertEquals(1, problems.size(), problems.toString());
+		assertTrue(problems.get(0).contains("{state:fire_text}"), problems.get(0));
+		GeneratedContentSpec bounded = DynamicScreenSpecTest.block(DynamicScreenSpec.create()
+				.screen(DynamicScreen.of("s", "S", 200, 60).widgets(
+						DynamicWidget.label(8, 20, "{state:fire_text}").withWidth(50).withEllipsis()
+								.withSample("Cold grate"),
+						DynamicWidget.label(110, 20, "Drum {state:drum}").withAlign(DynamicWidget.Align.CENTER)
+								.withSample("Drum 1000/1000"))), BEHAVIOR);
+		assertEquals(List.of(), ScreenPreview.textCollisions(bounded));
+		// Alternatives (different when) never show together.
+		GeneratedContentSpec alternatives = DynamicScreenSpecTest.block(DynamicScreenSpec.create()
+				.screen(DynamicScreen.of("s", "S", 200, 60).widgets(
+						DynamicWidget.label(8, 20, "Burning").withWhen("state:lit"),
+						DynamicWidget.label(8, 20, "Cold").withWhen("state:cold"))), BEHAVIOR);
+		assertEquals(List.of(), ScreenPreview.textCollisions(alternatives));
 	}
 
 	private static WidgetPainter.State state(String binding, String value) {

@@ -163,6 +163,8 @@ public final class ScreenJson {
 		if (widget.gauge() != DynamicWidget.Gauge.BAR) value.addProperty("gauge", widget.gauge().name().toLowerCase(Locale.ROOT));
 		if (widget.segments() > 0) value.addProperty("segments", widget.segments());
 		if (widget.hold()) value.addProperty("hold", true);
+		if (widget.ellipsis()) value.addProperty("ellipsis", true);
+		if (widget.sample() != null) value.addProperty("sample", widget.sample());
 		if (widget.animation() != DynamicWidget.Animation.NONE) {
 			value.addProperty("animation", widget.animation().name().toLowerCase(Locale.ROOT));
 		}
@@ -203,6 +205,8 @@ public final class ScreenJson {
 		if (value.has("gauge")) b.gauge = DynamicWidget.Gauge.parse(value.get("gauge").getAsString());
 		if (value.has("segments")) b.segments = value.get("segments").getAsInt();
 		if (value.has("hold")) b.hold = value.get("hold").getAsBoolean();
+		if (value.has("ellipsis")) b.ellipsis = value.get("ellipsis").getAsBoolean();
+		if (value.has("sample")) b.sample = value.get("sample").getAsString();
 		if (value.has("animation")) b.animation = DynamicWidget.Animation.parse(value.get("animation").getAsString());
 		return b.build();
 	}

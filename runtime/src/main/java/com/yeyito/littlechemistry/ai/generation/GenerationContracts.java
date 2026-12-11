@@ -1152,7 +1152,8 @@ final class GenerationContracts {
 			from the screen's top-left; the title sits at 8,6 (empty title = none). At most 96 widgets, drawn in order.
 
 			Widgets (`DynamicWidget`): `panel(x,y,w,h)` (`withBackground`, `withBorder`), `label(x,y,template)` (wraps at
-			`withWidth`; `withScale(1-4)`, `withAlign`, `withShadow`), `button(id,x,y,w,h,label)`, `slider(id,x,y,w,binding,
+			`withWidth`, or with `withEllipsis()` stays one line cut with "..."; `withScale(1-4)`, `withAlign`,
+			`withShadow`; `withSample("Banked fire, 3 cells")` is the longest text it really shows), `button(id,x,y,w,h,label)`, `slider(id,x,y,w,binding,
 			min,max)` (`withStep`), `toggle(id,x,y,binding,label)`, `textField(id,x,y,w,binding)` (`withMaxLength(1-256)`),
 			`slot(x,y,index)` (the host block's storage or workstation slot), `progress(x,y,w,h,binding)` (`withRange`,
 			default 0..100; `withDirection(BOTTOM_TO_TOP` etc.), `withTexture` fill), `image(x,y,w,h,texture)` (`withFrames(
@@ -1161,9 +1162,12 @@ final class GenerationContracts {
 			itemId or content name)` (or `withBinding` to a value holding one). All: `withWhen(binding)` (shown while
 			truthy: non-zero, non-empty, not "false"), `withEnabledWhen`, `withTooltip`, `withColor`, `withSize`.
 
-			Look and motion: `DynamicScreenSpec.withTheme("host")` draws every screen of the spec (and a workstation's
-			widgets) in this mod's own look: dark flat panels, slots, buttons, fields, its accent and text colours; widgets
-			keep any colour you set yourself, so leave colours unset to match. Default is the game's grey `"vanilla"` look.
+			Look and motion: screens (and a workstation's screen) draw in this mod's own look unless you choose:
+			`preview/screens.png` shows which. `DynamicScreenSpec.withTheme("host")` is the mod's look (in this mod: dark
+			flat panels, slots, buttons and fields, its accent and text colours), `withTheme("vanilla")` the game's grey
+			containers; pick vanilla only on purpose. Widgets keep any colour you set yourself, so leave colours unset to
+			match; on a workstation, background `"C6C6C6FF"` and label colour `"404040FF"` are the defaults that follow the
+			look.
 			`withNineSlice(border)` draws a panel/button/image/progress texture with its outer `border` texture pixels kept
 			at size and only the middle stretched: one small frame texture (e.g. 16x16, border 4) fits any widget.
 			Progress gauges: `withGauge(Gauge.RING)` (circle, fills clockwise from the top), `ARC` (270-degree speedometer),
@@ -1207,8 +1211,10 @@ final class GenerationContracts {
 
 			Draw textures like any other (`DynamicTextureSpec`, at most 32, 262144 pixels in all) and Read
 			`preview/screens.png`, `preview/displays.png`, and `preview/book.png`. `verify` checks layout, ids, bindings,
-			channels, meters, slots, textures, use conflicts, nine-slice borders, gauge sizes, and that buttons have a
-			callback.
+			channels, meters, slots, textures, use conflicts, nine-slice borders, gauge sizes, that buttons have a
+			callback, and that no text runs into other text, slots, buttons or the inventory at its longest: the preview
+			draws each label with its sample, else every value at its widest (range ends; text it cannot know as 16
+			W's), and outlines collisions in red. Give changing text a `withWidth` and a `withSample`.
 			""");
 
 	static final String PLAYERS_CONTRACT_PATH = "reference/contracts/players.md";

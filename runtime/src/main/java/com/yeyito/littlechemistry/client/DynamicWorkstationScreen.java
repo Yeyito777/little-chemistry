@@ -166,7 +166,8 @@ public final class DynamicWorkstationScreen extends AbstractContainerScreen<Dyna
 		for (DynamicWorkstationLabel label : menu.specification().ui().labels()) {
 			int line = 0;
 			for (String text : label.text().split("\\n", -1)) {
-				graphics.text(font, text, label.x(), label.y() + line++ * 10, argb(label.color()), label.shadow());
+				graphics.text(font, text, label.x(), label.y() + line++ * 10,
+						ScreenTheme.pick(argb(label.color()), WidgetPainter.DEFAULT_TEXT, theme.text()), label.shadow());
 			}
 			if (label.tooltip() != null && isHovering(label.x(), label.y(),
 					Math.max(1, font.width(label.text())), 10 * line, mouseX, mouseY)) {

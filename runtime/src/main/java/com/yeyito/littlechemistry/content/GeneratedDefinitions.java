@@ -203,7 +203,7 @@ public final class GeneratedDefinitions {
 				generated.transport(),
 				generated.fx(),
 				generated.weather(),
-				generated.screens(),
+				themed(generated),
 				generated.progression(),
 				slots.dimension(generated.dimension()),
 				slots.art(generated.art()),
@@ -225,6 +225,15 @@ public final class GeneratedDefinitions {
 			throw new IllegalStateException("Generated paintings and banner patterns were not carried into their definition");
 		}
 		return definition;
+	}
+
+	/** New content's screens get the host's default theme unless they chose one (old catalog entries keep theirs). */
+	static com.yeyito.littlechemistry.screen.DynamicScreenSpec themed(GeneratedContentSpec generated) {
+		var spec = generated.screens();
+		if (spec != null) return spec.withDefaultTheme();
+		String theme = com.yeyito.littlechemistry.screen.ScreenTheme.defaultForNew();
+		if (generated.workstation() == null || theme == null) return null;
+		return com.yeyito.littlechemistry.screen.DynamicScreenSpec.create().withTheme(theme);
 	}
 
 	static String fluidsFull() {

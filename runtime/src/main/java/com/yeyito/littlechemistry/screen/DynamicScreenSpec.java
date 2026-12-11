@@ -46,10 +46,17 @@ public record DynamicScreenSpec(List<DynamicScreen> screens, List<DynamicDisplay
 
 	/**
 	 * Draws this spec's screens (and a workstation's widgets) in a look: {@code "host"} for the mod's own look,
-	 * {@code "vanilla"} (the default) for the game's grey containers. Colours a widget sets itself are kept.
+	 * {@code "vanilla"} for the game's grey containers. Unset, new content gets the host's default
+	 * ({@link ScreenTheme#defaultForNew}). Colours a widget sets itself are kept.
 	 */
 	public DynamicScreenSpec withTheme(String id) {
 		return new DynamicScreenSpec(screens, displays, textures, book, id);
+	}
+
+	/** This spec with the host's default theme when it chose none (for newly generated content). */
+	public DynamicScreenSpec withDefaultTheme() {
+		String id = ScreenTheme.defaultForNew();
+		return theme != null || id == null ? this : withTheme(id);
 	}
 
 	/** The look widgets draw in when they don't set colours. */
