@@ -1,0 +1,142 @@
+package com.yeyito.littlechemistry.ladder;
+
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.LongArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.yeyito.littlechemistry.crafting.AiCraftingManager;
+import com.yeyito.littlechemistry.crafting.SharedCraftingContainer;
+import com.yeyito.littlechemistry.crafting.StationTableWork;
+import com.yeyito.littlechemistry.station.CraftingDepth;
+import com.yeyito.littlechemistry.station.StationLadder;
+import com.yeyito.littlechemistry.station.StationProfile;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.permission.v1.PermissionNode;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.permissions.PermissionLevel;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static net.minecraft.commands.Commands.argument;
+import static net.minecraft.commands.Commands.literal;
+
+/**
+ * {@code /lcstations}: the ladder, depths, a bench's charge, and a load bench that fills many stations with one grid
+ * to measure tick cost. Administrators only.
+ */
+final class LadderCommands {
+	private static final PermissionNode<Boolean> PERMISSION = PermissionNode.of(
+			Identifier.fromNamespaceAndPath("little_chemistry", "command.stations"));
+
+	private LadderCommands() {
+	}
+
+	static void register() {
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> dispatcher.register(
+				literal("lcstations")
+						.requires(PermissionPredicates.require(PERMISSION, PermissionLevel.ADMINS))
+						.then(literal("ladder").executes(LadderCommands::ladder))
+						.then(literal("stats").executes(LadderCommands::stats))
+						.then(literal("depth").executes(LadderCommands::depth))
+						.then(literal("charge").then(argument("pos", BlockPosArgument.blockPos())
+								.then(argument("amount", LongArgumentType.longArg(0))
+										.executes(LadderCommands::charge))))
+						.then(literal("status").then(argument("pos", BlockPosArgument.blockPos())
+								.executes(LadderCommands::status)))
+						.then(literal("bench").then(argument("template", BlockPosArgument.blockPos())
+								.then(argument("origin", BlockPosArgument.blockPos())
+										.then(argument("count", IntegerArgumentType.integer(1, 4096))
+												.executes(LadderCommands::bench)))))));
+	}
+
+	private static int ladder(CommandContext<CommandSourceStack> context) {
+		StringBuilder text = new StringBuilder("Stations:");
+		for (StationProfile profile : StationLadder.all()) {
+			text.append("\n ").append(profile.onLadder() ? "* " : "  ").append(profile.name()).append(" [")
+					.append(profile.key()).append("] tier ").append(profile.tier()).append(", ")
+					.append(profile.mode().id()).append(", cap ")
+					.append(profile.cap().isPresent() ? String.valueOf(profile.depthCap()) : "none")
+					.append(", speed x").append(profile.speed());
+			if (profile.chargePerTick() > 0) text.append(", ").append(profile.chargePerTick()).append(" charge/tick");
+		}
+		context.getSource().sendSuccess(() -> Component.literal(text.toString()), false);
+		return 1;
+	}
+
+	private static int stats(CommandContext<CommandSourceStack> context) {
+		String text = StationTableWork.stats() + "; " + BenchBlockEntity.automationStats();
+		context.getSource().sendSuccess(() -> Component.literal(text), false);
+		return 1;
+	}
+
+	private static int depth(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		ItemStack held = context.getSource().getPlayerOrException().getMainHandItem();
+		int depth = CraftingDepth.of(held);
+		String text = held.getHoverName().getString() + " [" + CraftingDepth.key(held) + "] is " + depth
+				+ " crafts deep" + StationLadder.lowestFor(depth).map(p -> "; first made at the " + p.name()).orElse("");
+		context.getSource().sendSuccess(() -> Component.literal(text), false);
+		return depth;
+	}
+
+	private static int charge(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		BlockPos position = BlockPosArgument.getLoadedBlockPos(context, "pos");
+		if (!(context.getSource().getLevel().getBlockEntity(position) instanceof BenchBlockEntity bench)) {
+			context.getSource().sendFailure(Component.literal("No bench there"));
+			return 0;
+		}
+		bench.setCharge(LongArgumentType.getLong(context, "amount"));
+		long now = bench.chargeStorage().charge();
+		context.getSource().sendSuccess(() -> Component.literal("Charge " + now + "/" + bench.tier().capacity), false);
+		return 1;
+	}
+
+	private static int status(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		ServerLevel level = context.getSource().getLevel();
+		BlockPos position = BlockPosArgument.getLoadedBlockPos(context, "pos");
+		AiCraftingManager manager = AiCraftingManager.active();
+		if (manager == null) return 0;
+		var status = StationTableWork.status(manager.table(level, position));
+		String text = StationLadder.keyAt(level, position) + ": " + (status == null ? "no station" : status.toString());
+		if (level.getBlockEntity(position) instanceof BenchBlockEntity bench && bench.tier().automated()) {
+			context.getSource().sendSuccess(() -> Component.literal(text + ", output buffer " + bench.outputCount()), false);
+		} else {
+			context.getSource().sendSuccess(() -> Component.literal(text), false);
+		}
+		return 1;
+	}
+
+	/** Places {@code count} assemblers in rows from {@code origin}, each with the template grid's items x16, charged. */
+	private static int bench(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		ServerLevel level = context.getSource().getLevel();
+		BlockPos template = BlockPosArgument.getLoadedBlockPos(context, "template");
+		BlockPos origin = BlockPosArgument.getBlockPos(context, "origin");
+		int count = IntegerArgumentType.getInteger(context, "count");
+		AiCraftingManager manager = AiCraftingManager.active();
+		if (manager == null) return 0;
+		SharedCraftingContainer source = manager.table(level, template);
+		List<ItemStack> items = new ArrayList<>();
+		for (int slot = 0; slot < 9; slot++) items.add(source.getItem(slot).copy());
+		BenchBlock assembler = LadderBlocks.BLOCKS.get(LadderTier.ASSEMBLER);
+		int side = (int) Math.ceil(Math.sqrt(count));
+		for (int index = 0; index < count; index++) {
+			BlockPos position = origin.offset((index % side) * 2, 0, (index / side) * 2);
+			level.setBlock(position, assembler.defaultBlockState(), 3);
+			SharedCraftingContainer grid = manager.table(level, position);
+			for (int slot = 0; slot < 9; slot++) {
+				ItemStack item = items.get(slot);
+				grid.setItem(slot, item.isEmpty() ? ItemStack.EMPTY : item.copyWithCount(Math.min(16, item.getMaxStackSize())));
+			}
+			if (level.getBlockEntity(position) instanceof BenchBlockEntity bench) bench.setCharge(bench.tier().capacity);
+		}
+		context.getSource().sendSuccess(() -> Component.literal("Placed " + count + " working assemblers"), false);
+		return count;
+	}
+}

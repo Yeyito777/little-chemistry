@@ -127,6 +127,7 @@ public final class CraftingDepth {
 			if (catalog != catalogSeen) revision++;
 			catalogSeen = catalog;
 			List<DepthGraph.Edge> edges = new ArrayList<>();
+			boolean complete = true;
 			for (RecipeSource source : SOURCES) {
 				try {
 					source.forEachRecipe((output, inputs) -> {
@@ -136,6 +137,7 @@ public final class CraftingDepth {
 						edges.add(new DepthGraph.Edge(key(output), keys));
 					});
 				} catch (RuntimeException error) {
+					complete = false;
 					Engine.LOGGER.warn("A crafting-depth recipe source failed; its recipes are left out", error);
 				}
 			}
@@ -148,7 +150,8 @@ public final class CraftingDepth {
 				Identifier id = Identifier.tryParse(key);
 				return id == null ? 0 : base.applyAsInt(id);
 			}, withoutRecipe));
-			depths = map;
+			// A source that failed (read while its owner was changing) is retried on the next query.
+			if (complete) depths = map;
 			return map;
 		}
 	}

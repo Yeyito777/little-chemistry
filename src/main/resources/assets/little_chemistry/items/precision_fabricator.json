@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "little_chemistry:block/precision_fabricator"
+  }
+}

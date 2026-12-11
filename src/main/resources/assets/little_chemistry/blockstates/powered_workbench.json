@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "little_chemistry:block/powered_workbench"
+    },
+    "facing=east": {
+      "model": "little_chemistry:block/powered_workbench",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "little_chemistry:block/powered_workbench",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "little_chemistry:block/powered_workbench",
+      "y": 270
+    }
+  }
+}

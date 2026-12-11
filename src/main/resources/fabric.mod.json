@@ -26,7 +26,8 @@
   "mixins": [
     "little_chemistry.gameplay.mixins.json",
     "little_chemistry.tabledisplay.mixins.json",
-    "little_chemistry.ui.mixins.json"
+    "little_chemistry.ui.mixins.json",
+    "little_chemistry.stations.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.20.1",
