@@ -18,8 +18,8 @@ In the host mod (Loom 1.19+, MC 26.3 is unobfuscated, so plain `implementation` 
 repositories { mavenLocal() }
 
 dependencies {
-	implementation "com.yeyito:little-chemistry-runtime:1.0.0"   // pin the exact version
-	include "com.yeyito:little-chemistry-runtime:1.0.0"          // nest it in your jar
+	implementation "com.yeyito:little-chemistry-runtime:1.1.0"   // pin the exact version
+	include "com.yeyito:little-chemistry-runtime:1.1.0"          // nest it in your jar
 }
 ```
 
@@ -67,9 +67,19 @@ decides which result kinds and contract docs the model sees and which results `v
 - results: `ITEM`, `BLOCK`, `STORAGE`, `PROJECTILE_WEAPON`, `FLUID`, `ENCHANTMENT`, `WORKSTATION`, `ARMOR`, `ENTITY`,
   `REUSE_EXISTING` (answer with existing content instead);
 - add-ons that content can carry: `LIVE` (hook any game method), `SOUNDS`, `EFFECTS`, `PLAYERS`, `SCREENS`,
-  `SCREEN_FX`, `RENDER_FX`, `CREATURES`, `NPC`, `WORLDGEN`, `REALM` (a dimension), `AMBIENCE`, `LEVEL_GENERATOR` (a
-  realm whose chunks come from generated Java), `WEATHER`, `PROGRESSION`, `TRAITS`, `TRANSPORT`, `PLAIN_BLOCK`,
-  `CONNECTIONS`, `BLOCK_RIG`, `ART`, `HELD_MODEL`, `PARTICLES`, `ABILITIES`.
+  `SCREEN_FX`, `RENDER_FX`, `CREATURES`, `NPC` (characters players talk to), `WORLDGEN`, `REALM` (a dimension),
+  `AMBIENCE`, `LEVEL_GENERATOR` (a realm whose chunks come from generated Java), `WEATHER`, `PROGRESSION` (villager
+  trades and professions, loot, advancements), `QUESTS` (quests and the quest log, on top of `PROGRESSION`), `TRAITS`,
+  `TRANSPORT`, `PLAIN_BLOCK`, `CONNECTIONS`, `BLOCK_RIG`, `ART`, `HELD_MODEL`, `PARTICLES`, `ABILITIES`.
+
+A capability a host leaves out is absent for its jobs, not just refused: its contract, its mentions in other contracts
+(`[[quests.md: ...]]` markers), its API index line, its signatures and its `preview` sheets are gone, and `verify`
+refuses source or specs that use it. `NPC` and `QUESTS` also serve players in the running game; when no registered
+host offers one, the runtime leaves it out entirely: no Talk key, NPC chat or `/lcnpc` for `NPC`; no quest log, its
+key, or `/<root> progression quest` for `QUESTS`. Content made with one of them (before a host dropped it, or by a host
+that is not installed in this game) keeps loading: a talking NPC is a silent creature, quests are ignored.
+`LcRuntime.offers(capability)` tells whether some host offers it. `QUESTS` was split out of `PROGRESSION` in runtime
+1.1.0: a host that lists `PROGRESSION` explicitly adds `QUESTS` to keep its quests.
 
 A whole level is content too: for example a block or item whose definition carries a realm (`REALM`) built by a
 generated `LevelGenerator` (`LEVEL_GENERATOR`), with its `AMBIENCE`.

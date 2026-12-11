@@ -1,17 +1,17 @@
 package com.yeyito.littlechemistry.ai.generation;
 
-/** {@code reference/contracts/progression.md}: optional trades, professions, loot, advancements, and quests. */
+/** {@code reference/contracts/progression.md}: optional trades, professions, loot, and advancements (quests: quests.md). */
 final class ProgressionContract {
 	static final String PATH = "reference/contracts/progression.md";
 
 	private static final String TEXT = """
-			# Optional progression contract (trades, professions, loot, advancements, quests)
+			# Optional progression contract (trades, professions, loot, advancements)
 
 			Any result may plug into Minecraft's progression and economy when its concept earns it: a trade good villagers
 			would buy or sell, a craft station with its own villager (a gem-cutting table and its Gemcutter), treasure that
-			should turn up in dungeon chests, fishing, archaeology, or mob drops, a milestone worth an advancement, or a
-			quest giver and its chain. Everything is data applied live (no reload): committing makes it real for every
-			player; deleting the result removes its offers, loot, advancement nodes, and quests.
+			should turn up in dungeon chests, fishing, archaeology, or mob drops, or a milestone worth an advancement.
+			Everything is data applied live (no reload): committing makes it real for every player; deleting the result
+			removes its offers, loot, and advancement nodes.[[quests.md:  Quests and quest chains: `reference/contracts/quests.md`.]]
 
 			```java
 			builder.progression(DynamicProgressionSpec.create()
@@ -23,16 +23,11 @@ final class ProgressionContract {
 			        .loot(DynamicLoot.weighted("minecraft:gameplay/fishing", "self", 1, 1, 2))
 			        .advancement(DynamicAdvancement.of("first_cut", "First Cut", "Craft a Gem Cutting Table")
 			                .withParent("minecraft:story/mine_diamond").withFrame(DynamicAdvancementFrame.GOAL)
-			                .when(DynamicObjective.craft("self", 1)).withXp(50))
-			        .quest(DynamicQuest.of("apprentice", "The Apprentice", "Bring the gemcutter four amethyst shards.")
-			                .startsWhen(DynamicQuestStart.CODE).objective(DynamicObjective.obtain("minecraft:amethyst_shard", 4))
-			                .consumesItems().withReward("minecraft:emerald", 3))
-			        .quest(DynamicQuest.of("journeyman", "Journeyman", "Cut your first garnet.").requires("apprentice")
-			                .objective(DynamicObjective.craft("content:cut_garnet", 1)).withXp(30).withAdvancement("first_cut")));
+			                .when(DynamicObjective.craft("self", 1)).withXp(50)));
 			```
 
 			References: items are `self` (this result's stack), `content:<name>` (another invention; `existing/` lists them),
-			or a vanilla id; objectives also take `#tags`. Up to 16 trades, 12 loot entries, 12 advancements, 16 quests.
+			or a vanilla id; objectives also take `#tags`. Up to 16 trades, 12 loot entries, 12 advancements.
 
 			- Trades (`DynamicTrade.of(profession, level, cost, n, result, n)`, `.sell(...)`, `.buy(...)`): profession is
 			  a vanilla one (`minecraft:farmer`, `minecraft:librarian`, `minecraft:toolsmith`, ...), `minecraft:wandering_trader`
@@ -60,23 +55,16 @@ final class ProgressionContract {
 			- Objectives (`DynamicObjective`): `obtain(item, n)` (holds n at once), `craft(item, n)`, `kill(entity, n)`,
 			  `use(item, n)` (right-clicks), `place(block, n)`, `visitStructure("minecraft:village_plains")`,
 			  `visitBiome(id or #tag)`, `visitDimension("minecraft:the_nether")`, `trade(item or "any", n)`,
-			  `custom(id, n)` (only code advances it); `withLabel(text)` replaces the quest-log line.
-			- Quests (`DynamicQuest.of(id, title, description)`, 1-6 objectives): players open the Quest Log with Y.
-			  `startsWhen(AUTO)` (default: as soon as its `requires(...)` are complete; chain steps), `OBTAIN` (when the
-			  player first holds this item), `CODE` (a quest giver starts it). On completion: `withReward(item, n)`,
-			  `withXp(n)`, `withAdvancement(own id)`, `consumesItems()` (takes the obtain items: a delivery), and quests
-			  requiring it start. Progress is per player and saved with the world.
+			  `custom(id, n)` (only code advances it).
 
 			Behavior code (any callback or live feature, server side), with `"<content>/<id>"` names or the definition:
-			`Progression.startQuest(player, context.definition(), "apprentice")`, `completeQuest`, `isQuestActive`,
-			`isQuestComplete`, `progress(player, "<custom id>", n)`, `award(player, context.definition(), "first_cut")`,
-			`hasAdvancement`, `openQuestLog(player)`. A quest-giver item's `UseAirBehavior` typically starts the next
-			quest the player has not done and opens the log.
+			`Progression.progress(player, "<custom id>", n)`, `award(player, context.definition(), "first_cut")`,
+			`hasAdvancement`.
 
 			`verify` checks every reference (items, entities, professions, loot tables, advancement parents, structures,
-			biomes, other inventions' professions, quests, and advancements), chains, and limits. `preview` adds
-			`progression.png`: trade rows as the merchant screen shows them, the advancement toast and its place in the
-			tab, the quest log page, and a loot summary. Read it before finishing.
+			biomes, other inventions' professions and advancements) and limits. `preview` adds `progression-*.png`:
+			trade rows as the merchant screen shows them, the advancement toast and its place in the tab, and a loot
+			summary. Read them before finishing.
 			""";
 
 	private ProgressionContract() {
