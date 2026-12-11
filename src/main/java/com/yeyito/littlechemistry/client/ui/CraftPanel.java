@@ -89,6 +89,11 @@ public final class CraftPanel {
 		SOURCES.add(source);
 	}
 
+	/** A judge view as a verdict, for screens that are not menus (the bench wish). */
+	public static Verdict fromJudge(com.yeyito.littlechemistry.crafting.judge.JudgeView view) {
+		return JudgeSource.verdict(view);
+	}
+
 	public static Verdict verdict(AbstractContainerMenu menu) {
 		for (Source source : SOURCES) {
 			Verdict verdict = source.verdict(menu);

@@ -33,6 +33,7 @@ public final class CraftDock {
 
 	private final Screen screen;
 	private final AbstractContainerMenu menu;
+	private final java.util.function.Supplier<CraftPanel.Verdict> verdicts;
 	private final Consumer<Boolean> goalsToggle;
 	private EditBox request;
 	private int goalsScroll;
@@ -54,7 +55,16 @@ public final class CraftDock {
 	public CraftDock(Screen screen, AbstractContainerMenu menu, Consumer<Boolean> goalsToggle) {
 		this.screen = screen;
 		this.menu = menu;
+		this.verdicts = () -> CraftPanel.verdict(menu);
 		this.goalsToggle = goalsToggle;
+	}
+
+	/** A dock with no menu (a screen of its own, like the bench wish): its card shows {@code verdicts}. */
+	public CraftDock(Screen screen, java.util.function.Supplier<CraftPanel.Verdict> verdicts) {
+		this.screen = screen;
+		this.menu = null;
+		this.goalsToggle = open -> { };
+		this.verdicts = verdicts;
 	}
 
 	private static Font font() {
@@ -70,8 +80,10 @@ public final class CraftDock {
 		request.setTextColor(TEXT);
 		request.setHint(Component.literal("Request").withColor(FAINT));
 		request.setValue(previous);
-		request.setResponder(text -> CraftPanel.draft(menu, text.trim()));
-		CraftPanel.draft(menu, previous.trim());
+		if (menu != null) {
+			request.setResponder(text -> CraftPanel.draft(menu, text.trim()));
+			CraftPanel.draft(menu, previous.trim());
+		}
 		return request;
 	}
 
@@ -117,14 +129,14 @@ public final class CraftDock {
 
 	/** Whether there is a verdict (or an invention in progress) to show. */
 	public boolean hasVerdict() {
-		CraftPanel.Verdict verdict = CraftPanel.verdict(menu);
+		CraftPanel.Verdict verdict = verdicts.get();
 		return verdict != null && verdict.state() != CraftPanel.VerdictState.IDLE
 				|| recipeState() == AiRecipeMenuAccess.GENERATING;
 	}
 
 	/** The verdict, or with none the result's name, tier, and description ({@code result} may be empty). */
 	public void drawCard(GuiGraphicsExtractor g, int x, int y, int w, int h, ItemStack result) {
-		CraftPanel.Verdict verdict = CraftPanel.verdict(menu);
+		CraftPanel.Verdict verdict = verdicts.get();
 		boolean generating = recipeState() == AiRecipeMenuAccess.GENERATING;
 		if (verdict != null && verdict.state() != CraftPanel.VerdictState.IDLE) {
 			drawVerdict(g, x, y, w, h, verdict);
@@ -138,7 +150,7 @@ public final class CraftDock {
 
 	/** The key of what the card shows now; screens switch to the card when it changes. */
 	public String verdictKey() {
-		CraftPanel.Verdict verdict = CraftPanel.verdict(menu);
+		CraftPanel.Verdict verdict = verdicts.get();
 		return verdict == null ? "" : verdict.state() + "|" + verdict.headline() + "|" + verdict.reason();
 	}
 
@@ -485,6 +497,7 @@ public final class CraftDock {
 
 	/** Enter: exactly what Make does (the typed request travels with it), empty grid included. */
 	public void submit() {
+		if (menu == null) return;
 		String text = request == null ? "" : request.getValue().trim();
 		CraftPanel.draft(menu, text);
 		if (recipeState() != AiRecipeMenuAccess.GENERATING) make();
@@ -492,6 +505,7 @@ public final class CraftDock {
 
 	/** Make Recipe; the request draft travels with it. */
 	public void make() {
+		if (menu == null) return;
 		Minecraft minecraft = Minecraft.getInstance();
 		if (minecraft.gameMode != null) {
 			minecraft.gameMode.handleInventoryButtonClick(menu.containerId, AiRecipeMenuAccess.MAKE_RECIPE_BUTTON_ID);

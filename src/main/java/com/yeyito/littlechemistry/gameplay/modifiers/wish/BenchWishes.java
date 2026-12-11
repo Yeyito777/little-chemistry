@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.gameplay.modifiers.wish;
 
+import com.yeyito.littlechemistry.crafting.judge.JudgeView;
+import com.yeyito.littlechemistry.crafting.judge.JudgeNetworking;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.yeyito.littlechemistry.LittleChemistry;
@@ -100,6 +102,16 @@ public final class BenchWishes {
 
 	// --- one wish ---
 
+	/**
+	 * The judge view id of the bench wish (no menu has a negative id): the wish screen shows it, and the client puts
+	 * it in chat when the screen was closed meanwhile.
+	 */
+	public static final int VIEW_ID = -1;
+
+	private static void show(ServerPlayer player, JudgeView view) {
+		JudgeNetworking.sendView(player, VIEW_ID, view);
+	}
+
 	static void wish(ServerPlayer player, BlockPos pos, String raw) {
 		ServerLevel level = player.level();
 		if (!level.isLoaded(pos) || !level.getBlockState(pos).is(LcModifiers.BENCH)
@@ -122,18 +134,18 @@ public final class BenchWishes {
 			return;
 		}
 		JudgeRequest request = request(player, pos, text, offering);
-		player.sendSystemMessage(prefix().append(Component.literal("The bench weighs your wish…").withStyle(ChatFormatting.GRAY)));
+		show(player, JudgeView.judging(text));
 		CraftJudging.judge(level.getServer(), request).whenComplete((outcome, failure) -> {
 			BUSY.remove(player.getUUID());
 			if (failure != null) {
-				player.sendSystemMessage(error("The judge could not answer: " + failure.getMessage()));
+				show(player, JudgeView.failed(text, "The judge could not answer: " + failure.getMessage()));
 				return;
 			}
 			Judgement judgement = offering.isEmpty() ? CraftJudgeFlow.advice(outcome.judgement()) : outcome.judgement();
 			switch (judgement.verdict()) {
-				case GRANT -> grant(player, offering, judgement);
+				case GRANT -> grant(player, text, offering, judgement);
 				case BUILD -> build(player, request, offering, judgement);
-				case REFUSE -> player.sendSystemMessage(CraftJudgeFlow.chat(judgement));
+				case REFUSE -> show(player, JudgeView.of(text, judgement));
 			}
 		});
 	}
@@ -194,7 +206,7 @@ public final class BenchWishes {
 
 	// --- outcomes ---
 
-	private static void grant(ServerPlayer player, List<ItemStack> offering, Judgement judgement) {
+	private static void grant(ServerPlayer player, String text, List<ItemStack> offering, Judgement judgement) {
 		String id = judgement.item().substring(GRANT_PREFIX.length());
 		DynamicModifierSpec spec = Modifiers.spec(id);
 		if (spec == null) {
@@ -207,9 +219,8 @@ public final class BenchWishes {
 		Component name = essence.getHoverName();
 		int count = essence.getCount();
 		give(player, essence);
-		player.sendSystemMessage(prefix().append(Component.literal("Granted: ").withStyle(ChatFormatting.GREEN))
-				.append(name).append(Component.literal(count > 1 ? " ×" + count : ""))
-				.append(Component.literal(judgement.reason().isEmpty() ? "" : " " + judgement.reason()).withStyle(ChatFormatting.GRAY)));
+		show(player, new JudgeView(JudgeView.State.GRANTED, text, "Granted: " + name.getString() + (count > 1 ? " ×" + count : ""),
+				judgement.reason(), List.of()));
 	}
 
 	private static void build(ServerPlayer player, JudgeRequest request, List<ItemStack> offering, Judgement judgement) {
@@ -219,8 +230,8 @@ public final class BenchWishes {
 				judgement.name(), judgement.brief(), null));
 		UUID requester = player.getUUID();
 		var server = player.level().getServer();
-		player.sendSystemMessage(prefix().append(Component.literal("Approved: a new modifier, " + judgement.name() + ". "
-				+ judgement.reason()).withStyle(ChatFormatting.GRAY)));
+		show(player, new JudgeView(JudgeView.State.BUILDING, request.request(), "Inventing " + judgement.name(),
+				judgement.reason(), List.of()));
 		boolean started = RuntimeGeneration.create(LittleChemistryHost.host(), DynamicContentType.ITEM, carrier)
 				.brief("The emblem of a new modifier, \"" + judgement.name() + "\": " + judgement.brief())
 				.craftRequest(section)

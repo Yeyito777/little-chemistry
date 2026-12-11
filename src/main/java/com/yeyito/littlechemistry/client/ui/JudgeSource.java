@@ -12,7 +12,11 @@ import java.util.List;
 final class JudgeSource implements CraftPanel.Source {
 	@Override
 	public CraftPanel.Verdict verdict(AbstractContainerMenu menu) {
-		JudgeView view = JudgeClient.view(menu.containerId);
+		return verdict(JudgeClient.view(menu.containerId));
+	}
+
+	/** A judge view as the panel's verdict (null stays null). */
+	static CraftPanel.Verdict verdict(JudgeView view) {
 		if (view == null) return null;
 		List<CraftPanel.Need> needs = new ArrayList<>();
 		for (JudgeView.Need need : view.needs()) {
