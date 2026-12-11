@@ -23,6 +23,7 @@ import static com.yeyito.littlechemistry.client.ui.StationStyle.*;
  */
 public final class SideDock {
 	static final int W = 132;
+	static final int MIN_W = 100;
 	static final int GAP = 4;
 	static final int MIN_H = 166;
 
@@ -37,7 +38,7 @@ public final class SideDock {
 		this.screen = screen;
 		this.bounds = (AbstractContainerScreenAccessor) screen;
 		this.dock = new CraftDock(screen, screen.getMenu(), open -> goals = open);
-		this.request = dock.request(0, 0, W - 18 - CraftDock.MAKE_W);
+		this.request = dock.request(0, 0, MIN_W - 18 - CraftDock.MAKE_W);
 		this.shownVerdict = dock.verdictKey();
 		goals = !dock.hasVerdict();
 	}
@@ -74,8 +75,13 @@ public final class SideDock {
 		});
 	}
 
+	/** As wide as the room left of the container allows, up to {@link #W}. */
+	private int width() {
+		return Math.min(W, bounds.littleChemistry$leftPos() - GAP - 2);
+	}
+
 	private int x() {
-		return bounds.littleChemistry$leftPos() - GAP - W;
+		return bounds.littleChemistry$leftPos() - GAP - width();
 	}
 
 	private int y() {
@@ -89,13 +95,14 @@ public final class SideDock {
 	/** Room to the left, and the container centred (a recipe book pushes it right and takes the left side). */
 	boolean shown() {
 		int centred = (screen.width - bounds.littleChemistry$imageWidth()) / 2;
-		return x() >= 14 && Math.abs(bounds.littleChemistry$leftPos() - centred) <= 1
+		return width() >= MIN_W && Math.abs(bounds.littleChemistry$leftPos() - centred) <= 1
 				&& y() + height() <= screen.height;
 	}
 
 	private void place() {
 		request.visible = shown();
-		request.setPosition(x() + 13, y() + 10);
+		request.setWidth(width() - 26 - CraftDock.MAKE_W);
+		request.setPosition(x() + 13, y() + 24);
 		String key = dock.verdictKey();
 		if (!key.equals(shownVerdict)) {
 			shownVerdict = key;
@@ -108,15 +115,33 @@ public final class SideDock {
 		if (!shown()) return;
 		int x = x();
 		int y = y();
+		int w = width();
 		int h = height();
-		panel(g, x, y, W, h);
-		dock.drawRequest(g, x + 8, y + 6, W - 16, mouseX, mouseY);
-		int top = y + 26;
-		if (goals || !dock.hasVerdict()) {
-			dock.drawGoals(g, x, top - 4, W, h - (top - 4 - y), mouseX, mouseY, false);
+		panel(g, x, y, w, h);
+		boolean verdict = dock.hasVerdict();
+		boolean showGoals = goals || !verdict;
+		int tx = x + 8;
+		if (verdict) tx = tab(g, tx, y + 6, "Verdict", !showGoals, mouseX, mouseY, () -> goals = false) + 8;
+		long open = CraftPanel.goals().stream().filter(goal -> !goal.made()).count();
+		tab(g, tx, y + 6, "Goals " + open, showGoals, mouseX, mouseY, () -> goals = true);
+		dock.drawRequest(g, x + 8, y + 19, w - 16, mouseX, mouseY);
+		int top = y + 40;
+		if (showGoals) {
+			dock.drawGoals(g, x, top - 23, w, h - (top - 23 - y), mouseX, mouseY, false, false);
 		} else {
-			dock.drawCard(g, x + 6, top, W - 12, h - (top - y) - 6, ItemStack.EMPTY);
+			dock.drawCard(g, x + 6, top, w - 12, h - (top - y) - 6, ItemStack.EMPTY);
 		}
-		dock.drawGoalsTab(g, x, y + 24, mouseX, mouseY, goals || !dock.hasVerdict());
+	}
+
+	/** A text tab, underlined when active; returns its right edge. */
+	private int tab(GuiGraphicsExtractor g, int x, int y, String label, boolean active, int mouseX, int mouseY,
+			Runnable select) {
+		var font = net.minecraft.client.Minecraft.getInstance().font;
+		int w = font.width(label);
+		boolean hovered = mouseX >= x - 1 && mouseY >= y - 1 && mouseX < x + w + 1 && mouseY < y + 10;
+		g.text(font, label, x, y, active ? TEXT : hovered ? DIM : FAINT, false);
+		if (active) g.fill(x, y + 10, x + w, y + 11, ACCENT);
+		if (!active) dock.hover(x - 1, y - 1, w + 2, 11, java.util.List.of(), select);
+		return x + w;
 	}
 }

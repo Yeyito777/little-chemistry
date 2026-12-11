@@ -330,18 +330,26 @@ public final class CraftDock {
 	 * open ones first, scrolling with the wheel. Hovering shows a goal in full; clicking an open one fills the request.
 	 */
 	public void drawGoals(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY, boolean closable) {
+		drawGoals(g, x, y, w, h, mouseX, mouseY, closable, true);
+	}
+
+	/** {@code header} false leaves out the title row and rule (the screen names the list itself). */
+	public void drawGoals(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY, boolean closable,
+			boolean header) {
 		Font font = font();
 		List<CraftPanel.Goal> goals = sortedGoals();
-		g.text(font, "Goals", x + 8, y + 7, TEXT, true);
 		long open = goals.stream().filter(goal -> !goal.made()).count();
-		String count = open + " open";
-		g.text(font, count, x + w - (closable ? 18 : 8) - font.width(count), y + 7, FAINT, false);
+		if (header) {
+			g.text(font, "Goals", x + 8, y + 7, TEXT, true);
+			String count = open + " open";
+			g.text(font, count, x + w - (closable ? 18 : 8) - font.width(count), y + 7, FAINT, false);
+			hline(g, x + 8, x + w - 8, y + 18, RING);
+		}
 		if (closable) {
 			boolean closeHovered = mouseX >= x + w - 14 && mouseY >= y + 5 && mouseX < x + w - 6 && mouseY < y + 15;
 			g.text(font, "x", x + w - 12, y + 6, closeHovered ? TEXT : FAINT, false);
 			hovers.add(new Hover(x + w - 14, y + 5, 8, 10, List.of(), () -> goalsToggle.accept(false)));
 		}
-		hline(g, x + 8, x + w - 8, y + 18, RING);
 		int top = y + 23;
 		int bottom = y + h - 6;
 		int content = 0;
