@@ -557,6 +557,40 @@ public final class DynamicContentManager {
 		return updated;
 	}
 
+	/**
+	 * Runs {@link DynamicBlockModelRepair} over every catalog block model (flickering coplanar faces, stretched uvs) and,
+	 * when {@code apply}, publishes the repaired definitions in place in one delta: same identity and placed blocks,
+	 * new geometry on the server and every client without a reload. Returns the report per changed definition.
+	 */
+	public synchronized java.util.Map<String, DynamicBlockModelRepair.Report> repairBlockModels(boolean apply)
+			throws IOException {
+		java.util.Map<String, DynamicBlockModelRepair.Report> reports = new java.util.LinkedHashMap<>();
+		List<DynamicContentDefinition> updatedDefinitions = new ArrayList<>(definitions);
+		List<DynamicContentDefinition> changed = new ArrayList<>();
+		for (int index = 0; index < definitions.size(); index++) {
+			var result = DynamicBlockModelRepair.repair(definitions.get(index));
+			if (!result.report().changed()) continue;
+			reports.put(definitions.get(index).name(), result.report());
+			updatedDefinitions.set(index, result.value());
+			changed.add(result.value());
+		}
+		if (!apply || changed.isEmpty()) return reports;
+		long started = System.nanoTime();
+		DynamicContentSync.Delta delta = sync.prepare(revision + 1, changed, List.of());
+		persist(delta, updatedDefinitions);
+		DynamicContentCatalog.replace(definitions);
+		sync.published(delta, definitions);
+		logCommit("Repaired the block models of " + changed.size() + " definitions", started);
+		for (DynamicContentDefinition updated : changed) {
+			try {
+				GenerationWorkspace.exportDefinition(generationWorkspaceRoot(), updated);
+			} catch (IOException sourceFailure) {
+				Engine.LOGGER.warn("Could not update world generation source for {}", updated.name(), sourceFailure);
+			}
+		}
+		return reports;
+	}
+
 	public boolean containsName(String requestedName) {
 		String name = normalizeIdentifier(normalizeDisplayName(requestedName));
 		return definitions.stream().anyMatch(definition -> definition.name().equals(name));

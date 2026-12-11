@@ -128,6 +128,8 @@ each result.
 Runtime compilation reads copies of the mod JARs taken at startup (`.little-chemistry/compile-jars/<pid>/`), so
 replacing a JAR in `mods/` while the game runs cannot hide the mod's own classes from the compiler.
 `/littlechemistry live check` recompiles every generated behavior with the current runtime and reports failures.
+`/littlechemistry models check|repair` finds (or fixes in place) catalog block models with flickering coplanar faces or
+stretched uvs; new inventions are repaired the same way on creation (HOSTING.md, "Model checks and repair").
 
 ## Vanilla workstations
 
