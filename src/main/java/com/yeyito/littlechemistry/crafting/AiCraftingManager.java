@@ -207,14 +207,14 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 	/** Every AI recipe's output and inputs, for crafting depth (server thread or a depth query). */
 	public void reportRecipes(com.yeyito.littlechemistry.station.CraftingDepth.RecipeSink sink) {
 		for (AiCraftingRecipe recipe : List.copyOf(recipes.values())) {
-			sink.recipe(recipe.outputStack(), recipe.signature().ingredients());
+			sink.recipe(recipe.outputName(), recipe.signature().ingredients());
 		}
 		for (AiSmeltingRecipe recipe : List.copyOf(smeltingRecipes.values())) {
 			sink.recipe(recipe.assemble(null), List.of(recipe.signature().ingredient()));
 		}
 		for (AiWorkstationRecipe recipe : List.copyOf(workstationRecipes.values())) {
 			if (recipe.isRejected()) continue;
-			sink.recipe(recipe.outputStack(), recipe.signature().ingredients().stream()
+			sink.recipe(recipe.outputName(), recipe.signature().ingredients().stream()
 					.map(WorkstationRecipeSignature.Ingredient::stack).toList());
 		}
 		for (AiStationRecipe recipe : List.copyOf(stations.all())) {

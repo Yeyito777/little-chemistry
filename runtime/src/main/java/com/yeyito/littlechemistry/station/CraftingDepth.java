@@ -32,6 +32,14 @@ public final class CraftingDepth {
 	@FunctionalInterface
 	public interface RecipeSink {
 		void recipe(ItemStack output, List<ItemStack> inputs);
+
+		/**
+		 * The same by stored output name (a registry id or a generated content name), which skips building the output
+		 * stack: cheaper for large recipe books.
+		 */
+		default void recipe(String output, List<ItemStack> inputs) {
+			recipe(com.yeyito.littlechemistry.crafting.RecipeOutputs.prototype(output), inputs);
+		}
 	}
 
 	private static final List<RecipeSource> SOURCES = new CopyOnWriteArrayList<>();
@@ -42,6 +50,7 @@ public final class CraftingDepth {
 	private static volatile long revision;
 	private static volatile long lastBuildNanos;
 	private static volatile int lastBuildEdges;
+	private static volatile long lastReadNanos;
 
 	private CraftingDepth() {
 	}
@@ -101,6 +110,17 @@ public final class CraftingDepth {
 		return deepest;
 	}
 
+	/** The graph key of a stored recipe output (a registry id or a generated content name), or null if unknown. */
+	public static @Nullable String outputKey(String output) {
+		if (output == null) return null;
+		if (com.yeyito.littlechemistry.crafting.RecipeOutputs.isRegistryOutput(output)) {
+			Identifier id = Identifier.tryParse(output);
+			return id == null ? null : id.toString();
+		}
+		DynamicContentDefinition definition = DynamicContentCatalog.find(output);
+		return definition == null ? null : Engine.NAMESPACE + ":" + definition.name();
+	}
+
 	/** The graph key of a stack: {@code little_chemistry:<name>} for generated content, else its item id. */
 	public static String key(ItemStack stack) {
 		Identifier content = DynamicContentObjects.CONTENT_ID == null ? null : stack.get(DynamicContentObjects.CONTENT_ID);
@@ -113,7 +133,8 @@ public final class CraftingDepth {
 
 	/** How long the last graph build took and how many recipes it read, for host diagnostics. */
 	public static String lastBuild() {
-		return "depth graph: " + lastBuildEdges + " recipes in " + lastBuildNanos / 1000 + " us";
+		return "depth graph: " + lastBuildEdges + " recipes in " + lastBuildNanos / 1000 + " us ("
+				+ lastReadNanos / 1000 + " us reading them)";
 	}
 
 	/** Every depth the graph knows, by {@link #key(ItemStack) key} (items no recipe reaches are absent). */
@@ -143,17 +164,31 @@ public final class CraftingDepth {
 			boolean complete = true;
 			for (RecipeSource source : SOURCES) {
 				try {
-					source.forEachRecipe((output, inputs) -> {
-						if (output == null || output.isEmpty()) return;
-						List<String> keys = new ArrayList<>(inputs.size());
-						for (ItemStack input : inputs) if (input != null && !input.isEmpty()) keys.add(key(input));
-						edges.add(new DepthGraph.Edge(key(output), keys));
+					source.forEachRecipe(new RecipeSink() {
+						@Override
+						public void recipe(ItemStack output, List<ItemStack> inputs) {
+							if (output == null || output.isEmpty()) return;
+							add(key(output), inputs);
+						}
+
+						@Override
+						public void recipe(String output, List<ItemStack> inputs) {
+							String key = outputKey(output);
+							if (key != null) add(key, inputs);
+						}
+
+						private void add(String output, List<ItemStack> inputs) {
+							List<String> keys = new ArrayList<>(inputs.size());
+							for (ItemStack input : inputs) if (input != null && !input.isEmpty()) keys.add(key(input));
+							edges.add(new DepthGraph.Edge(output, keys));
+						}
 					});
 				} catch (RuntimeException error) {
 					complete = false;
 					Engine.LOGGER.warn("A crafting-depth recipe source failed; its recipes are left out", error);
 				}
 			}
+			long read = System.nanoTime() - started;
 			List<String> generated = new ArrayList<>();
 			for (DynamicContentDefinition definition : DynamicContentCatalog.definitions()) {
 				generated.add(Engine.NAMESPACE + ":" + definition.name());
@@ -167,6 +202,7 @@ public final class CraftingDepth {
 			if (complete) depths = map;
 			lastBuildNanos = System.nanoTime() - started;
 			lastBuildEdges = edges.size();
+			lastReadNanos = read;
 			return map;
 		}
 	}
