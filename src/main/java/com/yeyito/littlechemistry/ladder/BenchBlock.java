@@ -74,8 +74,8 @@ public final class BenchBlock extends Block implements EntityBlock {
 	@Override
 	public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state,
 			BlockEntityType<T> type) {
-		if (level.isClientSide() || !tier.automated() || type != LadderBlocks.BENCH_ENTITY) return null;
-		return (tickLevel, position, blockState, entity) -> ((BenchBlockEntity) entity).automationTick(
+		if (level.isClientSide() || type != LadderBlocks.BENCH_ENTITY) return null;
+		return (tickLevel, position, blockState, entity) -> ((BenchBlockEntity) entity).serverTick(
 				(ServerLevel) tickLevel);
 	}
 
@@ -110,8 +110,17 @@ public final class BenchBlock extends Block implements EntityBlock {
 	}
 
 	@Override
+	protected void onPlace(BlockState state, Level level, BlockPos position, BlockState oldState, boolean movedByPiston) {
+		super.onPlace(state, level, position, oldState, movedByPiston);
+		if (level instanceof ServerLevel server && !oldState.is(this)) {
+			com.yeyito.littlechemistry.transport.Transport.blockChanged(server, position);
+		}
+	}
+
+	@Override
 	protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos position,
 			boolean movedByPiston) {
+		com.yeyito.littlechemistry.transport.Transport.blockChanged(level, position);
 		AiCraftingManager manager = AiCraftingManager.active();
 		if (manager != null) manager.tableRemoved(level, position);
 		super.affectNeighborsAfterRemoval(state, level, position, movedByPiston);

@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "little_chemistry:block/copper_cable_item"
+  }
+}

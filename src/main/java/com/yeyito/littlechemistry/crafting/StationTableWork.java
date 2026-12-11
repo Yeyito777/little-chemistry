@@ -48,6 +48,18 @@ public final class StationTableWork {
 		final BlockPos position;
 		final StationWork work;
 		boolean dirty = true;
+		/** The recipe the grid makes, when its caller knows it (an assembler crafting its pattern). */
+		@Nullable RecipeHolder<CraftingRecipe> assumed;
+		/** Set by an owner that refreshes the grid itself (an assembler): ticks never look its recipe up. */
+		boolean owned;
+		long key;
+		ItemStack output = ItemStack.EMPTY;
+		private net.fabricmc.fabric.api.lookup.v1.block.@Nullable BlockApiCache<HostCharge, net.minecraft.core.Direction> chargeCache;
+
+		@Nullable HostCharge charge() {
+			if (chargeCache == null) chargeCache = net.fabricmc.fabric.api.lookup.v1.block.BlockApiCache.create(HostCharge.LOOKUP, level, position);
+			return chargeCache.find(null);
+		}
 		boolean active;
 		long depthRevision = -1;
 
@@ -82,6 +94,7 @@ public final class StationTableWork {
 		Entry entry = ENTRIES.get(table);
 		if (entry == null) return;
 		entry.dirty = true;
+		entry.assumed = null;
 		activate(entry);
 	}
 
@@ -104,26 +117,46 @@ public final class StationTableWork {
 	private static void refresh(Entry entry) {
 		long revision = CraftingDepth.revision();
 		if (!entry.dirty && revision == entry.depthRevision) return;
-		entry.dirty = false;
 		entry.depthRevision = revision;
 		StationProfile profile = StationLadder.at(entry.level, entry.position).orElse(entry.work.profile());
 		entry.work.setProfile(profile);
-		long key = 0;
-		int depth = 0;
-		if (!entry.table.isEmpty() && !entry.table.isLocked()) {
-			RecipeHolder<CraftingRecipe> recipe = entry.level.getServer().getRecipeManager()
-					.getRecipeFor(RecipeType.CRAFTING, entry.table.asCraftInput(), entry.level).orElse(null);
-			if (recipe != null) {
-				ItemStack output = recipe.value().assemble(entry.table.asCraftInput());
-				if (!output.isEmpty()) {
-					depth = CraftingDepth.of(output);
-					key = 31L * recipe.id().hashCode() + CraftingDepth.key(output).hashCode();
-					if (key == 0) key = 1;
+		if (entry.dirty) {
+			// The grid changed: find what it makes (a recipe lookup, unless the caller told us).
+			entry.dirty = false;
+			entry.key = 0;
+			entry.output = ItemStack.EMPTY;
+			if (!entry.table.isEmpty() && !entry.table.isLocked()) {
+				RecipeHolder<CraftingRecipe> recipe = entry.assumed != null ? entry.assumed
+						: entry.level.getServer().getRecipeManager()
+								.getRecipeFor(RecipeType.CRAFTING, entry.table.asCraftInput(), entry.level).orElse(null);
+				if (recipe != null) {
+					ItemStack output = recipe.value().assemble(entry.table.asCraftInput());
+					if (!output.isEmpty()) {
+						entry.output = output;
+						entry.key = 31L * recipe.id().hashCode() + CraftingDepth.key(output).hashCode();
+						if (entry.key == 0) entry.key = 1;
+					}
 				}
 			}
 		}
-		entry.work.target(key, depth);
-		if (key != 0 && entry.table.isRecipeReady()) entry.work.prepay(key);
+		// Only the recipe book changed: the same result, re-measured.
+		entry.work.target(entry.key, entry.output.isEmpty() ? 0 : CraftingDepth.of(entry.output));
+		if (entry.key != 0 && entry.table.isRecipeReady()) entry.work.prepay(entry.key);
+		// Work that needs doing is ticked (a powered bench waiting for charge starts when the charge arrives).
+		if (entry.work.active()) activate(entry);
+	}
+
+	/**
+	 * The caller knows the recipe the grid makes now (it checked the layout): the next refresh skips the lookup. Any
+	 * change to the grid forgets it.
+	 */
+	public static void assume(SharedCraftingContainer table, RecipeHolder<CraftingRecipe> recipe) {
+		Entry entry = entry(table);
+		if (entry != null) entry.owned = true;
+		if (entry != null && entry.assumed != recipe) {
+			if (entry.assumed != null && !entry.assumed.id().equals(recipe.id())) entry.dirty = true;
+			entry.assumed = recipe;
+		}
 	}
 
 	/** Whether the table's current result may be taken now. */
@@ -154,7 +187,8 @@ public final class StationTableWork {
 	public static void taken(SharedCraftingContainer table) {
 		Entry entry = ENTRIES.get(table);
 		if (entry == null) return;
-		refresh(entry);
+		// An owner (assembler) re-targets on its next tick with the recipe it knows; anyone else is re-read now.
+		if (!entry.owned) refresh(entry);
 		entry.work.consume();
 		activate(entry);
 	}
@@ -163,7 +197,7 @@ public final class StationTableWork {
 		Entry entry = entry(table);
 		if (entry == null) return null;
 		refresh(entry);
-		HostCharge charge = HostCharge.LOOKUP.find(entry.level, entry.position, null);
+		HostCharge charge = entry.charge();
 		return entry.work.status(charge == null ? 0 : charge.charge(), charge == null ? 0 : charge.capacity());
 	}
 
@@ -195,12 +229,6 @@ public final class StationTableWork {
 		return StationLadder.refusal(profile, CraftingDepth.forNewItem(inputs)).orElse(null);
 	}
 
-	static @Nullable String newItemRefusal(SharedCraftingContainer table) {
-		Entry entry = entry(table);
-		if (entry == null) return null;
-		return StationLadder.refusal(entry.work.profile(), CraftingDepth.forNewItem(table.getItems())).orElse(null);
-	}
-
 	public static void tick(MinecraftServer server) {
 		if (ACTIVE.isEmpty()) return;
 		long started = System.nanoTime();
@@ -212,7 +240,8 @@ public final class StationTableWork {
 				iterator.remove();
 				continue;
 			}
-			refresh(entry);
+			// An owner refreshes its own changed grid (with the recipe it knows) on its next tick.
+			if (!(entry.owned && entry.dirty)) refresh(entry);
 			if (entry.work.isCranked()) dropAbsentCrankers(entry);
 			if (!entry.work.active()) {
 				if (!entry.work.isCranked()) {
@@ -223,7 +252,7 @@ public final class StationTableWork {
 			}
 			if (!entry.level.isLoaded(entry.position)) continue;
 			entry.work.tick(amount -> {
-				HostCharge charge = HostCharge.LOOKUP.find(entry.level, entry.position, null);
+				HostCharge charge = entry.charge();
 				if (charge == null || charge.charge() < amount) return false;
 				charge.take(amount);
 				return true;

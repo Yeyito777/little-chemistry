@@ -41,6 +41,8 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 	private static final int INSTANT_CRAFT_TICKS = 10;
 
 	private long charge;
+	private static final int BLOCKED_RETRY_TICKS = 20;
+	private long blockedUntil;
 	private final NonNullList<ItemStack> output = NonNullList.withSize(OUTPUT, ItemStack.EMPTY);
 	private final NonNullList<ItemStack> pattern = NonNullList.withSize(GRID, ItemStack.EMPTY);
 	private int ticks;
@@ -95,6 +97,18 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 		return manager.table(serverLevel, worldPosition);
 	}
 
+	/** Keeps the cables beside it networked (after a restart) and, for the assembler, does its own work. */
+	void serverTick(ServerLevel serverLevel) {
+		if (++networkTicks % NETWORK_TICKS == Math.floorMod(worldPosition.hashCode(), NETWORK_TICKS)) {
+			com.yeyito.littlechemistry.transport.Transport.keepNetworks(serverLevel, worldPosition,
+					com.yeyito.littlechemistry.transport.DynamicTransportMedium.ENERGY);
+		}
+		if (tier().automated()) automationTick(serverLevel);
+	}
+
+	private static final int NETWORK_TICKS = 20;
+	private int networkTicks;
+
 	/** The assembler's own work: remember the pattern, keep its grid's work ticking, craft into the output. */
 	void automationTick(ServerLevel serverLevel) {
 		long started = System.nanoTime();
@@ -109,27 +123,69 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 	/** Assembler ticks and their nanoseconds since the last stats read. */
 	static long automationNanos;
 	static long automationTicks;
+	static long craftNanos;
+	static long crafts;
 
 	static String automationStats() {
 		String text = "assembler ticks: " + automationTicks + ", " + (automationTicks == 0 ? 0
-				: automationNanos / automationTicks) + " ns each";
+				: automationNanos / automationTicks) + " ns each (" + crafts + " crafts, " + (crafts == 0 ? 0
+				: craftNanos / crafts) + " ns each)";
 		automationNanos = 0;
 		automationTicks = 0;
+		craftNanos = 0;
+		crafts = 0;
 		return text;
 	}
 
 	private void automate(ServerLevel serverLevel) {
 		SharedCraftingContainer grid = grid();
 		if (grid == null || grid.isLocked()) return;
-		if (++ticks % PATTERN_CHECK_TICKS == 0) {
-			rememberPattern(serverLevel, grid);
-			StationTableWork.keepWorking(grid);
+		if (++ticks % PATTERN_CHECK_TICKS == 0 && !grid.isEmpty()) {
+			// A grid being filled along the pattern needs no recipe lookup; a new layout is remembered.
+			if (!hasPattern() || !partOfPattern(grid)) rememberPattern(serverLevel, grid);
+			if (fillsPattern(grid)) StationTableWork.keepWorking(grid);
 		}
-		if (grid.isEmpty() || !StationTableWork.mayTake(grid)) return;
+		// Only a full pattern is crafted: hoppers fill a grid one item at a time, and a partial grid can match some
+		// other recipe (one iron ingot is nine nuggets).
+		if (grid.isEmpty() || !fillsPattern(grid) || ticks < blockedUntil) return;
+		RecipeHolder<CraftingRecipe> recipe = patternRecipe(serverLevel, grid);
+		if (recipe == null) {
+			blockedUntil = ticks + BLOCKED_RETRY_TICKS;
+			return;
+		}
+		StationTableWork.assume(grid, recipe);
+		if (!StationTableWork.mayTake(grid)) return;
 		// Results that need no work (vanilla ones) still take the assembler a moment each.
 		if (StationTableWork.instant(grid) && ticks % INSTANT_CRAFT_TICKS != 0) return;
-		craftOnce(serverLevel, grid);
+		long craftStarted = System.nanoTime();
+		craftOnce(serverLevel, grid, recipe);
+		craftNanos += System.nanoTime() - craftStarted;
+		crafts++;
 	}
+
+	/**
+	 * The recipe the full pattern makes, looked up once per pattern and recipe set: crafting lookups are costly with
+	 * many AI recipes, and an assembler's grid is always its pattern when it crafts.
+	 */
+	private @Nullable RecipeHolder<CraftingRecipe> patternRecipe(ServerLevel serverLevel, SharedCraftingContainer grid) {
+		Object manager = serverLevel.getServer().getRecipeManager();
+		Object catalog = com.yeyito.littlechemistry.content.DynamicContentCatalog.definitions();
+		long revision = com.yeyito.littlechemistry.station.CraftingDepth.revision();
+		if (cachedRecipe != null && cachedManager == manager && cachedCatalog == catalog && cachedRevision == revision) {
+			return cachedRecipe;
+		}
+		cachedRecipe = serverLevel.getServer().getRecipeManager()
+				.getRecipeFor(RecipeType.CRAFTING, grid.asCraftInput(), serverLevel).orElse(null);
+		cachedManager = manager;
+		cachedCatalog = catalog;
+		cachedRevision = revision;
+		return cachedRecipe;
+	}
+
+	private @Nullable RecipeHolder<CraftingRecipe> cachedRecipe;
+	private @Nullable Object cachedManager;
+	private @Nullable Object cachedCatalog;
+	private long cachedRevision;
 
 	private void rememberPattern(ServerLevel serverLevel, SharedCraftingContainer grid) {
 		if (grid.isEmpty()) return;
@@ -145,18 +201,48 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 				changed = true;
 			}
 		}
-		if (changed) markDirty();
+		if (changed) {
+			cachedRecipe = null;
+			markDirty();
+		}
+	}
+
+	private boolean hasPattern() {
+		for (ItemStack wanted : pattern) if (!wanted.isEmpty()) return true;
+		return false;
+	}
+
+	/** Whether every item in the grid sits where the pattern wants it (a pattern being filled). */
+	private boolean partOfPattern(SharedCraftingContainer grid) {
+		for (int slot = 0; slot < GRID; slot++) {
+			ItemStack item = grid.getItem(slot);
+			if (item.isEmpty()) continue;
+			ItemStack wanted = pattern.get(slot);
+			if (ItemStack.isSameItemSameComponents(wanted, item)) continue;
+			if (!RecipeIngredient.same(wanted, RecipeIngredient.normalize(item.copyWithCount(1)))) return false;
+		}
+		return true;
+	}
+
+	/** Whether the grid holds the whole remembered pattern (nothing is crafted before a pattern is remembered). */
+	private boolean fillsPattern(SharedCraftingContainer grid) {
+		if (!hasPattern()) return false;
+		for (int slot = 0; slot < GRID; slot++) {
+			if (pattern.get(slot).isEmpty() != grid.getItem(slot).isEmpty()) return false;
+		}
+		return partOfPattern(grid);
 	}
 
 	/** Crafts the grid's recipe once into the output buffer, leaving remainders (tools) in the grid. */
-	private void craftOnce(ServerLevel serverLevel, SharedCraftingContainer grid) {
+	private void craftOnce(ServerLevel serverLevel, SharedCraftingContainer grid, RecipeHolder<CraftingRecipe> recipe) {
 		CraftingInput.Positioned positioned = grid.asPositionedCraftInput();
 		CraftingInput input = positioned.input();
-		RecipeHolder<CraftingRecipe> recipe = serverLevel.getServer().getRecipeManager()
-				.getRecipeFor(RecipeType.CRAFTING, input, serverLevel).orElse(null);
-		if (recipe == null) return;
 		ItemStack result = recipe.value().assemble(input);
-		if (result.isEmpty() || !fits(result)) return;
+		if (result.isEmpty() || !fits(result)) {
+			// Output full (or no result): retry now and then, not with a recipe lookup every tick.
+			blockedUntil = ticks + BLOCKED_RETRY_TICKS;
+			return;
+		}
 		NonNullList<ItemStack> remainders = recipe.value().getRemainingItems(input);
 		for (int y = 0; y < input.height(); y++) {
 			for (int x = 0; x < input.width(); x++) {

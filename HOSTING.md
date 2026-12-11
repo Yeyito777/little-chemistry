@@ -240,7 +240,9 @@ and give your host its own protocol for its own registry entries and payloads.
   (`CraftingDepth.vanillaBaseline(id -> n)`, default 0); a generated item is one more than the deepest input of its
   cheapest recipe (`generatedWithoutRecipe(n)` for content no recipe makes, default 1). Report recipes with
   `CraftingDepth.addSource(sink -> sink.recipe(output, inputs))` and call `CraftingDepth.invalidate()` when they change
-  (catalog changes invalidate by themselves). `forNewItem(inputs)` is the depth a new item from those inputs would have.
+  (catalog changes invalidate by themselves); a sink also takes a stored output name (`sink.recipe("iron_gear", inputs)`),
+  which skips building output stacks. `forNewItem(inputs)` is the depth a new item from those inputs would have;
+  `known()` is the whole map and `lastBuild()` how long the last rebuild took.
 - **Profiles.** `StationLadder.register(new StationProfile(key, name, tier, mode, depthCap, speed, chargePerTick,
   onLadder))` for every station: a block id (`minecraft:crafting_table`), your own block, or any key (`hands`);
   `StationLadder.alias(other, key)` adds a spelling. `profile(key)`, `cap(key)`, `next(key)`, `lowestFor(depth)`,
@@ -253,7 +255,11 @@ and give your host its own protocol for its own registry entries and payloads.
   A menu implementing `StationWorkMenu` syncs a `StationWorkStatus` with `StationWorkSlots.add(this::addDataSlot, ...)`;
   screens send `CRANK_START_BUTTON`/`CRANK_STOP_BUTTON` (the client `StationWorkPanel` draws a plain strip).
 - **Your blocks on energy networks.** Register `HostCharge.LOOKUP.registerForBlockEntity((entity, side) -> buffer, TYPE)`
-  and cables charge (or drain) the buffer like any generated machine.
+  and cables charge (or drain) the buffer like any generated machine. Your own cable or pipe joins networks as a
+  conduit: `HostConduit.LOOKUP.registerForBlocks((level, pos, state, entity, context) -> new HostConduit(medium, rate),
+  BLOCK)`. Call `Transport.blockChanged(level, pos)` when such a block (or a `HostCharge` block) is placed or removed,
+  and `Transport.keepNetworks(level, pos, medium)` every second or so from a ticking host machine beside the cables, so
+  a network of host blocks only is built again after a restart (generated conduits keep their own).
 - **AI workstations.** A workstation may declare `spec.withWork(DynamicWorkstationWork.manual|powered|automated(tier,
   charge))`; it then gets the cap and speed of the host's ladder station of that tier, and the engine gates its
   `tryCompleteRecipe` on the work (cranked in its screen, paid from its own energy buffer, or automatic). Without it, the

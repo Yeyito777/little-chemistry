@@ -75,4 +75,20 @@ public final class Transport {
 		}
 		return true;
 	}
+
+	/**
+	 * A host's own transport block (a {@link HostConduit}, or a block with a {@link HostCharge}) appeared or vanished:
+	 * networks around it rebuild.
+	 */
+	public static void blockChanged(ServerLevel level, BlockPos position) {
+		TransportNetworks.of(level).invalidateAround(position);
+	}
+
+	/**
+	 * Keeps the networks of conduits beside a host block alive: builds any that is missing (after a restart, or after a
+	 * neighbour changed). Call every few ticks from a ticking host machine; costs a map lookup per side when built.
+	 */
+	public static void keepNetworks(ServerLevel level, BlockPos position, DynamicTransportMedium medium) {
+		TransportNetworks.of(level).keepAround(position, medium);
+	}
 }
