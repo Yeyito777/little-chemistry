@@ -103,8 +103,8 @@ public final class CraftDock {
 		g.fill(bx, by, bx + bw, by + 15, SLOT_BG);
 		hline(g, bx, bx + bw, by + 14, request != null && request.isFocused() ? ACCENT : SLOT_RING);
 		int state = recipeState();
-		boolean available = state == AiRecipeMenuAccess.MAKE_RECIPE_AVAILABLE;
 		boolean making = state == AiRecipeMenuAccess.GENERATING;
+		boolean available = !making && (state == AiRecipeMenuAccess.MAKE_RECIPE_AVAILABLE || typed());
 		if (available || making) {
 			int mx = bx + bw - MAKE_W;
 			boolean hovered = available && mouseX >= mx && mouseY >= by && mouseX < bx + bw && mouseY < by + 15;
@@ -478,11 +478,16 @@ public final class CraftDock {
 		return true;
 	}
 
+	/** Whether the request box has text: Make then asks the judge even with an empty grid. */
+	public boolean typed() {
+		return request != null && !request.getValue().isBlank();
+	}
+
+	/** Enter: exactly what Make does (the typed request travels with it), empty grid included. */
 	public void submit() {
 		String text = request == null ? "" : request.getValue().trim();
 		CraftPanel.draft(menu, text);
-		if (recipeState() == AiRecipeMenuAccess.MAKE_RECIPE_AVAILABLE) make();
-		else CraftPanel.sendRequest(menu, text);
+		if (recipeState() != AiRecipeMenuAccess.GENERATING) make();
 	}
 
 	/** Make Recipe; the request draft travels with it. */
