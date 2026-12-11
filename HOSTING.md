@@ -231,7 +231,11 @@ and give your host its own protocol for its own registry entries and payloads.
   A menu implementing `StationWorkMenu` syncs a `StationWorkStatus` with `StationWorkSlots.add(this::addDataSlot, ...)`;
   screens send `CRANK_START_BUTTON`/`CRANK_STOP_BUTTON` (the client `StationWorkPanel` draws a plain strip).
 - **Your blocks on energy networks.** Register `HostCharge.LOOKUP.registerForBlockEntity((entity, side) -> buffer, TYPE)`
-  and cables charge (or drain) the buffer like any generated machine.
+  and cables charge (or drain) the buffer like any generated machine. Your own cable or pipe joins networks as a
+  conduit: `HostConduit.LOOKUP.registerForBlocks((level, pos, state, entity, context) -> new HostConduit(medium, rate),
+  BLOCK)`. Call `Transport.blockChanged(level, pos)` when such a block (or a `HostCharge` block) is placed or removed,
+  and `Transport.keepNetworks(level, pos, medium)` every second or so from a ticking host machine beside the cables, so
+  a network of host blocks only is built again after a restart (generated conduits keep their own).
 - **AI workstations.** A workstation may declare `spec.withWork(DynamicWorkstationWork.manual|powered|automated(tier,
   charge))`; it then gets the cap and speed of the host's ladder station of that tier, and the engine gates its
   `tryCompleteRecipe` on the work (cranked in its screen, paid from its own energy buffer, or automatic). Without it, the
