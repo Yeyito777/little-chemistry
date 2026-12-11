@@ -35,11 +35,9 @@ public final class VanillaRecipeExport {
 	/** Declares every category in display order, so Little Chemistry tabs sit beside their vanilla twins. */
 	public static void declareCategories(ViewerSnapshotBuilder builder) {
 		builder.category(ViewerSnapshotBuilder.CRAFTING, "Crafting", ViewerSnapshot.Layout.CRAFTING,
-				new ItemStack(Items.CRAFTING_TABLE)).catalyst(new ItemStack(Items.CRAFTING_TABLE))
-				.catalyst(new ItemStack(LittleChemistry.CRAFTING_TABLE_ON_A_STICK));
+				new ItemStack(Items.CRAFTING_TABLE)).catalyst(new ItemStack(Items.CRAFTING_TABLE));
 		builder.category(ViewerSnapshotBuilder.AI_CRAFTING, "AI Crafting", ViewerSnapshot.Layout.CRAFTING,
-				new ItemStack(LittleChemistry.CRAFTING_TABLE_ON_A_STICK)).catalyst(new ItemStack(Items.CRAFTING_TABLE))
-				.catalyst(new ItemStack(LittleChemistry.CRAFTING_TABLE_ON_A_STICK));
+				new ItemStack(LittleChemistry.WAND_OF_CREATION)).catalyst(new ItemStack(Items.CRAFTING_TABLE));
 		builder.category(ViewerSnapshotBuilder.SMELTING, "Smelting", ViewerSnapshot.Layout.COOKING,
 				new ItemStack(Items.FURNACE)).catalyst(new ItemStack(Items.FURNACE));
 		builder.category(ViewerSnapshotBuilder.AI_SMELTING, "AI Smelting", ViewerSnapshot.Layout.COOKING,

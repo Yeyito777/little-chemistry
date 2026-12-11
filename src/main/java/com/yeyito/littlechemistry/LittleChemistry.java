@@ -63,6 +63,7 @@ public final class LittleChemistry implements ModInitializer {
 			id("crafting_table_on_a_stick")
 	);
 
+	/** Retired: kept registered so old worlds load; held stacks turn into crafting tables. */
 	public static final Item CRAFTING_TABLE_ON_A_STICK = Registry.register(
 			BuiltInRegistries.ITEM,
 			CRAFTING_TABLE_ON_A_STICK_KEY,
@@ -85,6 +86,7 @@ public final class LittleChemistry implements ModInitializer {
 		}
 		PortableCraftingComponents.register();
 		com.yeyito.littlechemistry.gameplay.modifiers.LcModifiers.register();
+		com.yeyito.littlechemistry.realism.Realism.register();
 		com.yeyito.littlechemistry.crafting.WorkstationFamilyCommands.register();
 		com.yeyito.littlechemistry.crafting.display.TableDisplaySync.register();
 		LittleChemistryCommands.register();
@@ -142,7 +144,7 @@ public final class LittleChemistry implements ModInitializer {
 						.displayItems((context, entries) -> {
 							entries.accept(WAND_OF_CREATION);
 							entries.accept(WAND_OF_DELETION);
-							entries.accept(CRAFTING_TABLE_ON_A_STICK);
+							for (Item tool : com.yeyito.littlechemistry.realism.HandTools.all()) entries.accept(tool);
 							entries.accept(com.yeyito.littlechemistry.gameplay.modifiers.LcModifiers.BENCH_ITEM);
 							for (var modifier : com.yeyito.littlechemistry.modifier.Modifiers.all()) {
 								if (modifier.itemTarget()) entries.accept(com.yeyito.littlechemistry.gameplay.modifiers

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "group": "hand_tools",
+  "ingredients": [
+    "#minecraft:logs",
+    "minecraft:stick",
+    "#little_chemistry:tools/knives"
+  ],
+  "result": {
+    "id": "little_chemistry:wooden_mallet"
+  }
+}

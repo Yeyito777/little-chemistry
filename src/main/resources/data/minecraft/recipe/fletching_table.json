@@ -1,0 +1,18 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "key": {
+    "#": "#minecraft:planks",
+    "@": "minecraft:flint"
+  },
+  "pattern": [
+    "@@",
+    "##",
+    "##"
+  ],
+  "result": {
+    "id": "minecraft:fletching_table"
+  },
+  "tools": [
+    "#little_chemistry:tools/knives"
+  ]
+}

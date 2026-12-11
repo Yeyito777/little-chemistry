@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "little_chemistry:tooled_shaped",
   "category": "misc",
   "key": {
     "A": "minecraft:amethyst_shard",
@@ -13,5 +13,9 @@
   ],
   "result": {
     "id": "little_chemistry:tinkers_bench"
-  }
+  },
+  "tools": [
+    "#little_chemistry:tools/chisels",
+    "#little_chemistry:tools/files"
+  ]
 }

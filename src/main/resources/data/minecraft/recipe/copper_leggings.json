@@ -1,0 +1,18 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "category": "equipment",
+  "key": {
+    "X": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    "XXX",
+    "X X",
+    "X X"
+  ],
+  "result": {
+    "id": "minecraft:copper_leggings"
+  },
+  "tools": [
+    "#little_chemistry:tools/hammers"
+  ]
+}

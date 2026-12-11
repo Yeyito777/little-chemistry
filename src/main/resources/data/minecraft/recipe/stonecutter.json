@@ -1,0 +1,18 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "key": {
+    "#": "minecraft:stone",
+    "I": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    " I ",
+    "###"
+  ],
+  "result": {
+    "id": "minecraft:stonecutter"
+  },
+  "tools": [
+    "#little_chemistry:tools/chisels",
+    "#little_chemistry:tools/wrenches"
+  ]
+}
