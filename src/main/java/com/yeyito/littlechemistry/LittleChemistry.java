@@ -121,6 +121,7 @@ public final class LittleChemistry implements ModInitializer {
 			LittleChemistryCommands.deleteFromWand(context.player(), payload.names());
 		});
 		ServerLifecycleEvents.SERVER_STARTED.register(AiCraftingManager::start);
+		com.yeyito.littlechemistry.crafting.CraftJudgeFlow.initialize();
 		ServerLifecycleEvents.SERVER_STOPPING.register(AiCraftingManager::stop);
 		ServerTickEvents.END_SERVER_TICK.register(AiCraftingManager::tick);
 		com.yeyito.littlechemistry.viewer.RecipeViewerServer.register();

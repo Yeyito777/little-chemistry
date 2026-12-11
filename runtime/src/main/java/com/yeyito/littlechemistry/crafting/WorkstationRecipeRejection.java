@@ -19,7 +19,7 @@ import java.util.Set;
 public record WorkstationRecipeRejection(Category category, String description) {
 	public static final int MAX_DESCRIPTION_LENGTH = 240;
 	private static final int LORE_LINE_LENGTH = 42;
-	private static final String DISPLAY_NAME = "Rejection";
+	public static final String DISPLAY_NAME = "Rejection";
 
 	public WorkstationRecipeRejection {
 		if (category == null) throw new IllegalArgumentException("Workstation rejection category is required");

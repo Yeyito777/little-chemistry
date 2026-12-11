@@ -55,6 +55,7 @@ public final class RuntimeBootstrap {
 		com.yeyito.littlechemistry.ability.AbilityServer.register();
 		com.yeyito.littlechemistry.renderfx.DynamicBeams.register();
 		com.yeyito.littlechemistry.screen.ScreenServer.register();
+		com.yeyito.littlechemistry.crafting.judge.JudgeNetworking.register();
 		DynamicParticleRegistry.register();
 		com.yeyito.littlechemistry.live.LiveRuntime.initialize();
 		com.yeyito.littlechemistry.behavior.ClientCompileClassPath.warmUp();
