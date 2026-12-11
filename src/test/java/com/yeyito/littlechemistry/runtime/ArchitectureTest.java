@@ -31,7 +31,8 @@ class ArchitectureTest {
 	private static final Path HOST_RESOURCES = Path.of("src/main/resources");
 	private static final Path RUNTIME_RESOURCES = Path.of("runtime/src/main/resources");
 	/** Files both jars carry: each jar's own metadata, and lang files the game merges across packs. */
-	private static final Set<String> MERGED_RESOURCES = Set.of("fabric.mod.json", "assets/little_chemistry/lang/en_us.json");
+	private static final Set<String> MERGED_RESOURCES = Set.of("fabric.mod.json", "assets/little_chemistry/lang/en_us.json",
+			"data/minecraft/tags/block/mineable/pickaxe.json");
 	private static final Set<String> RUNTIME_CRAFTING = Set.of("ItemIdentity", "GeneratedIngredientMatching",
 			"RecipeIngredient", "IngredientRemainders", "WorkstationFamilies", "DynamicWorkstationMenu",
 			"WorkstationOpenData", "WorkstationSlot", "WorkstationRecipeSignature", "AiRecipeMenuAccess", "QuickMoveAware",
