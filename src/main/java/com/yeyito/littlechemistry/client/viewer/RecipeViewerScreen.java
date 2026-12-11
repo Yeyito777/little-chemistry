@@ -360,10 +360,11 @@ public final class RecipeViewerScreen extends Screen {
 		};
 	}
 
-	private static int[] genericSize(ViewerSnapshot.Recipe recipe) {
+	/** Slots, arrow and result; wide enough for the process line under them ("Made with a Glassblower's Pipe"). */
+	private int[] genericSize(ViewerSnapshot.Recipe recipe) {
 		int columns = Math.min(5, Math.max(1, recipe.inputs().size()));
 		int rows = Math.max(1, (recipe.inputs().size() + 4) / 5);
-		return new int[]{columns * 18 + 54, Math.max(18, rows * 18) + 12};
+		return new int[]{Math.max(columns * 18 + 54, font.width(processLabel(recipe))), Math.max(18, rows * 18) + 12};
 	}
 
 	private void drawRecipe(GuiGraphicsExtractor graphics, ViewerSnapshot.Category category, ViewerSnapshot.Recipe recipe,
@@ -551,9 +552,13 @@ public final class RecipeViewerScreen extends Screen {
 
 	private void drawProcess(GuiGraphicsExtractor graphics, ViewerSnapshot.Recipe recipe, int x, int y) {
 		if (recipe.process().isEmpty()) return;
+		graphics.text(font, processLabel(recipe), x, y, 0xFF606060, false);
+	}
+
+	private static String processLabel(ViewerSnapshot.Recipe recipe) {
+		if (recipe.process().isEmpty()) return "";
 		String label = recipe.process().replace('_', ' ');
-		label = label.substring(0, 1).toUpperCase(Locale.ROOT) + label.substring(1);
-		graphics.text(font, label, x, y, 0xFF606060, false);
+		return label.substring(0, 1).toUpperCase(Locale.ROOT) + label.substring(1);
 	}
 
 	private static ViewerSnapshot.Slot slotFor(ViewerSnapshot.Recipe recipe, String slotId) {
