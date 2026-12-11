@@ -121,9 +121,10 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 	private void automate(ServerLevel serverLevel) {
 		SharedCraftingContainer grid = grid();
 		if (grid == null || grid.isLocked()) return;
-		if (++ticks % PATTERN_CHECK_TICKS == 0) {
-			rememberPattern(serverLevel, grid);
-			StationTableWork.keepWorking(grid);
+		if (++ticks % PATTERN_CHECK_TICKS == 0 && !grid.isEmpty()) {
+			// A grid being filled along the pattern needs no recipe lookup; a new layout is remembered.
+			if (!hasPattern() || !partOfPattern(grid)) rememberPattern(serverLevel, grid);
+			if (fillsPattern(grid)) StationTableWork.keepWorking(grid);
 		}
 		// Only a full pattern is crafted: hoppers fill a grid one item at a time, and a partial grid can match some
 		// other recipe (one iron ingot is nine nuggets).
@@ -137,7 +138,7 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 		if (grid.isEmpty()) return;
 		RecipeHolder<CraftingRecipe> recipe = serverLevel.getServer().getRecipeManager()
 				.getRecipeFor(RecipeType.CRAFTING, grid.asCraftInput(), serverLevel).orElse(null);
-		if (recipe == null || (hasPattern() && partOfPattern(grid))) return;
+		if (recipe == null) return;
 		boolean changed = false;
 		for (int slot = 0; slot < GRID; slot++) {
 			ItemStack item = grid.getItem(slot);

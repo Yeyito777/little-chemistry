@@ -40,6 +40,8 @@ public final class CraftingDepth {
 	private static volatile @Nullable Map<String, Integer> depths;
 	private static volatile @Nullable Object catalogSeen;
 	private static volatile long revision;
+	private static volatile long lastBuildNanos;
+	private static volatile int lastBuildEdges;
 
 	private CraftingDepth() {
 	}
@@ -109,6 +111,11 @@ public final class CraftingDepth {
 		return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
 	}
 
+	/** How long the last graph build took and how many recipes it read, for host diagnostics. */
+	public static String lastBuild() {
+		return "depth graph: " + lastBuildEdges + " recipes in " + lastBuildNanos / 1000 + " us";
+	}
+
 	/** Every depth the graph knows, by {@link #key(ItemStack) key} (items no recipe reaches are absent). */
 	public static Map<String, Integer> known() {
 		return current();
@@ -129,6 +136,7 @@ public final class CraftingDepth {
 		if (map != null && catalog == catalogSeen) return map;
 		synchronized (CraftingDepth.class) {
 			if (depths != null && catalog == catalogSeen) return depths;
+			long started = System.nanoTime();
 			if (catalog != catalogSeen) revision++;
 			catalogSeen = catalog;
 			List<DepthGraph.Edge> edges = new ArrayList<>();
@@ -157,6 +165,8 @@ public final class CraftingDepth {
 			}, withoutRecipe));
 			// A source that failed (read while its owner was changing) is retried on the next query.
 			if (complete) depths = map;
+			lastBuildNanos = System.nanoTime() - started;
+			lastBuildEdges = edges.size();
 			return map;
 		}
 	}

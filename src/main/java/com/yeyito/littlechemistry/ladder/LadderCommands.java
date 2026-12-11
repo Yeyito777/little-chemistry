@@ -75,7 +75,8 @@ final class LadderCommands {
 	}
 
 	private static int stats(CommandContext<CommandSourceStack> context) {
-		String text = StationTableWork.stats() + "; " + BenchBlockEntity.automationStats();
+		String text = StationTableWork.stats() + "; " + BenchBlockEntity.automationStats() + "; "
+				+ CraftingDepth.lastBuild();
 		context.getSource().sendSuccess(() -> Component.literal(text), false);
 		return 1;
 	}
