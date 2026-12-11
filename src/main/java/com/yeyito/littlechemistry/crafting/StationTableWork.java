@@ -187,7 +187,8 @@ public final class StationTableWork {
 	public static void taken(SharedCraftingContainer table) {
 		Entry entry = ENTRIES.get(table);
 		if (entry == null) return;
-		refresh(entry);
+		// An owner (assembler) re-targets on its next tick with the recipe it knows; anyone else is re-read now.
+		if (!entry.owned) refresh(entry);
 		entry.work.consume();
 		activate(entry);
 	}
