@@ -1132,7 +1132,8 @@ final class GenerationContracts {
 			                DynamicWidget.toggle("auto", 46, 64, "state:auto", "Auto-scram"),
 			                DynamicWidget.button("scram", 46, 86, 70, 20, "SCRAM")))
 			        .display(DynamicDisplay.text("{state:heat}°C").at(0, 1.1, 0).billboard().withGlow(true)));
-			// GeneratedBehaviorImpl implements com.yeyito.littlechemistry.behavior.ScreenBehavior:
+			// GeneratedBehaviorImpl implements com.yeyito.littlechemistry.behavior.ScreenBehavior (blocks, items,
+			// entities and armor alike: an entity's dialogue buttons arrive here too):
 			public void screenAction(DynamicScreenContext c) {
 			    if (c.action().equals("click") && c.widget().equals("scram")) c.setInt("rods", 10);
 			}
