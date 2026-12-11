@@ -32,15 +32,15 @@ class ArchitectureTest {
 	private static final Path RUNTIME_RESOURCES = Path.of("runtime/src/main/resources");
 	/** Files both jars carry: each jar's own metadata, and lang and tag files the game merges across packs. */
 	private static final Set<String> MERGED_RESOURCES = Set.of("fabric.mod.json", "assets/little_chemistry/lang/en_us.json",
-			"data/minecraft/tags/block/mineable/axe.json");
+			"data/minecraft/tags/block/mineable/axe.json", "data/minecraft/tags/block/mineable/pickaxe.json");
 	private static final Set<String> RUNTIME_CRAFTING = Set.of("ItemIdentity", "GeneratedIngredientMatching",
 			"RecipeIngredient", "IngredientRemainders", "WorkstationFamilies", "DynamicWorkstationMenu",
 			"WorkstationOpenData", "WorkstationSlot", "WorkstationRecipeSignature", "AiRecipeMenuAccess", "QuickMoveAware",
 			"WorkstationRecipeRejection", "RecipeOutputs", "RecipeAlternates", "CraftingIngredientUse",
 			"AiWorkstationRecipe", "WorkstationRecipeService", "AnvilAiResult", "RecipeSignature");
 	private static final List<String> HOST_DIRECTORIES = List.of("viewer/", "space/", "food/", "item/",
-			"command/", "client/viewer/", "client/space/", "client/food/", "client/craft/", "crafting/display/", "gameplay/",
-			"realism/", "client/realism/");
+			"command/", "ladder/", "client/ladder/", "client/viewer/", "client/space/", "client/food/", "client/craft/",
+			"crafting/display/", "gameplay/", "realism/", "client/realism/");
 	private static final Set<String> HOST_CLIENT = Set.of("LittleChemistryClient", "OtherMouseMods",
 			"WandCreationScreen", "WandDeletionScreen", "StationScreenButton", "TableItemsClient", "InventoryTweaks");
 	private static final Set<String> HOST_NETWORK = Set.of("CreateContentRequestPayload", "DeleteContentRequestPayload",

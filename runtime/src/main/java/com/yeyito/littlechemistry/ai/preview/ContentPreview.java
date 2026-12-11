@@ -178,6 +178,7 @@ public final class ContentPreview {
 					+ "meters at 15% with unaffordable abilities tinted red. Sample values; the text font is approximate"));
 		}
 		sheets.addAll(ScreenPreview.write(content, directory));
+		sheets.addAll(StationWorkPreview.write(content, directory));
 		if (content.enchantment() != null) sheets.addAll(EnchantmentPreview.write(content, directory));
 		if (content.art() != null) sheets.addAll(ArtPreview.write(content, directory));
 		sheets.addAll(WorldgenPreview.write(content, directory));

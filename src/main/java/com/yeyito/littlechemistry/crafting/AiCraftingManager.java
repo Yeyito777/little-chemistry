@@ -119,6 +119,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 	/** Furnaces whose journaled smelting job resumed; locked when their block entity is next asked about. */
 	private final Map<TableKey, ActiveSmeltingJob> resumedFurnaceJobs = new HashMap<>();
 	private int sweepTicks;
+	private int tableFlushWait;
 	/** Recipes each workstation family member shares, by ancestor name and family key; rebuilt on change. */
 	private final Map<String, Map<WorkstationFamilies.Key, AiWorkstationRecipe>> familyIndex = new HashMap<>();
 	/** A child workstation's inherited recipe per captured signature (empty: none); cleared on change. */
@@ -186,6 +187,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 		}
 		manager.furnaceLocks.clear();
 		manager.stations.stop();
+		StationTableWork.clear();
 		try {
 			manager.flushTables();
 		} catch (IOException error) {
@@ -200,6 +202,37 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 
 	boolean canStartJob() {
 		return activeJobCount() < MAX_ACTIVE_JOBS;
+	}
+
+	/** Every AI recipe's output and inputs, for crafting depth (server thread or a depth query). */
+	public void reportRecipes(com.yeyito.littlechemistry.station.CraftingDepth.RecipeSink sink) {
+		for (AiCraftingRecipe recipe : List.copyOf(recipes.values())) {
+			sink.recipe(recipe.outputName(), recipe.signature().ingredients());
+		}
+		for (AiSmeltingRecipe recipe : List.copyOf(smeltingRecipes.values())) {
+			sink.recipe(recipe.assemble(null), List.of(recipe.signature().ingredient()));
+		}
+		for (AiWorkstationRecipe recipe : List.copyOf(workstationRecipes.values())) {
+			if (recipe.isRejected()) continue;
+			sink.recipe(recipe.outputName(), recipe.signature().ingredients().stream()
+					.map(WorkstationRecipeSignature.Ingredient::stack).toList());
+		}
+		for (AiStationRecipe recipe : List.copyOf(stations.all())) {
+			sink.recipe(recipe.outputStack(), recipe.signature().inputs());
+		}
+	}
+
+	/** The layout of an AI crafting recipe whose output matches, or null (admin and test tooling). */
+	public @org.jspecify.annotations.Nullable RecipeSignature craftingRecipeMaking(
+			java.util.function.Predicate<ItemStack> output) {
+		for (AiCraftingRecipe recipe : List.copyOf(recipes.values())) {
+			if (output.test(recipe.outputStack())) return recipe.signature();
+		}
+		return null;
+	}
+
+	MinecraftServer server() {
+		return server;
 	}
 
 	public static AiCraftingManager active() {
@@ -226,6 +259,10 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			manager.sweepOrphanLocks();
 		}
 		if (!manager.tablesDirty) return;
+		// Grids change every tick under automation (hoppers, assemblers): write the tables file at most every
+		// couple of seconds (and always on stop), not once per change.
+		if (++manager.tableFlushWait < TABLE_FLUSH_INTERVAL_TICKS) return;
+		manager.tableFlushWait = 0;
 		try {
 			manager.flushTables();
 		} catch (IOException error) {
@@ -353,6 +390,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 	}
 
 	private void workstationRecipesChanged() {
+		com.yeyito.littlechemistry.station.CraftingDepth.invalidate();
 		workstationRecipeRevision++;
 		familyIndex.clear();
 		inheritedRecipes.clear();
@@ -775,6 +813,12 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			player.sendSystemMessage(error("That ingredient already has a valid smelting recipe."));
 			return false;
 		}
+		String tooDeep = StationTableWork.newItemRefusal(player.level(), furnaceEntity.getBlockPos(),
+				List.of(furnace.getItem(0)));
+		if (tooDeep != null) {
+			player.sendSystemMessage(error(tooDeep));
+			return false;
+		}
 
 		ActiveSmeltingJob existing = smeltingJobs.get(signature);
 		if (existing == null && activeJobCount() >= MAX_ACTIVE_JOBS) {
@@ -853,6 +897,13 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			player.sendSystemMessage(error("That workstation input already has a generated recipe."));
 			return false;
 		}
+		// With the judge on, the ladder's verdict filter refuses it (naming the station it needs).
+		String tooDeep = CraftJudgeFlow.enabled() ? null : StationTableWork.newItemRefusal(level, pos, signature.ingredients().stream()
+				.map(WorkstationRecipeSignature.Ingredient::stack).toList());
+		if (tooDeep != null) {
+			player.sendSystemMessage(error(tooDeep));
+			return false;
+		}
 
 		ActiveWorkstationJob existing = findWorkstationJob(signature);
 		if (existing == null && activeJobCount() >= MAX_ACTIVE_JOBS) {
@@ -923,6 +974,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 	}
 
 	public void tableContentsChanged(SharedCraftingContainer table) {
+		StationTableWork.changed(table);
 		if (!table.isPortable()) {
 			tablesDirty = true;
 			com.yeyito.littlechemistry.crafting.display.TableDisplaySync.tableChanged(table.key());
@@ -944,6 +996,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 	}
 
 	void tableGenerationStateChanged(SharedCraftingContainer table) {
+		StationTableWork.changed(table);
 		if (table.isPortable()) {
 			if (!table.hasViewers() && !table.isLocked()) {
 				portableTables.remove(table.portableId(), table);
@@ -963,6 +1016,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			return;
 		}
 		if (!table.hasViewers() && !table.isLocked() && table.isEmpty() && tables.remove(table.key(), table)) {
+			StationTableWork.removed(table);
 			animatedTables.remove(table);
 			tablesDirty = true;
 		}
@@ -979,6 +1033,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 		TableKey key = TableKey.of(level, pos);
 		SharedCraftingContainer table = tables.remove(key);
 		if (table == null) return;
+		StationTableWork.removed(table);
 		animatedTables.remove(table);
 		for (ActiveJob job : jobs.values()) job.tables.remove(table);
 		NonNullList<ItemStack> contents = table.drain();
@@ -1172,7 +1227,8 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 
 			ServerLevel level = server.getLevel(table.key().dimension());
 			BlockPos pos = BlockPos.of(table.key().packedPos());
-			if (level == null || !level.isLoaded(pos) || !level.getBlockState(pos).is(Blocks.CRAFTING_TABLE)) continue;
+			if (level == null || !level.isLoaded(pos) || !(level.getBlockState(pos).is(Blocks.CRAFTING_TABLE)
+					|| level.getBlockState(pos).getBlock() instanceof com.yeyito.littlechemistry.ladder.BenchBlock)) continue;
 			level.sendParticles(particle,
 					pos.getX() + 0.5, pos.getY() + 1.08, pos.getZ() + 0.5,
 					2, 0.32, 0.08, 0.32, 0.04);
@@ -1902,6 +1958,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 	}
 
 	void rebuildRecipeIndex() {
+		com.yeyito.littlechemistry.station.CraftingDepth.invalidate();
 		recipesByKey.clear();
 		for (AiCraftingRecipe recipe : recipes.values()) {
 			RecipeHolder<CraftingRecipe> holder = craftingHolder(recipe);
@@ -2291,8 +2348,20 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 						RecipeType.CRAFTING, CraftingInput.of(3, 3, items), level).isPresent();
 	}
 
+	/** Nanoseconds the last tables-file write took (station diagnostics). */
+	public static long lastTablesFlushNanos;
+
 	private void flushTables() throws IOException {
 		if (!tablesDirty) return;
+		long started = System.nanoTime();
+		try {
+			writeTables();
+		} finally {
+			lastTablesFlushNanos = System.nanoTime() - started;
+		}
+	}
+
+	private void writeTables() throws IOException {
 		JsonObject root = new JsonObject();
 		root.addProperty("format", TABLES_FORMAT);
 		JsonArray encodedTables = new JsonArray();
@@ -2452,6 +2521,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 	// makes sure no table, furnace, or workstation stays locked without a running job behind it.
 
 	private static final int LOCK_SWEEP_INTERVAL_TICKS = 200;
+	private static final int TABLE_FLUSH_INTERVAL_TICKS = 40;
 
 	/** Suspends a journaled job for the next start, or cancels one that is not journaled; true when suspended. */
 	private static boolean suspendOrCancel(GenerationJob journal, CompletableFuture<?> promise, Future<?> task) {

@@ -55,4 +55,14 @@ public abstract class AbstractContainerMenuMixin implements QuickMoveAware {
 		}
 		result.setReturnValue(access.littleChemistry$requestRecipe(serverPlayer));
 	}
+
+	@Inject(method = "clickMenuButton", at = @At("HEAD"), cancellable = true)
+	private void littleChemistry$crankStation(Player player, int buttonId, CallbackInfoReturnable<Boolean> result) {
+		if (buttonId != com.yeyito.littlechemistry.station.StationWorkMenu.CRANK_START_BUTTON
+				&& buttonId != com.yeyito.littlechemistry.station.StationWorkMenu.CRANK_STOP_BUTTON) return;
+		if (!((Object)this instanceof com.yeyito.littlechemistry.station.StationWorkMenu menu)
+				|| !(player instanceof ServerPlayer serverPlayer)) return;
+		result.setReturnValue(menu.littleChemistry$crank(serverPlayer,
+				buttonId == com.yeyito.littlechemistry.station.StationWorkMenu.CRANK_START_BUTTON));
+	}
 }

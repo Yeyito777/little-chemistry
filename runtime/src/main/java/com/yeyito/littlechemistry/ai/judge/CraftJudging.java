@@ -351,6 +351,8 @@ public final class CraftJudging {
 
 	private static Requirement checkedNeed(State current, JudgeRequest request, Requirement need) {
 		String item = need.item() == null ? null : resolve(need.item());
+		// A host's own registered item (a hand-made station or tool) exists even though no recipe may hand it out.
+		if (item == null && need.item() != null) item = RecipeOutputs.registeredItem(need.item());
 		if (item == null) item = byName(need.name());
 		if (item != null) return new Requirement(need.kind(), need.name(), item, need.description(), null);
 		Goal existing = current.goals.find(need.name()).orElse(null);

@@ -211,3 +211,37 @@ Both mods declare `fabric:mod_protocol_v1`; a client whose protocol differs gets
 mismatched" screen instead of a network error. `gradle.properties` holds `runtime_protocol` and `mod_protocol`; bump
 the runtime's on any change to registry entries, carrier pools, payloads, data components or the catalog sync format,
 and give your host its own protocol for its own registry entries and payloads.
+
+## Stations: crafting depth and work modes
+
+`com.yeyito.littlechemistry.station` gives a host a crafting ladder without any game rules of its own:
+
+- **Depth.** `CraftingDepth.of(stack | id)` is an item's crafting depth: registered items have the host baseline
+  (`CraftingDepth.vanillaBaseline(id -> n)`, default 0); a generated item is one more than the deepest input of its
+  cheapest recipe (`generatedWithoutRecipe(n)` for content no recipe makes, default 1). Report recipes with
+  `CraftingDepth.addSource(sink -> sink.recipe(output, inputs))` and call `CraftingDepth.invalidate()` when they change
+  (catalog changes invalidate by themselves); a sink also takes a stored output name (`sink.recipe("iron_gear", inputs)`),
+  which skips building output stacks. `forNewItem(inputs)` is the depth a new item from those inputs would have;
+  `known()` is the whole map and `lastBuild()` how long the last rebuild took.
+- **Profiles.** `StationLadder.register(new StationProfile(key, name, tier, mode, depthCap, speed, chargePerTick,
+  onLadder))` for every station: a block id (`minecraft:crafting_table`), your own block, or any key (`hands`);
+  `StationLadder.alias(other, key)` adds a spelling. `profile(key)`, `cap(key)`, `next(key)`, `lowestFor(depth)`,
+  `keyAt(level, pos)`, `refusal(profile, depth)` (player text) and `judgeContext(key, inputs)` (station, input depths,
+  new-item depth, ladder) answer a judge or a screen. `workTimer(depth -> ticks)` sets base work time (default
+  `40 * depth^1.5`, divided by the station's speed).
+- **Work modes.** `StationWork` is one station's work toward its current craft: `target(craftKey, depth)`, `tick(charge)`
+  each server tick, `mayTake()`, `consume()` after a take, `prepay(key)` for a free first craft, `crank(player, held)`.
+  MANUAL advances only while a player cranks, POWERED and AUTOMATED while the charge source pays `chargePerTick`.
+  A menu implementing `StationWorkMenu` syncs a `StationWorkStatus` with `StationWorkSlots.add(this::addDataSlot, ...)`;
+  screens send `CRANK_START_BUTTON`/`CRANK_STOP_BUTTON` (the client `StationWorkPanel` draws a plain strip).
+- **Your blocks on energy networks.** Register `HostCharge.LOOKUP.registerForBlockEntity((entity, side) -> buffer, TYPE)`
+  and cables charge (or drain) the buffer like any generated machine. Your own cable or pipe joins networks as a
+  conduit: `HostConduit.LOOKUP.registerForBlocks((level, pos, state, entity, context) -> new HostConduit(medium, rate),
+  BLOCK)`. Call `Transport.blockChanged(level, pos)` when such a block (or a `HostCharge` block) is placed or removed,
+  and `Transport.keepNetworks(level, pos, medium)` every second or so from a ticking host machine beside the cables, so
+  a network of host blocks only is built again after a restart (generated conduits keep their own).
+- **AI workstations.** A workstation may declare `spec.withWork(DynamicWorkstationWork.manual|powered|automated(tier,
+  charge))`; it then gets the cap and speed of the host's ladder station of that tier, and the engine gates its
+  `tryCompleteRecipe` on the work (cranked in its screen, paid from its own energy buffer, or automatic). Without it, the
+  host default (`StationLadder.workstationDefaults(tier, mode, charge)`) sets its cap only. The workstation contract lists
+  the host's ladder to the model, and `verify` checks the tier and that a charge-drawing workstation can be charged.

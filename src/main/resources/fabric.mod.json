@@ -26,6 +26,7 @@
   "mixins": [
     "little_chemistry.gameplay.mixins.json",
     "little_chemistry.tabledisplay.mixins.json",
+    "little_chemistry.stations.mixins.json",
     "little_chemistry.judge.mixins.json"
   ],
   "depends": {

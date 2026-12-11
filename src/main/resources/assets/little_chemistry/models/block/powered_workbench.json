@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "little_chemistry:block/powered_workbench_top",
+    "bottom": "little_chemistry:block/powered_workbench_bottom",
+    "side": "little_chemistry:block/powered_workbench_side",
+    "front": "little_chemistry:block/powered_workbench_front",
+    "particle": "little_chemistry:block/powered_workbench_side"
+  }
+}

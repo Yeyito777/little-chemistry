@@ -1,0 +1,28 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:registry_contains",
+      "registry": "minecraft:recipe_serializer",
+      "values": [
+        "little_chemistry:tooled_shaped"
+      ]
+    }
+  ],
+  "type": "little_chemistry:tooled_shaped",
+  "category": "misc",
+  "key": {
+    "K": "minecraft:dried_kelp",
+    "C": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    "KCK",
+    "KCK"
+  ],
+  "result": {
+    "id": "little_chemistry:copper_cable",
+    "count": 6
+  },
+  "tools": [
+    "#little_chemistry:tools/hammers"
+  ]
+}
