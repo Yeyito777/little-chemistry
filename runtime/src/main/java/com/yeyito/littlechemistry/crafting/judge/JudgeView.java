@@ -35,7 +35,7 @@ public record JudgeView(State state, String request, String headline, String rea
 				List<Need> needs = new ArrayList<>();
 				for (Requirement need : judgement.orderedNeeds()) {
 					ItemStack icon = need.item() == null ? ItemStack.EMPTY
-							: com.yeyito.littlechemistry.crafting.RecipeOutputs.prototype(need.item());
+							: com.yeyito.littlechemistry.crafting.RecipeOutputs.displayStack(need.item());
 					needs.add(new Need(need.kind(), need.name(), need.exists(), icon, need.goal(), need.description()));
 				}
 				String headline = needs.isEmpty() ? "Refused" : "Needs " + needs.getFirst().label();

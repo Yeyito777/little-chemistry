@@ -67,8 +67,34 @@ public final class RecipeVisualReferences {
 
 	/** Returns the cache identity of the references that the listed ingredient stacks will supply. */
 	public static String digestForStacks(List<ItemStack> stacks) {
-		return build(ingredientReferences(stacks), true, true).digest();
+		Set<IngredientReference> references = ingredientReferences(stacks);
+		// Every crafting lookup keys on this digest, and building it reads artwork (milliseconds for a full grid):
+		// remember it per ingredient set while the catalog (generated artwork) stays the same.
+		Object catalog = DynamicContentCatalog.definitions();
+		Set<IngredientReference> key = Set.copyOf(references);
+		synchronized (DIGESTS) {
+			if (digestsCatalog != catalog) {
+				DIGESTS.clear();
+				digestsCatalog = catalog;
+			}
+			String known = DIGESTS.get(key);
+			if (known != null) return known;
+		}
+		String digest = build(references, true, true).digest();
+		synchronized (DIGESTS) {
+			if (digestsCatalog == catalog) DIGESTS.put(key, digest);
+		}
+		return digest;
 	}
+
+	private static final java.util.Map<Set<IngredientReference>, String> DIGESTS = new java.util.LinkedHashMap<>(256,
+			0.75f, true) {
+		@Override
+		protected boolean removeEldestEntry(java.util.Map.Entry<Set<IngredientReference>, String> eldest) {
+			return size() > 4096;
+		}
+	};
+	private static Object digestsCatalog;
 
 	/**
 	 * The digest a saved recipe is keyed by after loading: always the current one. A stored digest only records the

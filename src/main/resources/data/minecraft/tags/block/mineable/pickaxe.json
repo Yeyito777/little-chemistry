@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "little_chemistry:powered_workbench",
+    "little_chemistry:precision_fabricator",
+    "little_chemistry:assembler",
+    "little_chemistry:coal_dynamo",
+    "little_chemistry:copper_cable"
+  ]
+}

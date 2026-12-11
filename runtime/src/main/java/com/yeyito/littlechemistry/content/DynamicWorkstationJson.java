@@ -38,6 +38,7 @@ public final class DynamicWorkstationJson {
 			}
 			encoded.add("recipesFrom", parents);
 		}
+		if (workstation.work() != null) encoded.add("work", workstation.work().toJson());
 		return encoded;
 	}
 
@@ -74,7 +75,7 @@ public final class DynamicWorkstationJson {
 
 	public static DynamicWorkstationSpec decode(JsonObject encoded) {
 		requireOnly(encoded, "processDescription", "recipePolicy", "recipeSystemPrompt", "recipeDataSchema",
-				"lifecycleParticles", "slots", "ui", "recipesFrom");
+				"lifecycleParticles", "slots", "ui", "recipesFrom", "work");
 		if (encoded.has("recipePolicy") && encoded.has("recipeSystemPrompt")) {
 			throw new IllegalArgumentException("Workstation JSON cannot contain both recipePolicy and recipeSystemPrompt");
 		}
@@ -94,7 +95,8 @@ public final class DynamicWorkstationJson {
 				requiredString(encoded, encoded.has("recipePolicy") ? "recipePolicy" : "recipeSystemPrompt"),
 				new DynamicWorkstationRecipeDataSchema(requiredObject(encoded, "recipeDataSchema")),
 				particles,
-				decodeRecipesFrom(encoded)
+				decodeRecipesFrom(encoded),
+				encoded.has("work") ? DynamicWorkstationWork.fromJson(requiredObject(encoded, "work")) : null
 		);
 	}
 

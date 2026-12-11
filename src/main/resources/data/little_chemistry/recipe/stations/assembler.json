@@ -1,0 +1,31 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:registry_contains",
+      "registry": "minecraft:recipe_serializer",
+      "values": [
+        "little_chemistry:tooled_shaped"
+      ]
+    }
+  ],
+  "type": "little_chemistry:tooled_shaped",
+  "category": "misc",
+  "key": {
+    "H": "minecraft:hopper",
+    "P": "minecraft:piston",
+    "I": "minecraft:iron_block",
+    "F": "little_chemistry:precision_fabricator",
+    "O": "minecraft:observer"
+  },
+  "pattern": [
+    "HPH",
+    "IFI",
+    " O "
+  ],
+  "result": {
+    "id": "little_chemistry:assembler"
+  },
+  "tools": [
+    "#little_chemistry:tools/wrenches"
+  ]
+}

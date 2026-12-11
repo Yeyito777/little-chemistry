@@ -18,7 +18,8 @@ public record DynamicWorkstationSpec(
 		String recipePolicy,
 		DynamicWorkstationRecipeDataSchema recipeDataSchema,
 		DynamicWorkstationParticles particles,
-		List<DynamicWorkstationParent> recipesFrom
+		List<DynamicWorkstationParent> recipesFrom,
+		DynamicWorkstationWork work
 ) {
 	public static final int MAX_SLOTS = 54;
 	public static final int MAX_PROCESS_DESCRIPTION_LENGTH = 1_024;
@@ -42,6 +43,21 @@ public record DynamicWorkstationSpec(
 		this(slots, ui, processDescription, recipePolicy, recipeDataSchema, particles, List.of());
 	}
 
+	public DynamicWorkstationSpec(List<DynamicWorkstationSlot> slots, DynamicWorkstationUi ui,
+			String processDescription, String recipePolicy, DynamicWorkstationRecipeDataSchema recipeDataSchema,
+			DynamicWorkstationParticles particles, List<DynamicWorkstationParent> recipesFrom) {
+		this(slots, ui, processDescription, recipePolicy, recipeDataSchema, particles, recipesFrom, null);
+	}
+
+	/**
+	 * The same workstation placed on the host's station ladder: its tier and work mode (see
+	 * {@link DynamicWorkstationWork}). Without it the host's default tier and mode apply.
+	 */
+	public DynamicWorkstationSpec withWork(DynamicWorkstationWork newWork) {
+		return new DynamicWorkstationSpec(slots, ui, processDescription, recipePolicy, recipeDataSchema, particles,
+				recipesFrom, newWork);
+	}
+
 	/**
 	 * The same workstation sharing the recipes of {@code parents} (e.g. an upgrade of a stone mortar shares the
 	 * mortar's): see {@link DynamicWorkstationParent}.
@@ -57,7 +73,7 @@ public record DynamicWorkstationSpec(
 
 	public DynamicWorkstationSpec withRecipesFrom(List<DynamicWorkstationParent> parents) {
 		return new DynamicWorkstationSpec(slots, ui, processDescription, recipePolicy, recipeDataSchema, particles,
-				parents);
+				parents, work);
 	}
 
 	public DynamicWorkstationSpec {

@@ -19,8 +19,20 @@ final class TransportFlow {
 		long[] offer = new long[count];
 		long[] room = new long[count];
 		DynamicBlockEntity[] blocks = new DynamicBlockEntity[count];
+		HostCharge[] hosts = null;
 		int live = 0;
 		for (TransportNetwork.Endpoint endpoint : endpoints) {
+			if (endpoint.hostCharge() != null) {
+				HostCharge host = endpoint.hostCharge().find(endpoint.face());
+				if (host == null) continue;
+				if (hosts == null) hosts = new HostCharge[count];
+				DynamicPortMode mode = host.mode();
+				modes[live] = mode;
+				offer[live] = mode.offers() ? Math.min(host.charge(), host.maxOutput()) : 0;
+				room[live] = mode.accepts() ? Math.min(host.capacity() - host.charge(), host.maxInput()) : 0;
+				hosts[live++] = host;
+				continue;
+			}
 			DynamicBlockEntity block = endpoint.generated();
 			if (block == null || block.isRemoved()) continue;
 			DynamicContentDefinition definition = TransportStorages.definition(block);
@@ -41,6 +53,12 @@ final class TransportFlow {
 		long[] delta = EnergyBalancer.balance(modes, offer, room, network.rate);
 		long moved = 0;
 		for (int index = 0; index < live; index++) {
+			HostCharge host = hosts == null ? null : hosts[index];
+			if (host != null) {
+				if (delta[index] > 0) moved += host.add(delta[index]);
+				else if (delta[index] < 0) host.take(-delta[index]);
+				continue;
+			}
 			if (delta[index] > 0) moved += blocks[index].transport().addCharge(delta[index]);
 			else if (delta[index] < 0) blocks[index].transport().takeCharge(-delta[index]);
 		}
