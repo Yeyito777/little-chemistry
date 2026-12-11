@@ -26,7 +26,7 @@ import java.util.List;
 
 /** One fixed menu implementation for every synchronized AI-defined workstation layout. */
 public final class DynamicWorkstationMenu extends AbstractContainerMenu implements AiRecipeMenuAccess,
-		com.yeyito.littlechemistry.screen.WidgetMenu {
+		com.yeyito.littlechemistry.screen.WidgetMenu, com.yeyito.littlechemistry.station.StationWorkMenu {
 	public static MenuType<DynamicWorkstationMenu> TYPE;
 
 	private final DynamicWorkstationSpec specification;
@@ -39,6 +39,7 @@ public final class DynamicWorkstationMenu extends AbstractContainerMenu implemen
 	private final int[] clientLockWords = new int[4];
 	private final Player viewer;
 	private final com.yeyito.littlechemistry.screen.WidgetSync widgetSync;
+	private com.yeyito.littlechemistry.station.StationWorkSlots stationWorkSlots;
 
 	public static void register() {
 		TYPE = Registry.register(BuiltInRegistries.MENU, Engine.id("dynamic_workstation"),
@@ -109,7 +110,23 @@ public final class DynamicWorkstationMenu extends AbstractContainerMenu implemen
 				@Override public void set(int value) { clientLockWords[wordIndex] = value & 0xFFFF; }
 			});
 		}
+		this.stationWorkSlots = com.yeyito.littlechemistry.station.StationWorkSlots.add(this::addDataSlot,
+				serverWorkstation == null ? null : () -> com.yeyito.littlechemistry.station.WorkstationWorkGate.status(
+						serverWorkstation, serverWorkstation.contentId() == null ? null
+								: DynamicContentCatalog.find(serverWorkstation.contentId())));
 		workstation.startOpen(inventory.player);
+	}
+
+	@Override
+	public com.yeyito.littlechemistry.station.@org.jspecify.annotations.Nullable StationWorkStatus littleChemistry$stationWork() {
+		return stationWorkSlots.received();
+	}
+
+	@Override
+	public boolean littleChemistry$crank(ServerPlayer player, boolean held) {
+		if (serverWorkstation == null || serverWorkstation.stationWork() == null) return false;
+		serverWorkstation.stationWork().crank(player.getUUID(), held);
+		return true;
 	}
 
 	public DynamicWorkstationSpec specification() {
@@ -287,6 +304,9 @@ public final class DynamicWorkstationMenu extends AbstractContainerMenu implemen
 
 	@Override
 	public void removed(Player player) {
+		if (serverWorkstation != null && serverWorkstation.stationWork() != null) {
+			serverWorkstation.stationWork().crank(player.getUUID(), false);
+		}
 		super.removed(player);
 		workstation.stopOpen(player);
 	}

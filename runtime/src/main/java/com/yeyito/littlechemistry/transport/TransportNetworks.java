@@ -252,7 +252,17 @@ public final class TransportNetworks {
 								|| medium == DynamicTransportMedium.ITEM && spec.hasItemPorts()) continue;
 					}
 					if (medium == DynamicTransportMedium.ENERGY) continue;
-				} else if (medium == DynamicTransportMedium.ENERGY) continue;
+				} else if (medium == DynamicTransportMedium.ENERGY) {
+					HostCharge host = HostCharge.LOOKUP.find(level, neighbor, face);
+					if (host != null) {
+						String key = "e" + neighbor.asLong();
+						if (!endpoints.containsKey(key)) {
+							endpoints.put(key, new TransportNetwork.Endpoint(neighbor.immutable(), face, host.mode(), null,
+									null, BlockApiCache.create(HostCharge.LOOKUP, level, neighbor)));
+						}
+					}
+					continue;
+				}
 				BlockApiLookup<? extends Storage<?>, Direction> lookup = lookup(medium);
 				if (lookup.find(level, neighbor, face) == null) continue;
 				addEndpoint(endpoints, neighbor, face, extract ? DynamicPortMode.OUT : DynamicPortMode.IN, null, lookup);
