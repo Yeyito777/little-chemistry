@@ -199,7 +199,10 @@ final class LadderCommands {
 				ItemStack item = items.get(slot);
 				grid.setItem(slot, item.isEmpty() ? ItemStack.EMPTY : item.copyWithCount(item.getMaxStackSize()));
 			}
-			if (level.getBlockEntity(position) instanceof BenchBlockEntity bench) bench.setCharge(bench.tier().capacity);
+			if (level.getBlockEntity(position) instanceof BenchBlockEntity bench) {
+				bench.clearContent();
+				bench.setCharge(bench.tier().capacity);
+			}
 		}
 		context.getSource().sendSuccess(() -> Component.literal("Placed " + count + " working assemblers"), false);
 		return count;
