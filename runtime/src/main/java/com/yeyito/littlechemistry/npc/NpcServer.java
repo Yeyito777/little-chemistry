@@ -7,6 +7,8 @@ import com.mojang.brigadier.context.CommandContext;
 import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.network.NpcChatActionPayload;
 import com.yeyito.littlechemistry.network.NpcChatPayload;
+import com.yeyito.littlechemistry.host.Capability;
+import com.yeyito.littlechemistry.host.LcRuntime;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -54,6 +56,8 @@ public final class NpcServer {
 		PayloadTypeRegistry.serverboundPlay().register(NpcChatActionPayload.TYPE, NpcChatActionPayload.CODEC);
 		Path config = RuntimeStorage.configDir().resolve("npcs.json");
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+			// No host offers talking NPCs: no chat engine, model or config; their entities stay silent creatures.
+			if (!LcRuntime.offers(Capability.NPC)) return;
 			ExocortexNpcModel exocortex = new ExocortexNpcModel(() -> {
 				NpcConversations current = active;
 				return current == null ? NpcConfig.DEFAULTS : current.config();
@@ -101,7 +105,13 @@ public final class NpcServer {
 				}
 			}
 		});
-		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> dispatcher.register(
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> {
+			if (LcRuntime.offers(Capability.NPC)) registerCommand(dispatcher);
+		});
+	}
+
+	private static void registerCommand(com.mojang.brigadier.CommandDispatcher<CommandSourceStack> dispatcher) {
+		dispatcher.register(
 				literal("lcnpc")
 						.then(literal("talk").executes(NpcServer::talk))
 						.then(literal("say").then(argument("text", StringArgumentType.greedyString())
@@ -153,7 +163,7 @@ public final class NpcServer {
 						.then(literal("forget").requires(PermissionPredicates.require(ADMIN, PermissionLevel.ADMINS))
 								.then(literal("all").executes(context -> forget(context, null)))
 								.then(argument("player", EntityArgument.player()).executes(context ->
-										forget(context, EntityArgument.getPlayer(context, "player").getUUID()))))));
+										forget(context, EntityArgument.getPlayer(context, "player").getUUID())))));
 	}
 
 	private static NpcConversations require(CommandContext<CommandSourceStack> context) {

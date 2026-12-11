@@ -191,6 +191,8 @@ final class WorkspaceGenerationVerifier {
 				for (String problem : definitionProblems(chosen, content)) {
 					if (!problems.contains(problem)) problems.add(problem);
 				}
+				String specProblem = HostCapabilities.specProblem(request, content);
+				if (specProblem != null && !problems.contains(specProblem)) problems.add(specProblem);
 				if (compiledBehavior != null && checked.failure() == null) {
 					try {
 						validateLiveFeature(identifier, compiledBehavior);

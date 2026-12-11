@@ -180,9 +180,12 @@ public final class DynamicContentAiDescription {
 			JsonArray progression = new JsonArray();
 			com.yeyito.littlechemistry.progression.ProgressionDescriptions.summary(definition.progression(), definition.name())
 					.forEach(progression::add);
-			result.add("progression", progression);
+			if (!progression.isEmpty()) result.add("progression", progression);
 		}
-		if (definition.npc() != null) result.add("npc", com.yeyito.littlechemistry.npc.DynamicNpcJson.encode(definition.npc()));
+		// A persona no host offers any more is not shown: the entity is a silent creature now.
+		if (com.yeyito.littlechemistry.npc.NpcDefinitions.npc(definition) != null) {
+			result.add("npc", com.yeyito.littlechemistry.npc.DynamicNpcJson.encode(definition.npc()));
+		}
 		if (definition.worldgen() != null) {
 			JsonArray natural = new JsonArray();
 			com.yeyito.littlechemistry.worldgen.WorldgenDescription.lines(definition.worldgen()).forEach(natural::add);
