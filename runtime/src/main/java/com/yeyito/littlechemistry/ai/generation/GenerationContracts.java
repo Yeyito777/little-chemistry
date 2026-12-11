@@ -263,6 +263,7 @@ final class GenerationContracts {
 			Like vanilla, elements may reach one block past their cell (coordinates -16..32): a statue or a wide canopy on one
 			cell. Collision and the outline follow them; the default UV crop of a face past the cell is shifted back into the
 			texture and faces over 16 px stretch it, so give such faces explicit UVs. `preview` adds `block-overhang.png`.
+			[[cube.md: `preview` also checks the model with cube (flickering faces, stretched or off-scale texels): `cube.md`.]]
 			Parts that move (spin, open, sway, bob, slide): `reference/contracts/block-rig.md`. A machine's running hum, a
 			bell, chime, or instrument, its own rather than a vanilla stand-in: `reference/contracts/sounds.md`.
 
@@ -1355,6 +1356,7 @@ final class GenerationContracts {
 				QuestsContract.document(),
 				WeatherContract.document(),
 				ArtContract.document(),
+				CubeContract.document(),
 				ExistingResultContract.document(),
 				AlternatesContract.document(),
 				LIVE,

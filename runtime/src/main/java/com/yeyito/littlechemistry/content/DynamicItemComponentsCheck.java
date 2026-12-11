@@ -105,7 +105,13 @@ public final class DynamicItemComponentsCheck {
 		}
 	}
 
-	private static DynamicContentDefinition probeDefinition(DynamicContentType type, GeneratedContentSpec spec)
+	/**
+	 * The definition the stack is made from: every part of the spec that the definition checks against the behavior
+	 * (a {@code TransportTickBehavior} needs its transport, for example) is carried; carriers that need a free catalog
+	 * slot (alchemy, enchantment, natural form, realm, art) are left out, since they do not change the stack and verify
+	 * checks them on their own.
+	 */
+	static DynamicContentDefinition probeDefinition(DynamicContentType type, GeneratedContentSpec spec)
 			throws java.io.IOException {
 		String hash = DynamicTextureAsset.sha256(spec.texture().renderPng());
 		String armorHash = spec.armorDisplayTexture() == null ? null
@@ -114,6 +120,8 @@ public final class DynamicItemComponentsCheck {
 				spec.rarityTier(), 0L, hash, spec.texture(), armorHash, spec.armorDisplayTexture(), spec.block(),
 				spec.item(), spec.armor(), spec.behaviorSource(), spec.blockModel(), spec.customParticles(),
 				spec.workstation(), spec.entity(), spec.entityModel(), spec.itemVisuals(), spec.storage(),
-				spec.armorGeometry(), spec.fluid() == null ? null : spec.fluid().withSlot(0), spec.components());
+				spec.armorGeometry(), spec.fluid() == null ? null : spec.fluid().withSlot(0), spec.components(),
+				null, spec.sounds(), spec.playerForm(), spec.abilities(), null, null, spec.renderFx(), spec.connections(),
+				spec.transport(), spec.fx(), spec.weather(), spec.screens(), spec.progression(), null, null, spec.npc());
 	}
 }
