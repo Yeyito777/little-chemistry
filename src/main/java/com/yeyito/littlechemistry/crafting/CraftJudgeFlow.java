@@ -103,7 +103,7 @@ public final class CraftJudgeFlow {
 		Judgement refusal = Judgement.refuse(sentence, List.of());
 		REFUSALS.put(grid, new Refusal(signature, RefusalDisplay.stack(refusal)));
 		JudgeNetworking.sendView(player, containerId, JudgeView.of(JudgeNetworking.request(player, containerId), refusal));
-		player.sendSystemMessage(chat(refusal));
+		echo(player, containerId, chat(refusal));
 		return true;
 	}
 
@@ -430,7 +430,22 @@ public final class CraftJudgeFlow {
 
 	private static void show(ServerPlayer player, int containerId, JudgeRequest request, Judgement judgement) {
 		JudgeNetworking.sendView(player, containerId, JudgeView.of(request.request(), judgement));
-		player.sendSystemMessage(chat(judgement));
+		echo(player, containerId, chat(judgement));
+	}
+
+	/** Menus whose screen shows the verdict itself (no chat echo while it is open). */
+	private static volatile java.util.function.Predicate<net.minecraft.world.inventory.AbstractContainerMenu> verdictUi =
+			menu -> menu instanceof net.minecraft.world.inventory.CraftingMenu;
+
+	/** Sets which open menus show verdicts on screen; others (and a closed screen) get the verdict in chat. */
+	public static void verdictUi(java.util.function.Predicate<net.minecraft.world.inventory.AbstractContainerMenu> shows) {
+		verdictUi = shows;
+	}
+
+	private static void echo(ServerPlayer player, int containerId, Component message) {
+		var menu = player.containerMenu;
+		if (menu != null && menu.containerId == containerId && verdictUi.test(menu)) return;
+		player.sendSystemMessage(message);
 	}
 
 	static MutableComponent chat(Judgement judgement) {
