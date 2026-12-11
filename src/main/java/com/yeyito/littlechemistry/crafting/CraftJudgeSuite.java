@@ -91,7 +91,8 @@ public final class CraftJudgeSuite {
 		if (station.has("about")) facts.addProperty("about", station.get("about").getAsString());
 		JudgeRequest request = new JudgeRequest("little_chemistry", station.get("key").getAsString(),
 				station.get("name").getAsString(), facts, test.getAsJsonArray("items"), "suite:" + name,
-				test.has("request") ? test.get("request").getAsString() : "", null, null, null);
+				test.has("request") ? test.get("request").getAsString() : "", null,
+				test.has("extra") ? test.getAsJsonObject("extra") : null, null);
 		long started = System.nanoTime();
 		try {
 			Judgement judgement = judge.judge(request, context);

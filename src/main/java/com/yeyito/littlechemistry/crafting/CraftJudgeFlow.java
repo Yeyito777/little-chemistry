@@ -36,6 +36,7 @@ import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -85,7 +86,7 @@ public final class CraftJudgeFlow {
 	}
 
 	/** The first pre-check objection for this grid, or null. */
-	private static @Nullable String objection(ServerLevel level, CraftingContainer grid) {
+	static @Nullable String objection(ServerLevel level, CraftingContainer grid) {
 		for (PreCheck check : PRE_CHECKS) {
 			try {
 				String sentence = check.check(level, grid.asCraftInput());
@@ -188,6 +189,7 @@ public final class CraftJudgeFlow {
 		CraftingContainer grid = menu.getCraftSlots();
 		RecipeSignature signature = RecipeSignature.capture(grid);
 		if (signature == null) {
+			if (adviseHands(player)) return true;
 			player.sendSystemMessage(AiCraftingManager.error("Put ingredients in the crafting grid first."));
 			return false;
 		}
@@ -260,23 +262,111 @@ public final class CraftJudgeFlow {
 		menu.broadcastChanges();
 	}
 
+	/**
+	 * A made goal's exact produce shows live: when this grid (no recipe yet) holds a made goal's inputs at its station
+	 * or with the goal tool, the grant is installed as a recipe right away (no AI). True when one was installed.
+	 */
+	public static boolean installLiveProduce(AbstractContainerMenu menu, ServerLevel level, CraftingContainer grid) {
+		if (!enabled() || grid.isEmpty() || AiCraftingManager.active() == null) return false;
+		String station = menu instanceof InventoryMenu ? HANDS : stationKey(level, grid);
+		List<ItemStack> inputs = grid.getItems().stream().filter(stack -> !stack.isEmpty()).toList();
+		Judgement grant = CraftJudging.produce(level.getServer(), station, inputs);
+		if (grant == null) return false;
+		RecipeSignature signature = RecipeSignature.capture(grid);
+		if (signature == null) return false;
+		try {
+			AiCraftingManager.active().installGrantedRecipe(signature, grant.item(), grant.count(), station);
+			return true;
+		} catch (IOException | RuntimeException refused) {
+			LittleChemistry.LOGGER.debug("Live produce not installed: {}", refused.toString());
+			return false;
+		}
+	}
+
+	private static String stationKey(ServerLevel level, CraftingContainer grid) {
+		if (!(grid instanceof SharedCraftingContainer table)) return TABLE;
+		if (table.isPortable()) return STICK;
+		ServerLevel at = level.getServer().getLevel(table.key().dimension());
+		return at == null ? TABLE : BuiltInRegistries.BLOCK.getKey(at.getBlockState(BlockPos.of(table.key().packedPos())).getBlock()).toString();
+	}
+
+	private record TableStation(String key, String name, String about, @Nullable ServerLevel level, @Nullable BlockPos pos) {
+	}
+
+	private static TableStation tableStation(ServerPlayer player, SharedCraftingContainer table) {
+		if (table.isPortable()) {
+			return new TableStation(STICK, "Crafting Table on a Stick", "A portable workbench with basic hand tools; no heat.",
+					null, null);
+		}
+		ServerLevel level = player.level().getServer().getLevel(table.key().dimension());
+		BlockPos pos = BlockPos.of(table.key().packedPos());
+		String about = "A workbench with basic hand tools (saw, hammer, chisel); no heat, no machines.";
+		if (level == null) return new TableStation(TABLE, "Crafting Table", about, null, pos);
+		return new TableStation(BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString(),
+				level.getBlockState(pos).getBlock().getName().getString(), about, level, pos);
+	}
+
+	// --- empty grid: "what do I need for this?" ---
+
+	/** Make Recipe (or Enter) on an empty table with a request: the judge says what it takes. False: no request. */
+	static boolean adviseTable(ServerPlayer player, SharedCraftingContainer table) {
+		TableStation at = tableStation(player, table);
+		return advise(player, at.key(), at.name(), at.about(), at.level(), at.pos(), 3);
+	}
+
+	/** The same on an empty 2x2 inventory grid. */
+	static boolean adviseHands(ServerPlayer player) {
+		return advise(player, HANDS, "Bare hands (2x2 inventory grid)", "No tools or heat but hand tools placed in the grid.",
+				null, null, 2);
+	}
+
+	/** The same on an AI workstation whose recipe inputs are all empty. */
+	static boolean adviseWorkstation(ServerPlayer player, DynamicBlockEntity workstation, DynamicContentDefinition definition) {
+		if (definition == null || definition.workstation() == null) return false;
+		for (var slot : definition.workstation().slots()) {
+			if (slot.role().capturesRecipeInput() && !workstation.stack(slot.id()).isEmpty()) return false;
+		}
+		return advise(player, Engine.NAMESPACE + ":" + definition.name(), definition.displayName(), definition.description(),
+				(ServerLevel) workstation.getLevel(), workstation.getBlockPos(), 0);
+	}
+
+	private static boolean advise(ServerPlayer player, String station, String name, String about,
+			@Nullable ServerLevel level, @Nullable BlockPos pos, int width) {
+		if (!enabled()) return false;
+		int containerId = player.containerMenu.containerId;
+		if (JudgeNetworking.request(player, containerId).isBlank()) return false;
+		JsonObject extra = new JsonObject();
+		extra.addProperty("emptyGrid", true);
+		JudgeRequest request = request(player, station, name, about, List.of(), width, null, level, pos).withExtra(extra);
+		JudgeNetworking.sendView(player, containerId, JudgeView.judging(request.request()));
+		CraftJudging.judge(player.level().getServer(), request).whenComplete((outcome, failure) -> {
+			if (failure != null) {
+				failed(player, containerId, request, failure);
+				return;
+			}
+			show(player, containerId, request, advice(outcome.judgement()));
+		});
+		return true;
+	}
+
+	/** An empty grid never crafts: whatever the judge said becomes "what it takes". */
+	static Judgement advice(Judgement judgement) {
+		if (judgement.refused()) return judgement;
+		String reason = judgement.reason().isBlank() ? "Put in what it takes to make it." : judgement.reason();
+		return Judgement.refuse(reason, judgement.needs());
+	}
+
 	// --- crafting tables ---
 
 	/** Make Recipe on a table ({@code table} already locked to {@code signature}). */
 	static void judgeTable(AiCraftingManager manager, ServerPlayer player, SharedCraftingContainer table,
 			RecipeSignature signature) {
-		ServerLevel level = null;
-		BlockPos pos = null;
-		String station = STICK;
-		String name = "Crafting Table on a Stick";
-		String about = "A portable workbench with basic hand tools; no heat.";
-		if (!table.isPortable()) {
-			level = player.level().getServer().getLevel(table.key().dimension());
-			pos = BlockPos.of(table.key().packedPos());
-			station = level == null ? TABLE : BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString();
-			name = level == null ? "Crafting Table" : level.getBlockState(pos).getBlock().getName().getString();
-			about = "A workbench with basic hand tools (saw, hammer, chisel); no heat, no machines.";
-		}
+		TableStation at = tableStation(player, table);
+		ServerLevel level = at.level();
+		BlockPos pos = at.pos();
+		String station = at.key();
+		String name = at.name();
+		String about = at.about();
 		REFUSALS.remove(table);
 		String objection = objection(player.level(), table);
 		if (objection != null) {

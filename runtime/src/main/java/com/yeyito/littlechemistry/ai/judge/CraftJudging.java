@@ -261,6 +261,16 @@ public final class CraftJudging {
 		return definition != null && definition.workstation() != null;
 	}
 
+	/**
+	 * The exact grant a made goal's {@code produces} gives for these inputs at this station (no AI, no storage), or
+	 * null. Cheap enough to call on every grid change, so hosts can show it live in a result slot.
+	 */
+	public static @Nullable Judgement produce(MinecraftServer server, String stationKey, List<ItemStack> inputs) {
+		State current = state;
+		if (current == null || inputs == null || inputs.isEmpty()) return null;
+		return produced(current, new JudgeRequest("produce", stationKey, null, null, null, "produce", "", null, null, inputs));
+	}
+
 	/** The exact grant of a made goal's {@code produces} for this request, or null. */
 	static @Nullable Judgement produced(State current, JudgeRequest request) {
 		for (Goal goal : current.goals.all()) {
@@ -310,11 +320,26 @@ public final class CraftJudging {
 			}
 			case REFUSE -> {
 				List<Requirement> needs = new ArrayList<>();
-				for (Requirement need : judgement.needs()) needs.add(checkedNeed(current, request, need));
+				for (Requirement need : judgement.needs()) {
+					if (!isCurrentStation(request, need)) needs.add(checkedNeed(current, request, need));
+				}
 				Judgement refused = Judgement.refuse(judgement.reason(), needs);
 				yield refused.withNeeds(refused.orderedNeeds());
 			}
 		};
+	}
+
+	/**
+	 * A station need that names the station the player is already at (e.g. "Bare Hands 2x2 Inventory Grid" when asked
+	 * in the 2x2 grid) is not a requirement: dropped, so it never opens a goal.
+	 */
+	public static boolean isCurrentStation(JudgeRequest request, Requirement need) {
+		if (need.kind() != Requirement.Kind.STATION) return false;
+		String name = JudgeText.requestKey(need.name());
+		if (name.equals(JudgeText.requestKey(request.stationName()))) return true;
+		if (need.item() != null && need.item().equals(request.stationKey())) return true;
+		return JudgeRequest.HANDS.equals(request.stationKey())
+				&& (name.contains("bare hand") || name.contains("inventory grid") || name.equals("hands"));
 	}
 
 	private static Requirement checkedNeed(State current, JudgeRequest request, Requirement need) {

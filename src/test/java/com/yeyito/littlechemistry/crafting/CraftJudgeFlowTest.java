@@ -42,4 +42,16 @@ class CraftJudgeFlowTest {
 		JsonObject coke = JsonParser.parseString("{\"verdict\":[\"grant\"],\"item\":\"coke\"}").getAsJsonObject();
 		assertEquals(List.of(), CraftJudgeSuite.score(Judgement.grant("little_chemistry:coke", 1, "ok"), coke));
 	}
+
+	@Test
+	void emptyGridAdviceNeverCrafts() {
+		Judgement grant = Judgement.grant("minecraft:torch", 4, "A stick and coal make torches.");
+		Judgement advice = CraftJudgeFlow.advice(grant);
+		assertEquals(Judgement.Verdict.REFUSE, advice.verdict());
+		assertEquals("A stick and coal make torches.", advice.reason());
+		Judgement refusal = Judgement.refuse("Bring coal.", List.of());
+		assertEquals(refusal, CraftJudgeFlow.advice(refusal));
+		assertEquals(Judgement.Verdict.REFUSE, CraftJudgeFlow.advice(
+				Judgement.build("Coke", "", 1, null, "")).verdict());
+	}
 }
