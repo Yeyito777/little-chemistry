@@ -398,6 +398,7 @@ public final class ProgressionPlayers {
 
 	static void sync(ServerPlayer player, PlayerProgress state, boolean open, String focus) {
 		state.dirty = false;
+		if (!PersonalQuests.offered()) return;  // no host offers quests: no quest log to fill or open
 		if (!ServerPlayNetworking.canSend(player, QuestStatePayload.TYPE)) return;
 		ProgressionIndex index = ProgressionIndex.current();
 		PersonalQuests.sync(player, state);
