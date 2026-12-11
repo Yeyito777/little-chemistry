@@ -10,5 +10,6 @@ public final class LittleChemistryUi {
 	public static void initialize() {
 		LootTintPalette.install();
 		LootTintTooltips.register();
+		CraftPanelSamples.installIfAsked();
 	}
 }

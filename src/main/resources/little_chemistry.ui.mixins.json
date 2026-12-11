@@ -7,7 +7,9 @@
     "ClientTextTooltipAccessor",
     "LootTintTooltipMixin",
     "LootTintSlotMixin",
-    "LootTintHotbarMixin"
+    "LootTintHotbarMixin",
+    "SlotPositionAccessor",
+    "MenuScreensMixin"
   ],
   "injectors": {
     "defaultRequire": 1
