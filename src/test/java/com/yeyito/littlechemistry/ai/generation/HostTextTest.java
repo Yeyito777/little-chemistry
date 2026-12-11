@@ -55,6 +55,19 @@ class HostTextTest {
 	}
 
 	@Test
+	void classIndexDropsClassesOnlyServingLeftOutCapabilities() {
+		String index = "minecraft\tnet.minecraft.world.entity.npc.villager.Villager\n"
+				+ "little_chemistry_runtime\tcom.yeyito.littlechemistry.npc.DynamicNpcSpec\n"
+				+ "little_chemistry_runtime\tcom.yeyito.littlechemistry.progression.DynamicQuest\n"
+				+ "little_chemistry_runtime\tcom.yeyito.littlechemistry.progression.DynamicQuestStart\n"
+				+ "little_chemistry_runtime\tcom.yeyito.littlechemistry.progression.Progression\n";
+		assertEquals("minecraft\tnet.minecraft.world.entity.npc.villager.Villager\n"
+				+ "little_chemistry_runtime\tcom.yeyito.littlechemistry.progression.Progression\n",
+				HostText.classIndex(index, NO_QUESTS_OR_NPC));
+		assertEquals(index, HostText.classIndex(index, ALL));
+	}
+
+	@Test
 	void signatureDigestsDropTypesMembersAndComponentsOfHiddenCapabilities() {
 		String digest = """
 				# Progression API signatures

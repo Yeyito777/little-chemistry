@@ -276,6 +276,16 @@ public final class GenerationWorkspace implements AutoCloseable {
 		return path;
 	}
 
+	/** Whether this job's class index lists the class. */
+	private boolean listed(String className) throws IOException {
+		Path index = resolve("reference/classes/INDEX.txt");
+		if (!Files.isRegularFile(index)) return true;
+		for (String line : Files.readAllLines(index, StandardCharsets.UTF_8)) {
+			if (line.endsWith("\t" + className)) return true;
+		}
+		return false;
+	}
+
 	void materializeReference(String relative) throws IOException {
 		Path path = Path.of(relative).normalize();
 		if (path.isAbsolute() || path.startsWith("..") || path.getNameCount() < 3
@@ -287,6 +297,8 @@ public final class GenerationWorkspace implements AutoCloseable {
 			String className = nestedPath.replace(java.io.File.separatorChar, '.')
 					.replace('/', '.').replace('\\', '.');
 			className = className.substring(0, className.length() - ".java".length());
+			// A class only serving a capability this job's host leaves out is not in its index: not there for it.
+			if (HostText.hideable(className) && !listed(className)) return;
 			content = JavaCodeInspector.decompile(className);
 		} else if (family.equals("vanilla") && relative.endsWith(".json")) {
 			content = MinecraftReferenceExporter.materialize(nestedPath);
@@ -949,6 +961,9 @@ public final class GenerationWorkspace implements AutoCloseable {
 			Files.copy(input, output, StandardCopyOption.REPLACE_EXISTING);
 		}
 		if (!engineIndex) {
+			Path classIndex = destination.resolve("classes/INDEX.txt");
+			writeText(classIndex, HostText.classIndex(Files.readString(classIndex, StandardCharsets.UTF_8),
+					host::allowsContract));
 			for (GenerationContracts.Contract contract : contracts) {
 				writeText(destination.resolve(contract.path().substring("reference/".length())),
 						HostText.render(referenceContent(contract), host::allowsContract));

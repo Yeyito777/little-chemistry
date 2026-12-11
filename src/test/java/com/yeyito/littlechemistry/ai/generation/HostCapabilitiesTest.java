@@ -146,6 +146,15 @@ class HostCapabilitiesTest {
 			assertTrue(entity.contains("Swimming and flying styles, bosses, pets"));
 			assertFalse(entity.contains("talk to"));
 			assertTrue(Files.readString(contracts.resolve("progression.md")).contains("DynamicAdvancement"));
+			// Classes that only serve NPCs or quests are not in its class index, and class_source does not show them.
+			String classes = Files.readString(job.root().resolve("reference/classes/INDEX.txt"));
+			assertTrue(classes.contains("\tcom.yeyito.littlechemistry.progression.DynamicAdvancement\n"));
+			assertFalse(classes.contains("com.yeyito.littlechemistry.npc."));
+			assertFalse(classes.contains("DynamicQuest") || classes.contains("QuestsContract") || classes.contains("NpcContract"));
+			job.materializeReference("reference/classes/com/yeyito/littlechemistry/npc/DynamicNpcSpec.java");
+			assertFalse(Files.exists(job.root().resolve("reference/classes/com/yeyito/littlechemistry/npc/DynamicNpcSpec.java")));
+			job.materializeReference("reference/classes/com/yeyito/littlechemistry/progression/DynamicLoot.java");
+			assertTrue(Files.exists(job.root().resolve("reference/classes/com/yeyito/littlechemistry/progression/DynamicLoot.java")));
 			JsonObject encoded = GenerationWorkspace.encodeRequest(request);
 			assertFalse(encoded.has("host"));
 			assertFalse(encoded.has("brief"));

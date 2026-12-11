@@ -25,7 +25,42 @@ final class HostText {
 	private static final String DIGEST_HEAD = "Generated from the running classes;";
 	private static final Pattern TYPE_LINE = Pattern.compile("^(record|class|interface|enum) (\\w+)");
 
+	/** Runtime classes that only serve one optional contract: a host without it does not see them in the class index. */
+	private static final java.util.Map<String, List<String>> CLASSES = java.util.Map.of(
+			"npc.md", List.of("com.yeyito.littlechemistry.npc.", "com.yeyito.littlechemistry.client.npc.",
+					"com.yeyito.littlechemistry.ai.generation.NpcContract", "com.yeyito.littlechemistry.ai.preview.NpcPreview",
+					"com.yeyito.littlechemistry.network.NpcChat"),
+			"quests.md", List.of("com.yeyito.littlechemistry.progression.DynamicQuest",
+					"com.yeyito.littlechemistry.progression.PersonalQuest", "com.yeyito.littlechemistry.progression.client.Quest",
+					"com.yeyito.littlechemistry.ai.generation.QuestsContract", "com.yeyito.littlechemistry.network.QuestState",
+					"com.yeyito.littlechemistry.network.PersonalQuests"));
+
 	private HostText() {
+	}
+
+	/** Whether a runtime class only serves an optional contract the host does not offer. */
+	static boolean hiddenClass(String binaryName, Predicate<String> offered) {
+		for (var entry : CLASSES.entrySet()) {
+			if (offered.test(entry.getKey())) continue;
+			for (String prefix : entry.getValue()) if (binaryName.startsWith(prefix)) return true;
+		}
+		return false;
+	}
+
+	/** Whether a class is hidden from some host (so {@code class_source} checks the job's own index first). */
+	static boolean hideable(String binaryName) {
+		return hiddenClass(binaryName, contract -> false);
+	}
+
+	/** {@code reference/classes/INDEX.txt} ({@code <owner>\t<binary name>} lines) without the host's hidden classes. */
+	static String classIndex(String index, Predicate<String> offered) {
+		StringBuilder out = new StringBuilder(index.length());
+		for (String line : index.split("(?<=\n)")) {
+			int tab = line.indexOf('\t');
+			if (tab >= 0 && hiddenClass(line.substring(tab + 1).strip(), offered)) continue;
+			out.append(line);
+		}
+		return out.toString();
 	}
 
 	/** Contract text for a host: markers resolved, and any signature digest in it filtered. */
