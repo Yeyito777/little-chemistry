@@ -1,0 +1,19 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "category": "equipment",
+  "key": {
+    "#": "minecraft:stick",
+    "X": "#minecraft:copper_tool_materials"
+  },
+  "pattern": [
+    "  X",
+    " # ",
+    "#  "
+  ],
+  "result": {
+    "id": "minecraft:copper_spear"
+  },
+  "tools": [
+    "#little_chemistry:tools/hammers"
+  ]
+}

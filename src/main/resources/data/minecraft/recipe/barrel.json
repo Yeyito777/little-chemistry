@@ -1,0 +1,18 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "key": {
+    "P": "#minecraft:planks",
+    "S": "#minecraft:wooden_slabs"
+  },
+  "pattern": [
+    "PSP",
+    "P P",
+    "PSP"
+  ],
+  "result": {
+    "id": "minecraft:barrel"
+  },
+  "tools": [
+    "#little_chemistry:tools/saws"
+  ]
+}

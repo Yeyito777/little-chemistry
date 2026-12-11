@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "planks",
+  "ingredients": [
+    "#minecraft:cherry_logs",
+    "#little_chemistry:tools/saws"
+  ],
+  "result": {
+    "count": 4,
+    "id": "minecraft:cherry_planks"
+  }
+}

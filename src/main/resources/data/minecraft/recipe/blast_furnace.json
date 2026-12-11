@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:furnace",
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:bricks",
+    "minecraft:bricks",
+    "minecraft:bricks",
+    "#little_chemistry:tools/wrenches",
+    "#little_chemistry:tools/smithing_hammers"
+  ],
+  "result": {
+    "id": "minecraft:blast_furnace"
+  }
+}

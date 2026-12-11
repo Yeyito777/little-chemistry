@@ -1,0 +1,18 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "key": {
+    "#": "#minecraft:planks",
+    "@": "minecraft:string"
+  },
+  "pattern": [
+    "@@",
+    "##"
+  ],
+  "result": {
+    "id": "minecraft:loom"
+  },
+  "tools": [
+    "#little_chemistry:tools/knives",
+    "#little_chemistry:tools/saws"
+  ]
+}

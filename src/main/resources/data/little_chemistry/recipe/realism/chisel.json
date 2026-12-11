@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "group": "hand_tools",
+  "ingredients": [
+    "minecraft:iron_ingot",
+    "minecraft:stick",
+    "#little_chemistry:tools/hammers"
+  ],
+  "result": {
+    "id": "little_chemistry:chisel"
+  }
+}
