@@ -19,7 +19,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
@@ -125,8 +124,7 @@ public final class ChemistryTreeScreen extends Screen {
 			DynamicContentDefinition definition = byName.get(tree.nodes().get(node).name());
 			DynamicRarity rarity = definition == null ? DynamicRarity.COMMON : definition.rarityTier();
 			frames[node] = frameOf(rarity);
-			TextColor color = TextColor.fromLegacyFormat(rarity.color());
-			colors[node] = 0xFF000000 | (color == null ? 0xFFFFFF : color.getValue());
+			colors[node] = 0xFF000000 | rarity.rgb();
 		}
 		current = new Graph(index.snapshot(), definitions, tree, new ChemistryTreeLayout(tree), frames, colors);
 		cached = current;
@@ -340,7 +338,7 @@ public final class ChemistryTreeScreen extends Screen {
 		List<ClientTooltipComponent> lines = new ArrayList<>();
 		DynamicContentDefinition definition = DynamicContentCatalog.find(node.name());
 		MutableComponent name = node.stack().getHoverName().copy();
-		if (definition != null) name = name.withStyle(definition.rarityTier().color());
+		if (definition != null) name = name.withStyle(definition.rarityTier().nameStyle());
 		lines.add(ClientTooltipComponent.create(name.getVisualOrderText()));
 		if (!node.madeIn().isEmpty()) {
 			MutableComponent source = Component.literal(node.madeIn()).withStyle(ChatFormatting.GRAY);

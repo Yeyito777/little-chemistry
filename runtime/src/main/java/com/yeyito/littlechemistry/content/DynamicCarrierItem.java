@@ -362,7 +362,7 @@ public final class DynamicCarrierItem extends Item implements DynamicItemCarrier
 	public Component getName(ItemStack stack) {
 		DynamicContentDefinition definition = DynamicContentObjects.definition(stack);
 		return definition == null ? Component.literal("Unresolved Little Chemistry Item")
-				: Component.literal(definition.displayName()).withStyle(definition.rarityTier().color());
+				: Component.literal(definition.displayName()).withStyle(definition.rarityTier().nameStyle());
 	}
 
 	@Override

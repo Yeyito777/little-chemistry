@@ -78,6 +78,7 @@ public final class LittleChemistry implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		LittleChemistryHost.register();
+		LootTintPalette.install();
 		try {
 			new LittleChemistrySettings().initialize();
 		} catch (java.io.IOException error) {

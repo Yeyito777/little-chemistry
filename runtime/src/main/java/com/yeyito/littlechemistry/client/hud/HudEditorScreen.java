@@ -195,7 +195,7 @@ public final class HudEditorScreen extends Screen {
 		}
 		DynamicContentDefinition definition = AbilityIndex.current().owner(element.owner());
 		if (definition == null) return Component.literal(element.owner());
-		return icon(element.owner()).getHoverName().copy().withStyle(definition.rarityTier().color());
+		return icon(element.owner()).getHoverName().copy().withStyle(definition.rarityTier().nameStyle());
 	}
 
 	private ItemStack icon(String owner) {
