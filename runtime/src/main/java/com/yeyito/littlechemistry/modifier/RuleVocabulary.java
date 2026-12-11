@@ -95,7 +95,7 @@ public final class RuleVocabulary {
 
 	private static String where(RuleArgs args) {
 		return switch (args.text("on")) {
-			case "self" -> "itself";
+			case "self" -> "the bearer";
 			case "other" -> "the other";
 			default -> switch (args.text("who")) {
 				case "players" -> "players";
@@ -237,7 +237,7 @@ public final class RuleVocabulary {
 		action(new Type("lightning", List.of(choice("on", "other", "where", "self", "other"),
 				bool("harmless", "false", "visual only")),
 				"Calls lightning on the bearer or the other.",
-				args -> "calls lightning on " + (args.text("on").equals("self") ? "itself" : "the other")));
+				args -> "calls lightning on " + (args.text("on").equals("self") ? "the bearer" : "the other")));
 		action(new Type("spawn", List.of(id("entity", "entity type id, e.g. minecraft:silverfish"),
 				integer("count", 1, 8, "1", "how many")),
 				"Spawns entities at the bearer.",
@@ -272,10 +272,10 @@ public final class RuleVocabulary {
 		action(new Type("teleport", List.of(choice("on", "self", "who", "self", "other"),
 				number("radius", 2, 32, "8", "random distance")),
 				"Random teleport, like an enderman.", args -> "teleports " + (args.text("on").equals("self")
-						? "itself" : "the other") + " up to " + fmt(args.number("radius")) + " blocks"));
+						? "the bearer" : "the other") + " up to " + fmt(args.number("radius")) + " blocks"));
 		action(new Type("particles", List.of(id("particle", "vanilla particle, e.g. minecraft:flame"),
 				integer("count", 1, 64, "8", "how many"), choice("on", "self", "where", "self", "other")),
-				"Shows particles.", args -> "sparks " + bare(args.text("particle"))));
+				"Shows particles.", args -> "shows " + bare(args.text("particle")) + " particles"));
 		action(new Type("sound", List.of(id("sound", "sound event id, e.g. minecraft:entity.blaze.shoot"),
 				number("volume", 0.1, 4, "1", "volume"), number("pitch", 0.5, 2, "1", "pitch")),
 				"Plays a sound at the bearer.", args -> "plays " + bare(args.text("sound"))));

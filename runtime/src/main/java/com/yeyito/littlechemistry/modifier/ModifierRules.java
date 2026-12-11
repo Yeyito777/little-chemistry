@@ -42,7 +42,7 @@ public record ModifierRules(List<ModifierStat> stats, List<ModifierRule> rules) 
 		return false;
 	}
 
-	/** One plain line per stat and rule ("+25% damage dealt", "On hit: heals itself by 30% of the damage"). */
+	/** One plain line per stat and rule ("+25% damage dealt", "On hit: heals the bearer by 30% of the damage"). */
 	public List<String> summary() {
 		List<String> lines = new ArrayList<>();
 		for (ModifierStat stat : stats) lines.add(capital(stat.summary()));

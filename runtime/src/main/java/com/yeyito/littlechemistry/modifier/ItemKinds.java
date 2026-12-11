@@ -31,7 +31,8 @@ public final class ItemKinds {
 				|| equippable.slot().getType() == EquipmentSlot.Type.ANIMAL_ARMOR)) {
 			kinds.add(ModifierTarget.ARMOR);
 		}
-		if (stack.has(DataComponents.TOOL)) kinds.add(ModifierTarget.TOOL);
+		// Mining tools: a sword's tool component (cobwebs) does not make it a tool.
+		if (stack.has(DataComponents.TOOL) && stack.is(ItemTags.MINING_ENCHANTABLE)) kinds.add(ModifierTarget.TOOL);
 		if (stack.has(DataComponents.CONSUMABLE)) kinds.add(ModifierTarget.CONSUMABLE);
 		return kinds;
 	}

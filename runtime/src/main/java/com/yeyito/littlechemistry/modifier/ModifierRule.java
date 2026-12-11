@@ -9,6 +9,7 @@ import java.util.List;
  */
 public record ModifierRule(ModifierTrigger trigger, int interval, List<RuleCondition> when, List<RuleAction> then) {
 	public static final int MAX_CONDITIONS = 6;
+	private static final java.util.Set<String> COSMETIC = java.util.Set.of("particles", "sound");
 	public static final int MAX_ACTIONS = 6;
 	public static final int MIN_INTERVAL = 1;
 	public static final int MAX_INTERVAL = 72000;
@@ -81,9 +82,12 @@ public record ModifierRule(ModifierTrigger trigger, int interval, List<RuleCondi
 		});
 		for (RuleCondition condition : when) text.append(", ").append(condition.summary());
 		text.append(": ");
-		for (int index = 0; index < then.size(); index++) {
-			if (index > 0) text.append(index == then.size() - 1 ? " and " : ", ");
-			text.append(then.get(index).summary());
+		// Particles and sounds go unsaid next to what the rule really does.
+		List<RuleAction> said = then.stream().filter(action -> !COSMETIC.contains(action.type())).toList();
+		if (said.isEmpty()) said = then;
+		for (int index = 0; index < said.size(); index++) {
+			if (index > 0) text.append(index == said.size() - 1 ? " and " : ", ");
+			text.append(said.get(index).summary());
 		}
 		return text.toString();
 	}
