@@ -238,7 +238,7 @@ public final class DynamicProjectileCarrierHooks {
 	static Component name(ItemStack stack) {
 		DynamicContentDefinition definition = definition(stack);
 		return definition == null ? Component.literal("Unresolved Little Chemistry Item")
-				: Component.literal(definition.displayName()).withStyle(definition.rarityTier().color());
+				: Component.literal(definition.displayName()).withStyle(definition.rarityTier().nameStyle());
 	}
 
 	static void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display,

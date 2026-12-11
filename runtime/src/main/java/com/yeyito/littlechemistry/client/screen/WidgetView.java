@@ -56,6 +56,9 @@ public final class WidgetView implements WidgetPainter.State {
 	private double dragFraction = Double.NaN;
 	private long ticks;
 	private Canvas canvas;
+	private int held = -1;
+	private float partialTick;
+	private final Map<Integer, double[]> eased = new HashMap<>();
 
 	public WidgetView(WidgetMenu menu, int containerId, Consumer<String> tabChanged) {
 		this.menu = menu;
@@ -76,6 +79,40 @@ public final class WidgetView implements WidgetPainter.State {
 		return menu.backdrop();
 	}
 
+	@Override
+	public com.yeyito.littlechemistry.screen.ScreenTheme theme() {
+		DynamicContentDefinition owner = menu.widgetOwner();
+		return owner == null || owner.screens() == null ? com.yeyito.littlechemistry.screen.ScreenTheme.VANILLA
+				: owner.screens().look();
+	}
+
+	@Override
+	public boolean pressed(int index) {
+		return index == held;
+	}
+
+	@Override
+	public float partialTick() {
+		return partialTick;
+	}
+
+	/** Gauges glide to new values over about a quarter second instead of jumping with each sync. */
+	@Override
+	public double shown(int index, double target) {
+		long now = System.nanoTime();
+		double[] state = eased.get(index);
+		if (state == null) {
+			eased.put(index, new double[] {target, now});
+			return target;
+		}
+		double seconds = Math.min(0.25, (now - state[1]) / 1e9);
+		state[1] = now;
+		double next = state[0] + (target - state[0]) * Math.min(1, seconds * 12);
+		if (Math.abs(target - next) < 0.002) next = target;
+		state[0] = next;
+		return next;
+	}
+
 	public boolean isEmpty() {
 		return widgets.isEmpty();
 	}
@@ -91,6 +128,7 @@ public final class WidgetView implements WidgetPainter.State {
 
 	/** Draws the widgets with the screen's top-left at (left, top). */
 	public void render(GuiGraphicsExtractor graphics, Font font, int left, int top, int mouseX, int mouseY) {
+		partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
 		canvas = new Canvas(graphics, font);
 		hovered = widgetAt(mouseX - left, mouseY - top);
 		graphics.pose().pushMatrix();
@@ -109,7 +147,7 @@ public final class WidgetView implements WidgetPainter.State {
 		Canvas frameCanvas = new Canvas(graphics, font);
 		graphics.pose().pushMatrix();
 		graphics.pose().translate(left, top);
-		WidgetPainter.frame(frameCanvas, screen, textures());
+		WidgetPainter.frame(frameCanvas, screen, textures(), theme());
 		graphics.pose().popMatrix();
 	}
 
@@ -139,7 +177,13 @@ public final class WidgetView implements WidgetPainter.State {
 		switch (widget.kind()) {
 			case BUTTON -> {
 				click();
-				send(index, 0, "");
+				if (widget.hold()) {
+					held = index;
+					if (widget.binding() != null) menu.widgetSync().predict(widget.binding(), "1");
+					send(index, 1, "");
+				} else {
+					send(index, 0, "");
+				}
 			}
 			case TOGGLE -> {
 				click();
@@ -190,6 +234,10 @@ public final class WidgetView implements WidgetPainter.State {
 	}
 
 	public boolean mouseReleased() {
+		if (held >= 0) {
+			release();
+			return true;
+		}
 		if (dragging < 0) return false;
 		DynamicWidget widget = widgets.get(dragging);
 		double value = widget.min() + dragFraction * (widget.max() - widget.min());
@@ -278,9 +326,18 @@ public final class WidgetView implements WidgetPainter.State {
 		if (screen != null) minecraft.onTextInputFocusChange(screen, focused);
 	}
 
-	/** Called when the screen closes: an unfinished text edit still counts. */
+	/** Lets go of a held button: the binding returns to 0 and the behavior hears "release". */
+	private void release() {
+		DynamicWidget widget = widgets.get(held);
+		if (widget.binding() != null) menu.widgetSync().predict(widget.binding(), "0");
+		send(held, 0, "");
+		held = -1;
+	}
+
+	/** Called when the screen closes: an unfinished text edit still counts, and a held button is let go. */
 	public void close() {
 		if (focused >= 0) commitField();
+		if (held >= 0) release();
 	}
 
 	private double fraction(DynamicWidget widget, int x) {

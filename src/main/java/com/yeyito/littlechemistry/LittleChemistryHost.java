@@ -62,7 +62,8 @@ public final class LittleChemistryHost {
 				.generation(new GenerationProfile(SYSTEM_PROMPT, FOLLOW_UP, List.of(), ""))
 				.exocortex("little-chemistry", HostSpec.DEFAULT_MODEL, HostSpec.DEFAULT_EFFORT)
 				.commandRoot("littlechemistry")
-				.generateCommand(false)
+				// Op-only (admins): real-AI runs from a brief without a crafting table.
+				.generateCommand(true)
 				.build();
 	}
 

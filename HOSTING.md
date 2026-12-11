@@ -197,6 +197,26 @@ CraftJudging.judge(server, new JudgeRequest(host.namespace(), stationKey, statio
 - Jobs carry the decision in the recipe context (`CraftRequestSection`): a goal build must use the goal's exact
   name; a grant that still needs a workstation job must answer `existing` with that id and count.
 
+## Look: rarity colours and screen theme
+
+- `DynamicRarity.usePalette(int... rgb)` (6 colours, common to mythical) recolours rarity everywhere the runtime
+  names things (tooltips, chat, viewers, the chemistry tree); `rgb()`, `label()`, `nameStyle()` read it.
+  `DynamicRarity.of(stack)` is a stack's tier; `addStackModifier((stack, base) -> tier)` lets per-stack rolls raise it.
+- `ScreenTheme.useForHost(theme)` gives generated screens your look. A spec opts in with
+  `DynamicScreenSpec.withTheme("host")` (the contract tells the model it is "this mod's own look"); without it a
+  screen keeps the vanilla grey. `ScreenTheme.useForHost(theme, true)` makes your look the default for newly
+  generated screens and workstation screens: the model opts out with `withTheme("vanilla")` (stored), and content
+  saved before keeps the look it had. Previews show the model the look it will get. The theme replaces only factory-default colours (panel, edge, title, text, accent,
+  insets, slots, buttons, track, fields) and with `flat` draws slots, buttons and fields as fills instead of the
+  vanilla sprites. Install both on both sides: the server renders the model's screen previews with them.
+- Generated widgets can also nine-slice textures, draw ring/arc/dial/segment gauges, be held (cranks: binding is 1
+  while held, `press`/`release` actions) and pulse or scroll; see `reference/contracts/screens.md`.
+- Labels can cut to one line (`withEllipsis()`) and name their longest text (`withSample`); verify refuses text that
+  runs into other text, slots, buttons or the inventory at its longest, and the preview outlines it in red.
+- Workstation empty-slot silhouettes: the game's `minecraft:container/slot/*` (named in
+  `DynamicWorkstationSlotIcon.VANILLA_SLOT_SPRITES`, since a dedicated server has no client art to scan), the
+  runtime's `little_chemistry_runtime:container/slot/fuel|bucket|seeds`, and any GUI sprite your mod ships.
+
 ## Sharing a game with other hosts
 
 - One runtime and one catalog per world (`<world>/little-chemistry/`, which also holds the job workspaces); each

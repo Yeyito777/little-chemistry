@@ -168,6 +168,7 @@ public final class IngredientListOverlay {
 				graphics.fill(x, y, x + 16, y + 16, 0x80FFFFFF);
 				hovered = stack;
 			}
+			com.yeyito.littlechemistry.client.ui.LootTint.slot(graphics, x, y, stack);
 			graphics.item(stack, x, y);
 		}
 

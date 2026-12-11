@@ -580,8 +580,11 @@ final class GenerationContracts {
 
 			A workstation is a functional generated block with a non-null `DynamicWorkstationSpec`, never a decorative furnace or
 			bench. Attach it through `GeneratedContentBuilder.workstation(...)`. Define at least one recipe-input slot, exactly one
-			primary `OUTPUT`, and a `DynamicWorkstationUi` with exactly one `MAKE_RECIPE` button. Slot `emptySlotIcon` values are
-			GUI-atlas sprite IDs such as `minecraft:container/slot/lapis_lazuli` from
+			primary `OUTPUT`, and a `DynamicWorkstationUi` with exactly one `MAKE_RECIPE` button. Slot `emptySlotIcon` is the grey
+			silhouette an empty slot shows: `minecraft:container/slot/<name>` (ingot, potion, brewing_fuel, redstone_dust,
+			lapis_lazuli, quartz, diamond, emerald, amethyst_shard, dye, sword, pickaxe, axe, shovel, hoe, helmet,
+			chestplate, leggings, boots, shield, saddle, banner, banner_pattern, ...), this engine's
+			`little_chemistry_runtime:container/slot/fuel`, `bucket`, or `seeds`, any ID in
 			`reference/vanilla/GUI_SPRITES.txt`, or null when none fits.
 			Use `DynamicWorkstationSlot`'s shorter constructor for ordinary slots: input/fuel/catalyst items remain extractable,
 			outputs reject insertion, and the engine's temporary invention lock still freezes the relevant recipe slots. Choose the
@@ -1139,7 +1142,8 @@ final class GenerationContracts {
 			                DynamicWidget.toggle("auto", 46, 64, "state:auto", "Auto-scram"),
 			                DynamicWidget.button("scram", 46, 86, 70, 20, "SCRAM")))
 			        .display(DynamicDisplay.text("{state:heat}°C").at(0, 1.1, 0).billboard().withGlow(true)));
-			// GeneratedBehaviorImpl implements com.yeyito.littlechemistry.behavior.ScreenBehavior:
+			// GeneratedBehaviorImpl implements com.yeyito.littlechemistry.behavior.ScreenBehavior (blocks, items,
+			// entities and armor alike: an entity's dialogue buttons arrive here too):
 			public void screenAction(DynamicScreenContext c) {
 			    if (c.action().equals("click") && c.widget().equals("scram")) c.setInt("rods", 10);
 			}
@@ -1154,7 +1158,8 @@ final class GenerationContracts {
 			from the screen's top-left; the title sits at 8,6 (empty title = none). At most 96 widgets, drawn in order.
 
 			Widgets (`DynamicWidget`): `panel(x,y,w,h)` (`withBackground`, `withBorder`), `label(x,y,template)` (wraps at
-			`withWidth`; `withScale(1-4)`, `withAlign`, `withShadow`), `button(id,x,y,w,h,label)`, `slider(id,x,y,w,binding,
+			`withWidth`, or with `withEllipsis()` stays one line cut with "..."; `withScale(1-4)`, `withAlign`,
+			`withShadow`; `withSample("Banked fire, 3 cells")` is the longest text it really shows), `button(id,x,y,w,h,label)`, `slider(id,x,y,w,binding,
 			min,max)` (`withStep`), `toggle(id,x,y,binding,label)`, `textField(id,x,y,w,binding)` (`withMaxLength(1-256)`),
 			`slot(x,y,index)` (the host block's storage or workstation slot), `progress(x,y,w,h,binding)` (`withRange`,
 			default 0..100; `withDirection(BOTTOM_TO_TOP` etc.), `withTexture` fill), `image(x,y,w,h,texture)` (`withFrames(
@@ -1162,6 +1167,22 @@ final class GenerationContracts {
 			selects a row), `tabs(id,x,y,"id:Label",...)` with `withTab(tabId)` on the widgets each tab shows, `item(x,y,
 			itemId or content name)` (or `withBinding` to a value holding one). All: `withWhen(binding)` (shown while
 			truthy: non-zero, non-empty, not "false"), `withEnabledWhen`, `withTooltip`, `withColor`, `withSize`.
+
+			Look and motion: screens (and a workstation's screen) draw in this mod's own look unless you choose:
+			`preview/screens.png` shows which. `DynamicScreenSpec.withTheme("host")` is the mod's look (in this mod: dark
+			flat panels, slots, buttons and fields, its accent and text colours), `withTheme("vanilla")` the game's grey
+			containers; pick vanilla only on purpose. Widgets keep any colour you set yourself, so leave colours unset to
+			match; on a workstation, background `"C6C6C6FF"` and label colour `"404040FF"` are the defaults that follow the
+			look.
+			`withNineSlice(border)` draws a panel/button/image/progress texture with its outer `border` texture pixels kept
+			at size and only the middle stretched: one small frame texture (e.g. 16x16, border 4) fits any widget.
+			Progress gauges: `withGauge(Gauge.RING)` (circle, fills clockwise from the top), `ARC` (270-degree speedometer),
+			`DIAL` (arc track with a needle), `SEGMENTS` (`withSegments(2-32)` cells along `withDirection`); ring/arc/dial
+			want a square box of 24+ pixels; `withText` labels them; `withBackground` is the track. Gauges glide between
+			synced values. `withAnimation(Animation.PULSE)` breathes any widget (warning lights, with `withWhen`);
+			`SCROLL_X`/`SCROLL_Y` scroll its texture (belts, flowing liquid; `withFrames` ticks set the pace). A button
+			`withHold()` is pressed and held (cranks, bellows, charge-ups): its writable binding reads 1 while held and 0
+			after (no code needed), and `screenAction` gets `press` and `release`; closing the screen releases it.
 
 			Bindings name a value: `state:<key>` (the host's own saved state: a block's `context.state()`, an entity's
 			state, the held stack's state, or the player's for `Screens.open`), `channel:<id>` (workstation state channel),
@@ -1171,6 +1192,7 @@ final class GenerationContracts {
 			templates: `"{state:mode}"`, `"{meter:mana|1}"` (decimals 0-3). Sliders, toggles, and text fields write their
 			binding on the server (`state:`, `channel:`, `value:`, `text:`, `meter:` only), so the common case needs no
 			code; buttons and list rows need `ScreenBehavior`. `screenAction` gets every action: `open`, `close`, `click`,
+			`press`/`release` (held buttons),
 			`change` (slider/toggle, after the write), `submit` (text field), `select` (list row in `number()`); read and
 			write host state with `getString/getInt/getDouble/getBoolean/set...`, reach `blockPos()`, `entity()`,
 			`stack()`, `workstation()`, and `open(otherScreen)` / `close()`. Values sync to viewers only when they change.
@@ -1195,7 +1217,10 @@ final class GenerationContracts {
 
 			Draw textures like any other (`DynamicTextureSpec`, at most 32, 262144 pixels in all) and Read
 			`preview/screens.png`, `preview/displays.png`, and `preview/book.png`. `verify` checks layout, ids, bindings,
-			channels, meters, slots, textures, use conflicts, and that buttons have a callback.
+			channels, meters, slots, textures, use conflicts, nine-slice borders, gauge sizes, that buttons have a
+			callback, and that no text runs into other text, slots, buttons or the inventory at its longest: the preview
+			draws each label with its sample, else every value at its widest (range ends; text it cannot know as 16
+			W's), and outlines collisions in red. Give changing text a `withWidth` and a `withSample`.
 			""");
 
 	static final String PLAYERS_CONTRACT_PATH = "reference/contracts/players.md";

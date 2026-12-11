@@ -15,6 +15,7 @@ import com.yeyito.littlechemistry.screen.DynamicScreen;
 import com.yeyito.littlechemistry.screen.DynamicScreenSpec;
 import com.yeyito.littlechemistry.screen.DynamicWidget;
 import com.yeyito.littlechemistry.screen.ScreenBinding;
+import com.yeyito.littlechemistry.screen.ScreenTheme;
 import com.yeyito.littlechemistry.screen.WidgetPainter;
 
 import java.io.IOException;
@@ -44,13 +45,15 @@ public final class ScreenPreview {
 		DynamicScreenSpec spec = content.screens();
 		Map<String, DynamicTextureSpec> textures = spec == null ? Map.of() : spec.textures();
 		Samples samples = new Samples(content);
+		// The look the content will get: its own choice, else the host's default for new screens.
+		ScreenTheme theme = spec == null ? ScreenTheme.named(ScreenTheme.defaultForNew()) : spec.withDefaultTheme().look();
 		List<PreviewImage> screens = new ArrayList<>();
 		if (spec != null) {
 			for (DynamicScreen screen : spec.screens()) {
 				List<String> tabs = tabs(screen.widgets());
 				if (tabs.isEmpty()) tabs = java.util.Collections.singletonList(null);
 				for (String tab : tabs) {
-					screens.add(screen(screen, textures, samples, tab, "screen '" + screen.id() + "' "
+					screens.add(screen(screen, textures, theme, samples, tab, "screen '" + screen.id() + "' "
 							+ screen.width() + "x" + screen.height() + (tab == null ? "" : " / tab " + tab)
 							+ (screen.openOnUse() ? " / opens on use" : "")));
 				}
@@ -60,7 +63,7 @@ public final class ScreenPreview {
 		if (ui != null && !ui.widgets().isEmpty()) {
 			List<String> tabs = tabs(ui.widgets());
 			if (tabs.isEmpty()) tabs = java.util.Collections.singletonList(null);
-			for (String tab : tabs) screens.add(workstation(content, ui, textures, samples, tab));
+			for (String tab : tabs) screens.add(workstation(content, ui, textures, theme, samples, tab));
 		}
 		if (!screens.isEmpty()) {
 			PreviewImage.grid(screens, screens.size() > 2 ? 2 : 1).writePng(directory.resolve("screens.png"));
@@ -97,35 +100,208 @@ public final class ScreenPreview {
 		return new ArrayList<>(tabs);
 	}
 
-	static PreviewImage screen(DynamicScreen screen, Map<String, DynamicTextureSpec> textures, Samples samples,
-			String tab, String caption) {
+	static PreviewImage screen(DynamicScreen screen, Map<String, DynamicTextureSpec> textures, ScreenTheme theme,
+			Samples samples, String tab, String caption) {
 		PreviewImage image = panel(screen.width(), screen.height());
 		Canvas canvas = new Canvas(image, MARGIN, MARGIN);
-		WidgetPainter.frame(canvas, screen, textures);
-		WidgetPainter.paint(canvas, screen.widgets(), textures, new SampleState(samples, tab, screen.widgets(), screen.background()));
+		WidgetPainter.frame(canvas, screen, textures, theme);
+		WidgetPainter.paint(canvas, screen.widgets(), textures,
+				new SampleState(samples, tab, screen.widgets(), screen.background(), theme));
+		outline(canvas, inTab(screenBoxes(screen, samples), tab));
 		image.label(caption, 6, image.height() - PreviewImage.labelHeight() - 4);
 		return image;
 	}
 
 	private static PreviewImage workstation(GeneratedContentSpec content, DynamicWorkstationUi ui,
-			Map<String, DynamicTextureSpec> textures, Samples samples, String tab) {
+			Map<String, DynamicTextureSpec> textures, ScreenTheme theme, Samples samples, String tab) {
 		PreviewImage image = panel(ui.width(), ui.height());
 		Canvas canvas = new Canvas(image, MARGIN, MARGIN);
-		canvas.fill(0, 0, ui.width(), ui.height(), argb(ui.backgroundColor()));
-		WidgetPainter.outline(canvas, 0, 0, ui.width(), ui.height(), 0xFF101010);
-		for (DynamicWorkstationSlot slot : content.workstation().slots()) canvas.slot(slot.x() - 1, slot.y() - 1);
-		if (ui.playerInventoryX() >= 0) {
-			for (int row = 0; row < 3; row++) for (int column = 0; column < 9; column++) {
-				canvas.slot(ui.playerInventoryX() - 1 + column * 18, ui.playerInventoryY() - 1 + row * 18);
-			}
-			for (int column = 0; column < 9; column++) {
-				canvas.slot(ui.playerInventoryX() - 1 + column * 18, ui.playerInventoryY() + 57);
+		canvas.fill(0, 0, ui.width(), ui.height(),
+				ScreenTheme.pick(argb(ui.backgroundColor()), WidgetPainter.LIGHT_BACKDROP, theme.panel()));
+		WidgetPainter.outline(canvas, 0, 0, ui.width(), ui.height(), theme.edge());
+		WidgetPainter.paint(canvas, ui.widgets(), textures,
+				new SampleState(samples, tab, ui.widgets(), argb(ui.backgroundColor()), theme));
+		// Slots draw over the widgets, as in the game.
+		for (DynamicWorkstationSlot slot : content.workstation().slots()) WidgetPainter.slot(canvas, slot.x() - 1, slot.y() - 1, theme);
+		for (var label : ui.labels()) {
+			int color = ScreenTheme.pick(argb(label.color()), WidgetPainter.DEFAULT_TEXT, theme.text());
+			int line = 0;
+			for (String text : label.text().split("\n", -1)) {
+				canvas.text(text, label.x(), label.y() + line++ * WidgetPainter.LINE, color, label.shadow(), 1);
 			}
 		}
-		WidgetPainter.paint(canvas, ui.widgets(), textures, new SampleState(samples, tab, ui.widgets(), argb(ui.backgroundColor())));
+		if (ui.playerInventoryX() >= 0) {
+			for (int row = 0; row < 3; row++) for (int column = 0; column < 9; column++) {
+				WidgetPainter.slot(canvas, ui.playerInventoryX() - 1 + column * 18, ui.playerInventoryY() - 1 + row * 18, theme);
+			}
+			for (int column = 0; column < 9; column++) {
+				WidgetPainter.slot(canvas, ui.playerInventoryX() - 1 + column * 18, ui.playerInventoryY() + 57, theme);
+			}
+		}
+		outline(canvas, inTab(workstationBoxes(content, samples), tab));
 		image.label("workstation widgets " + ui.width() + "x" + ui.height() + (tab == null ? "" : " / tab " + tab)
-				+ " (legacy labels, gauges, buttons not drawn)", 6, image.height() - PreviewImage.labelHeight() - 4);
+				+ " (legacy gauges and buttons not drawn)", 6, image.height() - PreviewImage.labelHeight() - 4);
 		return image;
+	}
+
+	// ---- label text at its longest, and what it runs into ----
+
+	/** A label's longest text: its sample, else the template with every value at its widest. */
+	static String labelText(DynamicWidget label, Samples samples) {
+		if (label.sample() != null) return label.sample();
+		String template = label.text() == null ? "" : label.text();
+		List<ScreenBinding.Placeholder> placeholders;
+		try {
+			placeholders = ScreenBinding.placeholders(template);
+		} catch (IllegalArgumentException invalid) {
+			return template;
+		}
+		StringBuilder text = new StringBuilder();
+		int at = 0;
+		for (ScreenBinding.Placeholder placeholder : placeholders) {
+			text.append(template, at, placeholder.start());
+			String raw = samples.worst(placeholder.binding());
+			if (placeholder.decimals() >= 0) {
+				double number = ScreenBinding.number(raw);
+				text.append(Double.isNaN(number) ? "-99999" + (placeholder.decimals() > 0
+						? "." + "9".repeat(placeholder.decimals()) : "") : ScreenBinding.format(number, placeholder.decimals()));
+			} else {
+				text.append(ScreenBinding.display(raw));
+			}
+			at = placeholder.end();
+		}
+		return text.append(template, at, template.length()).toString();
+	}
+
+	/** Something text may not run into: a label at its longest, a slot, a button, the inventory. */
+	record Box(String name, int x0, int y0, int x1, int y1, String tab, String when, boolean text) {
+		boolean overlaps(Box other) {
+			return x0 < other.x1 && other.x0 < x1 && y0 < other.y1 && other.y0 < y1;
+		}
+
+		boolean together(Box other) {
+			if (tab != null && other.tab != null && !tab.equals(other.tab)) return false;
+			return when == null || other.when == null || when.equals(other.when);
+		}
+	}
+
+	static Box labelBox(DynamicWidget w, Samples samples, String name) {
+		List<String> lines = WidgetPainter.labelLines(w, labelText(w, samples), Font::width, (text, width) -> {
+			List<String> wrapped = Font.wrap(text, width);
+			return wrapped.isEmpty() ? List.of("") : wrapped;
+		});
+		int scale = w.scale();
+		int widest = 0;
+		for (String line : lines) widest = Math.max(widest, Font.width(line) * scale);
+		if (widest == 0) return null;
+		int x0 = switch (w.align()) {
+			case LEFT -> w.x();
+			case CENTER -> w.width() > 0 ? w.x() + (w.width() - widest) / 2 : w.x() - widest / 2;
+			case RIGHT -> w.width() > 0 ? w.x() + w.width() - widest : w.x() - widest;
+		};
+		return new Box(name, x0, w.y(), x0 + widest, w.y() + lines.size() * WidgetPainter.LINE * scale - 1, w.tab(),
+				w.when(), true);
+	}
+
+	/** Pairs of boxes where text runs into other text, a slot, a button, or the inventory. */
+	static List<Box[]> collisions(List<Box> boxes) {
+		List<Box[]> found = new ArrayList<>();
+		for (int i = 0; i < boxes.size(); i++) for (int j = i + 1; j < boxes.size(); j++) {
+			Box a = boxes.get(i);
+			Box b = boxes.get(j);
+			if ((a.text() || b.text()) && a.together(b) && a.overlaps(b)) found.add(a.text() ? new Box[] {a, b} : new Box[] {b, a});
+		}
+		return found;
+	}
+
+	static List<Box> screenBoxes(DynamicScreen screen, Samples samples) {
+		List<Box> boxes = new ArrayList<>();
+		for (DynamicWidget w : screen.widgets()) widgetBox(w, samples, boxes);
+		if (screen.playerInventoryX() >= 0) {
+			boxes.add(new Box("the player inventory", screen.playerInventoryX(), screen.playerInventoryY(),
+					screen.playerInventoryX() + 162, screen.playerInventoryY() + 76, null, null, false));
+		}
+		return boxes;
+	}
+
+	static List<Box> workstationBoxes(GeneratedContentSpec content, Samples samples) {
+		DynamicWorkstationUi ui = content.workstation().ui();
+		List<Box> boxes = new ArrayList<>();
+		for (DynamicWidget w : ui.widgets()) widgetBox(w, samples, boxes);
+		for (var label : ui.labels()) {
+			String[] lines = label.text().split("\n", -1);
+			int widest = 0;
+			for (String line : lines) widest = Math.max(widest, Font.width(line));
+			if (widest > 0) boxes.add(new Box("label '" + label.id() + "'", label.x(), label.y(), label.x() + widest,
+					label.y() + lines.length * WidgetPainter.LINE - 1, null, null, true));
+		}
+		for (DynamicWorkstationSlot slot : content.workstation().slots()) {
+			boxes.add(new Box("slot '" + slot.id() + "'", slot.x(), slot.y(), slot.x() + 16, slot.y() + 16, null, null, false));
+		}
+		for (var button : ui.buttons()) {
+			boxes.add(new Box("button '" + button.id() + "'", button.x(), button.y(), button.x() + button.width(),
+					button.y() + button.height(), null, null, false));
+		}
+		if (ui.playerInventoryX() >= 0) {
+			boxes.add(new Box("the player inventory", ui.playerInventoryX(), ui.playerInventoryY(),
+					ui.playerInventoryX() + 162, ui.playerInventoryY() + 76, null, null, false));
+		}
+		return boxes;
+	}
+
+	private static void widgetBox(DynamicWidget w, Samples samples, List<Box> boxes) {
+		String name = w.id() != null ? "widget '" + w.id() + "'"
+				: w.kind().serializedName() + " at " + w.x() + "," + w.y();
+		if (w.kind() == DynamicWidget.Kind.LABEL) {
+			Box box = labelBox(w, samples, "label \"" + w.text() + "\" at " + w.x() + "," + w.y());
+			if (box != null) boxes.add(box);
+		} else if (w.kind() == DynamicWidget.Kind.SLOT || w.kind() == DynamicWidget.Kind.BUTTON) {
+			boxes.add(new Box(name, w.x(), w.y(), w.x() + w.effectiveWidth(), w.y() + w.effectiveHeight(), w.tab(),
+					w.when(), false));
+		}
+	}
+
+	/**
+	 * Verify problems for text that runs into other text, slots, buttons or the inventory at its longest: labels show
+	 * their {@code withSample} text, else each value at its widest (unknown text as 16 W's).
+	 */
+	public static List<String> textCollisions(GeneratedContentSpec content) {
+		Samples samples = new Samples(content);
+		List<String> problems = new ArrayList<>();
+		if (content.screens() != null) {
+			for (DynamicScreen screen : content.screens().screens()) {
+				for (Box[] pair : collisions(screenBoxes(screen, samples))) {
+					problems.add(collision("Screen '" + screen.id() + "'", pair));
+				}
+			}
+		}
+		if (content.workstation() != null && content.workstation().ui() != null) {
+			for (Box[] pair : collisions(workstationBoxes(content, samples))) problems.add(collision("Workstation screen", pair));
+		}
+		return problems;
+	}
+
+	private static String collision(String where, Box[] pair) {
+		return where + ": " + pair[0].name() + " runs into " + pair[1].name() + " at its longest (" + (pair[0].x1() - pair[0].x0())
+				+ " px wide; see the red boxes in preview/screens.png). Move it, or bound it with withWidth(w) (wraps; "
+				+ "add withEllipsis() to keep one line cut with ...), and give withSample(\"...\") the longest text it "
+				+ "really shows (unknown values preview as 16 W's)";
+	}
+
+	private static void outline(Canvas canvas, List<Box> boxes) {
+		for (Box[] pair : collisions(boxes)) {
+			for (Box box : pair) {
+				WidgetPainter.outline(canvas, box.x0() - 1, box.y0() - 1, box.x1() - box.x0() + 2, box.y1() - box.y0() + 2,
+						0xFFFF2020);
+			}
+		}
+	}
+
+	private static List<Box> inTab(List<Box> boxes, String tab) {
+		if (tab == null) return boxes;
+		List<Box> shown = new ArrayList<>();
+		for (Box box : boxes) if (box.tab() == null || box.tab().equals(tab)) shown.add(box);
+		return shown;
 	}
 
 	private static PreviewImage panel(int width, int height) {
@@ -464,9 +640,13 @@ public final class ScreenPreview {
 	}
 
 	/** Sample binding values: meters at 70%, numbers by the widgets that bind them, typical player and world values. */
+	/** What a label value the preview cannot know draws as: 16 wide characters. */
+	static final String UNKNOWN_TEXT = "WWWWWWWWWWWWWWWW";
+
 	static final class Samples {
 		private final GeneratedContentSpec content;
 		private final Map<String, String> byWidget = new HashMap<>();
+		private final Map<String, String> worstByWidget = new HashMap<>();
 
 		Samples(GeneratedContentSpec content) {
 			this.content = content;
@@ -488,7 +668,45 @@ public final class ScreenPreview {
 					default -> null;
 				};
 				if (sample != null) byWidget.putIfAbsent(widget.binding(), sample);
+				if (widget.kind() == DynamicWidget.Kind.SLIDER || widget.kind() == DynamicWidget.Kind.PROGRESS) {
+					worstByWidget.putIfAbsent(widget.binding(), longer(ScreenBinding.format(widget.min(), -1),
+							ScreenBinding.format(widget.max(), -1)));
+				}
 			}
+		}
+
+		/**
+		 * The longest value a binding is likely to show, for label text: range ends for numbers, and
+		 * {@link #UNKNOWN_TEXT} for text the preview cannot know (state, value, text).
+		 */
+		String worst(String binding) {
+			String sample = worstByWidget.get(binding);
+			if (sample != null) return sample;
+			ScreenBinding parsed;
+			try {
+				parsed = ScreenBinding.parse(binding);
+			} catch (IllegalArgumentException invalid) {
+				return null;
+			}
+			return switch (parsed.source()) {
+				case METER, METER_MAX, METER_MIN -> {
+					DynamicMeter meter = meter(parsed.argument());
+					yield meter == null ? value(binding)
+							: longer(ScreenBinding.format(meter.min(), -1), ScreenBinding.format(meter.max(), -1));
+				}
+				case CHANNEL -> {
+					DynamicWorkstationStateChannel channel = content.workstation() == null || content.workstation().ui() == null
+							? null : content.workstation().ui().stateChannel(parsed.argument());
+					yield channel == null ? value(binding)
+							: longer(Integer.toString(channel.minimum()), Integer.toString(channel.maximum()));
+				}
+				case STATE, VALUE, TEXT -> UNKNOWN_TEXT;
+				default -> value(binding);
+			};
+		}
+
+		private static String longer(String a, String b) {
+			return Font.width(b) > Font.width(a) ? b : a;
 		}
 
 		String value(String binding) {
@@ -559,7 +777,7 @@ public final class ScreenPreview {
 	}
 
 	/** Painter state for a still picture: one tab shown, nothing hovered or focused, list row 0 selected. */
-	private record SampleState(Samples samples, String tab, List<DynamicWidget> widgets, int backdrop)
+	private record SampleState(Samples samples, String tab, List<DynamicWidget> widgets, int backdrop, ScreenTheme theme)
 			implements WidgetPainter.State {
 		@Override
 		public String value(String binding) {
@@ -577,6 +795,11 @@ public final class ScreenPreview {
 		@Override
 		public String expand(String template) {
 			return ScreenBinding.expand(template, samples::value);
+		}
+
+		@Override
+		public String labelText(DynamicWidget label) {
+			return ScreenPreview.labelText(label, samples);
 		}
 
 		@Override

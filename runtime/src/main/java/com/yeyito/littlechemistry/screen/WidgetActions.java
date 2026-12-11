@@ -26,7 +26,16 @@ public final class WidgetActions {
 		double eventNumber = 0;
 		String eventText = "";
 		switch (widget.kind()) {
-			case BUTTON -> action = "click";
+			case BUTTON -> {
+				if (widget.hold()) {
+					boolean down = number > 0.5;
+					if (widget.binding() != null) ScreenValues.write(widget.binding(), down ? "1" : "0", host, player);
+					action = down ? "press" : "release";
+					eventNumber = down ? 1 : 0;
+				} else {
+					action = "click";
+				}
+			}
 			case SLIDER -> {
 				if (!Double.isFinite(number)) return;
 				double value = Math.max(widget.min(), Math.min(widget.max(), number));
@@ -65,6 +74,19 @@ public final class WidgetActions {
 			}
 		}
 		event(host, player, screenId, widget.id(), action, eventNumber, eventText);
+	}
+
+	/** Server, when the screen closes: held buttons let go (binding back to 0, "release" to the behavior). */
+	public static void releaseHeld(List<DynamicWidget> widgets, ScreenHost host, ServerPlayer player, String screenId) {
+		if (host == null) return;
+		ScreenValues.Context context = null;
+		for (DynamicWidget widget : widgets) {
+			if (!widget.hold() || widget.binding() == null) continue;
+			if (context == null) context = ScreenValues.server(host, player);
+			if (!ScreenBinding.truthy(ScreenValues.resolve(widget.binding(), context))) continue;
+			ScreenValues.write(widget.binding(), "0", host, player);
+			event(host, player, screenId, widget.id(), "release", 0, "");
+		}
 	}
 
 	public static void event(ScreenHost host, ServerPlayer player, String screenId, String widget, String action,

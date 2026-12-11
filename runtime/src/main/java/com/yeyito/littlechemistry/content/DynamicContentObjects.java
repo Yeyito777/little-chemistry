@@ -341,7 +341,12 @@ public final class DynamicContentObjects {
 
 	/** A tellraw-style item link with the custom tier color and vanilla item hover event. */
 	public static Component displayName(DynamicContentDefinition definition) {
-		return createStack(definition).getDisplayName().copy().withStyle(definition.rarityTier().color());
+		return createStack(definition).getDisplayName().copy().withStyle(definition.rarityTier().nameStyle());
+	}
+
+	/** Plain name for screen titles: no chat brackets, hover card or rarity colour. */
+	public static Component title(DynamicContentDefinition definition) {
+		return createStack(definition).getHoverName().plainCopy();
 	}
 
 	public static void refreshDynamicAttributes(ItemStack stack) {

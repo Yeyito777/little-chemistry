@@ -636,6 +636,9 @@ final class WorkspaceGenerationVerifier {
 				DynamicContentManager.normalizeIdentifier(selection.displayName()));
 		com.yeyito.littlechemistry.screen.ScreenVerifier.validate(generated, behaviorSource, selection.type(),
 				DynamicContentManager.normalizeIdentifier(selection.displayName()));
+		for (String problem : com.yeyito.littlechemistry.ai.preview.ScreenPreview.textCollisions(generated)) {
+			com.yeyito.littlechemistry.content.ValidationProblems.report(problem);
+		}
 		if (generated.block() == null) validateIcon(generated.texture());
 		else generated.block().drops().validateNewTargets(
 				DynamicContentManager.normalizeIdentifier(selection.displayName()), DynamicContentCatalog::find);
@@ -1018,6 +1021,9 @@ final class WorkspaceGenerationVerifier {
 		if (capability == DynamicBehaviorCapability.LIVE) return true;
 		if (capability.name().startsWith("EFFECT_")) return true; // Any content may own invented effects.
 		if (capability == DynamicBehaviorCapability.ABILITY) return true;
+		// Any result may have screens (an entity's dialogue, an item's menu, a block's panel); their actions all
+		// arrive through screenAction.
+		if (capability == DynamicBehaviorCapability.SCREEN) return true;
 		if (capability == DynamicBehaviorCapability.MODIFIER_ACTION) return true; // Any content may own modifiers.
 		boolean entity = switch (capability) {
 			case ENTITY_SPAWNED, ENTITY_TICK, ENTITY_INTERACT, ENTITY_HURT, ENTITY_DAMAGE, ENTITY_ATTACK, ENTITY_DEATH,

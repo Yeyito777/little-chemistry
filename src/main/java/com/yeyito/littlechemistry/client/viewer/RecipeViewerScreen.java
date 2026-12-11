@@ -576,6 +576,7 @@ public final class RecipeViewerScreen extends Screen {
 		ItemStack stack = ViewerRendering.shown(slot, cycle, focus);
 		if (stack.isEmpty()) return;
 		recordInput(slot, x, y);
+		com.yeyito.littlechemistry.client.ui.LootTint.slot(graphics, x, y, stack);
 		graphics.item(stack, x, y);
 		graphics.itemDecorations(font, stack, x, y);
 		int marker = ViewerRendering.useColor(slot.use());
@@ -613,7 +614,7 @@ public final class RecipeViewerScreen extends Screen {
 		graphics.pose().popMatrix();
 		hits.add(new Hit(x, y, 32, 32, stack, List.of(), Action.STACK, 0));
 		int textX = x + 38;
-		Component name = stack.getHoverName().copy().withStyle(definition.rarityTier().color());
+		Component name = stack.getHoverName().copy().withStyle(definition.rarityTier().nameStyle());
 		List<FormattedCharSequence> nameLines = font.split(name, width - 42);
 		graphics.fill(textX - 3, y - 1, x + width, y + 3 + (nameLines.size() + 1) * 10, 0xFF2B2B2B);
 		int line = y + 2;
@@ -622,7 +623,7 @@ public final class RecipeViewerScreen extends Screen {
 			line += 10;
 		}
 		String rarity = capitalize(definition.rarityTier().serializedName());
-		graphics.text(font, Component.literal(rarity).withStyle(definition.rarityTier().color()), textX, line, 0xFFFFFFFF, true);
+		graphics.text(font, Component.literal(rarity).withStyle(definition.rarityTier().nameStyle()), textX, line, 0xFFFFFFFF, true);
 		graphics.text(font, kind(definition), textX + font.width(rarity) + 6, line, 0xFFA0A0A0, true);
 		line = Math.max(line + 14, y + 38);
 		int bottom = panelY + panelHeight - 8;

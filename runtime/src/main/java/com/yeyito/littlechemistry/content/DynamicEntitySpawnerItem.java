@@ -73,7 +73,7 @@ public final class DynamicEntitySpawnerItem extends Item {
 	public Component getName(ItemStack stack) {
 		DynamicContentDefinition definition = DynamicContentObjects.definition(stack);
 		return definition == null ? Component.literal("Unresolved Little Chemistry Entity")
-				: Component.literal(definition.displayName()).withStyle(definition.rarityTier().color());
+				: Component.literal(definition.displayName()).withStyle(definition.rarityTier().nameStyle());
 	}
 
 	@Override

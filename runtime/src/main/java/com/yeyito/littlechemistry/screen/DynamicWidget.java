@@ -41,7 +41,14 @@ public record DynamicWidget(
 		boolean shadow,
 		String tab,
 		String tooltip,
-		List<String> options
+		List<String> options,
+		int slice,
+		Gauge gauge,
+		int segments,
+		boolean hold,
+		Animation animation,
+		boolean ellipsis,
+		String sample
 ) {
 	public enum Kind {
 		PANEL, LABEL, BUTTON, SLIDER, TOGGLE, TEXT_FIELD, SLOT, PROGRESS, IMAGE, LIST, TABS, ITEM;
@@ -88,7 +95,50 @@ public record DynamicWidget(
 		}
 	}
 
+	/** How a progress widget shows its value. */
+	public enum Gauge {
+		/** A bar filling in {@code direction} (the default). */
+		BAR,
+		/** A full circle filling clockwise from the top. */
+		RING,
+		/** A 270-degree arc, open at the bottom, filling clockwise (a speedometer). */
+		ARC,
+		/** The arc's track with a needle pointing at the value. */
+		DIAL,
+		/** Separate cells in {@code direction} that light up one by one ({@code segments} of them). */
+		SEGMENTS;
+
+		public static Gauge parse(String value) {
+			try {
+				return valueOf(value.toUpperCase(Locale.ROOT));
+			} catch (RuntimeException error) {
+				throw new IllegalArgumentException("Unknown gauge '" + value + "'; use bar, ring, arc, dial, or segments");
+			}
+		}
+	}
+
+	/** Motion that needs no code. */
+	public enum Animation {
+		NONE,
+		/** Breathes in and out (brightness), e.g. a warning light; combine with {@code when}. */
+		PULSE,
+		/** Scrolls the widget's texture sideways (belts, flowing liquid); faster with fewer frameTicks. */
+		SCROLL_X,
+		/** Scrolls the widget's texture upward (bubbles, rising heat). */
+		SCROLL_Y;
+
+		public static Animation parse(String value) {
+			try {
+				return valueOf(value.toUpperCase(Locale.ROOT));
+			} catch (RuntimeException error) {
+				throw new IllegalArgumentException("Unknown animation '" + value + "'; use none, pulse, scroll_x, or scroll_y");
+			}
+		}
+	}
+
 	public static final int MAX_TEXT = 1_024;
+	public static final int MAX_SLICE = 64;
+	public static final int MAX_SEGMENTS = 32;
 	public static final int MAX_FIELD_LENGTH = 256;
 	public static final int MAX_OPTIONS = 8;
 	public static final int MAX_FRAMES = 16;
@@ -148,6 +198,25 @@ public record DynamicWidget(
 				throw new IllegalArgumentException(where + " option '" + option + "' must look like id:Label");
 			}
 		}
+		if (slice < 0 || slice > MAX_SLICE) throw new IllegalArgumentException(where + " nine-slice border must be 0-" + MAX_SLICE);
+		gauge = gauge == null ? Gauge.BAR : gauge;
+		if (gauge != Gauge.BAR && kind != Kind.PROGRESS) {
+			throw new IllegalArgumentException(where + " gauge styles are for progress widgets");
+		}
+		if (segments < 0 || segments > MAX_SEGMENTS) throw new IllegalArgumentException(where + " segments must be 0-" + MAX_SEGMENTS);
+		if (hold && kind != Kind.BUTTON) throw new IllegalArgumentException(where + " only buttons can be held");
+		if (hold && binding != null && !ScreenBinding.parse(binding).writable()) {
+			throw new IllegalArgumentException(where + " held button must bind a writable value (it writes 1 while held)");
+		}
+		animation = animation == null ? Animation.NONE : animation;
+		if ((animation == Animation.SCROLL_X || animation == Animation.SCROLL_Y) && texture == null && frames.isEmpty()) {
+			throw new IllegalArgumentException(where + " scroll animation needs a texture");
+		}
+		if (ellipsis && (kind != Kind.LABEL || width <= 0)) {
+			throw new IllegalArgumentException(where + " ellipsis is for labels with a width (withWidth)");
+		}
+		sample = optionalText(sample, where + " sample", 256);
+		if (sample != null && kind != Kind.LABEL) throw new IllegalArgumentException(where + " sample is for labels");
 		if (kind == Kind.TABS && options.isEmpty()) throw new IllegalArgumentException(where + " needs tabs (id:Label)");
 		if (kind == Kind.IMAGE && texture == null) throw new IllegalArgumentException(where + " needs a texture");
 		if (kind == Kind.ITEM && text == null && binding == null) {
@@ -310,6 +379,34 @@ public record DynamicWidget(
 	public DynamicWidget withTab(String value) { Builder b = copy(); b.tab = value; return b.build(); }
 	public DynamicWidget withTooltip(String value) { Builder b = copy(); b.tooltip = value; return b.build(); }
 
+	/**
+	 * Draws the texture nine-sliced: the outer {@code border} texture pixels of each edge keep their size and only the
+	 * middle stretches, so one small frame texture fits any widget size (panels, buttons, progress fills, images).
+	 */
+	public DynamicWidget withNineSlice(int border) { Builder b = copy(); b.slice = border; return b.build(); }
+	/** A progress widget's look: bar (default), ring, arc, dial, or segments. */
+	public DynamicWidget withGauge(Gauge value) { Builder b = copy(); b.gauge = value; return b.build(); }
+	/** Segment count for {@code Gauge.SEGMENTS} (2-32; default 10). */
+	public DynamicWidget withSegments(int value) { Builder b = copy(); b.segments = value; return b.build(); }
+	/**
+	 * A button the player holds down (a crank, a bellows, a charge-up): screenAction gets "press" then "release",
+	 * and a writable binding reads 1 while it is held and 0 otherwise. Releasing or closing the screen lets go.
+	 */
+	public DynamicWidget withHold() { Builder b = copy(); b.hold = true; return b.build(); }
+	public DynamicWidget withAnimation(Animation value) { Builder b = copy(); b.animation = value; return b.build(); }
+	/** A label with a width stays on one line and ends in "..." when its text is longer (instead of wrapping). */
+	public DynamicWidget withEllipsis() { Builder b = copy(); b.ellipsis = true; return b.build(); }
+	/**
+	 * The longest text this label shows, as the player reads it (e.g. "Banked fire, 3 cells"): the preview draws it
+	 * and verify checks it for overlap. Without one, values the preview cannot know draw as 16 characters.
+	 */
+	public DynamicWidget withSample(String value) { Builder b = copy(); b.sample = value; return b.build(); }
+
+	/** Whether the text changes at runtime (has {binding} placeholders). */
+	public boolean dynamicText() {
+		return text != null && !ScreenBinding.placeholders(text).isEmpty();
+	}
+
 	/** Texture ids this widget draws. */
 	public List<String> textureIds() {
 		if (texture == null && frames.isEmpty()) return List.of();
@@ -348,7 +445,8 @@ public record DynamicWidget(
 		b.binding = binding; b.when = when; b.enabledWhen = enabledWhen; b.color = color; b.background = background;
 		b.border = border; b.texture = texture; b.frames = frames; b.frameTicks = frameTicks; b.min = min; b.max = max;
 		b.step = step; b.slot = slot; b.scale = scale; b.align = align; b.direction = direction; b.shadow = shadow;
-		b.tab = tab; b.tooltip = tooltip; b.options = options;
+		b.tab = tab; b.tooltip = tooltip; b.options = options; b.slice = slice; b.gauge = gauge; b.segments = segments;
+		b.hold = hold; b.animation = animation; b.ellipsis = ellipsis; b.sample = sample;
 		return b;
 	}
 
@@ -381,6 +479,13 @@ public record DynamicWidget(
 		String tab;
 		String tooltip;
 		List<String> options = List.of();
+		int slice;
+		Gauge gauge = Gauge.BAR;
+		int segments;
+		boolean hold;
+		Animation animation = Animation.NONE;
+		boolean ellipsis;
+		String sample;
 
 		Builder text(String value) { text = value; return this; }
 		Builder binding(String value) { binding = value; return this; }
@@ -391,7 +496,7 @@ public record DynamicWidget(
 		DynamicWidget build() {
 			return new DynamicWidget(kind, id, x, y, width, height, text, binding, when, enabledWhen, color, background,
 					border, texture, frames, frameTicks, min, max, step, slot, scale, align, direction, shadow, tab,
-					tooltip, options);
+					tooltip, options, slice, gauge, segments, hold, animation, ellipsis, sample);
 		}
 	}
 }

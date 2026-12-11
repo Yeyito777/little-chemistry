@@ -205,7 +205,7 @@ class DynamicScreenSpecTest {
 		assertTrue(Files.exists(bookOut.resolve("book.png")));
 	}
 
-	private static GeneratedContentSpec block(DynamicScreenSpec screens, String behavior) {
+	static GeneratedContentSpec block(DynamicScreenSpec screens, String behavior) {
 		return GeneratedContentBuilder.create().texture(picture(16, "808080FF")).block(DynamicBlockProperties.DEFAULT)
 				.blockModel(cube()).rarity(DynamicRarity.COMMON).description("A terminal.").screens(screens).build(behavior);
 	}

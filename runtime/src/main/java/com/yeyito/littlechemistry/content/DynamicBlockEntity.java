@@ -1118,7 +1118,7 @@ public final class DynamicBlockEntity extends BlockEntity implements WorldlyCont
 		DynamicContentDefinition definition = workstationDefinition();
 		if (definition == null) definition = storageDefinition();
 		return definition == null ? Component.translatable("container.little_chemistry.workstation")
-					: DynamicContentObjects.displayName(definition);
+					: DynamicContentObjects.title(definition);
 	}
 
 	@Override
