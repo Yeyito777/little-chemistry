@@ -33,7 +33,7 @@ public final class BenchWishScreen extends Screen {
 	private static final Component TITLE = Component.literal("Tinker's Bench");
 	private static final int W = 230;
 	private static final int H = 176;
-	private static final int WISH_W = 36;
+	private static final int WISH_W = 42;
 	private static JudgeView announced;
 
 	private final BlockPos pos;
@@ -63,7 +63,9 @@ public final class BenchWishScreen extends Screen {
 	private static void announceIfClosed() {
 		Minecraft minecraft = Minecraft.getInstance();
 		JudgeView view = JudgeClient.view(BenchWishes.VIEW_ID);
-		if (view == null || view == announced || view.state() == JudgeView.State.JUDGING) return;
+		// READY (the priced offer) already comes as a server chat line with [Accept].
+		if (view == null || view == announced || view.state() == JudgeView.State.JUDGING
+				|| view.state() == JudgeView.State.READY) return;
 		announced = view;
 		if (minecraft.gui.screen() instanceof BenchWishScreen || minecraft.player == null) return;
 		ChatFormatting color = switch (view.state()) {
@@ -98,9 +100,20 @@ public final class BenchWishScreen extends Screen {
 		return !wish.getValue().isBlank() && (view == null || view.state() != JudgeView.State.JUDGING);
 	}
 
+	/** The bench priced this very wish: the button pays (takes only the cost shown) instead of asking again. */
+	private boolean accepting() {
+		JudgeView view = JudgeClient.view(BenchWishes.VIEW_ID);
+		return view != null && view.state() == JudgeView.State.READY
+				&& JudgeText.request(wish.getValue()).equals(view.request());
+	}
+
 	private void send() {
 		if (!canWish()) return;
 		announced = null;
+		if (accepting()) {
+			if (minecraft != null && minecraft.player != null) minecraft.player.connection.sendCommand("littlechemistry wish accept");
+			return;
+		}
 		ClientPlayNetworking.send(new BenchWishPayload(pos, wish.getValue().strip()));
 	}
 
@@ -120,7 +133,8 @@ public final class BenchWishScreen extends Screen {
 		int wx = bx + bw - WISH_W;
 		boolean hovered = able && mouseX >= wx && mouseY >= by && mouseX < bx + bw && mouseY < by + 15;
 		g.fill(wx, by, bx + bw, by + 15, able ? (hovered ? 0xFF2E8F80 : ACCENT_DARK) : TRACK);
-		g.text(font, "Wish", wx + (WISH_W - font.width("Wish")) / 2, by + 4, able ? TEXT : DIM, able);
+		String label = accepting() ? "Accept" : "Wish";
+		g.text(font, label, wx + (WISH_W - font.width(label)) / 2, by + 4, able ? TEXT : DIM, able);
 		if (able) dock.hover(wx, by, WISH_W, 15, java.util.List.of(), this::send);
 		// The offering: what the player holds.
 		int oy = top + 42;

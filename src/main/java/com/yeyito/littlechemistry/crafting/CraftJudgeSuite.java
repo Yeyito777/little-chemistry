@@ -152,6 +152,18 @@ public final class CraftJudgeSuite {
 			if (!found) problems.add("needs " + judgement.needs().stream().map(Requirement::name).toList()
 					+ " name none of " + words);
 		}
+		if (expect.get("costAtMost") instanceof JsonObject limits) {
+			for (var limit : limits.entrySet()) {
+				int taken = 0;
+				for (Judgement.Cost line : judgement.cost()) if (sameItem(line.item(), limit.getKey())) taken += line.count();
+				if (taken > limit.getValue().getAsInt()) {
+					problems.add("cost takes " + taken + " " + limit.getKey() + ", at most " + limit.getValue().getAsInt());
+				}
+			}
+		}
+		if (expect.has("hasCost") && expect.get("hasCost").getAsBoolean() && !judgement.refused() && judgement.cost().isEmpty()) {
+			problems.add("no cost named");
+		}
 		if (expect.has("goal") && !expect.get("goal").getAsString().equals(judgement.goal())) {
 			problems.add("goal " + judgement.goal() + ", expected " + expect.get("goal").getAsString());
 		}
