@@ -276,9 +276,10 @@ final class GeneralistGenerationTools {
 		}
 		output.add("files", files);
 		output.addProperty("renderMs", (System.nanoTime() - start) / 1_000_000);
-		addCube(output, content, repaired.report());
+		String cubeNext = addCube(output, content, repaired.report());
 		output.addProperty("next", sheets.isEmpty() ? "The factory built nothing visual to preview."
-				: "Read each file to see it; fix what looks wrong, then preview again or verify.");
+				: "Read each file to see it; fix what looks wrong, then preview again or verify."
+						+ (cubeNext == null ? "" : " " + cubeNext));
 		String sources = authoredSources();
 		// Word hints read the result's name only: descriptions mention storms, gears, and power in passing.
 		java.util.function.Predicate<String> offered = request.runtimeHost()::allowsContract;
@@ -296,7 +297,7 @@ final class GeneralistGenerationTools {
 	 * The model repair notes and, when the host has the cube tool, its checks of what the result draws: the content is
 	 * written to preview/cube as a resource pack ({@code reference/contracts/cube.md}).
 	 */
-	private void addCube(JsonObject output, com.yeyito.littlechemistry.content.GeneratedContentSpec content,
+	private String addCube(JsonObject output, com.yeyito.littlechemistry.content.GeneratedContentSpec content,
 			com.yeyito.littlechemistry.content.DynamicBlockModelRepair.Report repairs) {
 		if (repairs.changed()) {
 			JsonObject fixed = new JsonObject();
@@ -307,16 +308,18 @@ final class GeneralistGenerationTools {
 					+ "unchanged. Element numbers count your model's elements from 0.");
 			output.add("modelRepairs", fixed);
 		}
-		if (!request.runtimeHost().allowsContract("cube.md")) return;
+		if (!request.runtimeHost().allowsContract("cube.md")) return null;
 		String name = selectedDisplayName();
+		if (name == null && !request.flexible()) name = request.fixedDisplayName();
 		String id = name == null ? "result" : com.yeyito.littlechemistry.content.DynamicContentManager.normalizeIdentifier(
 				com.yeyito.littlechemistry.content.DynamicContentManager.normalizeDisplayName(name));
 		Path project = workspace.root().resolve("preview/cube");
 		JsonObject cube = new JsonObject();
+		String next = null;
 		try {
 			var written = com.yeyito.littlechemistry.ai.preview.CubeProject.write(content, id, name == null ? id : name,
 					project);
-			if (written.isEmpty()) return;
+			if (written.isEmpty()) return null;
 			cube.addProperty("project", "preview/cube");
 			cube.add("blocks", stringArray(written.blocks()));
 			if (!written.items().isEmpty()) cube.add("items", stringArray(written.items()));
@@ -331,6 +334,14 @@ final class GeneralistGenerationTools {
 				if (!findings.problems().isEmpty()) cube.add("problems", stringArray(findings.problems()));
 				cube.addProperty("lint", findings.lint());
 				if (!findings.lintFlags().isEmpty()) cube.add("lintFlags", stringArray(findings.lintFlags()));
+				long offScale = findings.lintFlags().stream().filter(flag -> flag.contains("px/block")).count();
+				if (!findings.problems().isEmpty() || offScale > 0) {
+					next = "cube found " + (findings.problems().isEmpty() ? "" : findings.problems().size()
+							+ " problem(s) (cube.problems: fix each)" + (offScale > 0 ? " and " : ""))
+							+ (offScale > 0 ? offScale + " element(s) whose faces are off vanilla's 16 texture pixels per "
+							+ "block (cube.lintFlags: give each face a uv region of its own size, or keep it only if it "
+							+ "is a deliberate miniature)" : "") + "; " + CubeContract.PATH + ".";
+				}
 			}
 			cube.addProperty("guide", CubeContract.PATH);
 		} catch (IOException | RuntimeException error) {
@@ -340,6 +351,7 @@ final class GeneralistGenerationTools {
 			cube.addProperty("error", "interrupted");
 		}
 		output.add("cube", cube);
+		return next;
 	}
 
 	static JsonObject classSourceTool() {

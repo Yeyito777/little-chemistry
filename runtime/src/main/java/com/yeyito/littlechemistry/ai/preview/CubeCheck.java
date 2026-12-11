@@ -56,10 +56,13 @@ public final class CubeCheck {
 		List<String> lint = cube(binary, project, "lint", "project", CubeProject.NAMESPACE);
 		String lintSummary = lint.isEmpty() ? "" : lint.getFirst();
 		List<String> flags = new ArrayList<>();
+		java.util.Set<String> seen = new java.util.HashSet<>();
 		for (int index = 0; index < lint.size(); index++) {
 			String line = lint.get(index);
 			if (line.startsWith("  " + CubeProject.NAMESPACE + ":") && line.contains("px/block")) {
-				flags.add(line.strip());
+				// visual-state models repeat the base model's geometry: one line per element and scale
+				String geometry = line.strip().replaceFirst("^\\S+ ", "").replaceFirst("\\] \\S+: ", "] ");
+				if (seen.add(geometry)) flags.add(line.strip());
 			} else if (line.startsWith(CubeProject.NAMESPACE + ":") && line.contains(" check ")) {
 				String why = index + 1 < lint.size() ? lint.get(index + 1).strip() : "";
 				flags.add(line.replaceAll("\\s+", " ").strip() + (why.isEmpty() || why.startsWith("nearest") ? ""
