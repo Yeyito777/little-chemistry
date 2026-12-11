@@ -2,6 +2,7 @@ package com.yeyito.littlechemistry.viewer;
 
 import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
+import com.yeyito.littlechemistry.realism.GatedRecipe;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -71,7 +72,7 @@ public final class SpecialRecipeExport {
 		List<String> unrepresented = new ArrayList<>();
 		int start = builder.recipeCount();
 		for (RecipeHolder<?> holder : server.getRecipeManager().getRecipes()) {
-			if (!(holder.value() instanceof CraftingRecipe recipe)) continue;
+			if (!(holder.value() instanceof CraftingRecipe recipe) || recipe instanceof GatedRecipe) continue;
 			String id = holder.id().identifier().toString();
 			int before = builder.recipeCount();
 			try {

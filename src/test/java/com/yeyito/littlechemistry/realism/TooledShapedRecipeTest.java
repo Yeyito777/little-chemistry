@@ -1,6 +1,7 @@
 package com.yeyito.littlechemistry.realism;
 
 import net.minecraft.SharedConstants;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.Bootstrap;
@@ -17,7 +18,9 @@ import net.minecraft.world.item.crafting.ShapedRecipePattern;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 final class TooledShapedRecipeTest {
 	private static Item KNIFE;
 	private static Item SAW;
+	private static Item MALLET;
 	private static Item P;
 	private static Item S;
 
@@ -39,14 +43,27 @@ final class TooledShapedRecipeTest {
 		Bootstrap.bootStrap();
 		KNIFE = Items.SHEARS;
 		SAW = Items.IRON_AXE;
+		MALLET = Items.WOODEN_SHOVEL;
 		P = Items.OAK_PLANKS;
 		S = Items.STICK;
 		for (Item item : List.of(Items.OAK_PLANKS, Items.STICK, Items.WOODEN_PICKAXE, Items.DIRT)) {
 			bind(item, DataComponentMap.builder().set(DataComponents.MAX_STACK_SIZE, 64).build());
 		}
-		for (Item item : List.of(KNIFE, SAW)) {
+		for (Item item : List.of(KNIFE, SAW, MALLET)) {
 			bind(item, DataComponentMap.builder().set(DataComponents.MAX_STACK_SIZE, 1)
 					.set(DataComponents.MAX_DAMAGE, 3).set(DataComponents.DAMAGE, 0).build());
+			tagAsHandTool(item);
+		}
+	}
+
+	/** Puts a stand-in tool in {@code #little_chemistry:hand_tools} (Holder.Reference.bindTags is package-private). */
+	private static void tagAsHandTool(Item item) {
+		try {
+			Method bindTags = Holder.Reference.class.getDeclaredMethod("bindTags", Collection.class);
+			bindTags.setAccessible(true);
+			bindTags.invoke(item.builtInRegistryHolder(), List.of(TooledShapedRecipe.HAND_TOOLS));
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
 		}
 	}
 
@@ -84,7 +101,7 @@ final class TooledShapedRecipeTest {
 		TooledShapedRecipe recipe = pickaxe(KNIFE);
 		assertFalse(recipe.matchesGrid(grid(P, P, P, null, S, null, null, S, null)), "no knife");
 		assertFalse(recipe.matchesGrid(grid(P, P, P, Items.DIRT, S, KNIFE, null, S, null)), "extra dirt");
-		assertFalse(recipe.matchesGrid(grid(P, P, P, KNIFE, S, KNIFE, null, S, null)), "two knives");
+		assertFalse(recipe.matchesGrid(grid(P, P, P, Items.DIRT, S, null, null, S, null)), "dirt, no knife");
 		assertFalse(recipe.matchesGrid(grid(P, P, null, KNIFE, S, null, null, S, null)), "broken shape");
 	}
 
@@ -93,6 +110,30 @@ final class TooledShapedRecipeTest {
 		TooledShapedRecipe recipe = pickaxe(KNIFE, SAW);
 		assertTrue(recipe.matchesGrid(grid(P, P, P, SAW, S, KNIFE, null, S, null)));
 		assertFalse(recipe.matchesGrid(grid(P, P, P, null, S, KNIFE, null, S, null)));
+	}
+
+	@Test
+	void surplusHandToolsAreIgnoredAndKeptAsTheyWere() {
+		TooledShapedRecipe recipe = pickaxe(KNIFE);
+		CraftingInput input = grid(P, P, P, MALLET, S, KNIFE, null, S, KNIFE);
+		assertTrue(recipe.matchesGrid(input), "knife needed; a mallet and a second knife lying there");
+		List<ItemStack> left = recipe.getRemainingItems(input);
+		int worn = 0;
+		int untouched = 0;
+		for (int slot = 0; slot < input.size(); slot++) {
+			ItemStack in = input.getItem(slot);
+			if (!in.is(KNIFE) && !in.is(MALLET)) {
+				assertTrue(left.get(slot).isEmpty(), "planks and sticks are used up");
+				continue;
+			}
+			assertTrue(left.get(slot).is(in.getItem()), "a tool stays in its slot");
+			if (left.get(slot).getDamageValue() == 1) worn++;
+			else untouched++;
+		}
+		assertEquals(1, worn, "only the one required knife takes wear");
+		assertEquals(2, untouched, "the mallet and the spare knife come back as they were");
+		assertFalse(recipe.matchesGrid(grid(P, P, P, MALLET, S, null, null, S, null)), "a mallet is not the knife");
+		assertEquals(1, recipe.missingTools(grid(P, P, P, MALLET, S, null, null, S, null)).size(), "still needs the knife");
 	}
 
 	@Test

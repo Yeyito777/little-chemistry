@@ -17,6 +17,6 @@
       "id": "minecraft:netherite_ingot"
     }
   },
-  "where": "at a Arc Furnace",
+  "where": "at an Arc Furnace",
   "goal": "arc_furnace"
 }

@@ -23,7 +23,7 @@ import java.util.function.UnaryOperator;
  * crafting recipes ask for by role tag ({@code #little_chemistry:tools/saws}, ...). Tools are worn, not consumed.
  */
 public final class HandTools {
-	public static final TagKey<Item> HAND_TOOLS = tag("hand_tools");
+	public static final TagKey<Item> HAND_TOOLS = TooledShapedRecipe.HAND_TOOLS;
 	public static final TagKey<Item> KNIVES = tag("tools/knives");
 	public static final TagKey<Item> SAWS = tag("tools/saws");
 	public static final TagKey<Item> HAMMERS = tag("tools/hammers");
@@ -35,7 +35,12 @@ public final class HandTools {
 
 	private static final List<Item> ALL = new ArrayList<>();
 
-	// Stone age: flint, wood and sticks, made by hand in the 2x2 grid in the first minutes.
+	/** Turned up now and then when digging grass, dirt or sand ({@link LooseStones}); not a tool itself. */
+	public static final Item LOOSE_STONE = registerPlain("loose_stone");
+
+	// Stone age: loose stones, flint, wood and sticks, made by hand in the 2x2 grid in the first minutes. The stone
+	// blade is the anywhere fallback (a knife and a saw, short-lived); flint is the better route.
+	public static final Item STONE_BLADE = register("stone_blade", 24, props -> props.repairable(LOOSE_STONE));
 	public static final Item FLINT_KNIFE = register("flint_knife", 64, props -> props.repairable(Items.FLINT));
 	public static final Item FLINT_SAW = register("flint_saw", 64, props -> props.repairable(Items.FLINT));
 	public static final Item WOODEN_MALLET = register("wooden_mallet", 96, props -> props.repairable(ItemTags.LOGS));
@@ -76,6 +81,11 @@ public final class HandTools {
 				new HandToolItem(extra.apply(new Item.Properties().setId(key).durability(durability))));
 		ALL.add(item);
 		return item;
+	}
+
+	private static Item registerPlain(String path) {
+		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, LittleChemistry.id(path));
+		return Registry.register(BuiltInRegistries.ITEM, key, new Item(new Item.Properties().setId(key)));
 	}
 
 	private static TagKey<Item> tag(String path) {

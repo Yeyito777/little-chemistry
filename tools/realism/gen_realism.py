@@ -23,6 +23,9 @@ WRENCHES, DRILLS = f"#{LC}:tools/wrenches", f"#{LC}:tools/drills"
 
 # --- hand tools -------------------------------------------------------------------------------------------------
 TOOLS = {  # id: (name, roles, shapeless ingredients, description)
+    "stone_blade": ("Stone Blade", ["knives", "saws"], [f"{LC}:loose_stone", f"{LC}:loose_stone"],
+                    "A sharp flake knapped from one loose stone with another. Cuts like a knife and its notched "
+                    "edge saws like a saw, but it dulls fast: flint makes far better tools."),
     "flint_knife": ("Flint Knife", ["knives"], ["minecraft:flint", "minecraft:stick"],
                     "A sharp flint flake lashed to a stick. Cuts, whittles and carves: wooden tools, bows, arrows "
                     "and anything with string or cloth need a knife in the grid."),
@@ -52,6 +55,12 @@ TOOLS = {  # id: (name, roles, shapeless ingredients, description)
                    "A brace with an iron bit. Bores clean holes for axles, funnels and fittings: hoppers, lecterns "
                    "and grindstones need one."),
 }
+
+def goal_where(g):
+    """'at a Rolling Mill', 'at an Arc Furnace', 'with a Glassblower's Pipe'."""
+    article = "an" if g["name"][0].lower() in "aeiou" else "a"
+    return f"{'with' if g['kind'] == 'item' else 'at'} {article} {g['name']}"
+
 
 # --- vanilla recipes that now need tools (tools lie anywhere in the grid) ----------------------------------------
 WOODS = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "poplar",
@@ -176,10 +185,12 @@ DESCRIPTIONS = {
                          "worn beside the result, ready for a hopper to feed back.",
 }
 for item, g in GATED.items():
-    where = f"with a {g['name']}" if g["kind"] == "item" else f"at a {g['name']}"
+    where = goal_where(g)
     DESCRIPTIONS[f"minecraft:{item}"] = f"No longer made by hand: it is made {where}."
 for tool, (_, _, _, text) in TOOLS.items():
     DESCRIPTIONS[f"{LC}:{tool}"] = text
+DESCRIPTIONS[f"{LC}:loose_stone"] = ("A fist-sized stone turned up now and then when digging grass, dirt or sand. "
+                                     "Two knapped together make a stone blade.")
 
 
 def vanilla(data_dir, name):
@@ -262,7 +273,7 @@ def main():
         put(f"minecraft/recipe/{name}.json", recipe)
     for name in sorted(GATED):
         g = GATED[name]
-        where = f"with a {g['name']}" if g["kind"] == "item" else f"at a {g['name']}"
+        where = goal_where(g)
         put(f"minecraft/recipe/{name}.json", {"type": f"{LC}:gated", "recipe": vanilla(data_dir, name),
                                               "where": where, "goal": g["id"]})
 
@@ -298,6 +309,7 @@ def main():
     lang = {k: v for k, v in lang.items() if not k.startswith("description.little_chemistry.")}
     for tool, (name, _, _, _) in TOOLS.items():
         lang[f"item.{LC}.{tool}"] = name
+    lang[f"item.{LC}.loose_stone"] = "Loose Stone"
     for item, text in sorted(DESCRIPTIONS.items()):
         ns, path = item.split(":")
         lang[f"description.{LC}.{ns}.{path}"] = text

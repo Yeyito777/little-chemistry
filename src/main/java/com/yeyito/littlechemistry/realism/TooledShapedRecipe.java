@@ -3,9 +3,14 @@ package com.yeyito.littlechemistry.realism;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -17,7 +22,10 @@ import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapedRecipePattern;
 import net.minecraft.world.level.Level;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,6 +38,9 @@ import java.util.Optional;
  */
 public final class TooledShapedRecipe extends ShapedRecipe {
 	static final int MAX_TOOLS = 4;
+	/** {@code #little_chemistry:hand_tools}; here rather than in {@link HandTools} so matching needs no registered item. */
+	static final TagKey<Item> HAND_TOOLS = TagKey.create(Registries.ITEM,
+			Identifier.fromNamespaceAndPath("little_chemistry", "hand_tools"));
 
 	public static final MapCodec<TooledShapedRecipe> MAP_CODEC = RecordCodecBuilder.<TooledShapedRecipe>mapCodec(
 			i -> i.group(
@@ -87,16 +98,34 @@ public final class TooledShapedRecipe extends ShapedRecipe {
 		return matchesGrid(input);
 	}
 
-	/** True when the grid holds the shape plus every tool (each a different stack) and nothing else. */
+	/**
+	 * True when the grid holds the shape plus every tool (each a different stack) and nothing else but surplus hand
+	 * tools: a knife and a mallet left lying beside a pickaxe that needs only the knife don't stop the craft.
+	 */
 	public boolean matchesGrid(CraftingInput input) {
-		if (input.ingredientCount() != shape.ingredients().stream().filter(Optional::isPresent).count() + tools.size()) {
-			return false;
+		return match(input, tools) != null;
+	}
+
+	/**
+	 * The tools' slots take one wear each; surplus hand tools come back as they were; anything else leaves its usual
+	 * crafting remainder.
+	 */
+	@Override
+	public NonNullList<ItemStack> getRemainingItems(CraftingInput input) {
+		NonNullList<ItemStack> remaining = CraftingRecipe.defaultCraftingReminder(input);
+		Use[] uses = match(input, tools);
+		if (uses == null) return remaining;
+		for (int slot = 0; slot < uses.length; slot++) {
+			ItemStack stack = input.getItem(slot);
+			if (uses[slot] == Use.TOOL) remaining.set(slot, ToolWear.worn(stack));
+			else if (uses[slot] == Use.SURPLUS) remaining.set(slot, stack.copyWithCount(1));
 		}
-		return assign(input, new ArrayList<>(input.items()), 0);
+		return remaining;
 	}
 
 	/** True when the grid holds the shape and some (maybe none) of the tools, but not all: the tools it misses. */
 	public List<Ingredient> missingTools(CraftingInput input) {
+		if (matchesGrid(input)) return List.of();
 		List<Ingredient> best = null;
 		int subsets = 1 << tools.size();
 		for (int mask = 0; mask < subsets - 1; mask++) {
@@ -105,31 +134,58 @@ public final class TooledShapedRecipe extends ShapedRecipe {
 			for (int index = 0; index < tools.size(); index++) {
 				((mask & (1 << index)) != 0 ? present : missing).add(tools.get(index));
 			}
-			if (input.ingredientCount() != shape.ingredients().stream().filter(Optional::isPresent).count()
-					+ present.size()) continue;
-			if (assign(input, new ArrayList<>(input.items()), present, 0)
-					&& (best == null || missing.size() < best.size())) {
-				best = missing;
-			}
+			if ((best == null || missing.size() < best.size()) && match(input, present) != null) best = missing;
 		}
 		return best == null ? List.of() : best;
 	}
 
-	private boolean assign(CraftingInput input, List<ItemStack> grid, int tool) {
-		return assign(input, grid, tools, tool);
+	/** What a grid slot is in a match. */
+	enum Use { EMPTY, SHAPE, TOOL, SURPLUS }
+
+	/**
+	 * How the grid matches the shape plus {@code wanted} tools (each its own stack) plus any surplus hand tools, slot
+	 * by slot; null when it doesn't.
+	 */
+	private Use @Nullable [] match(CraftingInput input, List<Ingredient> wanted) {
+		Use[] uses = new Use[input.size()];
+		for (int slot = 0; slot < uses.length; slot++) uses[slot] = input.getItem(slot).isEmpty() ? Use.EMPTY : Use.SHAPE;
+		return assign(input, new ArrayList<>(input.items()), wanted, 0, uses) ? uses : null;
 	}
 
-	private boolean assign(CraftingInput input, List<ItemStack> grid, List<Ingredient> wanted, int tool) {
-		if (tool == wanted.size()) {
-			return shape.matches(CraftingInput.of(input.width(), input.height(), grid));
-		}
+	private boolean assign(CraftingInput input, List<ItemStack> grid, List<Ingredient> wanted, int tool, Use[] uses) {
+		if (tool == wanted.size()) return dropSurplus(input, grid, uses);
 		for (int slot = 0; slot < grid.size(); slot++) {
 			ItemStack stack = grid.get(slot);
 			if (stack.isEmpty() || !wanted.get(tool).test(stack)) continue;
 			grid.set(slot, ItemStack.EMPTY);
-			boolean matched = assign(input, grid, wanted, tool + 1);
+			uses[slot] = Use.TOOL;
+			boolean matched = assign(input, grid, wanted, tool + 1, uses);
 			grid.set(slot, stack);
 			if (matched) return true;
+			uses[slot] = Use.SHAPE;
+		}
+		return false;
+	}
+
+	/** Tries the shape with as few of the remaining hand tools set aside as surplus as it takes. */
+	private boolean dropSurplus(CraftingInput input, List<ItemStack> grid, Use[] uses) {
+		List<Integer> loose = new ArrayList<>();
+		for (int slot = 0; slot < grid.size(); slot++) {
+			if (!grid.get(slot).isEmpty() && grid.get(slot).is(HAND_TOOLS)) loose.add(slot);
+		}
+		List<Integer> masks = new ArrayList<>();
+		for (int mask = 0; mask < 1 << loose.size(); mask++) masks.add(mask);
+		masks.sort(Comparator.comparingInt(Integer::bitCount));
+		for (int mask : masks) {
+			List<ItemStack> rest = new ArrayList<>(grid);
+			for (int index = 0; index < loose.size(); index++) {
+				if ((mask & (1 << index)) != 0) rest.set(loose.get(index), ItemStack.EMPTY);
+			}
+			if (!shape.matches(CraftingInput.of(input.width(), input.height(), rest))) continue;
+			for (int index = 0; index < loose.size(); index++) {
+				if ((mask & (1 << index)) != 0) uses[loose.get(index)] = Use.SURPLUS;
+			}
+			return true;
 		}
 		return false;
 	}

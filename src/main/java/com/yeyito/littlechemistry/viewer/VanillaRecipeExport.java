@@ -4,6 +4,7 @@ import com.yeyito.littlechemistry.LittleChemistry;
 import com.yeyito.littlechemistry.content.DynamicContentCatalog;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
 import com.yeyito.littlechemistry.content.DynamicContentObjects;
+import com.yeyito.littlechemistry.realism.GatedRecipe;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
@@ -25,10 +26,15 @@ import net.minecraft.world.item.crafting.display.StonecutterRecipeDisplay;
 import net.minecraft.world.level.storage.loot.providers.number.ints.ResolvableInt;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Converts the server RecipeManager's recipe displays and fuel components into viewer recipes. */
 public final class VanillaRecipeExport {
+	/** Vanilla items no longer made by hand ({@link GatedRecipe}): their old ingredients, and where they are made now. */
+	public static final String MADE_ELSEWHERE = "little_chemistry:made_elsewhere";
+
 	private VanillaRecipeExport() {
 	}
 
@@ -38,6 +44,8 @@ public final class VanillaRecipeExport {
 				new ItemStack(Items.CRAFTING_TABLE)).catalyst(new ItemStack(Items.CRAFTING_TABLE));
 		builder.category(ViewerSnapshotBuilder.AI_CRAFTING, "AI Crafting", ViewerSnapshot.Layout.CRAFTING,
 				new ItemStack(LittleChemistry.WAND_OF_CREATION)).catalyst(new ItemStack(Items.CRAFTING_TABLE));
+		builder.category(MADE_ELSEWHERE, "Made Elsewhere", ViewerSnapshot.Layout.WORKSTATION,
+				new ItemStack(Items.CRAFTING_TABLE));
 		builder.category(ViewerSnapshotBuilder.SMELTING, "Smelting", ViewerSnapshot.Layout.COOKING,
 				new ItemStack(Items.FURNACE)).catalyst(new ItemStack(Items.FURNACE));
 		builder.category(ViewerSnapshotBuilder.AI_SMELTING, "AI Smelting", ViewerSnapshot.Layout.COOKING,
@@ -66,6 +74,14 @@ public final class VanillaRecipeExport {
 		FeatureFlagSet features = server.getWorldData().enabledFeatures();
 		for (RecipeHolder<?> holder : server.getRecipeManager().getRecipes()) {
 			if (SpecialRecipeExport.handles(holder.value())) continue;
+			if (holder.value() instanceof GatedRecipe gated) {
+				try {
+					exportGated(builder, context, holder.id().identifier().toString(), gated);
+				} catch (RuntimeException error) {
+					LittleChemistry.LOGGER.debug("Recipe viewer skipped {}: {}", holder.id().identifier(), error.toString());
+				}
+				continue;
+			}
 			List<RecipeDisplay> displays;
 			try {
 				displays = holder.value().display();
@@ -123,6 +139,38 @@ public final class VanillaRecipeExport {
 					List.of(slot(context, smithing.template()), slot(context, smithing.base()),
 							slot(context, smithing.addition())),
 					List.of(slot(context, smithing.result())), 0, 0.0F, ""));
+		}
+	}
+
+	/**
+	 * A gated vanilla item as "ingredients -> result, made at a Rolling Mill": the old recipe's ingredients counted
+	 * up rather than laid out in a grid, since the grid no longer makes it.
+	 */
+	private static void exportGated(ViewerSnapshotBuilder builder, ContextMap context, String id, GatedRecipe gated) {
+		for (RecipeDisplay display : gated.recipe().display()) {
+			List<SlotDisplay> ingredients;
+			SlotDisplay result;
+			if (display instanceof ShapedCraftingRecipeDisplay shaped) {
+				ingredients = shaped.ingredients();
+				result = shaped.result();
+			} else if (display instanceof ShapelessCraftingRecipeDisplay shapeless) {
+				ingredients = shapeless.ingredients();
+				result = shapeless.result();
+			} else {
+				continue;
+			}
+			Map<SlotDisplay, Integer> counts = new LinkedHashMap<>();
+			for (SlotDisplay ingredient : ingredients) {
+				if (!(ingredient instanceof SlotDisplay.Empty)) counts.merge(ingredient, 1, Integer::sum);
+			}
+			List<ViewerSnapshot.Slot> inputs = new ArrayList<>();
+			counts.forEach((ingredient, count) -> {
+				List<ItemStack> stacks = resolve(context, ingredient);
+				if (!stacks.isEmpty()) inputs.add(new ViewerSnapshot.Slot("", stacks, count, ViewerSnapshot.Use.CONSUME));
+			});
+			builder.recipe(new ViewerSnapshot.Recipe(id, MADE_ELSEWHERE, 0, 0, inputs, List.of(slot(context, result)),
+					0, 0.0F, "made " + gated.where()));
+			return;
 		}
 	}
 
