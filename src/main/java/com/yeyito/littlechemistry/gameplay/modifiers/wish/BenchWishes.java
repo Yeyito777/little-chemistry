@@ -204,9 +204,11 @@ public final class BenchWishes {
 		if (!take(player, offering)) return;
 		ItemStack essence = ModifierEssenceItem.of(LcModifiers.ESSENCE, spec)
 				.copyWithCount(Math.max(1, Math.min(MAX_ESSENCES, judgement.count())));
+		Component name = essence.getHoverName();
+		int count = essence.getCount();
 		give(player, essence);
 		player.sendSystemMessage(prefix().append(Component.literal("Granted: ").withStyle(ChatFormatting.GREEN))
-				.append(essence.getHoverName()).append(Component.literal(essence.getCount() > 1 ? " ×" + essence.getCount() : ""))
+				.append(name).append(Component.literal(count > 1 ? " ×" + count : ""))
 				.append(Component.literal(judgement.reason().isEmpty() ? "" : " " + judgement.reason()).withStyle(ChatFormatting.GRAY)));
 	}
 
@@ -245,9 +247,10 @@ public final class BenchWishes {
 			LittleChemistry.LOGGER.info("Wish {} made modifier {} while its player was away", request.request(), made.id());
 			return;
 		}
+		Component name = essence.getHoverName();
 		give(player, essence);
 		player.sendSystemMessage(prefix().append(Component.literal("Your wish took shape: ").withStyle(ChatFormatting.GREEN))
-				.append(essence.getHoverName()));
+				.append(name));
 	}
 
 	/** "Lifesteal" -> "Lifesteal Sigil": the catalogue item that owns the new modifier. */
@@ -290,6 +293,7 @@ public final class BenchWishes {
 		player.sendSystemMessage(error("The wish did not take (" + reason + "); your offering is returned."));
 	}
 
+	/** Gives {@code stack} (it is emptied: read anything you need from it first). */
 	private static void give(ServerPlayer player, ItemStack stack) {
 		player.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
 	}
