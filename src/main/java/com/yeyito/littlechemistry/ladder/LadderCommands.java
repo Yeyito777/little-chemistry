@@ -76,7 +76,7 @@ final class LadderCommands {
 
 	private static int stats(CommandContext<CommandSourceStack> context) {
 		String text = StationTableWork.stats() + "; " + BenchBlockEntity.automationStats() + "; "
-				+ CraftingDepth.lastBuild();
+				+ CraftingDepth.lastBuild() + "; tables file write " + AiCraftingManager.lastTablesFlushNanos / 1000 + " us";
 		context.getSource().sendSuccess(() -> Component.literal(text), false);
 		return 1;
 	}

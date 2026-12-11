@@ -2243,8 +2243,20 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 						RecipeType.CRAFTING, CraftingInput.of(3, 3, items), level).isPresent();
 	}
 
+	/** Nanoseconds the last tables-file write took (station diagnostics). */
+	public static long lastTablesFlushNanos;
+
 	private void flushTables() throws IOException {
 		if (!tablesDirty) return;
+		long started = System.nanoTime();
+		try {
+			writeTables();
+		} finally {
+			lastTablesFlushNanos = System.nanoTime() - started;
+		}
+	}
+
+	private void writeTables() throws IOException {
 		JsonObject root = new JsonObject();
 		root.addProperty("format", TABLES_FORMAT);
 		JsonArray encodedTables = new JsonArray();

@@ -111,12 +111,17 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 	/** Assembler ticks and their nanoseconds since the last stats read. */
 	static long automationNanos;
 	static long automationTicks;
+	static long craftNanos;
+	static long crafts;
 
 	static String automationStats() {
 		String text = "assembler ticks: " + automationTicks + ", " + (automationTicks == 0 ? 0
-				: automationNanos / automationTicks) + " ns each";
+				: automationNanos / automationTicks) + " ns each (" + crafts + " crafts, " + (crafts == 0 ? 0
+				: craftNanos / crafts) + " ns each)";
 		automationNanos = 0;
 		automationTicks = 0;
+		craftNanos = 0;
+		crafts = 0;
 		return text;
 	}
 
@@ -140,7 +145,10 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 		if (!StationTableWork.mayTake(grid)) return;
 		// Results that need no work (vanilla ones) still take the assembler a moment each.
 		if (StationTableWork.instant(grid) && ticks % INSTANT_CRAFT_TICKS != 0) return;
+		long craftStarted = System.nanoTime();
 		craftOnce(serverLevel, grid, recipe);
+		craftNanos += System.nanoTime() - craftStarted;
+		crafts++;
 	}
 
 	/**
