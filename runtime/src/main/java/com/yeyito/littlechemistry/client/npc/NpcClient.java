@@ -1,5 +1,7 @@
 package com.yeyito.littlechemistry.client.npc;
 
+import com.yeyito.littlechemistry.host.Capability;
+import com.yeyito.littlechemistry.host.LcRuntime;
 import com.yeyito.littlechemistry.runtime.Engine;
 import com.yeyito.littlechemistry.content.DynamicCarrierEntity;
 import com.yeyito.littlechemistry.content.DynamicContentDefinition;
@@ -16,19 +18,19 @@ import net.minecraft.world.phys.AABB;
 
 import java.util.Comparator;
 
-/** Client side of talking NPCs: the chat screen and the Talk key (N by default). */
+/** Client side of talking NPCs: the chat screen and the Talk key (N by default), when a host offers them. */
 public final class NpcClient {
-	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Engine.id("npc"));
-	public static final KeyMapping TALK = KeyMappingHelper.registerKeyMapping(
-			new KeyMapping("key.little_chemistry.npc_talk", com.yeyito.littlechemistry.client.LittleChemistryKeys.NPC_TALK, CATEGORY));
-
 	private NpcClient() {
 	}
 
 	public static void register() {
+		if (!LcRuntime.offers(Capability.NPC)) return;
+		KeyMapping.Category category = KeyMapping.Category.register(Engine.id("npc"));
+		KeyMapping key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.little_chemistry.npc_talk",
+				com.yeyito.littlechemistry.client.LittleChemistryKeys.NPC_TALK, category));
 		ClientPlayNetworking.registerGlobalReceiver(NpcChatPayload.TYPE, (payload, context) -> show(payload));
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
-			while (TALK.consumeClick()) talk(client);
+			while (key.consumeClick()) talk(client);
 		});
 	}
 
@@ -55,7 +57,7 @@ public final class NpcClient {
 		}
 	}
 
-	/** Entities a host makes talk besides generated NPCs (e.g. Little Chemistry's villagers). */
+	/** Entities a host makes talk besides generated NPCs (a host's own talking mobs). */
 	private static final java.util.List<java.util.function.Predicate<Entity>> TALKERS =
 			new java.util.concurrent.CopyOnWriteArrayList<>();
 

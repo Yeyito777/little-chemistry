@@ -35,6 +35,15 @@ public final class ContentPreview {
 
 	/** Writes the sheets into {@code directory} (replacing earlier ones) and describes each. */
 	public static List<Sheet> write(GeneratedContentSpec content, Path directory) throws IOException {
+		return write(content, directory, contract -> true);
+	}
+
+	/**
+	 * As above for a host: sheets of a capability whose contract ({@code npc.md}, {@code quests.md}) the host does not
+	 * offer are left out.
+	 */
+	public static List<Sheet> write(GeneratedContentSpec content, Path directory,
+			java.util.function.Predicate<String> offered) throws IOException {
 		Files.createDirectories(directory);
 		try (var old = Files.list(directory)) {
 			for (Path file : old.filter(path -> path.toString().endsWith(".png") || path.toString().endsWith(".wav"))
@@ -159,7 +168,7 @@ public final class ContentPreview {
 		}
 		if (content.playerForm() != null) sheets.addAll(PlayerFormPreview.write(content.playerForm(), directory, VIEW_CELL));
 		if (!content.fx().isEmpty()) sheets.addAll(ScreenFxPreview.write(content.fx(), directory));
-		sheets.addAll(NpcPreview.write(content, directory));
+		if (offered.test("npc.md")) sheets.addAll(NpcPreview.write(content, directory));
 		if (content.abilities() != null) {
 			AbilityHudPreview.sheet(content.abilities(), content.texture()).writePng(directory.resolve("hud.png"));
 			sheets.add(new Sheet("hud.png", "the HUD on a 427x240 game screen at 2x (hotbar, hearts, food, crosshair for "
@@ -171,7 +180,7 @@ public final class ContentPreview {
 		if (content.enchantment() != null) sheets.addAll(EnchantmentPreview.write(content, directory));
 		if (content.art() != null) sheets.addAll(ArtPreview.write(content, directory));
 		sheets.addAll(WorldgenPreview.write(content, directory));
-		sheets.addAll(ProgressionPreview.write(content, directory));
+		sheets.addAll(ProgressionPreview.write(content, directory, offered.test("quests.md")));
 		String[] traits = com.yeyito.littlechemistry.trait.TraitPreview.write(content, directory);
 		if (traits != null) sheets.add(new Sheet(traits[0], traits[1]));
 		sheets.addAll(CreaturePreview.write(content, directory));

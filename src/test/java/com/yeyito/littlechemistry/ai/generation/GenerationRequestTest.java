@@ -125,7 +125,7 @@ final class GenerationRequestTest {
 				.map(GenerationContracts.Contract::content).reduce("", String::concat);
 
 		// One terse line per capability; the final discoverability pass restructures this index.
-		assertTrue(index.length() < 4_350, "Common API index regressed to " + index.length() + " characters");
+		assertTrue(index.length() < 4_420, "Common API index regressed to " + index.length() + " characters");
 		assertFalse(index.contains("DynamicWorkstationParticles"));
 		assertFalse(index.contains("DynamicArmorGeometryPart"));
 		assertFalse(index.contains("context.firework"));

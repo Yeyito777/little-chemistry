@@ -43,12 +43,14 @@ final class GenerationContracts {
 
 			## Contracts (`reference/contracts/`)
 			""";
-	static final String API_INDEX = API_HEAD + """
+	/** The index's paragraph on result kinds, for a host offering every kind. */
+	static final String API_KINDS = """
 			Kinds (`contract` returns yours): `item.md`, `block.md`, `armor.md`, `entity.md`, `workstation.md`,
 			`projectile-weapon.md`, `storage.md`, `fluid.md` (a liquid's bucket), `enchantment.md` (its tome), `existing.md`
 			(reuse an existing item: bone -> bone meal). Optional ones
 			add a capability to ANY result, often several to one: read each whose use fits before coding.
-			""" + CapabilityMap.indexLines();
+			""";
+	static final String API_INDEX = API_HEAD + API_KINDS + CapabilityMap.indexLines();
 
 	private static final Contract ITEM = new Contract("reference/contracts/item.md", """
 			# Ordinary item contract
@@ -105,7 +107,8 @@ final class GenerationContracts {
 			Light it casts while carried (a magma pick, a lantern sword), and effects on the player's view:
 			`reference/contracts/screen-fx.md`. Its own synthesized sounds where a vanilla one would sound borrowed (a
 			coilgun's charge and crack, an electric blade's zap, an instrument): `reference/contracts/sounds.md`.
-			Villager trades, chest/fishing/mob loot, advancements, and quests for it: `reference/contracts/progression.md`.
+			Villager trades, chest/fishing/mob loot, and advancements for it: `reference/contracts/progression.md`.
+			[[quests.md: Quests built around it: `reference/contracts/quests.md`.]]
 			""");
 
 	private static final Contract SCREEN_FX = new Contract("reference/contracts/screen-fx.md", """
@@ -296,7 +299,8 @@ final class GenerationContracts {
 			A natural material, plant, or ruin may also generate in the world, and a seed, crop, mushroom, or sapling (`cross`)
 			grows through stages, into a tree with its own fruit-bearing leaves, with a growth callback:
 			`reference/contracts/worldgen.md`.
-			A job site for its own villager profession, trades, loot, advancements, quests: `reference/contracts/progression.md`.
+			A job site for its own villager profession, trades, loot, advancements: `reference/contracts/progression.md`.
+			[[quests.md: Quests built around it: `reference/contracts/quests.md`.]]
 			Shared traits other inventions react to, wireless channels, sensors, logic, observers, pulses, and timers:
 			`reference/contracts/traits.md`.
 
@@ -567,7 +571,7 @@ final class GenerationContracts {
 
 			A creature that belongs in the wild may spawn naturally or come with a lair: `reference/contracts/worldgen.md`.
 			Swimming and flying styles, bosses, pets, breeding, and mounts (rideable creatures): `reference/contracts/creatures.md`.
-			A character players talk to (merchant, sage, guard): `reference/contracts/npc.md`.
+			[[npc.md: A character players talk to (merchant, sage, guard): `reference/contracts/npc.md`.]]
 			""");
 
 	private static final Contract WORKSTATION = new Contract("reference/contracts/workstation.md", """
@@ -1323,6 +1327,7 @@ final class GenerationContracts {
 				NpcContract.document(),
 				RENDER_FX,
 				ProgressionContract.document(),
+				QuestsContract.document(),
 				WeatherContract.document(),
 				ArtContract.document(),
 				ExistingResultContract.document(),
