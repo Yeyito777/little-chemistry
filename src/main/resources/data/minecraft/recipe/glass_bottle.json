@@ -1,14 +1,19 @@
 {
-  "fabric:load_conditions": [
-    {
-      "condition": "fabric:false"
+  "type": "little_chemistry:gated",
+  "recipe": {
+    "type": "minecraft:crafting_shaped",
+    "key": {
+      "#": "minecraft:glass"
+    },
+    "pattern": [
+      "# #",
+      " # "
+    ],
+    "result": {
+      "count": 3,
+      "id": "minecraft:glass_bottle"
     }
-  ],
-  "type": "minecraft:crafting_shapeless",
-  "ingredients": [
-    "minecraft:barrier"
-  ],
-  "result": {
-    "id": "minecraft:glass_bottle"
-  }
+  },
+  "where": "with a Glassblower's Pipe",
+  "goal": "glassblowers_pipe"
 }

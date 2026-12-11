@@ -20,7 +20,6 @@ LC = "little_chemistry"
 KNIVES, SAWS, HAMMERS = f"#{LC}:tools/knives", f"#{LC}:tools/saws", f"#{LC}:tools/hammers"
 SMITH, CHISELS, FILES = f"#{LC}:tools/smithing_hammers", f"#{LC}:tools/chisels", f"#{LC}:tools/files"
 WRENCHES, DRILLS = f"#{LC}:tools/wrenches", f"#{LC}:tools/drills"
-FALSE = [{"condition": "fabric:false"}]
 
 # --- hand tools -------------------------------------------------------------------------------------------------
 TOOLS = {  # id: (name, roles, shapeless ingredients, description)
@@ -188,6 +187,21 @@ def vanilla(data_dir, name):
         return json.load(f)
 
 
+def produces(recipe):
+    """{item, count, inputs: [{item|tag, count}]} for a vanilla crafting recipe, at vanilla's ratio."""
+    if recipe["type"] == "minecraft:crafting_shaped":
+        cells = [recipe["key"][c] for row in recipe["pattern"] for c in row if c != " "]
+    else:
+        cells = list(recipe["ingredients"])
+    counts = {}
+    for cell in cells:
+        if not isinstance(cell, str):
+            sys.exit(f"unsupported ingredient {cell!r}")
+        counts[cell] = counts.get(cell, 0) + 1
+    inputs = [({"tag": key[1:]} if key.startswith("#") else {"item": key}) | {"count": n} for key, n in counts.items()]
+    return {"item": recipe["result"]["id"], "count": recipe["result"].get("count", 1), "inputs": inputs}
+
+
 def tooled(recipe, tools, name):
     if recipe["type"] == "minecraft:crafting_shaped":
         out = dict(recipe)
@@ -247,12 +261,17 @@ def main():
     for name, recipe in CUSTOM.items():
         put(f"minecraft/recipe/{name}.json", recipe)
     for name in sorted(GATED):
-        vanilla(data_dir, name)  # must exist
-        put(f"minecraft/recipe/{name}.json", {"fabric:load_conditions": FALSE, "type": "minecraft:crafting_shapeless",
-                                              "ingredients": ["minecraft:barrier"],
-                                              "result": {"id": f"minecraft:{name}"}})
+        g = GATED[name]
+        where = f"with a {g['name']}" if g["kind"] == "item" else f"at a {g['name']}"
+        put(f"minecraft/recipe/{name}.json", {"type": f"{LC}:gated", "recipe": vanilla(data_dir, name),
+                                              "where": where, "goal": g["id"]})
 
-    put(f"{LC}/craft_goals/realism.json", {"goals": GOALS})
+    goals = []
+    for g in GOALS:
+        goal = dict(g)
+        goal["produces"] = [produces(vanilla(data_dir, item.split(":")[1])) for item in g["neededFor"]]
+        goals.append(goal)
+    put(f"{LC}/craft_goals/realism.json", {"goals": goals})
 
     # write, removing files a previous run owned but this one does not
     old = set()

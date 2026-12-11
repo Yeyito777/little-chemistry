@@ -1,14 +1,21 @@
 {
-  "fabric:load_conditions": [
-    {
-      "condition": "fabric:false"
+  "type": "little_chemistry:gated",
+  "recipe": {
+    "type": "minecraft:crafting_shaped",
+    "category": "equipment",
+    "key": {
+      "#": "minecraft:stick",
+      "X": "#minecraft:diamond_tool_materials"
+    },
+    "pattern": [
+      "X",
+      "X",
+      "#"
+    ],
+    "result": {
+      "id": "minecraft:diamond_sword"
     }
-  ],
-  "type": "minecraft:crafting_shapeless",
-  "ingredients": [
-    "minecraft:barrier"
-  ],
-  "result": {
-    "id": "minecraft:diamond_sword"
-  }
+  },
+  "where": "at a Lapidary Wheel",
+  "goal": "lapidary_wheel"
 }

@@ -17,5 +17,6 @@ public final class Realism {
 		HandTools.register();
 		Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, LittleChemistry.id("tooled_shaped"),
 				TooledShapedRecipe.SERIALIZER);
+		Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, LittleChemistry.id("gated"), GatedRecipe.SERIALIZER);
 	}
 }

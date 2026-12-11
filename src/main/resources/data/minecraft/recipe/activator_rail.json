@@ -1,14 +1,22 @@
 {
-  "fabric:load_conditions": [
-    {
-      "condition": "fabric:false"
+  "type": "little_chemistry:gated",
+  "recipe": {
+    "type": "minecraft:crafting_shaped",
+    "key": {
+      "#": "minecraft:redstone_torch",
+      "S": "minecraft:stick",
+      "X": "minecraft:iron_ingot"
+    },
+    "pattern": [
+      "XSX",
+      "X#X",
+      "XSX"
+    ],
+    "result": {
+      "count": 6,
+      "id": "minecraft:activator_rail"
     }
-  ],
-  "type": "minecraft:crafting_shapeless",
-  "ingredients": [
-    "minecraft:barrier"
-  ],
-  "result": {
-    "id": "minecraft:activator_rail"
-  }
+  },
+  "where": "at a Rolling Mill",
+  "goal": "rolling_mill"
 }

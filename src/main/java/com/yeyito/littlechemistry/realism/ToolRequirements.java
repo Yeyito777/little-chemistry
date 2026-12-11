@@ -2,6 +2,7 @@ package com.yeyito.littlechemistry.realism;
 
 import net.minecraft.core.Holder;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -13,6 +14,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * Answers "this grid is a known recipe, short only of tools" for the judge and crafting UI: e.g. a wooden pickaxe
@@ -42,6 +45,21 @@ public final class ToolRequirements {
 			return result.getHoverName().getString() + " needs " + String.join(" and ", tools)
 					+ " in the grid (tools are worn a little, not used up).";
 		}
+	}
+
+	/**
+	 * The deterministic refusal for a grid, or null: a vanilla item taken out of the hand grid ("Rail is no longer
+	 * made by hand: it is made at a Rolling Mill.") or a known recipe short only of tools. Checked before any AI.
+	 */
+	public static @Nullable String refusal(ServerLevel level, CraftingInput input) {
+		if (input.isEmpty()) return null;
+		for (RecipeHolder<?> holder : level.getServer().getRecipeManager().getRecipes()) {
+			if (holder.value() instanceof GatedRecipe gated && gated.recognises(input, level)) {
+				return gated.recipe().assemble(input).getHoverName().getString()
+						+ " is no longer made by hand: it is made " + gated.where() + ".";
+			}
+		}
+		return missingTools(level.getServer(), input).map(Missing::sentence).orElse(null);
 	}
 
 	/** The tooled recipe this grid matches except for some tools, if any (the one missing the fewest). */
