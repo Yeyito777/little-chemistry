@@ -153,6 +153,7 @@ public final class LittleChemistry implements ModInitializer {
 						.displayItems((context, entries) -> {
 							entries.accept(WAND_OF_CREATION);
 							entries.accept(WAND_OF_DELETION);
+							entries.accept(com.yeyito.littlechemistry.realism.HandTools.LOOSE_STONE);
 							for (Item tool : com.yeyito.littlechemistry.realism.HandTools.all()) entries.accept(tool);
 							entries.accept(com.yeyito.littlechemistry.gameplay.modifiers.LcModifiers.BENCH_ITEM);
 							for (var modifier : com.yeyito.littlechemistry.modifier.Modifiers.all()) {

@@ -18,6 +18,7 @@ little_chemistry/recipe/realism/oak_planks_by_hand.json
 little_chemistry/recipe/realism/pale_oak_planks_by_hand.json
 little_chemistry/recipe/realism/poplar_planks_by_hand.json
 little_chemistry/recipe/realism/spruce_planks_by_hand.json
+little_chemistry/recipe/realism/stone_blade.json
 little_chemistry/recipe/realism/warped_planks_by_hand.json
 little_chemistry/recipe/realism/wooden_mallet.json
 little_chemistry/recipe/realism/wrench.json

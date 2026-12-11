@@ -82,6 +82,12 @@ public final class GatedRecipe implements CraftingRecipe {
 		return ItemStack.EMPTY;
 	}
 
+	/** Special: no recipe-book entry, and vanilla doesn't warn that it "can't be placed due to empty ingredients". */
+	@Override
+	public boolean isSpecial() {
+		return true;
+	}
+
 	@Override
 	public boolean showNotification() {
 		return false;

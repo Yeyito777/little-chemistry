@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "group": "hand_tools",
+  "ingredients": [
+    "little_chemistry:loose_stone",
+    "little_chemistry:loose_stone"
+  ],
+  "result": {
+    "id": "little_chemistry:stone_blade"
+  }
+}

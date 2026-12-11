@@ -18,6 +18,7 @@ RAMPS = {
     "flint": ["#0e0e0e", "#222020", "#2e2d2d", "#3d3c3c", "#565656", "#7f7f7f", "#a8a8a8"],
     "iron": ["#181818", "#444444", "#969696", "#c1c1c1", "#d8d8d8", "#ffffff"],
     "string": ["#7d7d7d", "#c4c4c4", "#dbdbdb", "#f7f7f7"],
+    "stone": ["#3a3a3a", "#525252", "#616161", "#6e6d6d", "#888788", "#a6a6a6", "#b5b5b5"],  # cobblestone
 }
 
 
@@ -192,7 +193,33 @@ def hand_drill():
     return s
 
 
-SPRITES = {"flint_knife": flint_knife, "flint_saw": flint_saw, "wooden_mallet": wooden_mallet,
+def loose_stone():
+    """A lumpy fist-sized stone lying in the middle of the sheet, lit from the top left."""
+    s = Sprite()
+    cx, cy = 7.5, 8.5
+    s.paint("stone", lambda a, e, x, y: 5 if x + y < 13 else 4 if x + y < 16 else 3 if x + y < 19 else 2,
+            lambda a, e, x, y: ((x - cx) / 5.6) ** 2 + ((y - cy) / 4.4) ** 2 <= 1.0)
+    s.outline({"stone"}, 5)
+    for x, y, shade in ((5, 7, 6), (6, 6, 6), (9, 9, 3), (10, 8, 3), (4, 10, 3), (8, 11, 2), (11, 10, 2)):
+        if (x, y) in s.px:
+            s.px[(x, y)] = ("stone", shade)
+    return s
+
+
+def stone_blade():
+    """A knapped flake held at its blunt back: leaf-shaped, tip to the top right, a notched far edge."""
+    s = Sprite()
+    width = lambda e: 1 if e < -8 else 2 if e < -5 else 3 if e < 5 else 2 if e < 8 else 1 if e < 10 else 0
+    s.paint("stone", lambda a, e, x, y: {13: 6, 14: 5, 15: 5, 16: 4, 17: 4, 18: 3, 19: 2}.get(a, 2),
+            lambda a, e, x, y: -11 <= e <= 11 and abs(a - 16) <= width(e))
+    s.outline({"stone"}, 5)
+    s.clear(lambda a, e, x, y: a == 19 and -4 <= e <= 4 and e % 3 == 0)  # notches along the far edge
+    s.paint("stone", lambda a, e, x, y: 6, lambda a, e, x, y: a == 15 and -1 <= e <= 6 and e % 3 != 1)
+    s.paint("stone", lambda a, e, x, y: 1, lambda a, e, x, y: 16 <= a <= 17 and -10 <= e <= -7)  # worn grip
+    return s
+
+
+SPRITES = {"loose_stone": loose_stone, "stone_blade": stone_blade, "flint_knife": flint_knife, "flint_saw": flint_saw, "wooden_mallet": wooden_mallet,
            "iron_hammer": iron_hammer, "chisel": chisel, "file": file, "hacksaw": hacksaw, "wrench": wrench,
            "hand_drill": hand_drill}
 
@@ -208,7 +235,8 @@ def write_item_files():
     import json
     assets = os.path.join(ROOT, "src/main/resources/assets/little_chemistry")
     for name in SPRITES:
-        for path, obj in ((f"models/item/{name}.json", {"parent": "minecraft:item/handheld",
+        parent = "minecraft:item/generated" if name == "loose_stone" else "minecraft:item/handheld"
+        for path, obj in ((f"models/item/{name}.json", {"parent": parent,
                                                          "textures": {"layer0": f"little_chemistry:item/{name}"}}),
                           (f"items/{name}.json", {"model": {"type": "minecraft:model",
                                                             "model": f"little_chemistry:item/{name}"}})):
