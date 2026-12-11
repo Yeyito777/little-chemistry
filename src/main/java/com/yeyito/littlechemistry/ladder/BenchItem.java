@@ -23,11 +23,11 @@ public final class BenchItem extends BlockItem {
 	@Override
 	public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
 			Consumer<Component> builder, TooltipFlag flag) {
-		builder.accept(Component.literal(description()).withStyle(ChatFormatting.GRAY));
-		builder.accept(Component.literal("Tier " + tier.tier + " station: makes things "
-				+ (tier.depthCap == StationProfile.UNCAPPED ? "of any depth" : "up to " + tier.depthCap + " crafts deep") + ", " + (int) tier.speed + "x as fast as the crafting table").withStyle(ChatFormatting.DARK_AQUA));
-		builder.accept(Component.literal("Draws " + tier.chargePerTick + " charge per tick while working (cables)")
-				.withStyle(ChatFormatting.DARK_AQUA));
+		TooltipText.add(builder, description(), ChatFormatting.GRAY);
+		TooltipText.add(builder, "Tier " + tier.tier + " station: makes things "
+				+ (tier.depthCap == StationProfile.UNCAPPED ? "of any depth" : "up to " + tier.depthCap + " crafts deep") + ", " + (int) tier.speed + "x as fast as the crafting table", ChatFormatting.DARK_AQUA);
+		TooltipText.add(builder, "Draws " + tier.chargePerTick + " charge per tick while working (cables)",
+				ChatFormatting.DARK_AQUA);
 	}
 
 	private String description() {
