@@ -1,5 +1,8 @@
 package com.yeyito.littlechemistry.modifier;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * How a host shows modifiers. Set it once from common init with {@link Modifiers#display(ModifierDisplay)}; every
  * player of that game sees the same.
@@ -34,5 +37,23 @@ public record ModifierDisplay(boolean namePrefix, boolean nameplates, boolean ou
 
 	public ModifierDisplay withTooltips(boolean value) {
 		return new ModifierDisplay(namePrefix, nameplates, outline, outlineRange, outlineMax, value);
+	}
+
+	/** Splits a summary at its clauses ("; ") and then at word breaks so no tooltip line runs off the screen. */
+	public static List<String> wrap(String text, int width) {
+		List<String> lines = new ArrayList<>();
+		for (String clause : text.split("; ")) {
+			StringBuilder line = new StringBuilder();
+			for (String word : clause.split(" ")) {
+				if (!line.isEmpty() && line.length() + 1 + word.length() > width) {
+					lines.add(line.toString());
+					line.setLength(0);
+				}
+				if (!line.isEmpty()) line.append(' ');
+				line.append(word);
+			}
+			if (!line.isEmpty()) lines.add(line.toString());
+		}
+		return lines;
 	}
 }

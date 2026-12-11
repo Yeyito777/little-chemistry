@@ -28,6 +28,7 @@ import java.util.Map;
  * per-frame cost is one map lookup per rendered entity.
  */
 public final class ModifierClient {
+	private static final int WRAP = 48;
 	private static Map<Entity, Integer> outlined = Map.of();
 
 	private ModifierClient() {
@@ -60,14 +61,16 @@ public final class ModifierClient {
 			long left = Math.max(0, entry.until() - now) / 20;
 			head.append(Component.literal(String.format(" (%d:%02d)", left / 60, left % 60)).withStyle(ChatFormatting.DARK_GRAY));
 		}
-		if (text.size() == 1) {
+		if (text.size() == 1 && head.getString().length() + text.getFirst().length() + 2 <= WRAP) {
 			head.append(Component.literal(": " + text.getFirst()).withStyle(Modifiers.polarityColor(spec.polarity())));
 			result.add(head);
 			return result;
 		}
 		result.add(head);
 		for (String line : text) {
-			result.add(Component.literal("  " + line).withStyle(Modifiers.polarityColor(spec.polarity())));
+			for (String part : ModifierDisplay.wrap(line, WRAP - 2)) {
+				result.add(Component.literal("  " + part).withStyle(Modifiers.polarityColor(spec.polarity())));
+			}
 		}
 		return result;
 	}

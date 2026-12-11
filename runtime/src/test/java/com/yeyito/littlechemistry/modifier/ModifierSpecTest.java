@@ -178,4 +178,10 @@ public class ModifierSpecTest {
 		for (RuleVocabulary.Type type : RuleVocabulary.actions()) assertTrue(reference.contains("`" + type.name() + "`"), type.name());
 		for (RuleVocabulary.Type type : RuleVocabulary.conditions()) assertTrue(reference.contains("`" + type.name() + "`"), type.name());
 	}
+
+	@Test
+	void tooltipSummariesWrapAtClausesAndWords() {
+		List<String> lines = ModifierDisplay.wrap("+1 damage; heals 15% of damage dealt; kills heal 1 heart and grant Strength for 6 seconds", 26);
+		assertEquals(List.of("+1 damage", "heals 15% of damage dealt", "kills heal 1 heart and", "grant Strength for 6", "seconds"), lines);
+	}
 }
