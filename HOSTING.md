@@ -70,7 +70,8 @@ decides which result kinds and contract docs the model sees and which results `v
   `SCREEN_FX`, `RENDER_FX`, `CREATURES`, `NPC` (characters players talk to), `WORLDGEN`, `REALM` (a dimension),
   `AMBIENCE`, `LEVEL_GENERATOR` (a realm whose chunks come from generated Java), `WEATHER`, `PROGRESSION` (villager
   trades and professions, loot, advancements), `QUESTS` (quests and the quest log, on top of `PROGRESSION`), `TRAITS`,
-  `TRANSPORT`, `PLAIN_BLOCK`, `CONNECTIONS`, `BLOCK_RIG`, `ART`, `HELD_MODEL`, `PARTICLES`, `ABILITIES`, `MODIFIERS`.
+  `TRANSPORT`, `PLAIN_BLOCK`, `CONNECTIONS`, `BLOCK_RIG`, `ART`, `CUBE` (checking models with the cube tool),
+  `HELD_MODEL`, `PARTICLES`, `ABILITIES`, `MODIFIERS`.
 
 A capability a host leaves out is absent for its jobs, not just refused: its contract, its mentions in other contracts
 (`[[quests.md: ...]]` markers), its API index line, its signatures and its `preview` sheets are gone, and `verify`
@@ -83,6 +84,21 @@ that is not installed in this game) keeps loading: a talking NPC is a silent cre
 
 A whole level is content too: for example a block or item whose definition carries a realm (`REALM`) built by a
 generated `LevelGenerator` (`LEVEL_GENERATOR`), with its `AMBIENCE`.
+
+### Model checks and repair
+
+Every generated block model goes through `DynamicBlockModelRepair` on its way to a definition (verify, preview and
+commit): faces that would flicker (coplanar, same facing, overlapping, different texels) are moved 0.1 px apart and
+stretched uvs are re-cropped at 16 texture pixels per block when the crop keeps at least half of the old uv window
+(a whole picture squeezed onto a small face is left as it is: it needs a texture of its own, and `cube check` keeps
+listing it). The repair only ever makes a model look better. `/littlechemistry models check` lists catalog blocks that
+need it and `/littlechemistry models repair` fixes them in place, live, in one catalog delta.
+
+With `CUBE` allowed, `preview` also writes the result to `preview/cube/` as a resource pack and, when the host has the
+[cube](https://github.com/Yeyito777/cube) tool, returns its `check` and `lint` findings (z-fighting, stretched or
+off-scale texels, texture style against vanilla). Point the runtime at it with `-Dlittlechemistry.cube=/path/to/cube`
+(or `LITTLECHEMISTRY_CUBE`, or `cube` on the PATH) and run `cube assets fetch` once as the same user; without it the
+project is still written and the checks are skipped. Generation agents can run it themselves (`cube run`, no server).
 
 ## Modifiers
 

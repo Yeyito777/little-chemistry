@@ -54,6 +54,8 @@ public enum Capability {
 	CONNECTIONS("connections.md"),
 	BLOCK_RIG("block-rig.md"),
 	ART("art.md"),
+	/** Checking models and textures with the cube tool (preview writes them as a resource pack). */
+	CUBE("cube.md"),
 	HELD_MODEL("held-model.md"),
 	PARTICLES("particles.md"),
 	ABILITIES("abilities.md");
