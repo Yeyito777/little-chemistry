@@ -41,6 +41,8 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 	private static final int INSTANT_CRAFT_TICKS = 10;
 
 	private long charge;
+	private static final int BLOCKED_RETRY_TICKS = 20;
+	private long blockedUntil;
 	private final NonNullList<ItemStack> output = NonNullList.withSize(OUTPUT, ItemStack.EMPTY);
 	private final NonNullList<ItemStack> pattern = NonNullList.withSize(GRID, ItemStack.EMPTY);
 	private int ticks;
@@ -131,6 +133,7 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 		if (grid.isEmpty() || !fillsPattern(grid) || !StationTableWork.mayTake(grid)) return;
 		// Results that need no work (vanilla ones) still take the assembler a moment each.
 		if (StationTableWork.instant(grid) && ticks % INSTANT_CRAFT_TICKS != 0) return;
+		if (ticks < blockedUntil) return;
 		craftOnce(serverLevel, grid);
 	}
 
@@ -161,7 +164,9 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 		for (int slot = 0; slot < GRID; slot++) {
 			ItemStack item = grid.getItem(slot);
 			if (item.isEmpty()) continue;
-			if (!RecipeIngredient.same(pattern.get(slot), RecipeIngredient.normalize(item.copyWithCount(1)))) return false;
+			ItemStack wanted = pattern.get(slot);
+			if (ItemStack.isSameItemSameComponents(wanted, item)) continue;
+			if (!RecipeIngredient.same(wanted, RecipeIngredient.normalize(item.copyWithCount(1)))) return false;
 		}
 		return true;
 	}
@@ -181,9 +186,16 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 		CraftingInput input = positioned.input();
 		RecipeHolder<CraftingRecipe> recipe = serverLevel.getServer().getRecipeManager()
 				.getRecipeFor(RecipeType.CRAFTING, input, serverLevel).orElse(null);
-		if (recipe == null) return;
+		if (recipe == null) {
+			blockedUntil = ticks + BLOCKED_RETRY_TICKS;
+			return;
+		}
 		ItemStack result = recipe.value().assemble(input);
-		if (result.isEmpty() || !fits(result)) return;
+		if (result.isEmpty() || !fits(result)) {
+			// Output full (or no result): retry now and then, not with a recipe lookup every tick.
+			blockedUntil = ticks + BLOCKED_RETRY_TICKS;
+			return;
+		}
 		NonNullList<ItemStack> remainders = recipe.value().getRemainingItems(input);
 		for (int y = 0; y < input.height(); y++) {
 			for (int x = 0; x < input.width(); x++) {
