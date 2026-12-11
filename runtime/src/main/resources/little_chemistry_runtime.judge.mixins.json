@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "com.yeyito.littlechemistry.mixin.judge",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "ResultSlotRefusalMixin"
+  ],
+  "client": [
+    "MakeRecipeRequestMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

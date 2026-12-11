@@ -11,6 +11,9 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.CraftingMenu;
@@ -80,6 +83,8 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 		request.setTextColor(TEXT);
 		request.setHint(Component.literal("Request").withColor(FAINT));
 		request.setValue(previous);
+		request.setResponder(text -> CraftPanel.draft(menu, text.trim()));
+		CraftPanel.draft(menu, previous.trim());
 		addRenderableWidget(request);
 	}
 
@@ -234,7 +239,7 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 	private void drawVerdict(GuiGraphicsExtractor g, int x, int y, int w, int h, CraftPanel.Verdict verdict, int mouseX,
 			int mouseY) {
 		int edge = switch (verdict.state()) {
-			case REFUSED -> BAD;
+			case REFUSED, FAILED -> BAD;
 			case GRANTED, READY -> OK;
 			case BUILDING -> ACCENT;
 			case JUDGING, IDLE -> WARN;
@@ -245,15 +250,23 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 				: verdict.state() == CraftPanel.VerdictState.BUILDING && verdict.headline().isEmpty()
 				? dots("Inventing", 3) : verdict.headline();
 		g.text(font, StationStyle.fit(font, headline, w - 12), x + 7, y + 5, edge, true);
-		// The reason is never cut: when it and the needs overflow the card, the body scrolls.
-		int top = y + 16;
-		int bottom = y + h - 3;
-		List<FormattedCharSequence> reason = font.split(Component.literal(verdict.reason()), w - 14);
-		int content = reason.size() * 9 + (verdict.needs().isEmpty() ? 0 : 3 + verdict.needs().size() * 20);
+		drawBody(g, x, y + 16, w, y + h - 3, verdict.state() + "|" + verdict.reason(),
+				List.of(Component.literal(verdict.reason())), verdict.needs());
+	}
+
+	/**
+	 * A card's body: paragraphs wrapped to the card, then the needs. Nothing is ever cut: when it overflows, the body
+	 * scrolls with the mouse wheel and shows a scroll bar. {@code key} resets the scroll when the content changes.
+	 */
+	private void drawBody(GuiGraphicsExtractor g, int x, int top, int w, int bottom, String key,
+			List<Component> paragraphs, List<CraftPanel.Need> needs) {
+		List<FormattedCharSequence> lines = wrapAll(paragraphs, w - 14);
+		int content = lines.size() * 9 + (needs.isEmpty() ? 0 : 3 + needs.size() * 20);
 		boolean overflow = content > bottom - top;
-		if (overflow) reason = font.split(Component.literal(verdict.reason()), w - 18);
-		content = reason.size() * 9 + (verdict.needs().isEmpty() ? 0 : 3 + verdict.needs().size() * 20);
-		String key = verdict.state() + "|" + verdict.reason();
+		if (overflow) {
+			lines = wrapAll(paragraphs, w - 18);
+			content = lines.size() * 9 + (needs.isEmpty() ? 0 : 3 + needs.size() * 20);
+		}
 		if (!key.equals(cardKey)) {
 			cardKey = key;
 			cardScroll = 0;
@@ -263,12 +276,12 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 		cardArea = new int[] {x, top, w, bottom - top};
 		g.enableScissor(x + 1, top, x + w - 1, bottom);
 		int ty = top - cardScroll;
-		for (FormattedCharSequence line : reason) {
+		for (FormattedCharSequence line : lines) {
 			if (ty + 9 > top && ty < bottom) g.text(font, line, x + 7, ty, DIM, false);
 			ty += 9;
 		}
 		ty += 3;
-		for (CraftPanel.Need need : verdict.needs()) {
+		for (CraftPanel.Need need : needs) {
 			if (ty + 20 > top && ty < bottom) drawNeed(g, x + 6, ty, w - (overflow ? 16 : 12), need, top, bottom);
 			ty += 20;
 		}
@@ -280,6 +293,12 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 			g.fill(x + w - 5, top, x + w - 3, bottom, TRACK);
 			g.fill(x + w - 5, ty0, x + w - 3, ty0 + thumb, DIM);
 		}
+	}
+
+	private List<FormattedCharSequence> wrapAll(List<Component> paragraphs, int width) {
+		List<FormattedCharSequence> lines = new ArrayList<>();
+		for (Component paragraph : paragraphs) lines.addAll(font.split(paragraph, width));
+		return lines;
 	}
 
 	private void drawNeed(GuiGraphicsExtractor g, int x, int y, int w, CraftPanel.Need need, int top, int bottom) {
@@ -309,7 +328,10 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 		lines.add(Component.literal(need.label()).withColor(need.exists() ? TEXT : NEW));
 		if (!need.exists()) lines.add(Component.literal("Not invented yet: added to your goals").withColor(DIM));
 		CraftPanel.Goal goal = goal(need.goalId());
-		if (goal != null && !goal.description().isEmpty()) lines.add(Component.literal(goal.description()).withColor(DIM));
+		String about = !need.description().isEmpty() ? need.description() : goal != null ? goal.description() : "";
+		for (FormattedText line : font.getSplitter().splitLines(about, 200, Style.EMPTY)) {
+			lines.add(Component.literal(line.getString()).withColor(DIM));
+		}
 		int hy = Math.max(y, top);
 		int hh = Math.min(y + 19, bottom) - hy;
 		if (hh > 0) hovers.add(new Hover(x, hy, w, hh, lines, null));
@@ -320,25 +342,42 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 		int color = 0xFF000000 | rarity.rgb();
 		card(g, x, y, w, h, rarity == DynamicRarity.COMMON ? RING_HI : color);
 		g.text(font, StationStyle.fit(font, result.getHoverName().getString(), w - 12), x + 7, y + 5, color, true);
-		int ty = y + 16;
+		List<Component> paragraphs = new ArrayList<>();
 		if (rarity != DynamicRarity.COMMON) {
-			g.text(font, rarity.label() + " Item", x + 7, ty, 0xFF000000 | LootTint.scale(rarity.rgb(), 0.62f), false);
-			ty += 10;
+			paragraphs.add(Component.literal(rarity.label() + " Item").withColor(LootTint.scale(rarity.rgb(), 0.62f)));
 		}
-		List<Component> lines = Screen.getTooltipFromItem(minecraft, result);
-		int maxLines = (y + h - 4 - ty) / 9;
-		int shown = 0;
-		for (int i = 1; i < lines.size() && shown < maxLines; i++) {
-			Component line = lines.get(i);
+		paragraphs.addAll(paragraphs(Screen.getTooltipFromItem(minecraft, result), rarity.label() + " Item"));
+		drawBody(g, x, y + 16, w, y + h - 3, "item|" + result.getItem() + "|" + result.getHoverName().getString(),
+				paragraphs, List.of());
+	}
+
+	/**
+	 * Tooltip lines (after the name) as paragraphs for a wider or narrower box: lines already wrapped for the tooltip
+	 * join back up while they share a colour and the earlier one doesn't end a heading (":").
+	 */
+	private static List<Component> paragraphs(List<Component> tooltip, String skip) {
+		List<Component> out = new ArrayList<>();
+		MutableComponent current = null;
+		Object currentColor = null;
+		for (int i = 1; i < tooltip.size(); i++) {
+			Component line = tooltip.get(i);
 			String text = line.getString();
-			if (text.isBlank() || text.equals(rarity.label() + " Item")) continue;
-			for (FormattedCharSequence part : font.split(line, w - 14)) {
-				if (shown >= maxLines) break;
-				g.text(font, part, x + 7, ty, DIM, false);
-				ty += 9;
-				shown++;
+			if (text.isBlank() || text.equals(skip)) {
+				current = null;
+				continue;
+			}
+			Object color = line.getStyle().getColor();
+			if (color == null && !line.getSiblings().isEmpty()) color = line.getSiblings().getFirst().getStyle().getColor();
+			if (current != null && java.util.Objects.equals(color, currentColor) && !current.getString().endsWith(":")
+					&& !text.startsWith(" ")) {
+				current.append(" ").append(line);
+			} else {
+				current = Component.empty().append(line);
+				currentColor = color;
+				out.add(current);
 			}
 		}
+		return out;
 	}
 
 	private void drawGoalsTab(GuiGraphicsExtractor g, int x, int y, int mouseX, int mouseY) {
@@ -540,12 +579,13 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 	}
 
 	private void submit() {
-		CraftPanel.sendRequest(menu, request.getValue().trim());
+		CraftPanel.draft(menu, request.getValue().trim());
 		if (recipeState() == AiRecipeMenuAccess.MAKE_RECIPE_AVAILABLE) make();
+		else CraftPanel.sendRequest(menu, request.getValue().trim());
 	}
 
+	/** Make Recipe; the request draft travels with it. */
 	private void make() {
-		CraftPanel.sendRequest(menu, request.getValue().trim());
 		if (minecraft != null && minecraft.gameMode != null) {
 			minecraft.gameMode.handleInventoryButtonClick(menu.containerId, AiRecipeMenuAccess.MAKE_RECIPE_BUTTON_ID);
 		}

@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "com.yeyito.littlechemistry.gameplay.judge",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "CraftingGridJudgeMixin",
+    "InventoryMenuJudgeMixin"
+  ],
+  "client": [
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

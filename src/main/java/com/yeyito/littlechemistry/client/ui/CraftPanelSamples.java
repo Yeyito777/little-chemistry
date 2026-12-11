@@ -72,6 +72,7 @@ final class CraftPanelSamples implements CraftPanel.Source {
 
 	@Override
 	public List<CraftPanel.Goal> goals() {
+		if (verdict(null) == null) return null;
 		return List.of(
 				new CraftPanel.Goal("time_stop_resonator", "Time Stop Resonator",
 						"A crystal that rings at the frequency of a still second, tuned with a stopped clock.",
@@ -84,6 +85,7 @@ final class CraftPanelSamples implements CraftPanel.Source {
 
 	@Override
 	public CraftPanel.Work work(AbstractContainerMenu menu) {
+		if (verdict(null) == null) return null;
 		return switch (sample()) {
 			case "powered" -> new CraftPanel.Work(CraftPanel.WorkMode.POWERED, 2, 4, 3, 0.2,
 					CraftPanel.WorkState.NO_POWER, -1, 0, true);

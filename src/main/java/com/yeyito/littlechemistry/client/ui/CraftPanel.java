@@ -15,14 +15,19 @@ public final class CraftPanel {
 	private CraftPanel() {
 	}
 
-	public enum VerdictState { IDLE, JUDGING, GRANTED, BUILDING, REFUSED, READY }
+	public enum VerdictState { IDLE, JUDGING, GRANTED, BUILDING, REFUSED, READY, FAILED }
 
 	public enum NeedKind { INGREDIENT, STATION, TIER, OTHER }
 
 	/** One thing the judge says is missing; {@code exists} false means it is not invented yet (a new goal). */
-	public record Need(NeedKind kind, String label, boolean exists, ItemStack icon, String goalId) {
+	public record Need(NeedKind kind, String label, boolean exists, ItemStack icon, String goalId, String description) {
+		public Need(NeedKind kind, String label, boolean exists, ItemStack icon, String goalId) {
+			this(kind, label, exists, icon, goalId, "");
+		}
+
 		public Need {
 			label = label == null ? "" : label;
+			description = description == null ? "" : description;
 			icon = icon == null ? ItemStack.EMPTY : icon;
 		}
 	}
@@ -65,8 +70,11 @@ public final class CraftPanel {
 
 		default Work work(AbstractContainerMenu menu) { return null; }
 
-		/** Sends the request text for this menu (on Enter and right before Make). */
+		/** Sends the request text for this menu now (on Enter). */
 		default void sendRequest(AbstractContainerMenu menu, String text) {}
+
+		/** The request text as the player edits it; the source sends it along with Make Recipe. */
+		default void draft(AbstractContainerMenu menu, String text) {}
 
 		/** Starts or stops the hand crank. */
 		default void crank(AbstractContainerMenu menu, boolean held) {}
@@ -112,6 +120,10 @@ public final class CraftPanel {
 
 	public static void sendRequest(AbstractContainerMenu menu, String text) {
 		for (Source source : SOURCES) source.sendRequest(menu, text);
+	}
+
+	public static void draft(AbstractContainerMenu menu, String text) {
+		for (Source source : SOURCES) source.draft(menu, text);
 	}
 
 	public static void crank(AbstractContainerMenu menu, boolean held) {

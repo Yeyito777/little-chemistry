@@ -12,5 +12,6 @@ public final class LittleChemistryUi {
 		LootTintTooltips.register();
 		CraftPanelSamples.installIfAsked();
 		CraftPanel.addSource(new StationWorkSource());
+		CraftPanel.addSource(new JudgeSource());
 	}
 }
