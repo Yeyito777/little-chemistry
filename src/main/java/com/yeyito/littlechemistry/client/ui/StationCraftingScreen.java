@@ -329,9 +329,7 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 		if (!need.exists()) lines.add(Component.literal("Not invented yet: added to your goals").withColor(DIM));
 		CraftPanel.Goal goal = goal(need.goalId());
 		String about = !need.description().isEmpty() ? need.description() : goal != null ? goal.description() : "";
-		for (FormattedText line : font.getSplitter().splitLines(about, 200, Style.EMPTY)) {
-			lines.add(Component.literal(line.getString()).withColor(DIM));
-		}
+		wrapInto(lines, about, DIM);
 		int hy = Math.max(y, top);
 		int hh = Math.min(y + 19, bottom) - hy;
 		if (hh > 0) hovers.add(new Hover(x, hy, w, hh, lines, null));
@@ -400,6 +398,14 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 		}
 	}
 
+	/** Adds {@code text} to tooltip lines, wrapped to a readable width. */
+	private void wrapInto(List<Component> lines, String text, int color) {
+		if (text == null || text.isEmpty()) return;
+		for (FormattedText line : font.getSplitter().splitLines(text, 200, Style.EMPTY)) {
+			lines.add(Component.literal(line.getString()).withColor(color));
+		}
+	}
+
 	/** A 7x9 checklist: three rows of a box and a line, the first ticked. */
 	private static void goalsGlyph(GuiGraphicsExtractor g, int x, int y, int color) {
 		for (int row = 0; row < 3; row++) {
@@ -440,14 +446,15 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 			}
 			String where = goal.made() ? "Made" : goal.station().isEmpty() ? "" : "At: " + goal.station();
 			g.text(font, StationStyle.fit(font, where, GOALS_W - 24), x + 13, ly + 1, FAINT, false);
-			if (hovered && !goal.made()) {
+			if (hovered) {
+				// The panel cuts descriptions to two lines; the hover has all of it.
 				List<Component> lines = new ArrayList<>();
 				lines.add(Component.literal(goal.name()).withColor(color));
-				if (!goal.description().isEmpty()) lines.add(Component.literal(goal.description()).withColor(DIM));
-				if (!goal.neededFor().isEmpty()) {
-					lines.add(Component.literal("Unlocks " + String.join(", ", goal.neededFor())).withColor(DIM));
-				}
-				hovers.add(new Hover(x + 4, Math.max(top, gy - 2), GOALS_W - 8, height, lines, () -> {
+				wrapInto(lines, goal.description(), DIM);
+				if (!goal.station().isEmpty() && !goal.made()) wrapInto(lines, "At: " + goal.station(), FAINT);
+				if (!goal.neededFor().isEmpty()) wrapInto(lines, "Unlocks " + String.join(", ", goal.neededFor()), DIM);
+				if (goal.made()) lines.add(Component.literal("Made").withColor(OK));
+				hovers.add(new Hover(x + 4, Math.max(top, gy - 2), GOALS_W - 8, height, lines, goal.made() ? null : () -> {
 					request.setValue(goal.name());
 					setFocused(request);
 					request.setFocused(true);
