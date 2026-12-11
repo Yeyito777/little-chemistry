@@ -261,6 +261,16 @@ public final class CraftJudging {
 		return definition != null && definition.workstation() != null;
 	}
 
+	/**
+	 * The exact grant a made goal's {@code produces} gives for these inputs at this station (no AI, no storage), or
+	 * null. Cheap enough to call on every grid change, so hosts can show it live in a result slot.
+	 */
+	public static @Nullable Judgement produce(MinecraftServer server, String stationKey, List<ItemStack> inputs) {
+		State current = state;
+		if (current == null || inputs == null || inputs.isEmpty()) return null;
+		return produced(current, new JudgeRequest("produce", stationKey, null, null, null, "produce", "", null, null, inputs));
+	}
+
 	/** The exact grant of a made goal's {@code produces} for this request, or null. */
 	static @Nullable Judgement produced(State current, JudgeRequest request) {
 		for (Goal goal : current.goals.all()) {

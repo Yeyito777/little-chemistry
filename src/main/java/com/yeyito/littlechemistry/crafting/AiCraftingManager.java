@@ -640,6 +640,12 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			player.sendSystemMessage(error("That crafting grid already has a valid recipe."));
 			return false;
 		}
+		// With the judge on, its flow runs the pre-checks (and shows the refusal on the grid).
+		String rule = CraftJudgeFlow.enabled() ? null : CraftJudgeFlow.objection(player.level(), table);
+		if (rule != null) {
+			player.sendSystemMessage(error(rule));
+			return false;
+		}
 
 		ActiveJob existing = jobs.get(signature);
 		if (existing == null) existing = jobs.get(signature.mirrored());

@@ -36,6 +36,7 @@ import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -85,7 +86,7 @@ public final class CraftJudgeFlow {
 	}
 
 	/** The first pre-check objection for this grid, or null. */
-	private static @Nullable String objection(ServerLevel level, CraftingContainer grid) {
+	static @Nullable String objection(ServerLevel level, CraftingContainer grid) {
 		for (PreCheck check : PRE_CHECKS) {
 			try {
 				String sentence = check.check(level, grid.asCraftInput());
@@ -258,6 +259,34 @@ public final class CraftJudgeFlow {
 		InventoryMenu menu = player.inventoryMenu;
 		menu.slotsChanged(menu.getCraftSlots());
 		menu.broadcastChanges();
+	}
+
+	/**
+	 * A made goal's exact produce shows live: when this grid (no recipe yet) holds a made goal's inputs at its station
+	 * or with the goal tool, the grant is installed as a recipe right away (no AI). True when one was installed.
+	 */
+	public static boolean installLiveProduce(AbstractContainerMenu menu, ServerLevel level, CraftingContainer grid) {
+		if (!enabled() || grid.isEmpty() || AiCraftingManager.active() == null) return false;
+		String station = menu instanceof InventoryMenu ? HANDS : stationKey(level, grid);
+		List<ItemStack> inputs = grid.getItems().stream().filter(stack -> !stack.isEmpty()).toList();
+		Judgement grant = CraftJudging.produce(level.getServer(), station, inputs);
+		if (grant == null) return false;
+		RecipeSignature signature = RecipeSignature.capture(grid);
+		if (signature == null) return false;
+		try {
+			AiCraftingManager.active().installGrantedRecipe(signature, grant.item(), grant.count(), station);
+			return true;
+		} catch (IOException | RuntimeException refused) {
+			LittleChemistry.LOGGER.debug("Live produce not installed: {}", refused.toString());
+			return false;
+		}
+	}
+
+	private static String stationKey(ServerLevel level, CraftingContainer grid) {
+		if (!(grid instanceof SharedCraftingContainer table)) return TABLE;
+		if (table.isPortable()) return STICK;
+		ServerLevel at = level.getServer().getLevel(table.key().dimension());
+		return at == null ? TABLE : BuiltInRegistries.BLOCK.getKey(at.getBlockState(BlockPos.of(table.key().packedPos())).getBlock()).toString();
 	}
 
 	// --- crafting tables ---

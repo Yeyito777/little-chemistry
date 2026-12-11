@@ -1,0 +1,17 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "key": {
+    "#": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "result": {
+    "count": 16,
+    "id": "minecraft:iron_bars"
+  },
+  "tools": [
+    "#little_chemistry:tools/smithing_hammers"
+  ]
+}

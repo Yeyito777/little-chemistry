@@ -55,7 +55,7 @@ public final class CraftRequestBox {
 				if (!box.isFocused()) return true;
 				if (event.isEscape()) {
 					box.setFocused(false);
-					return false;
+					return true;
 				}
 				if (event.isConfirmation()) {
 					makeRecipe(client, containerId, menu);

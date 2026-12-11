@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "planks_by_hand",
+  "ingredients": [
+    "#minecraft:spruce_logs"
+  ],
+  "result": {
+    "id": "minecraft:spruce_planks",
+    "count": 2
+  }
+}

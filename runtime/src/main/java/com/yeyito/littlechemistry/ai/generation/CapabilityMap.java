@@ -120,13 +120,15 @@ final class CapabilityMap {
 			of("held-model.md", "a 3D model in hand (a drill whose bit spins)",
 					"drill chainsaw blaster gun rifle watch",
 					"\\.heldModel\\(", ""),
+			of("cube.md", "checking a model's faces, uvs and texture style with the cube tool", "",
+					"preview/cube", ""),
 			of("particles.md", "particle artwork of its own", "sparkle sparkling confetti ember", "\\.particles\\(", ""),
 			of("live.md", "changes the game beyond its own callbacks: hook any Minecraft method",
 					"gravity", "LiveFeature\\b", ""));
 
 	private static final Pattern WORD = Pattern.compile("[a-z]+");
 	/** Contracts another contract already points to (atmosphere.md from dimension.md): routed by words, no index line. */
-	private static final Set<String> UNINDEXED = Set.of("atmosphere.md");
+	private static final Set<String> UNINDEXED = Set.of("atmosphere.md", "cube.md");
 
 	private CapabilityMap() {
 	}

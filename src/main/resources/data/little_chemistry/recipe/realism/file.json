@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "group": "hand_tools",
+  "ingredients": [
+    "minecraft:iron_ingot",
+    "#little_chemistry:tools/smithing_hammers",
+    "#little_chemistry:tools/chisels"
+  ],
+  "result": {
+    "id": "little_chemistry:file"
+  }
+}

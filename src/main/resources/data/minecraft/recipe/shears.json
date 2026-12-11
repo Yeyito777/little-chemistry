@@ -1,0 +1,17 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "category": "equipment",
+  "key": {
+    "#": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    " #",
+    "# "
+  ],
+  "result": {
+    "id": "minecraft:shears"
+  },
+  "tools": [
+    "#little_chemistry:tools/smithing_hammers"
+  ]
+}

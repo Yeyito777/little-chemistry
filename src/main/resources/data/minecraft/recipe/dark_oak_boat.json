@@ -1,0 +1,18 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "group": "boat",
+  "key": {
+    "#": "minecraft:dark_oak_planks"
+  },
+  "pattern": [
+    "# #",
+    "###"
+  ],
+  "result": {
+    "id": "minecraft:dark_oak_boat"
+  },
+  "tools": [
+    "#little_chemistry:tools/saws",
+    "#little_chemistry:tools/hammers"
+  ]
+}
