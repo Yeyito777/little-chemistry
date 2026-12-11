@@ -93,6 +93,7 @@ final class LadderCommands {
 
 	/** From the console: how many generated items sit at each depth, with a recipe for a few of them. */
 	private static int depthSummary(CommandContext<CommandSourceStack> context) {
+		CraftingDepth.invalidate();
 		java.util.TreeMap<Integer, List<String>> byDepth = new java.util.TreeMap<>();
 		CraftingDepth.known().forEach((key, depth) -> {
 			if (key.startsWith("little_chemistry:")) byDepth.computeIfAbsent(depth, ignored -> new ArrayList<>()).add(key);
@@ -110,7 +111,7 @@ final class LadderCommands {
 			}
 			recipes.put(key, text.toString());
 		});
-		StringBuilder text = new StringBuilder("Generated items by crafting depth:");
+		StringBuilder text = new StringBuilder("Generated items by crafting depth (" + CraftingDepth.lastBuild() + "):");
 		byDepth.forEach((depth, keys) -> {
 			keys.sort(null);
 			text.append("\n depth ").append(depth).append(": ").append(keys.size());
@@ -196,7 +197,7 @@ final class LadderCommands {
 			SharedCraftingContainer grid = manager.table(level, position);
 			for (int slot = 0; slot < 9; slot++) {
 				ItemStack item = items.get(slot);
-				grid.setItem(slot, item.isEmpty() ? ItemStack.EMPTY : item.copyWithCount(Math.min(16, item.getMaxStackSize())));
+				grid.setItem(slot, item.isEmpty() ? ItemStack.EMPTY : item.copyWithCount(item.getMaxStackSize()));
 			}
 			if (level.getBlockEntity(position) instanceof BenchBlockEntity bench) bench.setCharge(bench.tier().capacity);
 		}

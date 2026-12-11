@@ -130,12 +130,42 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 		}
 		// Only a full pattern is crafted: hoppers fill a grid one item at a time, and a partial grid can match some
 		// other recipe (one iron ingot is nine nuggets).
-		if (grid.isEmpty() || !fillsPattern(grid) || !StationTableWork.mayTake(grid)) return;
+		if (grid.isEmpty() || !fillsPattern(grid) || ticks < blockedUntil) return;
+		RecipeHolder<CraftingRecipe> recipe = patternRecipe(serverLevel, grid);
+		if (recipe == null) {
+			blockedUntil = ticks + BLOCKED_RETRY_TICKS;
+			return;
+		}
+		StationTableWork.assume(grid, recipe);
+		if (!StationTableWork.mayTake(grid)) return;
 		// Results that need no work (vanilla ones) still take the assembler a moment each.
 		if (StationTableWork.instant(grid) && ticks % INSTANT_CRAFT_TICKS != 0) return;
-		if (ticks < blockedUntil) return;
-		craftOnce(serverLevel, grid);
+		craftOnce(serverLevel, grid, recipe);
 	}
+
+	/**
+	 * The recipe the full pattern makes, looked up once per pattern and recipe set: crafting lookups are costly with
+	 * many AI recipes, and an assembler's grid is always its pattern when it crafts.
+	 */
+	private @Nullable RecipeHolder<CraftingRecipe> patternRecipe(ServerLevel serverLevel, SharedCraftingContainer grid) {
+		Object manager = serverLevel.getServer().getRecipeManager();
+		Object catalog = com.yeyito.littlechemistry.content.DynamicContentCatalog.definitions();
+		long revision = com.yeyito.littlechemistry.station.CraftingDepth.revision();
+		if (cachedRecipe != null && cachedManager == manager && cachedCatalog == catalog && cachedRevision == revision) {
+			return cachedRecipe;
+		}
+		cachedRecipe = serverLevel.getServer().getRecipeManager()
+				.getRecipeFor(RecipeType.CRAFTING, grid.asCraftInput(), serverLevel).orElse(null);
+		cachedManager = manager;
+		cachedCatalog = catalog;
+		cachedRevision = revision;
+		return cachedRecipe;
+	}
+
+	private @Nullable RecipeHolder<CraftingRecipe> cachedRecipe;
+	private @Nullable Object cachedManager;
+	private @Nullable Object cachedCatalog;
+	private long cachedRevision;
 
 	private void rememberPattern(ServerLevel serverLevel, SharedCraftingContainer grid) {
 		if (grid.isEmpty()) return;
@@ -151,7 +181,10 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 				changed = true;
 			}
 		}
-		if (changed) markDirty();
+		if (changed) {
+			cachedRecipe = null;
+			markDirty();
+		}
 	}
 
 	private boolean hasPattern() {
@@ -181,15 +214,9 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 	}
 
 	/** Crafts the grid's recipe once into the output buffer, leaving remainders (tools) in the grid. */
-	private void craftOnce(ServerLevel serverLevel, SharedCraftingContainer grid) {
+	private void craftOnce(ServerLevel serverLevel, SharedCraftingContainer grid, RecipeHolder<CraftingRecipe> recipe) {
 		CraftingInput.Positioned positioned = grid.asPositionedCraftInput();
 		CraftingInput input = positioned.input();
-		RecipeHolder<CraftingRecipe> recipe = serverLevel.getServer().getRecipeManager()
-				.getRecipeFor(RecipeType.CRAFTING, input, serverLevel).orElse(null);
-		if (recipe == null) {
-			blockedUntil = ticks + BLOCKED_RETRY_TICKS;
-			return;
-		}
 		ItemStack result = recipe.value().assemble(input);
 		if (result.isEmpty() || !fits(result)) {
 			// Output full (or no result): retry now and then, not with a recipe lookup every tick.

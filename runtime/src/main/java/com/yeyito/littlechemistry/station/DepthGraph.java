@@ -28,9 +28,14 @@ public final class DepthGraph {
 	/** The depth of every generated key that appears as a recipe output or is listed in {@code generatedKeys}. */
 	public static Map<String, Integer> compute(List<Edge> edges, Iterable<String> generatedKeys,
 			Predicate<String> generated, ToIntFunction<String> baseline, int withoutRecipe) {
+		// Each key is classified once (the predicates may look up catalogs or parse ids).
+		Map<String, Boolean> generatedCache = new HashMap<>();
+		Map<String, Integer> baselineCache = new HashMap<>();
+		Predicate<String> isGenerated = key -> generatedCache.computeIfAbsent(key, generated::test);
+		ToIntFunction<String> base = key -> baselineCache.computeIfAbsent(key, k -> Math.max(0, baseline.applyAsInt(k)));
 		Map<String, Integer> depth = new HashMap<>();
 		Map<String, Boolean> hasRecipe = new HashMap<>();
-		for (Edge edge : edges) if (generated.test(edge.output())) hasRecipe.put(edge.output(), true);
+		for (Edge edge : edges) if (isGenerated.test(edge.output())) hasRecipe.put(edge.output(), true);
 		for (String key : generatedKeys) if (!hasRecipe.containsKey(key)) depth.put(key, clamp(withoutRecipe));
 		int rounds = hasRecipe.size() + 2;
 		boolean changed = true;
@@ -38,7 +43,7 @@ public final class DepthGraph {
 			changed = false;
 			for (Edge edge : edges) {
 				String output = edge.output();
-				if (!generated.test(output)) continue;
+				if (!isGenerated.test(output)) continue;
 				int deepest = 0;
 				boolean known = true;
 				for (String input : edge.inputs()) {
@@ -47,7 +52,7 @@ public final class DepthGraph {
 						break;
 					}
 					int value;
-					if (generated.test(input)) {
+					if (isGenerated.test(input)) {
 						Integer computed = depth.get(input);
 						if (computed == null) {
 							if (hasRecipe.containsKey(input)) {
@@ -59,7 +64,7 @@ public final class DepthGraph {
 							value = computed;
 						}
 					} else {
-						value = Math.max(0, baseline.applyAsInt(input));
+						value = base.applyAsInt(input);
 					}
 					deepest = Math.max(deepest, value);
 				}

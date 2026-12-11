@@ -119,6 +119,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 	/** Furnaces whose journaled smelting job resumed; locked when their block entity is next asked about. */
 	private final Map<TableKey, ActiveSmeltingJob> resumedFurnaceJobs = new HashMap<>();
 	private int sweepTicks;
+	private int tableFlushWait;
 	/** Recipes each workstation family member shares, by ancestor name and family key; rebuilt on change. */
 	private final Map<String, Map<WorkstationFamilies.Key, AiWorkstationRecipe>> familyIndex = new HashMap<>();
 	/** A child workstation's inherited recipe per captured signature (empty: none); cleared on change. */
@@ -258,6 +259,10 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 			manager.sweepOrphanLocks();
 		}
 		if (!manager.tablesDirty) return;
+		// Grids change every tick under automation (hoppers, assemblers): write the tables file at most every
+		// couple of seconds (and always on stop), not once per change.
+		if (++manager.tableFlushWait < TABLE_FLUSH_INTERVAL_TICKS) return;
+		manager.tableFlushWait = 0;
 		try {
 			manager.flushTables();
 		} catch (IOException error) {
@@ -2398,6 +2403,7 @@ public final class AiCraftingManager implements WorkstationRecipeService {
 	// makes sure no table, furnace, or workstation stays locked without a running job behind it.
 
 	private static final int LOCK_SWEEP_INTERVAL_TICKS = 200;
+	private static final int TABLE_FLUSH_INTERVAL_TICKS = 40;
 
 	/** Suspends a journaled job for the next start, or cancels one that is not journaled; true when suspended. */
 	private static boolean suspendOrCancel(GenerationJob journal, CompletableFuture<?> promise, Future<?> task) {

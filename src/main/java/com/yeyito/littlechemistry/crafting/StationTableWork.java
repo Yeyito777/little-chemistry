@@ -48,6 +48,14 @@ public final class StationTableWork {
 		final BlockPos position;
 		final StationWork work;
 		boolean dirty = true;
+		/** The recipe the grid makes, when its caller knows it (an assembler crafting its pattern). */
+		@Nullable RecipeHolder<CraftingRecipe> assumed;
+		private net.fabricmc.fabric.api.lookup.v1.block.@Nullable BlockApiCache<HostCharge, net.minecraft.core.Direction> chargeCache;
+
+		@Nullable HostCharge charge() {
+			if (chargeCache == null) chargeCache = net.fabricmc.fabric.api.lookup.v1.block.BlockApiCache.create(HostCharge.LOOKUP, level, position);
+			return chargeCache.find(null);
+		}
 		boolean active;
 		long depthRevision = -1;
 
@@ -82,6 +90,7 @@ public final class StationTableWork {
 		Entry entry = ENTRIES.get(table);
 		if (entry == null) return;
 		entry.dirty = true;
+		entry.assumed = null;
 		activate(entry);
 	}
 
@@ -111,8 +120,9 @@ public final class StationTableWork {
 		long key = 0;
 		int depth = 0;
 		if (!entry.table.isEmpty() && !entry.table.isLocked()) {
-			RecipeHolder<CraftingRecipe> recipe = entry.level.getServer().getRecipeManager()
-					.getRecipeFor(RecipeType.CRAFTING, entry.table.asCraftInput(), entry.level).orElse(null);
+			RecipeHolder<CraftingRecipe> recipe = entry.assumed != null ? entry.assumed
+					: entry.level.getServer().getRecipeManager()
+							.getRecipeFor(RecipeType.CRAFTING, entry.table.asCraftInput(), entry.level).orElse(null);
 			if (recipe != null) {
 				ItemStack output = recipe.value().assemble(entry.table.asCraftInput());
 				if (!output.isEmpty()) {
@@ -126,6 +136,18 @@ public final class StationTableWork {
 		if (key != 0 && entry.table.isRecipeReady()) entry.work.prepay(key);
 		// Work that needs doing is ticked (a powered bench waiting for charge starts when the charge arrives).
 		if (entry.work.active()) activate(entry);
+	}
+
+	/**
+	 * The caller knows the recipe the grid makes now (it checked the layout): the next refresh skips the lookup. Any
+	 * change to the grid forgets it.
+	 */
+	public static void assume(SharedCraftingContainer table, RecipeHolder<CraftingRecipe> recipe) {
+		Entry entry = entry(table);
+		if (entry != null && entry.assumed != recipe) {
+			if (entry.assumed != null && !entry.assumed.id().equals(recipe.id())) entry.dirty = true;
+			entry.assumed = recipe;
+		}
 	}
 
 	/** Whether the table's current result may be taken now. */
@@ -165,7 +187,7 @@ public final class StationTableWork {
 		Entry entry = entry(table);
 		if (entry == null) return null;
 		refresh(entry);
-		HostCharge charge = HostCharge.LOOKUP.find(entry.level, entry.position, null);
+		HostCharge charge = entry.charge();
 		return entry.work.status(charge == null ? 0 : charge.charge(), charge == null ? 0 : charge.capacity());
 	}
 
@@ -225,7 +247,7 @@ public final class StationTableWork {
 			}
 			if (!entry.level.isLoaded(entry.position)) continue;
 			entry.work.tick(amount -> {
-				HostCharge charge = HostCharge.LOOKUP.find(entry.level, entry.position, null);
+				HostCharge charge = entry.charge();
 				if (charge == null || charge.charge() < amount) return false;
 				charge.take(amount);
 				return true;
