@@ -1,0 +1,19 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "category": "equipment",
+  "key": {
+    "#": "minecraft:stick",
+    "X": "#minecraft:iron_tool_materials"
+  },
+  "pattern": [
+    "  X",
+    " # ",
+    "#  "
+  ],
+  "result": {
+    "id": "minecraft:iron_spear"
+  },
+  "tools": [
+    "#little_chemistry:tools/smithing_hammers"
+  ]
+}

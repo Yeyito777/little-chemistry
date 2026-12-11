@@ -1,0 +1,18 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "key": {
+    "#": "#minecraft:planks",
+    "@": "minecraft:paper"
+  },
+  "pattern": [
+    "@@",
+    "##",
+    "##"
+  ],
+  "result": {
+    "id": "minecraft:cartography_table"
+  },
+  "tools": [
+    "#little_chemistry:tools/knives"
+  ]
+}

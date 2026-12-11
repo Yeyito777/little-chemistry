@@ -19,6 +19,7 @@ public final class LittleChemistryClient implements ClientModInitializer {
 		com.yeyito.littlechemistry.client.space.SpaceClient.initialize();
 		com.yeyito.littlechemistry.client.food.FoodHudClient.initialize();
 		TableItemsClient.initialize();
+		com.yeyito.littlechemistry.client.realism.ItemDescriptions.register();
 		ClientPlayNetworking.registerGlobalReceiver(OpenCreationScreenPayload.TYPE,
 				(payload, context) -> context.client().gui.setScreen(new WandCreationScreen()));
 		ClientPlayNetworking.registerGlobalReceiver(OpenDeletionScreenPayload.TYPE,

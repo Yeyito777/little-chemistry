@@ -1,0 +1,21 @@
+{
+  "type": "little_chemistry:gated",
+  "recipe": {
+    "type": "minecraft:crafting_shaped",
+    "category": "equipment",
+    "key": {
+      "#": "minecraft:amethyst_shard",
+      "X": "minecraft:copper_ingot"
+    },
+    "pattern": [
+      " # ",
+      " X ",
+      " X "
+    ],
+    "result": {
+      "id": "minecraft:spyglass"
+    }
+  },
+  "where": "at a Lens Grinder",
+  "goal": "lens_grinder"
+}

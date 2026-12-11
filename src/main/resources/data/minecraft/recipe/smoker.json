@@ -1,0 +1,18 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "key": {
+    "#": "#minecraft:logs",
+    "X": "minecraft:furnace"
+  },
+  "pattern": [
+    " # ",
+    "#X#",
+    " # "
+  ],
+  "result": {
+    "id": "minecraft:smoker"
+  },
+  "tools": [
+    "#little_chemistry:tools/saws"
+  ]
+}

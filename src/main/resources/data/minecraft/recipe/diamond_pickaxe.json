@@ -1,0 +1,21 @@
+{
+  "type": "little_chemistry:gated",
+  "recipe": {
+    "type": "minecraft:crafting_shaped",
+    "category": "equipment",
+    "key": {
+      "#": "minecraft:stick",
+      "X": "#minecraft:diamond_tool_materials"
+    },
+    "pattern": [
+      "XXX",
+      " # ",
+      " # "
+    ],
+    "result": {
+      "id": "minecraft:diamond_pickaxe"
+    }
+  },
+  "where": "at a Lapidary Wheel",
+  "goal": "lapidary_wheel"
+}

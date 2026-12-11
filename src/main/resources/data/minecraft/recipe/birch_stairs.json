@@ -1,0 +1,20 @@
+{
+  "type": "little_chemistry:tooled_shaped",
+  "category": "building",
+  "group": "wooden_stairs",
+  "key": {
+    "#": "minecraft:birch_planks"
+  },
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "result": {
+    "count": 4,
+    "id": "minecraft:birch_stairs"
+  },
+  "tools": [
+    "#little_chemistry:tools/saws"
+  ]
+}
