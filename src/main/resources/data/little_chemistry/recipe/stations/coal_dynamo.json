@@ -1,0 +1,31 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:registry_contains",
+      "registry": "minecraft:recipe_serializer",
+      "values": [
+        "little_chemistry:tooled_shaped"
+      ]
+    }
+  ],
+  "type": "little_chemistry:tooled_shaped",
+  "category": "misc",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "I": "minecraft:iron_ingot",
+    "F": "minecraft:furnace",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "CCC",
+    "IRI",
+    " F "
+  ],
+  "result": {
+    "id": "little_chemistry:coal_dynamo"
+  },
+  "tools": [
+    "#little_chemistry:tools/hammers",
+    "#little_chemistry:tools/wrenches"
+  ]
+}

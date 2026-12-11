@@ -200,8 +200,7 @@ public final class TransportNetworks {
 	}
 
 	private @Nullable TransportNetwork build(BlockPos start, DynamicTransportMedium medium) {
-		DynamicContentDefinition startDefinition = conduitDefinition(start, medium);
-		if (startDefinition == null) return null;
+		if (conduitRate(start, medium) <= 0) return null;
 		LongArrayList conduits = new LongArrayList();
 		LongOpenHashSet visited = new LongOpenHashSet();
 		Map<String, TransportNetwork.Endpoint> endpoints = new LinkedHashMap<>();
@@ -212,12 +211,12 @@ public final class TransportNetworks {
 		long rate = Long.MAX_VALUE;
 		while (!queue.isEmpty() && conduits.size() < MAX_CONDUITS) {
 			BlockPos position = queue.removeFirst();
+			long conduitRate = conduitRate(position, medium);
+			if (conduitRate <= 0) continue;
 			DynamicContentDefinition definition = conduitDefinition(position, medium);
-			if (definition == null) continue;
-			DynamicConduit conduit = definition.transport().conduit();
-			boolean extract = extracting(position, conduit);
+			boolean extract = definition != null && extracting(position, definition.transport().conduit());
 			conduits.add(position.asLong());
-			rate = Math.min(rate, conduit.rate());
+			rate = Math.min(rate, conduitRate);
 			for (Direction direction : Direction.values()) {
 				BlockPos neighbor = position.relative(direction);
 				if (!level.isLoaded(neighbor)) {
@@ -225,6 +224,11 @@ public final class TransportNetworks {
 					continue;
 				}
 				Direction face = direction.getOpposite();
+				HostConduit hostConduit = HostConduit.LOOKUP.find(level, neighbor, null);
+				if (hostConduit != null) {
+					if (hostConduit.medium() == medium && visited.add(neighbor.asLong())) queue.add(neighbor);
+					continue;
+				}
 				if (level.getBlockEntity(neighbor) instanceof DynamicBlockEntity generated) {
 					DynamicContentDefinition other = TransportStorages.definition(generated);
 					DynamicTransportSpec spec = other == null ? null : other.transport();
@@ -309,6 +313,31 @@ public final class TransportNetworks {
 
 	private static BlockApiLookup<? extends Storage<?>, Direction> lookup(DynamicTransportMedium medium) {
 		return medium == DynamicTransportMedium.ITEM ? ItemStorage.SIDED : FluidStorage.SIDED;
+	}
+
+	/** The rate of the networked conduit of that medium at a position (generated or the host's own), or 0 for none. */
+	private long conduitRate(BlockPos position, DynamicTransportMedium medium) {
+		if (!level.isLoaded(position)) return 0;
+		DynamicContentDefinition definition = conduitDefinition(position, medium);
+		if (definition != null) return Math.max(1, definition.transport().conduit().rate());
+		HostConduit host = HostConduit.LOOKUP.find(level, position, null);
+		return host != null && host.medium() == medium ? host.rate() : 0;
+	}
+
+	/**
+	 * Builds the networks of conduits beside {@code position} that have none (the next tick moves through them). Cheap
+	 * when they exist: one map lookup per side.
+	 */
+	public void keepAround(BlockPos position, DynamicTransportMedium medium) {
+		Long2ObjectOpenHashMap<TransportNetwork> map = members[medium.ordinal()];
+		for (Direction direction : Direction.values()) {
+			BlockPos neighbor = position.relative(direction);
+			TransportNetwork network = map.get(neighbor.asLong());
+			if (network != null && network.valid) continue;
+			if (!level.isLoaded(neighbor) || conduitRate(neighbor, medium) <= 0) continue;
+			lookups++;
+			ensure(neighbor, medium);
+		}
 	}
 
 	private @Nullable DynamicContentDefinition conduitDefinition(BlockPos position, DynamicTransportMedium medium) {

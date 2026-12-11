@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "little_chemistry:block/coal_dynamo_top",
+    "bottom": "little_chemistry:block/coal_dynamo_bottom",
+    "side": "little_chemistry:block/coal_dynamo_side",
+    "front": "little_chemistry:block/coal_dynamo_front_on",
+    "particle": "little_chemistry:block/coal_dynamo_side"
+  }
+}

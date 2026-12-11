@@ -35,11 +35,19 @@ public final class LcStations {
 		}
 		// An AI workstation that declares no tier sits at the powered workbench's tier.
 		StationLadder.workstationDefaults(1, StationWorkMode.AUTOMATED, 0);
+		// Little Chemistry's own machines count as crafts too, so each rung is made on the one below it: the
+		// dynamo, cable and powered workbench at the crafting table (cranked), the fabricator at the powered
+		// workbench, the assembler at the fabricator.
+		java.util.Map<String, Integer> machines = java.util.Map.of("little_chemistry:coal_dynamo", 1,
+				"little_chemistry:copper_cable", 1, "little_chemistry:powered_workbench", 1,
+				"little_chemistry:precision_fabricator", 3, "little_chemistry:assembler", 5);
+		CraftingDepth.vanillaBaseline(id -> machines.getOrDefault(id.toString(), 0));
 		CraftingDepth.addSource(sink -> {
 			AiCraftingManager manager = AiCraftingManager.active();
 			if (manager != null) manager.reportRecipes(sink);
 		});
 		LadderBlocks.register();
+		PowerBlocks.register();
 		LadderCommands.register();
 		ServerTickEvents.END_SERVER_TICK.register(StationTableWork::tick);
 	}

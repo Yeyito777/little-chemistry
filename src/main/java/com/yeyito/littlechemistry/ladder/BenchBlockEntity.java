@@ -97,6 +97,18 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 		return manager.table(serverLevel, worldPosition);
 	}
 
+	/** Keeps the cables beside it networked (after a restart) and, for the assembler, does its own work. */
+	void serverTick(ServerLevel serverLevel) {
+		if (++networkTicks % NETWORK_TICKS == Math.floorMod(worldPosition.hashCode(), NETWORK_TICKS)) {
+			com.yeyito.littlechemistry.transport.Transport.keepNetworks(serverLevel, worldPosition,
+					com.yeyito.littlechemistry.transport.DynamicTransportMedium.ENERGY);
+		}
+		if (tier().automated()) automationTick(serverLevel);
+	}
+
+	private static final int NETWORK_TICKS = 20;
+	private int networkTicks;
+
 	/** The assembler's own work: remember the pattern, keep its grid's work ticking, craft into the output. */
 	void automationTick(ServerLevel serverLevel) {
 		long started = System.nanoTime();
