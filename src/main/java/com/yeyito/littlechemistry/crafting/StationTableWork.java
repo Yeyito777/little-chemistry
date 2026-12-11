@@ -124,6 +124,8 @@ public final class StationTableWork {
 		}
 		entry.work.target(key, depth);
 		if (key != 0 && entry.table.isRecipeReady()) entry.work.prepay(key);
+		// Work that needs doing is ticked (a powered bench waiting for charge starts when the charge arrives).
+		if (entry.work.active()) activate(entry);
 	}
 
 	/** Whether the table's current result may be taken now. */

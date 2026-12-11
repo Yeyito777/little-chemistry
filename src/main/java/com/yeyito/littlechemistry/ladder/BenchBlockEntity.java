@@ -125,7 +125,9 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 			rememberPattern(serverLevel, grid);
 			StationTableWork.keepWorking(grid);
 		}
-		if (grid.isEmpty() || !StationTableWork.mayTake(grid)) return;
+		// Only a full pattern is crafted: hoppers fill a grid one item at a time, and a partial grid can match some
+		// other recipe (one iron ingot is nine nuggets).
+		if (grid.isEmpty() || !fillsPattern(grid) || !StationTableWork.mayTake(grid)) return;
 		// Results that need no work (vanilla ones) still take the assembler a moment each.
 		if (StationTableWork.instant(grid) && ticks % INSTANT_CRAFT_TICKS != 0) return;
 		craftOnce(serverLevel, grid);
@@ -135,7 +137,7 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 		if (grid.isEmpty()) return;
 		RecipeHolder<CraftingRecipe> recipe = serverLevel.getServer().getRecipeManager()
 				.getRecipeFor(RecipeType.CRAFTING, grid.asCraftInput(), serverLevel).orElse(null);
-		if (recipe == null) return;
+		if (recipe == null || (hasPattern() && partOfPattern(grid))) return;
 		boolean changed = false;
 		for (int slot = 0; slot < GRID; slot++) {
 			ItemStack item = grid.getItem(slot);
@@ -146,6 +148,30 @@ public final class BenchBlockEntity extends BlockEntity implements WorldlyContai
 			}
 		}
 		if (changed) markDirty();
+	}
+
+	private boolean hasPattern() {
+		for (ItemStack wanted : pattern) if (!wanted.isEmpty()) return true;
+		return false;
+	}
+
+	/** Whether every item in the grid sits where the pattern wants it (a pattern being filled). */
+	private boolean partOfPattern(SharedCraftingContainer grid) {
+		for (int slot = 0; slot < GRID; slot++) {
+			ItemStack item = grid.getItem(slot);
+			if (item.isEmpty()) continue;
+			if (!RecipeIngredient.same(pattern.get(slot), RecipeIngredient.normalize(item.copyWithCount(1)))) return false;
+		}
+		return true;
+	}
+
+	/** Whether the grid holds the whole pattern (or there is no pattern yet). */
+	private boolean fillsPattern(SharedCraftingContainer grid) {
+		if (!hasPattern()) return true;
+		for (int slot = 0; slot < GRID; slot++) {
+			if (pattern.get(slot).isEmpty() != grid.getItem(slot).isEmpty()) return false;
+		}
+		return partOfPattern(grid);
 	}
 
 	/** Crafts the grid's recipe once into the output buffer, leaving remainders (tools) in the grid. */
