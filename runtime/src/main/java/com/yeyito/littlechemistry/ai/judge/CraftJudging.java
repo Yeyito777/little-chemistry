@@ -296,6 +296,8 @@ public final class CraftJudging {
 	static Judgement checked(State current, JudgeRequest request, Judgement judgement) {
 		return switch (judgement.verdict()) {
 			case GRANT -> {
+				String claimed = JudgeHooks.grantable(request, judgement.item());
+				if (claimed != null) yield Judgement.grant(claimed, judgement.count(), judgement.reason());
 				String output = resolve(judgement.item());
 				if (output != null) yield Judgement.grant(output, judgement.count(), judgement.reason());
 				// Not an existing id: the judge meant something new.

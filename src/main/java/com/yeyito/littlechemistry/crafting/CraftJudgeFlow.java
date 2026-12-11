@@ -123,6 +123,7 @@ public final class CraftJudgeFlow {
 			if (success) seedGoals(server);
 		});
 		CraftJudgeCommands.register();
+		com.yeyito.littlechemistry.gameplay.modifiers.wish.BenchWishes.initialize();
 	}
 
 	/** LC's judge: the policy in {@code little_chemistry/judge/policy.md}, Opus at low effort unless overridden. */
@@ -350,7 +351,7 @@ public final class CraftJudgeFlow {
 	}
 
 	/** An empty grid never crafts: whatever the judge said becomes "what it takes". */
-	static Judgement advice(Judgement judgement) {
+	public static Judgement advice(Judgement judgement) {
 		if (judgement.refused()) return judgement;
 		String reason = judgement.reason().isBlank() ? "Put in what it takes to make it." : judgement.reason();
 		return Judgement.refuse(reason, judgement.needs());
@@ -538,7 +539,7 @@ public final class CraftJudgeFlow {
 		player.sendSystemMessage(message);
 	}
 
-	static MutableComponent chat(Judgement judgement) {
+	public static MutableComponent chat(Judgement judgement) {
 		return switch (judgement.verdict()) {
 			case GRANT -> {
 				ItemStack item = RecipeOutputs.stack(judgement.item(), Math.max(1, Math.min(judgement.count(), 64)));
