@@ -246,7 +246,7 @@ public class StationCraftingScreen extends AbstractContainerScreen<CraftingMenu>
 		};
 		card(g, x, y, w, h, edge);
 		String headline = verdict.state() == CraftPanel.VerdictState.JUDGING
-				? dots(verdict.headline().isEmpty() ? "Considering" : verdict.headline(), 3)
+				? dots(verdict.headline().isEmpty() ? "Considering" : verdict.headline().replaceAll("[.\u2026]+$", ""), 3)
 				: verdict.state() == CraftPanel.VerdictState.BUILDING && verdict.headline().isEmpty()
 				? dots("Inventing", 3) : verdict.headline();
 		g.text(font, StationStyle.fit(font, headline, w - 12), x + 7, y + 5, edge, true);
