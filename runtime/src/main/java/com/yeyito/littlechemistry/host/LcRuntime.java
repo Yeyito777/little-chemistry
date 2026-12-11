@@ -64,6 +64,27 @@ public final class LcRuntime {
 		return Optional.ofNullable(HOSTS.get(namespace));
 	}
 
+	/**
+	 * Whether some registered host offers this capability, so the runtime turns on what serves it in the running game
+	 * (an NPC's chat and Talk key, the quest log and its key, their commands). With no host registered it answers true,
+	 * like {@link #hostOrFallback}.
+	 */
+	public static synchronized boolean offers(Capability capability) {
+		if (HOSTS.isEmpty()) return true;
+		for (RuntimeHost host : HOSTS.values()) if (host.allows(capability)) return true;
+		return false;
+	}
+
+	/**
+	 * Whether content owned by {@code namespace} uses this capability now: its host allows it (a host that is not
+	 * installed counts as allowing everything) and some registered host offers it. Content that fails this keeps
+	 * loading; the runtime just ignores that part of it (a talking NPC stays a silent creature, quests stay out of
+	 * the quest log).
+	 */
+	public static boolean offers(Capability capability, String namespace) {
+		return offers(capability) && hostOrFallback(namespace).allows(capability);
+	}
+
 	/** Whether a host registered this namespace. */
 	public static synchronized boolean registered(String namespace) {
 		return HOSTS.containsKey(namespace);

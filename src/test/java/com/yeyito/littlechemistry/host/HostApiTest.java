@@ -44,7 +44,10 @@ class HostApiTest {
 		assertEquals("[Little Chemistry]", spec.chatPrefix());
 		assertEquals("claude-opus-5-5", spec.model());
 		assertEquals("high", spec.effort());
-		assertEquals(Capability.all(), spec.capabilities());
+		// Little Chemistry has no talking NPCs and no quests (owner, Dec 11 2026).
+		EnumSet<Capability> expected = EnumSet.allOf(Capability.class);
+		expected.removeAll(List.of(Capability.NPC, Capability.QUESTS));
+		assertEquals(expected, spec.capabilities());
 		assertEquals(List.of("littlechemistry"), spec.commandRoots());
 		assertFalse(spec.generateCommand());
 	}

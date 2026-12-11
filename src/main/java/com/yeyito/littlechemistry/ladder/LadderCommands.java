@@ -78,12 +78,48 @@ final class LadderCommands {
 	}
 
 	private static int depth(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		if (context.getSource().getPlayer() == null) return depthSummary(context);
 		ItemStack held = context.getSource().getPlayerOrException().getMainHandItem();
 		int depth = CraftingDepth.of(held);
 		String text = held.getHoverName().getString() + " [" + CraftingDepth.key(held) + "] is " + depth
 				+ " crafts deep" + StationLadder.lowestFor(depth).map(p -> "; first made at the " + p.name()).orElse("");
 		context.getSource().sendSuccess(() -> Component.literal(text), false);
 		return depth;
+	}
+
+	/** From the console: how many generated items sit at each depth, with a recipe for a few of them. */
+	private static int depthSummary(CommandContext<CommandSourceStack> context) {
+		java.util.TreeMap<Integer, List<String>> byDepth = new java.util.TreeMap<>();
+		CraftingDepth.known().forEach((key, depth) -> {
+			if (key.startsWith("little_chemistry:")) byDepth.computeIfAbsent(depth, ignored -> new ArrayList<>()).add(key);
+		});
+		java.util.Map<String, String> recipes = new java.util.HashMap<>();
+		AiCraftingManager manager = AiCraftingManager.active();
+		if (manager != null) manager.reportRecipes((output, inputs) -> {
+			String key = CraftingDepth.key(output);
+			if (recipes.containsKey(key)) return;
+			StringBuilder text = new StringBuilder();
+			for (ItemStack input : inputs) {
+				if (input == null || input.isEmpty()) continue;
+				if (!text.isEmpty()) text.append(" + ");
+				text.append(CraftingDepth.key(input)).append('(').append(CraftingDepth.of(input)).append(')');
+			}
+			recipes.put(key, text.toString());
+		});
+		StringBuilder text = new StringBuilder("Generated items by crafting depth:");
+		byDepth.forEach((depth, keys) -> {
+			keys.sort(null);
+			text.append("\n depth ").append(depth).append(": ").append(keys.size());
+			int shown = 0;
+			for (String key : keys) {
+				String recipe = recipes.get(key);
+				if (recipe == null) continue;
+				text.append("\n   ").append(key).append(" <- ").append(recipe);
+				if (++shown == 3) break;
+			}
+		});
+		context.getSource().sendSuccess(() -> Component.literal(text.toString()), false);
+		return byDepth.size();
 	}
 
 	private static int charge(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

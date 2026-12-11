@@ -36,10 +36,10 @@ final class NpcContract {
 			  `alsoGives` (3 stacks per side) and `withLimit(timesPerPlayerPerDay)`. The NPC proposes one (or shows them
 			  all, a shop); the player presses Trade and the server exchanges the items if they have them.
 			- gifts (up to 8): `DynamicNpcGift.of(item, maxPerGift 1..16, perPlayerPerDay)`; it gives one when it decides to.
-			- quests: declare them in this result's progression (`reference/contracts/progression.md`) with start
+			[[quests.md: - quests: declare them in this result's progression (`reference/contracts/quests.md`) with start
 			  `CODE`; the NPC hands one out in conversation (it lands in the player's quest log, the game tracks the
 			  objectives and pays the rewards) and hears each quest's state for that player (not given, in progress,
-			  complete) so it can react when they return.
+			  complete) so it can react when they return.]]
 			- follow/stay (with `withFollow(true)`), emotes, and ending the conversation are always safe.
 			It cannot run commands, change blocks, spawn things or give anything unlisted, so promise only what it has.
 			Item ids are vanilla (`minecraft:iron_ingot`) or `little_chemistry:<name>` of existing generated content (or

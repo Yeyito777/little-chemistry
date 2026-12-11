@@ -34,15 +34,21 @@ final class ProgressionCommands {
 	}
 
 	static void register() {
-		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> com.yeyito.littlechemistry.host.RuntimeCommands.register(dispatcher, root -> literal(root).then(literal("progression")
-						.requires(PermissionPredicates.require(PERMISSION, PermissionLevel.ADMINS))
-						.executes(ProgressionCommands::summary)
-						.then(literal("player").then(argument("target", EntityArgument.player())
-								.executes(ProgressionCommands::player)))
-						.then(literal("quest")
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) ->
+				com.yeyito.littlechemistry.host.RuntimeCommands.register(dispatcher, root -> {
+					var progression = literal("progression")
+							.requires(PermissionPredicates.require(PERMISSION, PermissionLevel.ADMINS))
+							.executes(ProgressionCommands::summary)
+							.then(literal("player").then(argument("target", EntityArgument.player())
+									.executes(ProgressionCommands::player)));
+					if (PersonalQuests.offered()) {
+						progression.then(literal("quest")
 								.then(questAction("start"))
 								.then(questAction("complete"))
-								.then(questAction("reset"))))));
+								.then(questAction("reset")));
+					}
+					return literal(root).then(progression);
+				}));
 	}
 
 	private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> questAction(String action) {
@@ -62,8 +68,8 @@ final class ProgressionCommands {
 			count++;
 			String line = definition.name() + ": " + spec.trades().size() + " trades"
 					+ (spec.profession() == null ? "" : ", profession " + spec.profession().name())
-					+ ", " + spec.loot().size() + " loot, " + spec.advancements().size() + " advancements, "
-					+ spec.quests().size() + " quests";
+					+ ", " + spec.loot().size() + " loot, " + spec.advancements().size() + " advancements"
+					+ (PersonalQuests.offered() ? ", " + spec.quests().size() + " quests" : "");
 			source.sendSuccess(() -> Component.literal(line), false);
 			for (String detail : ProgressionDescriptions.summary(spec, definition.name())) {
 				source.sendSuccess(() -> Component.literal("  " + detail), false);
@@ -71,8 +77,9 @@ final class ProgressionCommands {
 		}
 		int total = count;
 		source.sendSuccess(() -> Component.literal(total + " inventions with progression; "
-				+ ProgressionIndex.current().advancements().size() + " advancements, "
-				+ ProgressionIndex.current().quests().size() + " quests indexed"), false);
+				+ ProgressionIndex.current().advancements().size() + " advancements"
+				+ (PersonalQuests.offered() ? ", " + ProgressionIndex.current().quests().size() + " quests" : "")
+				+ " indexed"), false);
 		return count;
 	}
 
@@ -81,8 +88,12 @@ final class ProgressionCommands {
 		CommandSourceStack source = context.getSource();
 		PlayerProgress state = ProgressionPlayers.state(player);
 		ProgressionIndex index = ProgressionIndex.current();
-		source.sendSuccess(() -> Component.literal(player.getName().getString() + ": " + state.quests.size() + " quests"), false);
-		for (Map.Entry<String, PlayerProgress.Quest> entry : state.quests.entrySet()) {
+		boolean quests = PersonalQuests.offered();
+		if (quests) {
+			source.sendSuccess(() -> Component.literal(player.getName().getString() + ": " + state.quests.size() + " quests"), false);
+		}
+		for (Map.Entry<String, PlayerProgress.Quest> entry : quests ? state.quests.entrySet()
+				: java.util.Set.<Map.Entry<String, PlayerProgress.Quest>>of()) {
 			ProgressionIndex.QuestEntry quest = index.quests().get(entry.getKey());
 			String title = quest == null ? "(deleted)" : quest.quest().title();
 			String line = "  " + entry.getKey() + " \"" + title + "\" " + (entry.getValue().complete ? "complete" : "active")

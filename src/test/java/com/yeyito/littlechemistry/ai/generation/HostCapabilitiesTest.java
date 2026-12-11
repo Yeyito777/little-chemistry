@@ -55,13 +55,25 @@ class HostCapabilitiesTest {
 		}
 	}
 
+	/** The engine's index without the lines of npc.md and quests.md: what Little Chemistry's jobs read. */
+	private static String littleChemistryIndex() {
+		StringBuilder index = new StringBuilder();
+		for (String line : GenerationContracts.API_INDEX.split("(?<=\n)")) {
+			if (!line.startsWith("- `npc.md`") && !line.startsWith("- `quests.md`")) index.append(line);
+		}
+		return index.toString();
+	}
+
 	@Test
-	void engineApiIndexIsUnchangedAndIsLittleChemistrysReference() throws IOException {
+	void engineApiIndexIsUnchangedAndLittleChemistrysLacksOnlyNpcsAndQuests() throws IOException {
 		assertEquals(golden("API_INDEX_HEAD.txt") + CapabilityMap.indexLines(), GenerationContracts.API_INDEX);
 		RuntimeHost lc = TestHosts.register(LittleChemistryHost.spec());
-		assertEquals(GenerationContracts.API_INDEX, HostCapabilities.apiIndex(lc));
+		String index = HostCapabilities.apiIndex(lc);
+		assertEquals(littleChemistryIndex(), index);
+		assertEquals(GenerationContracts.API_INDEX.split("\n").length - 2, index.split("\n").length);
 		for (GenerationContracts.Contract contract : GenerationContracts.documents()) {
-			assertTrue(HostCapabilities.offers(lc, contract.path()), contract.path());
+			boolean left = contract.path().endsWith("/npc.md") || contract.path().endsWith("/quests.md");
+			assertEquals(!left, HostCapabilities.offers(lc, contract.path()), contract.path());
 		}
 	}
 
@@ -113,14 +125,36 @@ class HostCapabilitiesTest {
 	}
 
 	@Test
-	void littleChemistryJobReferenceIsTheEngines(@TempDir Path world) throws IOException {
+	void littleChemistryJobReferenceNeverMentionsQuestsOrTalkingNpcs(@TempDir Path world) throws IOException {
 		TestHosts.register(LittleChemistryHost.spec());
 		GenerationRequest request = GenerationRequest.fixed(DynamicContentType.BLOCK, null, "Grey Panel", 1, null);
 		try (GenerationWorkspace job = GenerationWorkspace.open(world, request)) {
-			assertEquals(GenerationContracts.API_INDEX, Files.readString(job.root().resolve("reference/API.md")));
-			try (var listing = Files.list(job.root().resolve("reference/contracts"))) {
-				assertEquals(GenerationContracts.documents().size(), listing.count());
+			assertEquals(littleChemistryIndex(), Files.readString(job.root().resolve("reference/API.md")));
+			Path contracts = job.root().resolve("reference/contracts");
+			try (var listing = Files.list(contracts)) {
+				List<Path> files = listing.toList();
+				assertEquals(GenerationContracts.documents().size() - 2, files.size());
+				for (Path file : files) {
+					String text = Files.readString(file);
+					assertFalse(text.matches("(?s).*\\b[Qq]uests?\\b.*"), file + " mentions quests");
+					assertFalse(text.contains("npc.md") || text.contains("DynamicNpc")
+							|| text.matches("(?s).*\\[\\[[a-z0-9-]+\\.md:.*"), file.toString());
+				}
 			}
+			// Engine contracts match the engine's text with only the quest/NPC parts gone.
+			String entity = Files.readString(contracts.resolve("entity.md"));
+			assertTrue(entity.contains("Swimming and flying styles, bosses, pets"));
+			assertFalse(entity.contains("talk to"));
+			assertTrue(Files.readString(contracts.resolve("progression.md")).contains("DynamicAdvancement"));
+			// Classes that only serve NPCs or quests are not in its class index, and class_source does not show them.
+			String classes = Files.readString(job.root().resolve("reference/classes/INDEX.txt"));
+			assertTrue(classes.contains("\tcom.yeyito.littlechemistry.progression.DynamicAdvancement\n"));
+			assertFalse(classes.contains("com.yeyito.littlechemistry.npc."));
+			assertFalse(classes.contains("DynamicQuest") || classes.contains("QuestsContract") || classes.contains("NpcContract"));
+			job.materializeReference("reference/classes/com/yeyito/littlechemistry/npc/DynamicNpcSpec.java");
+			assertFalse(Files.exists(job.root().resolve("reference/classes/com/yeyito/littlechemistry/npc/DynamicNpcSpec.java")));
+			job.materializeReference("reference/classes/com/yeyito/littlechemistry/progression/DynamicLoot.java");
+			assertTrue(Files.exists(job.root().resolve("reference/classes/com/yeyito/littlechemistry/progression/DynamicLoot.java")));
 			JsonObject encoded = GenerationWorkspace.encodeRequest(request);
 			assertFalse(encoded.has("host"));
 			assertFalse(encoded.has("brief"));
@@ -172,6 +206,22 @@ class HostCapabilitiesTest {
 		assertNull(HostCapabilities.sourceProblem(lc, "class X implements LiveFeature {}"));
 		assertEquals("workstation", WorkspaceGenerationVerifier.validateContractSelection(lc,
 				"{\"kind\":\"workstation\",\"capability\":\"workstation\"}").kind());
+	}
+
+	@Test
+	void littleChemistryRefusesTalkingNpcsAndQuests() {
+		TestHosts.register(LittleChemistryHost.spec());
+		GenerationRequest lc = GenerationRequest.fixed(DynamicContentType.ENTITY, null, "Old Smith", 1, null);
+		String npc = HostCapabilities.sourceProblem(lc, "builder.npc(DynamicNpcSpec.of(\"A\", \"b\", \"c\"));");
+		assertNotNull(npc);
+		assertTrue(npc.startsWith("Little Chemistry does not offer npc ("), npc);
+		String quests = HostCapabilities.sourceProblem(lc, "Progression.startQuest(player, context.definition(), \"a\");");
+		assertNotNull(quests);
+		assertTrue(quests.contains("quests ("), quests);
+		assertNull(HostCapabilities.sourceProblem(lc, "Progression.award(player, context.definition(), \"a\"); "
+				+ "builder.progression(DynamicProgressionSpec.create()); String request = \"quest-free\";"));
+		assertFalse(CapabilityMap.routing("a quest giver who talks", "entity", LcRuntime.hostOrFallback("little_chemistry")
+				::allowsContract) instanceof String routing && (routing.contains("quests.md") || routing.contains("npc.md")));
 	}
 
 	@Test

@@ -109,6 +109,11 @@ public final class CraftingDepth {
 		return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
 	}
 
+	/** Every depth the graph knows, by {@link #key(ItemStack) key} (items no recipe reaches are absent). */
+	public static Map<String, Integer> known() {
+		return current();
+	}
+
 	private static int of(String key) {
 		Map<String, Integer> map = current();
 		Integer depth = map.get(key);
