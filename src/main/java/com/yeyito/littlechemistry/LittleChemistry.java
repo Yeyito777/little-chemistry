@@ -85,6 +85,7 @@ public final class LittleChemistry implements ModInitializer {
 			LOGGER.warn("Could not initialize Little Chemistry settings; safe defaults will be used", error);
 		}
 		PortableCraftingComponents.register();
+		com.yeyito.littlechemistry.gameplay.modifiers.LcModifiers.register();
 		com.yeyito.littlechemistry.realism.Realism.register();
 		com.yeyito.littlechemistry.crafting.WorkstationFamilyCommands.register();
 		com.yeyito.littlechemistry.crafting.display.TableDisplaySync.register();
@@ -144,6 +145,11 @@ public final class LittleChemistry implements ModInitializer {
 							entries.accept(WAND_OF_CREATION);
 							entries.accept(WAND_OF_DELETION);
 							for (Item tool : com.yeyito.littlechemistry.realism.HandTools.all()) entries.accept(tool);
+							entries.accept(com.yeyito.littlechemistry.gameplay.modifiers.LcModifiers.BENCH_ITEM);
+							for (var modifier : com.yeyito.littlechemistry.modifier.Modifiers.all()) {
+								if (modifier.itemTarget()) entries.accept(com.yeyito.littlechemistry.gameplay.modifiers
+										.ModifierEssenceItem.of(com.yeyito.littlechemistry.gameplay.modifiers.LcModifiers.ESSENCE, modifier));
+							}
 							for (var definition : DynamicContentCatalog.definitions()) {
 								// Other hosts' content belongs in their own tabs.
 								if (!definition.host().equals(MOD_ID)) continue;

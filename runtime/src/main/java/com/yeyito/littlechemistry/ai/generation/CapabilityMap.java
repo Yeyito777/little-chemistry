@@ -45,6 +45,11 @@ final class CapabilityMap {
 			of("effects.md", "a status effect or potion vanilla lacks (food, drink, gas, poison, curse)",
 					"potion elixir tonic brew poison venom curse cursed sickness plague toxin frostbite infection gas",
 					"DynamicEffectSpec|DynamicPotionSpec", ""),
+			of("modifiers.md", "named modifiers (Vampiric, Sharp, Glassy) on mobs, players, or items, and rule-based "
+					+ "effects: runes, curses, blessings, enchant-like imbuing, spells that change a target",
+					"modifier rune runic imbue imbued infuse infusion essence blessing blessed curse cursed hex jinx "
+							+ "vampiric lifesteal elite affix reforge reroll",
+					"DynamicModifierSpec|Modifiers\\.apply|\\.withRule\\(", ""),
 			of("players.md", "changes its user's body: pose, wings, tail, transformation, size, flight, gliding",
 					"wing winged tail halo transform transformation morph shapeshift disguise shrink shrinking glider "
 							+ "gliding jetpack flight flying werewolf costume",
@@ -127,8 +132,11 @@ final class CapabilityMap {
 					"gravity", "LiveFeature\\b", ""));
 
 	private static final Pattern WORD = Pattern.compile("[a-z]+");
-	/** Contracts another contract already points to (atmosphere.md from dimension.md): routed by words, no index line. */
-	private static final Set<String> UNINDEXED = Set.of("atmosphere.md", "cube.md");
+	/**
+	 * Contracts another contract already points to (atmosphere.md from dimension.md, modifiers.md from effects.md): routed
+	 * by words, no index line.
+	 */
+	private static final Set<String> UNINDEXED = Set.of("atmosphere.md", "cube.md", "modifiers.md");
 
 	private CapabilityMap() {
 	}
