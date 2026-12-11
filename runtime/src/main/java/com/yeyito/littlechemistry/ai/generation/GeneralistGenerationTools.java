@@ -101,7 +101,7 @@ final class GeneralistGenerationTools {
 			}
 			JsonObject output = success();
 			output.addProperty("contractPath", fixed.path());
-			output.addProperty("contract", fixed.content());
+			output.addProperty("contract", HostText.render(fixed.content(), request.runtimeHost()::allowsContract));
 			List<String> files = GenerationWorkspace.writeSkeleton(workspace.root(), request.fixedType(),
 					com.yeyito.littlechemistry.content.DynamicContentManager.normalizeIdentifier(
 							com.yeyito.littlechemistry.content.DynamicContentManager.normalizeDisplayName(
@@ -112,7 +112,8 @@ final class GeneralistGenerationTools {
 			output.add("sourceFiles", paths);
 			String kind = request.fixedType() == com.yeyito.littlechemistry.content.DynamicContentType.ARMOR
 					? "armor" : "entity";
-			output.addProperty("signatures", ApiDigest.forResult(kind, kind, request.fixedType()));
+			output.addProperty("signatures", HostText.signatures(ApiDigest.forResult(kind, kind, request.fixedType()),
+					request.runtimeHost()::allowsContract));
 			addRouting(output, CapabilityMap.requestText(request, null), kind, request.runtimeHost());
 			return new ToolResult(output, null);
 		}
@@ -123,7 +124,7 @@ final class GeneralistGenerationTools {
 		}
 		JsonObject output = success();
 		output.addProperty("contractPath", contract.path());
-		output.addProperty("contract", contract.content());
+		output.addProperty("contract", HostText.render(contract.content(), request.runtimeHost()::allowsContract));
 		addSkeleton(output, encoded);
 		if (contract.path().equals("reference/contracts/entity.md") && !entityReferenceSection.isBlank()) {
 			output.addProperty("entityReferences", entityReferenceSection);
@@ -211,7 +212,8 @@ final class GeneralistGenerationTools {
 		paths.addProperty("factory", files.get(0));
 		paths.addProperty("behavior", files.get(1));
 		output.add("sourceFiles", paths);
-		output.addProperty("signatures", ApiDigest.forResult(choice.kind(), choice.capability(), choice.type()));
+		output.addProperty("signatures", HostText.signatures(ApiDigest.forResult(choice.kind(), choice.capability(),
+				choice.type()), request.runtimeHost()::allowsContract));
 	}
 
 	/** The display name in result.json, or null (fixed jobs, or none chosen yet). */
@@ -265,7 +267,8 @@ final class GeneralistGenerationTools {
 		var repaired = com.yeyito.littlechemistry.content.DynamicBlockModelRepair.repair(content);
 		content = repaired.value();
 		List<com.yeyito.littlechemistry.ai.preview.ContentPreview.Sheet> sheets =
-				com.yeyito.littlechemistry.ai.preview.ContentPreview.write(content, workspace.root().resolve("preview"));
+				com.yeyito.littlechemistry.ai.preview.ContentPreview.write(content, workspace.root().resolve("preview"),
+						request.runtimeHost()::allowsContract);
 		JsonObject output = success();
 		JsonArray files = new JsonArray();
 		for (var sheet : sheets) {

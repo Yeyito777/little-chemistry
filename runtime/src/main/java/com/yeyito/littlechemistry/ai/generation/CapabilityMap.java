@@ -90,10 +90,12 @@ final class CapabilityMap {
 					"weather rain storm snow blizzard thunder cloud meteor comet aurora moon eclipse sky tornado hail "
 							+ "sandstorm",
 					"DynamicWeatherSpec", ""),
-			of("progression.md", "trade goods, coins, treasure/loot (chests, fishing, mobs), villager jobs, advancements, "
-					+ "quests", "coin doubloon currency treasure loot trade trader merchant shop villager "
-							+ "quest bounty trophy medal relic fishing lucky",
+			of("progression.md", "trade goods, coins, treasure/loot (chests, fishing, mobs), villager jobs, advancements",
+					"coin doubloon currency treasure loot trade trader merchant shop villager trophy medal relic fishing lucky",
 					"DynamicProgressionSpec|\\.progression\\(", ""),
+			of("quests.md", "quests and quest chains (quest givers, bounties)",
+					"quest questline bounty errand",
+					"DynamicQuest|\\.quest\\(|\\b(start|complete)Quest\\(|\\bisQuest(Active|Complete)\\(|\\bopenQuestLog\\(", ""),
 			of("traits.md", "properties other inventions react to (magnetic, hot, fuel, toxic); wireless "
 					+ "redstone, sensors", "magnet magnetic wireless remote sensor detector radioactive uranium toxic "
 							+ "conductive heater",

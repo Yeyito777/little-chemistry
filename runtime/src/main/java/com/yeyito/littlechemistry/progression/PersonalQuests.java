@@ -28,12 +28,18 @@ public final class PersonalQuests {
 	private PersonalQuests() {
 	}
 
+	/** Whether any host offers quests; without one, personal quests are inert (kept in the save, never counted). */
+	static boolean offered() {
+		return com.yeyito.littlechemistry.host.LcRuntime.offers(com.yeyito.littlechemistry.host.Capability.QUESTS);
+	}
+
 	/** One personal quest with the player's progress on it. */
 	public record View(String key, PersonalQuest personal, boolean complete, int[] counts, boolean objectivesMet) {
 	}
 
 	/** Gives the quest under {@code key} and starts it; false when the key is taken. */
 	public static boolean give(ServerPlayer player, String key, PersonalQuest personal) {
+		if (!offered()) return false;
 		PlayerProgress state = ProgressionPlayers.state(player);
 		if (state.personal.containsKey(key) || state.quests.containsKey(key)) return false;
 		state.personal.put(key, personal.toJson());
@@ -116,6 +122,7 @@ public final class PersonalQuests {
 
 	/** Drops open quests past their expiry day; returns the titles dropped. */
 	public static List<String> expire(ServerPlayer player, long today) {
+		if (!offered()) return List.of();
 		PlayerProgress state = ProgressionPlayers.state(player);
 		List<String> dropped = new ArrayList<>();
 		for (Map.Entry<String, PersonalQuest> entry : List.copyOf(decoded(state).entrySet())) {
@@ -175,7 +182,7 @@ public final class PersonalQuests {
 
 	/** The open personal quests' objectives of {@code kind} (never the return objective) as engine listeners. */
 	static List<ProgressionIndex.Listener> listeners(@Nullable PlayerProgress state, DynamicObjectiveKind kind) {
-		if (state == null || state.personal.isEmpty()) return List.of();
+		if (state == null || state.personal.isEmpty() || !offered()) return List.of();
 		Map<String, PersonalQuest> quests = decoded(state);
 		EnumMap<DynamicObjectiveKind, List<ProgressionIndex.Listener>> byKind = state.personalListeners;
 		if (byKind == null) {
@@ -219,6 +226,7 @@ public final class PersonalQuests {
 
 	/** Sends the definitions of the player's personal quests (before the quest state that refers to them). */
 	static void sync(ServerPlayer player, PlayerProgress state) {
+		if (!offered()) return;
 		if (!ServerPlayNetworking.canSend(player, PersonalQuestsPayload.TYPE)) return;
 		List<PersonalQuestsPayload.Entry> entries = new ArrayList<>();
 		for (Map.Entry<String, String> entry : state.personal.entrySet()) {

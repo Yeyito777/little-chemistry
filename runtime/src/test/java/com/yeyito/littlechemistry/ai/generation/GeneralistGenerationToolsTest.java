@@ -20,6 +20,13 @@ final class GeneralistGenerationToolsTest {
 	@TempDir
 	Path temporaryDirectory;
 
+	/** Contract digests read game classes; Gradle may run this class first (previous failures go first). */
+	@org.junit.jupiter.api.BeforeAll
+	static void bootstrapMinecraft() {
+		net.minecraft.SharedConstants.tryDetectVersion();
+		net.minecraft.server.Bootstrap.bootStrap();
+	}
+
 	@Test
 	void javaIdentityIsSafeForDigitLeadingAndKeywordRuntimeIds() {
 		for (String identifier : Set.of("2_solution", "class", "record", "ordinary_name")) {
@@ -176,7 +183,8 @@ final class GeneralistGenerationToolsTest {
 					Path materialized = workspace.root().resolve(contract.path());
 					assertTrue(Files.isRegularFile(materialized), contract.path());
 					// live.md also ends with the generated Live API signatures.
-					assertTrue(Files.readString(materialized).startsWith(contract.content()), contract.path());
+					assertTrue(Files.readString(materialized).startsWith(HostText.render(contract.content(), any -> true)),
+							contract.path());
 				}
 			}
 		}
