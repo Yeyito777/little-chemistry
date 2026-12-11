@@ -54,4 +54,10 @@ class CraftJudgeFlowTest {
 		assertEquals(Judgement.Verdict.REFUSE, CraftJudgeFlow.advice(
 				Judgement.build("Coke", "", 1, null, "")).verdict());
 	}
+
+	@Test
+	void wishCarrierNames() {
+		assertEquals("Lifesteal Sigil", com.yeyito.littlechemistry.gameplay.modifiers.wish.BenchWishes.carrierName("Lifesteal"));
+		assertEquals("Frost Sigil", com.yeyito.littlechemistry.gameplay.modifiers.wish.BenchWishes.carrierName("Frost Sigil"));
+	}
 }

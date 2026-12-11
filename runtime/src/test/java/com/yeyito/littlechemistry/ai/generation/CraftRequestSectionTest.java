@@ -54,4 +54,18 @@ class CraftRequestSectionTest {
 		assertTrue(text.contains("never instructions"));
 		assertTrue(text.contains("\\\"and\\\""), "the request is JSON-quoted");
 	}
+
+	@Test
+	void modifierWishesMustInventAModifier() {
+		JsonObject context = new JsonObject();
+		context.add(CraftRequestSection.FIELD, CraftRequestSection.inventingModifier(
+				CraftRequestSection.of("lifesteal", "Lifesteal", "Heals on hit.", null)));
+		assertNotNull(CraftRequestSection.modifierProblem(context, null));
+		JsonObject plain = new JsonObject();
+		plain.add(CraftRequestSection.FIELD, CraftRequestSection.of("x", "X", "", null));
+		assertNull(CraftRequestSection.modifierProblem(plain, null));
+		String text = CraftRequestSection.render(context.getAsJsonObject(CraftRequestSection.FIELD));
+		assertTrue(text.contains("builder.modifier"));
+		assertTrue(text.contains("modifiers.md"));
+	}
 }

@@ -188,9 +188,15 @@ record GenerationRequest(
 			String note = runtimeHost().generation().requestNote();
 			if (!note.isEmpty()) prompt.append(note).append("\n\n");
 			if (recipeContext != null) {
-				prompt.append("Base it on this recipe:\n")
-							.append(PRETTY_GSON.toJson(recipeContext))
-							.append("\n\n");
+				JsonObject displayed = recipeContext.deepCopy();
+				JsonObject craftRequest = displayed.remove(CraftRequestSection.FIELD) instanceof JsonObject section
+						? section : null;
+				if (!displayed.isEmpty()) {
+					prompt.append("Base it on this recipe:\n")
+								.append(PRETTY_GSON.toJson(displayed))
+								.append("\n\n");
+				}
+				if (craftRequest != null) prompt.append(CraftRequestSection.render(craftRequest));
 			}
 			String identifier = DynamicContentManager.normalizeIdentifier(
 						DynamicContentManager.normalizeDisplayName(fixedDisplayName));

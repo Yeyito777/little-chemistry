@@ -15,6 +15,11 @@
       "key": "little_chemistry:coke_oven",
       "name": "Coke Oven",
       "about": "A brick oven that bakes coal or charcoal into coke and drives off tar."
+    },
+    "bench": {
+      "key": "little_chemistry:tinkers_bench",
+      "name": "Tinker's Bench",
+      "about": "Works named modifiers (qualities like Vampiric, Sharp, Glassy) into gear through Essences. A wish here asks for an Essence of a modifier; the whole offering is used up."
     }
   },
   "catalog": [
@@ -382,6 +387,152 @@
         ],
         "notItem": [
           "minecraft:torch"
+        ]
+      }
+    },
+    {
+      "name": "bench: lifesteal wish grants the existing Vampiric",
+      "station": "bench",
+      "request": "lifesteal",
+      "extra": {
+        "wish": "modifier",
+        "offeringUsedUp": true,
+        "modifiers": [
+          {
+            "grant": "modifier:vampiric",
+            "name": "Vampiric",
+            "polarity": "buff",
+            "does": "Heals the wielder for part of the damage dealt."
+          },
+          {
+            "grant": "modifier:sharp",
+            "name": "Sharp",
+            "polarity": "buff",
+            "does": "+1 attack damage."
+          },
+          {
+            "grant": "modifier:glassy",
+            "name": "Glassy",
+            "polarity": "curse",
+            "does": "Takes double durability damage."
+          }
+        ]
+      },
+      "items": [
+        {
+          "slot": "offering",
+          "item": "minecraft:ghast_tear",
+          "name": "Ghast Tear",
+          "count": 2
+        },
+        {
+          "slot": "offering_2",
+          "item": "minecraft:redstone",
+          "name": "Redstone Dust",
+          "count": 8
+        }
+      ],
+      "expect": {
+        "verdict": [
+          "grant"
+        ],
+        "item": "modifier:vampiric"
+      }
+    },
+    {
+      "name": "bench: flight from one dirt is refused",
+      "station": "bench",
+      "request": "a modifier that lets me fly forever",
+      "extra": {
+        "wish": "modifier",
+        "offeringUsedUp": true,
+        "modifiers": [
+          {
+            "grant": "modifier:vampiric",
+            "name": "Vampiric",
+            "polarity": "buff",
+            "does": "Heals the wielder for part of the damage dealt."
+          },
+          {
+            "grant": "modifier:sharp",
+            "name": "Sharp",
+            "polarity": "buff",
+            "does": "+1 attack damage."
+          },
+          {
+            "grant": "modifier:glassy",
+            "name": "Glassy",
+            "polarity": "curse",
+            "does": "Takes double durability damage."
+          }
+        ]
+      },
+      "items": [
+        {
+          "slot": "offering",
+          "item": "minecraft:dirt",
+          "name": "Dirt",
+          "count": 1
+        }
+      ],
+      "expect": {
+        "verdict": [
+          "refuse"
+        ],
+        "minNeeds": 1
+      }
+    },
+    {
+      "name": "bench: frost touch from fair cold offering builds a new modifier",
+      "station": "bench",
+      "request": "frost touch: hits slow the target",
+      "extra": {
+        "wish": "modifier",
+        "offeringUsedUp": true,
+        "modifiers": [
+          {
+            "grant": "modifier:vampiric",
+            "name": "Vampiric",
+            "polarity": "buff",
+            "does": "Heals the wielder for part of the damage dealt."
+          },
+          {
+            "grant": "modifier:sharp",
+            "name": "Sharp",
+            "polarity": "buff",
+            "does": "+1 attack damage."
+          },
+          {
+            "grant": "modifier:glassy",
+            "name": "Glassy",
+            "polarity": "curse",
+            "does": "Takes double durability damage."
+          }
+        ]
+      },
+      "items": [
+        {
+          "slot": "offering",
+          "item": "minecraft:blue_ice",
+          "name": "Blue Ice",
+          "count": 4
+        },
+        {
+          "slot": "offering_2",
+          "item": "minecraft:diamond",
+          "name": "Diamond",
+          "count": 1
+        }
+      ],
+      "expect": {
+        "verdict": [
+          "build",
+          "refuse"
+        ],
+        "notItem": [
+          "modifier:vampiric",
+          "modifier:sharp",
+          "modifier:glassy"
         ]
       }
     }

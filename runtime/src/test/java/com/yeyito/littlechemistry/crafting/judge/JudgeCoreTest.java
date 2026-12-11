@@ -173,4 +173,17 @@ class JudgeCoreTest {
 		assertFalse(com.yeyito.littlechemistry.ai.judge.CraftJudging.isCurrentStation(table,
 				new Requirement(Requirement.Kind.INGREDIENT, "Crafting Table", null, "", null)));
 	}
+
+	@Test
+	void hostsMayGrantNonItems() {
+		JudgeRequest bench = new JudgeRequest("lc", "little_chemistry:tinkers_bench", "Bench", null, null, "s:", "x",
+				null, null, null);
+		JudgeRequest table = new JudgeRequest("lc", "minecraft:crafting_table", "Table", null, null, "s:", "x",
+				null, null, null);
+		JudgeHooks.grantResolver((request, item) -> request.stationKey().endsWith("tinkers_bench")
+				&& item.equals("modifier:test_only") ? item : null);
+		assertEquals("modifier:test_only", JudgeHooks.grantable(bench, "modifier:test_only"));
+		assertNull(JudgeHooks.grantable(table, "modifier:test_only"));
+		assertNull(JudgeHooks.grantable(bench, "modifier:other"));
+	}
 }

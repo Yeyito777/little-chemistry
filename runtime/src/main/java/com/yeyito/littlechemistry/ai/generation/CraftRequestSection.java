@@ -82,6 +82,24 @@ public final class CraftRequestSection {
 		return null;
 	}
 
+	/**
+	 * Marks a build that must invent a named modifier: the result defines one with {@code builder.modifier(...)}, or
+	 * verify rejects it. The host then gives whatever carries that modifier (an Essence, say).
+	 */
+	public static JsonObject inventingModifier(JsonObject section) {
+		if (section != null) section.addProperty("modifier", true);
+		return section;
+	}
+
+	/** Null, or why a build marked {@link #inventingModifier} does not define a modifier. */
+	static String modifierProblem(JsonObject recipeContext, com.yeyito.littlechemistry.content.DynamicAlchemy alchemy) {
+		if (recipeContext == null || !(recipeContext.get(FIELD) instanceof JsonObject section)
+				|| !section.has("modifier") || !section.get("modifier").getAsBoolean()) return null;
+		if (alchemy != null && !alchemy.modifiers().isEmpty()) return null;
+		return "This craft must invent the named modifier the player wished for: define it with builder.modifier(...) "
+				+ "(read reference/contracts/modifiers.md); the player receives an Essence of it.";
+	}
+
 	/** A section that requires the result to be exactly {@code count} of the existing {@code item} (a goal's produce). */
 	public static JsonObject requiring(String request, String item, int count, String why) {
 		JsonObject section = of(request, null, why, null);
@@ -130,7 +148,13 @@ public final class CraftRequestSection {
 					.append(required.get("item").getAsString())
 					.append(": answer with kind `existing`, that id and that outputCount.\n");
 		}
-		if (name != null) {
+		if (section.has("modifier") && section.get("modifier").getAsBoolean()) {
+			text.append("This is a wish for a new named modifier").append(name == null ? "" : " called " + GSON.toJson(name))
+					.append(". Make an item that defines exactly that modifier with builder.modifier(...) (read "
+							+ "reference/contracts/modifiers.md; give the modifier that display name, rules that do what the "
+							+ "wish says, fair strength for what was offered). The item is its catalogue carrier; the player "
+							+ "receives an Essence of the modifier.\n");
+		} else if (name != null) {
 			text.append("The crafting judge has already approved this craft as a new ")
 					.append(goal ? "item the world is waiting for, named exactly " : "item named ")
 					.append(GSON.toJson(name))

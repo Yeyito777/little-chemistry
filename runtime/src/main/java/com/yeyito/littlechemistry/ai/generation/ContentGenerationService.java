@@ -53,6 +53,18 @@ public final class ContentGenerationService {
 	public static boolean request(MinecraftServer server, String host, DynamicContentType type,
 			DynamicArmorSlot requestedArmorSlot, String requestedName, String brief, UUID requester,
 			GenerationModel generationModel, java.util.function.Consumer<Component> feedback, Outcome outcome) {
+		return request(server, host, type, requestedArmorSlot, requestedName, brief, null, requester, generationModel,
+				feedback, outcome);
+	}
+
+	/**
+	 * As above, with a crafting-judge decision ({@link CraftRequestSection}) the job carries in its recipe context and
+	 * verify enforces (e.g. "must invent a modifier"). {@code craftRequest} may be null.
+	 */
+	public static boolean request(MinecraftServer server, String host, DynamicContentType type,
+			DynamicArmorSlot requestedArmorSlot, String requestedName, String brief,
+			com.google.gson.JsonObject craftRequest, UUID requester, GenerationModel generationModel,
+			java.util.function.Consumer<Component> feedback, Outcome outcome) {
 		com.yeyito.littlechemistry.host.RuntimeHost owner =
 				com.yeyito.littlechemistry.host.LcRuntime.hostOrFallback(host);
 		java.util.function.Consumer<Component> answer = feedback == null ? message -> {
@@ -79,7 +91,7 @@ public final class ContentGenerationService {
 			if (manager.containsName(displayName)) {
 				throw new IllegalArgumentException("Dynamic content named '" + contentName + "' already exists.");
 			}
-			request = GenerationRequest.fixed(type, requestedArmorSlot, displayName, 1, null)
+			request = GenerationRequest.fixed(type, requestedArmorSlot, displayName, 1, craftContext(craftRequest))
 					.forHost(owner.namespace(), brief);
 		} catch (IllegalArgumentException invalid) {
 			answer.accept(error(owner, safeMessage(invalid)));
@@ -108,6 +120,13 @@ public final class ContentGenerationService {
 		return true;
 	}
 
+	private static com.google.gson.JsonObject craftContext(com.google.gson.JsonObject craftRequest) {
+		if (craftRequest == null || craftRequest.isEmpty()) return null;
+		com.google.gson.JsonObject context = new com.google.gson.JsonObject();
+		context.add(CraftRequestSection.FIELD, craftRequest.deepCopy());
+		return context;
+	}
+
 	/** Journals a wand or command creation so a restart carries it on; null when the journal cannot be written. */
 	private static GenerationJob journal(MinecraftServer server, UUID requester, GenerationRequest generation,
 			GenerationModel model) {
@@ -119,6 +138,7 @@ public final class ContentGenerationService {
 		// Records without a host belong to Little Chemistry (every job journaled before hosts existed).
 		if (!generation.host().equals(Engine.NAMESPACE)) request.addProperty("host", generation.host());
 		if (!generation.brief().isEmpty()) request.addProperty("brief", generation.brief());
+		if (generation.recipeContext() != null) request.add("recipeContext", generation.recipeContext());
 		try {
 			return GenerationJob.create(GenerationJob.directory(server), "content", request, null,
 					requester == null ? java.util.List.of() : java.util.List.of(requester));
@@ -153,7 +173,9 @@ public final class ContentGenerationService {
 			return;
 		}
 		GenerationKey generationKey = new GenerationKey(server, contentName);
-		ActiveJob job = new ActiveJob(server, GenerationRequest.fixed(type, armorSlot, displayName, 1, null)
+		com.google.gson.JsonObject context = request.get("recipeContext") instanceof com.google.gson.JsonObject saved
+				? saved : null;
+		ActiveJob job = new ActiveJob(server, GenerationRequest.fixed(type, armorSlot, displayName, 1, context)
 				.forHost(host, brief), model, requester, null);
 		if (ACTIVE.putIfAbsent(generationKey, job) != null) {
 			journal.finish();
